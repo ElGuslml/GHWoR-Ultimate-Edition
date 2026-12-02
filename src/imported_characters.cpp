@@ -65,6 +65,11 @@ REXCVAR_DEFINE_STRING(imported_characters_off, "", "GHWoR",
                       "The imported characters left out of the game (the launcher's Mods > Characters): their ids in "
                       "the definitions (GH3_Axel_1, ...), separated by |");
 
+REXCVAR_DEFINE_STRING(imported_instruments_off, "", "GHWoR",
+                      "The imported guitars and basses left out of the game (the launcher's Mods > Instruments): their "
+                      "presets' ids in the definitions (VH_Red_Frankenstrat, ...), separated by |. A character that "
+                      "plays one then plays its like profile's");
+
 // The archive manager's registration (LoadArchive's call): r3 = the manager, r4 = the archive's path (a C string,
 // without ".xen"), r5 = 1 to check the files' names against their descriptions (LoadArchive's
 // verify_filenames_match_descs, 1 unless a script says 0). Returns 0 when the archive cannot be used.
@@ -1210,6 +1215,26 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
     if (c.section == "instrument") instrument_parts.push_back(c);
     if (c.section == "instrument_preset") instrument_presets.push_back(c);
     if (c.section == "song") songs.push_back(c);
+  }
+  // The presets the player switched off in the launcher (imported_instruments_off): not added (their parts stay,
+  // unseen: no preset names them).
+  {
+    const std::string off = REXCVAR_GET(imported_instruments_off);
+    std::vector<std::string> ids;
+    for (size_t a = 0; a <= off.size();) {
+      size_t b = off.find('|', a);
+      if (b == std::string::npos) b = off.size();
+      if (b > a) ids.push_back(off.substr(a, b - a));
+      a = b + 1;
+    }
+    const size_t before = instrument_presets.size();
+    std::erase_if(instrument_presets, [&](const Character& c) {
+      return std::find(ids.begin(), ids.end(), c.Get("id")) != ids.end();
+    });
+    if (before != instrument_presets.size()) {
+      REXLOG_INFO("[imported characters] {} instrument presets switched off in the launcher (imported_instruments_off)",
+                  before - instrument_presets.size());
+    }
   }
   std::erase_if(characters, [](const Character& c) { return c.section != "character"; });
   const std::vector<Character> definitions = characters;   // before the switched-off ones leave
