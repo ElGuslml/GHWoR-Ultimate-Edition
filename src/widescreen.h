@@ -23,6 +23,10 @@ namespace ghwor {
 // Size of the game window in pixels (from ReXApp::OnWindowPixelSizeChanged).
 void SetOutputSize(uint32_t width, uint32_t height);
 
+// The factor the game's 16:9 3D views are widened by (GHWoRFrustumHook; 1 = not widened): the output's aspect ratio over
+// 16:9 with ultrawide on, NativeXRenderer's when it fills a wider output.
+double AspectFactor();
+
 // Whether the note highway was drawn in the last 250 ms: a song from its first frame (the end of its loading screen
 // included) and its pause menu.
 bool SongShown();

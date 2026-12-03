@@ -92,6 +92,8 @@ class MenuBarsDialog : public rex::ui::ImGuiDialog {
 
 bool SongShown() { return DrawnRecently(g_highway_drawn); }
 
+double AspectFactor() { return g_aspect_factor.load(std::memory_order_relaxed); }
+
 // The byte the loading screen is drawn while it is set: 1 in sub_82431D08 (shown), 0 in sub_82431EC8 (hidden); read
 // by sub_824C1780 (src/framerate.cpp's loading steps).
 bool LoadingShown() {

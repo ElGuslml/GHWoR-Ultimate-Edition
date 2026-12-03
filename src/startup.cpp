@@ -256,6 +256,17 @@ ghwor_fx_depth_of_field = true
 ghwor_fx_grain = true
 ghwor_fx_color = true
 ghwor_fx_vignette = true
+# The motion blur (src/screen_fx.cpp, local_docs/105): the 3D scene smeared along the camera's and the band's moves
+# (the venues' and the menus' scenes; not at camera cuts). false turns it off and skips its pass. Its length in percent
+# (the game's camera and object multipliers): 100 = the game's own; above 60 FPS its streaks are shorter than the
+# console's, as the scene moves less from one frame to the next.
+ghwor_fx_motion_blur = true
+ghwor_fx_motion_blur_strength = 100
+# The depth of field's strength in percent: how much of its blurred copy is mixed into what is out of focus (100 = as
+# on the console). On a screen wider than 16:9 its blur is narrowed across by the factor the 3D views are widened by,
+# as wide across as down as on the console (false = as the game draws it, wider across by that factor).
+ghwor_fx_depth_of_field_strength = 100
+ghwor_fx_depth_of_field_ultrawide = true
 # The 3D scene drawn in every frame (src/split_render.cpp): the game draws the venue and the crowd in one frame and the
 # band and the screen effects in the next, so its 3D image changes at half the frame rate (30 times a second on the
 # console; the note highway and the HUD every frame). true turns that split off: the whole scene in every frame, for

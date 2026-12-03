@@ -179,10 +179,23 @@ Quickplay+ song). It follows `ghwor_ultrawide_hud`, as the board does.
 **Options, all on by default:** `ghwor_fx_bloom`, `_depth_of_field`, `_grain`, `_color`, `_vignette` (the same bits as
 GH5's). This game's composite (`sub_82641110`, two passes of `_Uber_ScreenFX`) does not read the effects' flags itself
 as GH5's did: every test of them, the composite's and the effects' own passes', goes through `sub_8252F3E8`, and one
-hook there (`src/screen_fx.cpp`) takes the bits of the effects turned off out of each test. An effect turned off then
-also skips its own passes, as when none of its instances is on. GH Van Halen's ink blotches are part of this composite
+hook there (`src/screen_fx.cpp`) takes the bits of the effects turned off out of each test. An effect turned off is
+then left out of the composite and of the passes that test its bit; an effect's own passes run for each instance the
+scripts' mask allows (`sub_8252F450`), not by these flags (2026-12-02, `local_docs/105`). GH Van Halen's ink blotches are part of this composite
 again (bit 0x400): no switch yet. With the color correction off the grain goes too (the launcher's rule). Checked: bloom
 and depth of field off -> "effects turned off: flags 0x00A" in a song.
+
+**The motion blur and two strengths** (2026-12-02, `src/screen_fx.cpp`, `hooks/screen_fx.toml`; not yet seen in the
+game). The game has a motion blur (bit 0x1, on in the venues' and the menus' default screen effects, skipped at camera
+cuts): `ghwor_fx_motion_blur` turns it off (its bit out of the flags, and its own pass, which draws the scene's movement,
+takes its camera cut's way), `ghwor_fx_motion_blur_strength` scales its length (25-200 %; above 60 FPS its streaks are
+shorter than the console's, as the scene moves less between frames). `ghwor_fx_depth_of_field_strength` (25-100 %)
+scales the share of the blurred copy where the shot is out of focus. On a screen wider than 16:9 the depth of field's
+blur was 1.34 times wider across than down at 3440x1440 (its taps a fixed share of the 16:9 image holding the widened
+view, as in Rock Band 2): its horizontal pass is narrowed by the widening factor
+(`ghwor_fx_depth_of_field_ultrawide = false` for the game's own). Each change is made to the effect's copy for the render
+thread for one call, never to the scripts' values. The depth of field's own passes still run with its switch off, their
+result unused. Settings -> Effects: the Motion blur switch and the two strength rows under the switches.
 
 ## Singing with a PC microphone
 
