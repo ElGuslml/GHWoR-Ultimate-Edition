@@ -149,6 +149,14 @@ native_x_renderer_ao_denoise = 4
 native_x_renderer_ao_denoise_blur = 0.5
 # The ambient occlusion's strength: 1.5 (an exponent on its multiplier; 1 as computed), Gustavo's choice in Rock Band 2.
 native_x_renderer_ao_strength = 1.5
+# The ambient occlusion also spares the light of blended draws that test no depth (NativeXRenderer D-next;
+# local_docs/103): this game draws its light effects after the band, and with D188 alone a close-up's band kept its whole
+# occlusion under the light over it (its contact shadows printed on an orange or yellow wash). false = D188 alone.
+native_x_renderer_ao_spare_untested = true
+# The ambient occlusion applied at the view's first copy, before its translucent draws (NativeXRenderer D-next-2;
+# local_docs/103): a stage light's wash or the fog drawn over the band (premultiplied or alpha blended, which hide the
+# surface) covers the occluded band instead of D188's share leaving its whole occlusion under them. false = at the end.
+native_x_renderer_ao_at_copy = true
 # Where the vertical blank runs on the SDK's timer (a G-Sync / FreeSync display, V-Sync off): its ticks within a few
 # microseconds of their time (700 us of spinning each; without, up to half a millisecond late), as the display shows
 # each frame when it comes.

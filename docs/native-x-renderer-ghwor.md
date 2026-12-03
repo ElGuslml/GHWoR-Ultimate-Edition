@@ -454,6 +454,16 @@ crowd and the band before the screen effects; the note highway and the HUD come 
   frame and accumulate it away, `src/options.cpp` sets `native_x_renderer_ao_denoise = 0` (the library's one pass; the
   log's "[options] native_x_renderer_ao_denoise 4 -> 0"); the blur stays 0.5. **As before:** `native_x_renderer_ao_denoise = 0`,
   `native_x_renderer_ao_denoise_blur = 1.2`, `native_x_renderer_ao_strength = 1.0` in `ghwor.toml`.
+- **Its copies before the light effects that test no depth (NativeXRenderer D-next, 2026-12-02; `local_docs/103`):**
+  D188 spares the light that translucent draws add over a surface, from a copy of the view taken before each run of
+  them; it took none after the band in close-ups (1.1 copies a view in Gustavo's songs at 3440x1440, 3-10 in the same
+  venues at 1280x720), so the band's contact shadows were printed on the light drawn over it (an orange or yellow wash in
+  GH Van Halen's venues). `src/startup.cpp`: `native_x_renderer_ao_spare_untested = true`, a copy also before a blended
+  draw that tests no depth. **Off:** `native_x_renderer_ao_spare_untested = false`.
+- **Applied at the view's first copy (NativeXRenderer D-next-2, 2026-12-02; `local_docs/103`):** the occlusion is
+  applied to the view's color at its first copy, before its translucent draws, so a stage light's wash or the fog drawn
+  over the band covers the occluded band; the view's end applies it again only where the depth changed since.
+  `src/startup.cpp`: `native_x_renderer_ao_at_copy = true`. **Off:** `native_x_renderer_ao_at_copy = false`.
 
 **Texture detail** (`native_x_renderer_texture_lod_bias`: 0, -0.5, -1; Settings > Graphics > Texture detail: Normal,
 Sharper, Sharpest): the 3D view's textures half a mip level or a whole one sharper; the highway and the HUD unchanged.
