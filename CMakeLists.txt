@@ -75,6 +75,7 @@ set(GHWOR_SOURCES
     src/highway_images.cpp
     src/guest_qb.cpp
     src/imported_characters.cpp
+    src/imported_edits.cpp
     src/imported_scripts.cpp
     src/imported_venues.cpp
     src/intro.cpp

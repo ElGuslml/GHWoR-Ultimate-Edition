@@ -10,7 +10,9 @@
 // way, first, and its definitions' characters go into the game's lists (below). The manager's vector has the room
 // its script function asks for (4) and never grows, so GHWoRImportedArchiveRoomHook adds a record for each of ours
 // when the manager is made. Two more hooks keep the game whole with them: the save's checksum
-// (GHWoRImportedChecksumHook) and the `_default` animation of their skeletons (GHWoRImportedDefaultAnimHook).
+// (GHWoRImportedChecksumHook) and the `_default` animation of their skeletons (GHWoRImportedDefaultAnimHook). The
+// instruments a player chooses for them in the Rocker Creator are kept outside the save by src/imported_edits.cpp
+// (GHWoRImportedProfileSetHook) and given here as each character is made.
 //
 // ghwor_imported_characters = false: our archives are not registered (the game as it ships).
 
@@ -42,6 +44,7 @@
 #include <vector>
 
 #include "guest_qb.h"
+#include "imported_edits.h"
 #include "imported_scripts.h"
 #include "imported_venues.h"
 #include "qb_script.h"
@@ -623,17 +626,22 @@ int AddCharacters(uint8_t* base, rex::memory::Memory* memory, const std::vector<
     }
     if (!instruments.empty()) ++instrument_count;
     const uint32_t appearance = CloneStruct(base, arena, like_appearance, appearance_drop, appearance_set);
+    // The instruments the player chose for it in the Rocker Creator (src/imported_edits.cpp; not a song's variant,
+    // which no menu lists): its profile's appearance has them, `appearance` stays the one Restablecer gives back.
+    const uint32_t chosen =
+        appearance && body_of.empty() ? imported_edits::Appearance(base, memory, id, appearance) : appearance;
     const uint32_t name = GuestWideString(base, arena, ch.Get("name").empty() ? id : ch.Get("name"));
     const uint32_t profile = CloneStruct(base, arena, like_profile, {QbKey("locked")},
                                          {{k_name, kTypeName, QbKey(id)},
                                           {k_fullname, kTypeWideString, name},
-                                          {k_appearance, kTypeStruct, appearance}});
+                                          {k_appearance, kTypeStruct, chosen}});
     if (arena.failed() || (!body && body_of.empty()) || !appearance || !profile) {
       REXLOG_WARN("[imported characters] '{}' left out: no guest memory", id);
       break;
     }
     if (body) new_bodies.push_back(body);
     new_profiles.push_back(profile);
+    if (body_of.empty()) imported_edits::Track(base, id, appearance, profile);
     menu_out.push_back({QbKey(id), ch.Get("name").empty() ? id : ch.Get("name"),
                         ch.Get("game").empty() ? "other" : ch.Get("game"), ch.Get("group").empty() ? id : ch.Get("group"),
                         ch.Get("group_name"), ch.Get("variant"), !body_of.empty()});
@@ -1008,8 +1016,16 @@ bool SetRockerMenu(uint8_t* base, rex::memory::Memory* memory, const std::vector
   StructBuilder menu(base, arena);
   menu.Add(QbKey("wor_text"), kTypeWideString, GuestWideString(base, arena, "GH WoR"));
   menu.Add(QbKey("games"), kTypeArray, MakeStructArray(base, arena, game_structs, empty_word));
+  // The Rocker Creator's level (src/imported_scripts.cpp, imported_creator_*): top (CREAR ROCKERO, the created
+  // rockers, GH WoR and the games), wor (the game's Guitar Heroes), game (imported_creator_game's characters) or
+  // character (imported_creator_character's variants of that game); imported_creator_focus the element to focus when
+  // a level is built again on the way back up (none: the game's own focus). ui_init_character_selection sets top.
   return !arena.failed() && SetGlobal(base, arena, QbKey("imported_rocker_menu"), kTypeStruct, menu.address()) &&
-         SetGlobal(base, arena, QbKey("imported_character_ids"), kTypeStruct, ids.address());
+         SetGlobal(base, arena, QbKey("imported_character_ids"), kTypeStruct, ids.address()) &&
+         SetGlobal(base, arena, QbKey("imported_creator_level"), kTypeName, QbKey("top")) &&
+         SetGlobal(base, arena, QbKey("imported_creator_game"), kTypeInteger, 0) &&
+         SetGlobal(base, arena, QbKey("imported_creator_character"), kTypeInteger, 0) &&
+         SetGlobal(base, arena, QbKey("imported_creator_focus"), kTypeName, QbKey("none"));
 }
 
 // A game script's body as qb.pab put it in memory (decompressed); false with `error` when there is none.
@@ -1267,12 +1283,14 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   if (characters.empty()) {
     REXLOG_INFO("[imported characters] no definitions: the archives' pieces only");
   } else {
+    imported_edits::Load();   // the instruments chosen in the Rocker Creator, given as each character is made
     const int added = AddCharacters(base, kernel->memory(), characters, presets, aliases, profiles, menu);
     REXLOG_INFO("[imported characters] {} of {} characters added to CAS_Full_Body and imported_profiles_1..{}, and {} "
                 "songs' variants",
                 added, characters.size() - variants.size(), kProfileArrays, variants.size());
   }
   if (!SetScriptData(base, kernel->memory(), aliases, profiles) || !SetRockerMenu(base, kernel->memory(), menu) ||
+      !imported_edits::SetScriptData(base, kernel->memory()) ||
       !SetSongBands(base, kernel->memory(), songs, characters, definitions, menu, variants) ||
       imported_venues::Register(fs, base, kernel->memory()) < 0) {
     REXLOG_WARN("[imported characters] the data for our scripts not made: our scripts not loaded");

@@ -30,3 +30,7 @@ address = 0x824E0EC0   # li r3,0 (sub_824E0DB8: no part of that desc_id)
 name = "GHWoRCasLookupMissHook"
 registers = ["r3"]
 after_instruction = true
+[[midasm_hook]]
+address = 0x821CE230   # lwz r10,12(r11) (sub_821CE160 = CharacterProfileSetStruct, profile_struct path: r3 the profile, r4 profile_struct, before its Set)
+name = "GHWoRImportedProfileSetHook"
+registers = ["r3", "r4"]

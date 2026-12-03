@@ -248,15 +248,21 @@ upscales and logs that it is not applied with DLAA.
   Outside a song (the menus, the fail screen and the band's fail scene before it) black bars cover the sides, as on the
   Xenos path.
 
+## The light volume: resolves into a 3D texture (NativeXRenderer D-next-3, 2026-12-03)
+
+**Symptom:** no light beams from the light housings with `smoke` (bit 0x04 of a snapshot's housing record): GH
+Metallica's imported venues showed none where the Xenos path drew them (Meadowlands' floor spots and rig).
+**Cause:** the engine's "LightVolume" render stage (its stage table at `0x8286B9B0`, gated by `[0x82858FF0]`) builds a
+32x32x16 volume from the lights with that bit (`sub_825F0CE0`: per slice a draw into a 32x32 surface, then a resolve
+into the slice, `r9` the loop's index) and the smoke cones' shader multiplies by it. NativeXRenderer skipped resolves
+into 3D textures, so the volume stayed zero and the cones drew nothing (16 skipped a frame wherever such housings light
+the stage; in WoR's own venues too, 147 such housings in nine zones).
+**Fix:** NativeXRenderer D-next-3 resolves into a host 3D texture, a depth slice each, and a 3D fetch reads it;
+DiligentCore patch 0015 makes a render target view of a 3D texture's slice write that slice.
+**Turn it off:** not separately (the Xenos path always drew it).
+
 ## Not done yet
 
-- **A resolve into a 3D texture** (`resolve to a texture of dimension 2: not supported yet`): the engine's
-  "LightVolume" render stage (its stage table at `0x8286B9B0`, gated by `[0x82858FF0]`, 1 in the image) builds a volume
-  of 16 slices from the scene's lights with bit 4 set (`sub_825F0CE0`: per slice a draw, then a resolve into the slice
-  of the renderer's texture 44) and draws with it at once (`sub_825F0668` -> `sub_825EF978`, the volume as sampler 3).
-  It ran in two frames of one run of five (16 resolves skipped in each, entering the band lobby and the song), never in
-  the others: a light effect of a frame. NativeXRenderer skips 1D and 3D resolve destinations, so that frame draws its
-  light volume from a texture nobody filled.
 - Frame rates above 60 and larger outputs (3440x1440, 160 FPS) with NativeXRenderer, a real play test.
 - **Shadow quality** (the launcher's row, NativeXRenderer's D92; GH5's `cdec72f`): on since 2026-11-13 (below).
 

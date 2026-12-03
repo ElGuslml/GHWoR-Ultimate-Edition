@@ -231,16 +231,191 @@ void PatchVocals(Text& t) {
            "endif");
 }
 
+// --- the Rocker Creator by game, and the game's editor for our characters (local_docs/101) --------------------------
+// Our characters are constant profiles (PatchRegister; nothing of them in the save). The game's editor runs for them
+// as for its Guitar Heroes, and what it saves goes to src/imported_edits.cpp (GHWoRImportedProfileSetHook), which keeps
+// their instruments outside the save. imported_is_editable (kOwnScripts) is true for them: every character of
+// imported_original_appearances, the songs' hidden variants left out.
+
+// The line of the `endif` that closes the `if` at line `i` (nested ones counted).
+size_t BlockEnd(Text& t, size_t i) {
+  int depth = 0;
+  for (size_t k = i; k < t.size(); ++k) {
+    if (t.Is(k, "if", true)) {
+      ++depth;
+    } else if (t.Is(k, "endif") && --depth == 0) {
+      return k;
+    }
+  }
+  throw Missing{"the endif of line " + std::to_string(i)};
+}
+
+// profile_can_be_modified ("saved" or "Avatar" profiles): ours too. It decides the creator's choose script
+// (choose_character_to_edit), its Restablecer and modify_custom_profile_appearance's call of CharacterProfileSetStruct.
+void PatchCanBeModified(Text& t) {
+  constexpr std::string_view kRequire = "RequireParams struct{[n:id],all}";
+  t.Insert(Need(t.Find(kRequire), kRequire) + 1,
+           "// Imported characters (src/imported_edits.cpp): editable as the game's Guitar Heroes, kept out of the save.\n"
+           "if imported_is_editable id = <id>\n"
+           "    return struct{true}\n"
+           "endif");
+}
+
+// has_custom_rocker_been_modified compares the profile's struct without a savegame (the shipped one) with the
+// savegame's; a constant profile has one struct for every savegame, so for ours the built appearance is the shipped
+// one (imported_original_appearances).
+void PatchRockerModified(Text& t) {
+  constexpr std::string_view kRequire = "RequireParams struct{[n:savegame,id],all}";
+  t.Insert(Need(t.Find(kRequire), kRequire) + 1,
+           "// Imported characters (src/imported_edits.cpp): their built appearance against the one in use.\n"
+           "if imported_is_editable id = <id>\n"
+           "    imported_built = ( ( $imported_original_appearances ) . <id> )\n"
+           "    GenerateChecksumFromStruct #456D28D1 = <imported_built>\n"
+           "    original_checksum = ( <structure_checksum> )\n"
+           "    CharacterProfileGetStruct name = <id> savegame = <savegame>\n"
+           "    GenerateChecksumFromStruct #456D28D1 = ( <profile_struct> . appearance )\n"
+           "    if ( <original_checksum> != <structure_checksum> )\n"
+           "        return struct{true}\n"
+           "    endif\n"
+           "    return struct{false}\n"
+           "endif");
+}
+
+// restore_custom_musician_parts (Restablecer, reset_preset_character) sets the shipped struct again; for ours that is
+// the built appearance, and GHWoRImportedProfileSetHook then takes the kept instruments away.
+void PatchRestoreParts(Text& t) {
+  constexpr std::string_view kRequire = "RequireParams struct{[n:savegame,id],all}";
+  t.Insert(Need(t.Find(kRequire), kRequire) + 1,
+           "// Imported characters (src/imported_edits.cpp): their built appearance back.\n"
+           "if imported_is_editable id = <id>\n"
+           "    imported_built = ( ( $imported_original_appearances ) . <id> )\n"
+           "    CharacterProfileGetStruct name = <id>\n"
+           "    CharacterProfileSetStruct name = <id> savegame = <savegame> profile_struct = { <profile_struct> appearance = <imported_built> }\n"
+           "    return\n"
+           "endif");
+}
+
+// ui_create_customize_character: a profile neither created nor a Guitar Hero would get Outfit; ours are full bodies,
+// so their hub is a Guitar Hero's (the name, not focusable; Instrument; Save and exit).
+void PatchCustomizeHub(Text& t) {
+  constexpr std::string_view kFlags = "focusable_flags = { not_focusable }";
+  t.Insert(Need(t.Find(kFlags), kFlags),
+           "// Imported characters (src/imported_edits.cpp): a Guitar Hero's hub, without outfits.\n"
+           "if imported_is_editable id = ( $cas_current_profile )\n"
+           "    ghrocker = 1\n"
+           "endif");
+}
+
+// ui_init_character_selection (entering the creator): its first level.
+void PatchCreatorInit(Text& t) {
+  constexpr std::string_view kRequire = "RequireParams struct{[n:device_num],all}";
+  t.Insert(Need(t.Find(kRequire), kRequire) + 1,
+           "// Imported characters (imported_creator_*): the Rocker Creator opens at its first level.\n"
+           "Change struct{imported_creator_level=top}\n"
+           "Change struct{imported_creator_focus=none}");
+}
+
+// ui_create_character_selection from the main menu, by game (imported_creator_*): the first level keeps CREAR ROCKERO,
+// CREAR AVATAR and the created rockers, then GH WoR and the games with imported characters; GH WoR the game's other
+// profiles (its Guitar Heroes) without ours; a game its characters; a character its variants, each the game's own
+// element (choose_character_to_edit, change_character_focus). Each level is this script again (menu_refresh), the
+// level in imported_creator_level; Back below the first level goes up one (imported_creator_back). From the career's
+// character choice (no from_main_menu) the list stays the game's.
+constexpr std::string_view kCreatorBack = R"qb(// Imported characters (imported_creator_*): below the first level Back goes up a level.
+imported_back_script = character_select_back_out
+if GotParam struct{from_main_menu}
+    if NOT imported_creator_at_top
+        imported_back_script = imported_creator_back
+    endif
+endif)qb";
+
+constexpr std::string_view kCreatorCreateItems = R"qb(// Imported characters (imported_creator_*): CREAR ROCKERO and CREAR AVATAR at the first level only.
+imported_create_items = 1
+if GotParam struct{from_main_menu}
+    if NOT imported_creator_at_top
+        imported_create_items = 0
+    endif
+endif
+if ( <imported_create_items> = 1 ))qb";
+
+constexpr std::string_view kCreatorList = R"qb(// Imported characters (imported_creator_*): the level's own profiles.
+if GotParam struct{from_main_menu}
+    imported_creator_list profile_list = <profile_list>
+endif)qb";
+
+constexpr std::string_view kCreatorItems = R"qb(// Imported characters (imported_creator_*): the first level's GH WoR and games, or a game's characters.
+if GotParam struct{from_main_menu}
+    imported_creator_add_items savegame = <savegame> menu_index = <menu_index> focus_index = <focus_index>
+endif)qb";
+
+void PatchCreatorList(Text& t) {
+  constexpr std::string_view kMenu = "make_character_selection_menu {";
+  constexpr std::string_view kBack = "pad_back_script = character_select_back_out";
+  constexpr std::string_view kCanCreate = "<can_create_new_character> = 0";
+  constexpr std::string_view kRoom = "if ( <array_size> < $max_num_create_a_rockers )";
+  constexpr std::string_view kList = "CharacterProfileGetList savegame = <savegame>";
+  constexpr std::string_view kSize = "GetArraySize <profile_list>";
+  constexpr std::string_view kRepeat = "repeat <array_size>";
+  constexpr std::string_view kName =
+      "get_fullname_of_character savegame = <savegame> id = ( <profile_struct> . name ) profanity_allowed";
+  // Back: the menu's pad_back_script from our choice.
+  size_t i = Need(t.Find(kMenu), kMenu);
+  if (!t.Is(i + 1, kBack)) throw Missing{std::string(kBack)};
+  t[i + 1] = "pad_back_script = <imported_back_script>";
+  t.Insert(i, kCreatorBack);
+  // CREAR ROCKERO / CREAR AVATAR (the block from its `<can_create_new_character> = 0` to its if's endif) only at the
+  // first level; below it the list's items start at 0.
+  i = Need(t.Find(kCanCreate), kCanCreate);
+  if (!t.Is(i + 1, kRoom)) throw Missing{std::string(kRoom)};
+  const size_t room_end = BlockEnd(t, i + 1);
+  t.Insert(room_end + 1, "else\n<menu_index> = 0\nendif");
+  t.Insert(i, kCreatorCreateItems);
+  // A profile of ours: its name as its text (get_localized_bio gives its like body's, another character's bio).
+  i = Need(t.Find(kName), kName);
+  t.Insert(i + 1,
+           "// Imported characters (src/imported_edits.cpp): their name, not their like body's bio.\n"
+           "if imported_is_editable id = <this_id>\n"
+           "    bio = <fullname>\n"
+           "endif");
+  // The level's profiles, the loop over them skipped when there are none (a game's level), then our elements.
+  i = Need(t.Find(kList), kList);
+  t.Insert(i + 1, kCreatorList);
+  i = Need(t.Find(kSize, i), kSize);
+  const size_t end = Need(t.Find(kRepeat, i), kRepeat);
+  t.Insert(end + 1, "endif\n" + std::string(kCreatorItems));
+  t.Insert(i + 1, "if ( <array_size> > 0 )");
+}
+
+// band_lobby_select_rocker: a Guitar Hero of the game's goes to accept_gh_rocker ("Aceptar", "Editar rockero"), whose
+// back is the game's list (select_rocker<i>, never built when the player came by our games level: an empty menu with
+// no back). Ours go to imported_accept_rocker<i>, the same options with the back to their variants
+// (imported_build_rocker_variants makes it).
+void PatchLobbyAccept(Text& t) {
+  constexpr std::string_view kGhRocker = "if is_ghrocker id = <character_id>";
+  const size_t i = Need(t.Find(kGhRocker), kGhRocker);
+  t.Insert(BlockEnd(t, i) + 1,
+           "// Imported characters (src/imported_edits.cpp): accept or edit, back to the character's variants.\n"
+           "if imported_is_editable id = <character_id>\n"
+           "    FormatText checksumname = imported_accept \"imported_accept_rocker%i\" i = <submenu_index>\n"
+           "    if StructureContains structure = ( $band_lobby_submenu_states ) <imported_accept>\n"
+           "        <menu> = <imported_accept>\n"
+           "        <choose_action> = Forward\n"
+           "        <choose_script> = band_lobby_change_menu\n"
+           "    endif\n"
+           "endif");
+}
+
 // --- is_venue_unlocked (the imported venues, src/imported_venues.cpp) ------------------------------------------------
 // An imported venue is unlocked, with no tag of its own in the save (setup_generalvenuetags never names it).
-// Online they are locked: every player would need the venue (the lists, Party Play's and the random choices leave it
-// out, band_lobby_pick_default_venue takes a venue of the game's).
+// Online with someone else they are locked: every player would need the venue (the lists, Party Play's and the random
+// choices leave it out, band_lobby_pick_default_venue takes a venue of the game's). Alone in a lobby with online play
+// on (an internet session too) they stay (imported_online_with_others).
 void PatchVenueUnlocked(Text& t) {
   constexpr std::string_view kDebug = "if NOT StructureContains structure = ( $LevelZones . <venue> ) debug_only";
   t.Insert(Need(t.Find(kDebug), kDebug),
-           "// Imported venues (src/imported_venues.cpp): unlocked, with no tag in the save; never online.\n"
+           "// Imported venues (src/imported_venues.cpp): unlocked, with no tag in the save; never online with others.\n"
            "if StructureContains structure = $imported_venue_ids <venue>\n"
-           "    if InInternetMode\n"
+           "    if imported_online_with_others\n"
            "        return struct{false}\n"
            "    endif\n"
            "    return struct{true}\n"
@@ -250,9 +425,9 @@ void PatchVenueUnlocked(Text& t) {
 // --- band_lobby_build_select_venue_submenu (the venue menu by game) --------------------------------------------------
 // With imported venues it opens our games level (kVenueScripts); with wor_list (its "GH WoR" element) the game's own
 // list, whose back goes to the games level.
-constexpr std::string_view kVenueGamesFirst = R"qb(// Imported venues (src/imported_venues.cpp): the games level first (online only the game's list).
+constexpr std::string_view kVenueGamesFirst = R"qb(// Imported venues (src/imported_venues.cpp): the games level first (online with others only the game's list).
 if NOT GotParam struct{wor_list}
-    if NOT InInternetMode
+    if NOT imported_online_with_others
         if imported_venue_menu_has_games
             imported_build_venue_games player = <player> submenu_index = <submenu_index>
             return
@@ -321,9 +496,10 @@ void PatchTransitionSelect(Text& t) {
   constexpr std::string_view kPlayed = "if ( $encore_transitioned_played = true )";
   t.Insert(Need(t.Find(kPlayed), kPlayed),
            "// Imported venues (src/imported_venues.cpp): one with its encore stage plays its encore transition first.\n"
-           "// Never online, as WoR's own Transition_SelectEncoreTransition: each machine plays its transition after\n"
-           "// start_gem_scroller's net sync, so another transition on one would start its song later.\n"
-           "if NOT InInternetMode\n"
+           "// Never online with others (WoR's own Transition_SelectEncoreTransition: never online): each machine plays\n"
+           "// its transition after start_gem_scroller's net sync, so another transition on one would start its song\n"
+           "// later. Alone in an internet session (a lobby with online play on) it plays.\n"
+           "if NOT imported_online_with_others\n"
            "    if StructureContains structure = $imported_venue_encore_zones <next_zone>\n"
            "        if NOT ( $encore_transitioned_played = true )\n"
            "            // ghwor_imported_encore_intro = false: the stage as after the encore from the first song.\n"
@@ -341,9 +517,9 @@ void PatchTransitionSelect(Text& t) {
 void PatchProgressionFlags(Text& t) {
   constexpr std::string_view kBranch = "if ( <ls_encore> = 1 )";
   t.Insert(Need(t.Find(kBranch), kBranch),
-           "// Imported venues (src/imported_venues.cpp): one with its encore stage has the encore's flags (online the\n"
-           "// normal stage: no encore transition there, see Transition_SelectTransition's insertion).\n"
-           "if NOT InInternetMode\n"
+           "// Imported venues (src/imported_venues.cpp): one with its encore stage has the encore's flags (online with\n"
+           "// others the normal stage: no encore transition there, see Transition_SelectTransition's insertion).\n"
+           "if NOT imported_online_with_others\n"
            "    GetPakManCurrent struct{map=zones}\n"
            "    if StructureContains structure = $imported_venue_encore_zones <pak>\n"
            "        ls_encore = 1\n"
@@ -387,6 +563,30 @@ void PatchScriptEvents(Text& t) {
            "endif");
 }
 
+// --- Band_PlayClip (an imported venue's band clips) -------------------------------------------------------------------
+// GH Metallica's encores move the band with a clip of its own (Song_Loading_Metallica: each member's encore animation,
+// the hands following it instead of the instrument); WoR's Band_PlayClip reads only the new clip format and, without
+// intro_event, only a song's globals: it returned, and the band stood without its encore animation, the arms' IK
+// stretching the hands to the instruments (Gustavo, local_docs/104 "The band's encore"). The converter writes the clip
+// in WoR's format as a global of the zone's QB file and calls it with the flag imported_clip, which takes it from
+// there (intro_event's path would also change the cameras to the moments' array).
+constexpr std::string_view kImportedClip = R"qb(// Imported venues (src/imported_venues.cpp): a band clip of the venue's own game, a global of its zone.
+if GotParam struct{imported_clip}
+    if NOT GlobalExists name = <clip> type = structure
+        return
+    endif
+    element = ( $ <clip> )
+else)qb";
+
+void PatchBandPlayClip(Text& t) {
+  constexpr std::string_view kSong = "if NOT songglobalexists name = <clip> type = structure";
+  constexpr std::string_view kGet = "getsongglobal name = <clip>";
+  const size_t song = Need(t.Find(kSong), kSong);
+  const size_t get = Need(t.Find(kGet, song + 1), kGet);
+  t.Insert(get + 1, "endif");
+  t.Insert(song, kImportedClip);
+}
+
 // --- create_visualizer (the imported venues' screens) ----------------------------------------------------------------
 // The venue's visualizer (an audio-driven preset drawn into the zone's texture tex\zones\Z_visualizer\OG_visualizer.dds,
 // on its screens) is made only for the zones of venues_requiring_visualizer, which names WoR's: a venue of another game
@@ -402,14 +602,106 @@ void PatchCreateVisualizer(Text& t) {
   t.Insert(end, "    endif");
 }
 
+// The jumbotron (create_jumbotron, from create_movie_viewport): the band's close-up cameras drawn into the zone's
+// screens' texture, jumbotron_viewport_params.textureasset, when the zone's texture dictionary holds it. WoR's (and
+// GH5's) is tex\zones\Metalfest\JG_MF_TVScreen_D.dds; GH Van Halen's screens use tex\JumboTronScreen_D.dds, so they
+// kept that texture's bars (Dallas; local_docs/102). An imported venue's own texture (imported_venue_jumbotrons, the
+// definitions' jumbotron=) is used instead.
+void PatchCreateJumbotron(Text& t) {
+  constexpr std::string_view kParams = "AddParams ( $ <jumbotron> )";
+  t.Insert(Need(t.Find(kParams), kParams) + 1,
+           "// Imported venues (src/imported_venues.cpp): the screens' texture of the venue's own game.\n"
+           "FormatText checksumname = imported_zone \"%s\" s = <pakname>\n"
+           "if StructureContains structure = $imported_venue_jumbotrons <imported_zone>\n"
+           "    textureasset = ( $imported_venue_jumbotrons . <imported_zone> )\n"
+           "endif");
+}
+
+// The jumbotron's next camera (jumbotron_camera_startcallback): each camera's PlayIGCCam calls it again as its
+// exitscript after 5 s, without the pakname create_jumbotron gave the first call, and WoR's (and GH5's) version
+// returns at once without it (GH Van Halen's own does not need it): after the first camera the screens kept its last
+// frame, a still picture (Gustavo, Dallas; local_docs/102). The current zone's name is taken when it is missing.
+void PatchJumbotronCallback(Text& t) {
+  constexpr std::string_view kParams = "AddParams ( <jumbotron> )";
+  t.Insert(Need(t.Find(kParams), kParams) + 1,
+           "// Imported venues (src/imported_venues.cpp): the camera's exitscript call comes without pakname.\n"
+           "if NOT GotParam struct{pakname}\n"
+           "    GetPakManCurrentName struct{map=zones}\n"
+           "endif");
+}
+
 // The venue's screen effects as in its own game (local_docs/95, "The LUTs"). WoR's Venue_ScreenFX gives every zone but
 // Barbarian WoR's tone map (lut_default) and turns its godray on; GH5's and Band Hero's give each of their venues its
 // own LUT (GH5's desaturated ones, Band Hero's one a venue) and never turn the godray on (only a zone's silhouette mood
 // and its encore do). An imported venue gets its game's LUT (imported_venue_tone_maps, the definitions' tone_map; the
 // texture is in WoR's z_in_game or the zone's pak) and the godray off.
-constexpr std::string_view kScreenFx = R"qb(// Imported venues (src/imported_venues.cpp): the tone map of the venue's own game, and no godray.
+constexpr std::string_view kScreenFx = R"qb(// Imported venues (src/imported_venues.cpp): the screen saturation of the venue's own game (GH Metallica's
+// MetallicaFX) and the brightness the launcher gives its game's venues, through WoR's Brightness___Saturation (off in
+// WoR); WoR's back after it.
+if StructureContains structure = $imported_venue_colors <pak>
+    imported_color = ( $imported_venue_colors . <pak> )
+    if ScreenFX_FXInstanceExists viewport = <viewport> name = Brightness___Saturation
+        ScreenFX_UpdateFXInstanceParams {
+            viewport = <viewport>
+            name = Brightness___Saturation
+            scefName = Brightness___Saturation
+            type = bright_sat
+            on = 1
+            contrast = 1.0
+            hue = 1.0
+            <imported_color>
+        }
+        Change struct{imported_color_applied=1}
+    endif
+elseif ( $imported_color_applied = 1 )
+    if ScreenFX_FXInstanceExists viewport = <viewport> name = Brightness___Saturation
+        ScreenFX_UpdateFXInstanceParams {
+            viewport = <viewport>
+            name = Brightness___Saturation
+            scefName = Brightness___Saturation
+            type = bright_sat
+            on = 0
+            brightness = 1.0
+            saturation = 1.0
+        }
+    endif
+    if ( <viewport> = bg_viewport )
+        Change struct{imported_color_applied=0}
+    endif
+endif
+// Imported venues (src/imported_venues.cpp): the tone map turned on again after a venue without one (WoR's own scripts
+// never pass `on`, and the effect keeps what it was given last).
+if NOT StructureContains structure = $imported_venue_no_tone_map <pak>
+    if ( $imported_tone_map_off = 1 )
+        if ScreenFX_FXInstanceExists viewport = <viewport> name = Tone_Map
+            ScreenFX_UpdateFXInstanceParams {
+                viewport = <viewport>
+                name = Tone_Map
+                scefName = Tone_Map
+                type = tonemap
+                on = 1
+            }
+        endif
+        if ( <viewport> = bg_viewport )
+            Change struct{imported_tone_map_off=0}
+        endif
+    endif
+endif
+// Imported venues (src/imported_venues.cpp): the tone map of the venue's own game (none for GH Metallica's: no LUT, as
+// in its game), and no godray.
 if StructureContains structure = $imported_venue_zones <pak>
-    if StructureContains structure = $imported_venue_tone_maps <pak>
+    if StructureContains structure = $imported_venue_no_tone_map <pak>
+        if ScreenFX_FXInstanceExists viewport = <viewport> name = Tone_Map
+            ScreenFX_UpdateFXInstanceParams {
+                viewport = <viewport>
+                name = Tone_Map
+                scefName = Tone_Map
+                type = tonemap
+                on = 0
+            }
+            Change struct{imported_tone_map_off=1}
+        endif
+    elseif StructureContains structure = $imported_venue_tone_maps <pak>
         imported_lut = ( $imported_venue_tone_maps . <pak> )
         if NOT ScreenFX_FXInstanceExists viewport = <viewport> name = Tone_Map
             ScreenFX_AddFXInstance {
@@ -568,6 +860,22 @@ void PatchNetAppearance(Text& t) {
            "endif");
 }
 
+// --- CameraCuts_SetArrayPrefix (an imported venue's cameras) ---------------------------------------------------------
+// Every camera request (the songs' camera notes through CameraCuts_NoteMapping, the transitions, the outro) comes here
+// with an array's prefix and a type or a name; set_defaultcameracut_perf then takes <zone>_<prefix>, or WoR's
+// default_<prefix> when the zone lacks it, and CameraCuts_StartCallback the array's cameras of that type or name, or
+// its first camera when none has it. WoR's songs ask for arrays GH Metallica's and GH Van Halen's venues lack
+// (cameras_G_across_stage, _S_across_stage, _Verts_Front, _Verts_Rear; no_flyby in every imported venue): WoR's
+// generic cameras, placed for WoR's stage, landed in or behind the venue's props or outside it (Gustavo,
+// local_docs/107). Our imported_camera_request (kVenueScripts) answers such a request with the venue's own nearest
+// shot, after Cameras_NonStandardCloseups' choice.
+void PatchCameraPrefix(Text& t) {
+  constexpr std::string_view kAlt = "adjust_cameras_for_alt_closeups <...>";
+  t.Insert(Need(t.Find(kAlt), kAlt) + 1,
+           "// Imported venues (src/imported_venues.cpp): the venue's own cameras for what it lacks.\n"
+           "imported_camera_request prefix = <prefix> type = <type> name = <name>");
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -583,6 +891,13 @@ constexpr Patcher kPatchers[] = {
     {"band_lobby_build_select_rocker_submenu", PatchRockerMenu},
     {"change_band_for_song", PatchChangeBand},
     {"persistent_band_get_correct_vocals_character", PatchVocals},
+    {"profile_can_be_modified", PatchCanBeModified},
+    {"has_custom_rocker_been_modified", PatchRockerModified},
+    {"restore_custom_musician_parts", PatchRestoreParts},
+    {"ui_create_customize_character", PatchCustomizeHub},
+    {"ui_init_character_selection", PatchCreatorInit},
+    {"ui_create_character_selection", PatchCreatorList},
+    {"band_lobby_select_rocker", PatchLobbyAccept},
     {"GuitarEvent_SongWon", PatchRestore},
     {"GuitarEvent_SongFailed", PatchRestore},
     {"ui_destroy_gameplay", PatchRestore},
@@ -593,11 +908,15 @@ constexpr Patcher kPatchers[] = {
     {"Progression_SetProgressionNodeFlags", PatchProgressionFlags},
     {"Transition_GetProps", PatchTransitionProps},
     {"scriptevents_iterator", PatchScriptEvents},
+    {"Band_PlayClip", PatchBandPlayClip},
     {"create_visualizer", PatchCreateVisualizer},
+    {"create_jumbotron", PatchCreateJumbotron},
+    {"jumbotron_camera_startcallback", PatchJumbotronCallback},
     {"Venue_ScreenFX", PatchScreenFx},
     {"enable_bg_viewport_properties", PatchBgViewport},
     {"Preload_Encore_Event_Stream", PatchPreloadEncore},
     {"Zones_PakMan_DeInit", PatchPakManDeInit},
+    {"CameraCuts_SetArrayPrefix", PatchCameraPrefix},
 };
 
 // "Elige un rockero" by game (local_docs/87 "The rocker menu by game"): the games (GH WoR first, its list the game's
@@ -833,8 +1152,289 @@ if ( <found> = 1 )
     AddParam structure_name = state name = focus_param value = character_id
 endif
 AddParam structure_name = submenu_states name = <variants_menu> value = <state>
+// "Aceptar / Editar rockero" for a variant (band_lobby_select_rocker gives it to an imported character as the game's
+// accept_gh_rocker to its Guitar Heroes), the same options, its back to these variants.
+FormatText checksumname = accept_menu "imported_accept_rocker%i" i = <submenu_index>
+accept = ( ( $band_lobby_submenu_states ) . accept_gh_rocker )
+AddParam structure_name = accept name = back_script value = imported_rocker_back
+AddParam structure_name = accept name = back_params value = { menu = <variants_menu> player = <player> submenu_index = <submenu_index> }
+AddParam structure_name = submenu_states name = <accept_menu> value = <accept>
 Change band_lobby_submenu_states = <submenu_states>
 band_lobby_change_menu action = Forward menu = <variants_menu> player = <player> submenu_index = <submenu_index> no_forced
+endscript
+
+// true for an imported character the player can edit (src/imported_edits.cpp: every character of
+// imported_original_appearances; the songs' hidden variants are not).
+script imported_is_editable
+RequireParams struct{[n:id],all}
+if StructureContains structure = $imported_original_appearances <id>
+    return struct{true}
+endif
+return struct{false}
+endscript
+
+// The Rocker Creator by game (ui_create_character_selection from the main menu, local_docs/101): its level in
+// imported_creator_level (top, wor, game, character; src/imported_characters.cpp's SetRockerMenu makes it). true at
+// the first level, or with no imported game (the creator as the game's).
+script imported_creator_at_top
+if NOT imported_rocker_menu_has_games
+    return struct{true}
+endif
+if ( $imported_creator_level = top )
+    return struct{true}
+endif
+return struct{false}
+endscript
+
+// The character imported_creator_game / imported_creator_character name, as <character>; false when there is none.
+// (Not named as the global imported_creator_character: a script of a global's name is left out at the load.)
+script imported_creator_find_character
+games = ( ( $imported_rocker_menu ) . games )
+GetArraySize <games>
+game_index = ( $imported_creator_game )
+if ( <game_index> >= <array_size> )
+    return struct{false}
+endif
+characters = ( ( <games> [ <game_index> ] ) . characters )
+GetArraySize <characters>
+character_index = ( $imported_creator_character )
+if ( <character_index> >= <array_size> )
+    return struct{false}
+endif
+return true character = ( <characters> [ <character_index> ] )
+endscript
+
+// The level's own profiles out of the game's list (CharacterProfileGetList): the created rockers at the first level,
+// the others without ours in GH WoR (the game's Guitar Heroes, as the creator listed them), a character's variants in
+// the menu's order at its level, none at a game's (imported_creator_add_items gives its characters).
+script imported_creator_list
+RequireParams struct{[n:profile_list],all}
+if NOT imported_rocker_menu_has_games
+    return profile_list = <profile_list>
+endif
+level = ( $imported_creator_level )
+kept = [ ]
+if ( <level> = game )
+    return profile_list = <kept>
+endif
+if ( <level> = character )
+    if imported_creator_find_character
+        variants = ( <character> . variants )
+        GetArraySize <variants>
+        num = <array_size>
+        if ( <num> > 0 )
+            i = 0
+            begin
+                AddArrayElement {
+                    array = <kept>
+                    element = ( ( <variants> [ <i> ] ) . id )
+                }
+                kept = <array>
+                i = ( <i> + 1 )
+            repeat <num>
+        endif
+    endif
+    return profile_list = <kept>
+endif
+GetArraySize <profile_list>
+num = <array_size>
+if ( <num> > 0 )
+    i = 0
+    begin
+        this_id = ( <profile_list> [ <i> ] )
+        keep = 0
+        if is_completely_custom_musician id = <this_id>
+            if NOT ( <level> = wor )
+                keep = 1
+            endif
+        elseif ( <level> = wor )
+            if NOT StructureContains structure = $imported_character_ids <this_id>
+                keep = 1
+            endif
+        endif
+        if ( <keep> = 1 )
+            AddArrayElement {
+                array = <kept>
+                element = <this_id>
+            }
+            kept = <array>
+        endif
+        i = ( <i> + 1 )
+    repeat <num>
+endif
+return profile_list = <kept>
+endscript
+
+// After the profiles ui_create_character_selection listed (menu_index counts its elements, focus_index the one it
+// focuses): the first level's GH WoR and games, or a game's characters. The element a level came back up from
+// (imported_creator_focus, set by imported_creator_back) is focused, once.
+script imported_creator_add_items
+RequireParams struct{[n:savegame,menu_index,focus_index],all}
+if NOT imported_rocker_menu_has_games
+    return
+endif
+level = ( $imported_creator_level )
+focus = ( $imported_creator_focus )
+Change struct{imported_creator_focus=none}
+games = ( ( $imported_rocker_menu ) . games )
+if ( <level> = top )
+    add_character_selection_item {
+        name = ( ( $imported_rocker_menu ) . wor_text )
+        bio = ( ( $imported_rocker_menu ) . wor_text )
+        pad_choose_script = imported_creator_open
+        pad_choose_params = { level = wor }
+        additional_focus_script = imported_creator_item_focus
+        additional_focus_params = {
+            item = imported_rocker_wor
+            savegame = <savegame>
+            vmenu = create_character_selection_vmenu
+        }
+        additional_unfocus_script = change_character_unfocus
+        additional_unfocus_params = { savegame = <savegame> }
+    }
+    if ( <focus> = imported_rocker_wor )
+        focus_index = <menu_index>
+    endif
+    menu_index = ( <menu_index> + 1 )
+    GetArraySize <games>
+    num_games = <array_size>
+    i = 0
+    begin
+        game = ( <games> [ <i> ] )
+        add_character_selection_item {
+            name = ( <game> . text )
+            bio = ( <game> . text )
+            pad_choose_script = imported_creator_open
+            pad_choose_params = { level = game game_index = <i> }
+            additional_focus_script = imported_creator_item_focus
+            additional_focus_params = {
+                item = ( <game> . id )
+                savegame = <savegame>
+                vmenu = create_character_selection_vmenu
+            }
+            additional_unfocus_script = change_character_unfocus
+            additional_unfocus_params = { savegame = <savegame> }
+        }
+        if ( ( <game> . id ) = <focus> )
+            focus_index = <menu_index>
+        endif
+        menu_index = ( <menu_index> + 1 )
+        i = ( <i> + 1 )
+    repeat <num_games>
+elseif ( <level> = game )
+    GetArraySize <games>
+    game_index = ( $imported_creator_game )
+    if ( <game_index> < <array_size> )
+        characters = ( ( <games> [ <game_index> ] ) . characters )
+        GetArraySize <characters>
+        num_characters = <array_size>
+        if ( <num_characters> > 0 )
+            i = 0
+            begin
+                character = ( <characters> [ <i> ] )
+                add_character_selection_item {
+                    name = ( <character> . text )
+                    bio = ( <character> . text )
+                    pad_choose_script = imported_creator_open
+                    pad_choose_params = { level = character game_index = <game_index> character_index = <i> }
+                    additional_focus_script = imported_creator_item_focus
+                    additional_focus_params = {
+                        item = ( <character> . id )
+                        preview_id = ( <character> . first )
+                        savegame = <savegame>
+                        vmenu = create_character_selection_vmenu
+                    }
+                    additional_unfocus_script = change_character_unfocus
+                    additional_unfocus_params = { savegame = <savegame> }
+                }
+                if ( ( <character> . id ) = <focus> )
+                    focus_index = <menu_index>
+                endif
+                menu_index = ( <menu_index> + 1 )
+                i = ( <i> + 1 )
+            repeat <num_characters>
+        endif
+    endif
+endif
+return menu_index = <menu_index> focus_index = <focus_index>
+endscript
+
+// The focus on a GH WoR, game or character element: the element's look (character_selection_focus), the choose and
+// back helpers, and for a character its first variant shown, as change_character_focus shows a profile (without its
+// Restablecer and delete handlers). The barrel menu sends a focus twice (check_character_vmenu_flag): shown once.
+script imported_creator_item_focus
+SetSpawnInstanceLimits struct{max=1,management=ignore_spawn_request}
+RequireParams struct{[n:savegame,item,id,vmenu],all}
+skip_preview = 0
+if NOT <vmenu> : check_character_vmenu_flag character_id = <item>
+    skip_preview = 1
+endif
+character_selection_focus id = <id>
+cleanup_character_select_handlers
+character_select_num_custom_profiles : SE_SetProps struct{alpha=0.0}
+add_user_control_helper struct{text=qs'C18D5E76',button=green,z=100000}
+add_user_control_helper struct{text=qs'AF4D5DD2',button=red,z=100000}
+if ( <skip_preview> = 0 )
+    if GotParam struct{preview_id}
+        CharacterProfileGetStruct name = <preview_id> savegame = <savegame>
+        cas_queue_add_request appearance = ( <profile_struct> . appearance ) player = ( $cas_current_player ) instrument = none
+    endif
+endif
+endscript
+
+// The creator's list built again at its level, as the game builds it again after a dialog
+// (ui_character_select_return_spawned): menu_refresh runs ui_create_character_selection again with the state's data.
+script imported_creator_refresh
+if ScreenElementExists struct{id=create_character_selection_vmenu}
+    LaunchEvent struct{type=unfocus,target=create_character_selection_vmenu}
+    create_character_selection_vmenu : SE_SetProps struct{block_events}
+endif
+ui_event_wait struct{event=menu_refresh}
+endscript
+
+// A level opened (GH WoR, a game, a character).
+script imported_creator_open
+RequireParams struct{[n:level],all}
+if ScriptIsRunning struct{ui_create_character_selection}
+    return
+endif
+Change imported_creator_level = <level>
+if GotParam struct{game_index}
+    Change imported_creator_game = <game_index>
+endif
+if GotParam struct{character_index}
+    Change imported_creator_character = <character_index>
+endif
+Change struct{imported_creator_focus=none}
+imported_creator_refresh
+endscript
+
+// Back below the first level (its pad_back_script there): the level above, the element it came from focused. The
+// first level's back is the game's character_select_back_out.
+script imported_creator_back
+if ScriptIsRunning struct{ui_create_character_selection}
+    return
+endif
+level = ( $imported_creator_level )
+focus = imported_rocker_wor
+if ( <level> = character )
+    if imported_creator_find_character
+        focus = ( <character> . id )
+    endif
+    Change struct{imported_creator_level=game}
+elseif ( <level> = game )
+    games = ( ( $imported_rocker_menu ) . games )
+    GetArraySize <games>
+    game_index = ( $imported_creator_game )
+    if ( <game_index> < <array_size> )
+        focus = ( ( <games> [ <game_index> ] ) . id )
+    endif
+    Change struct{imported_creator_level=top}
+else
+    Change struct{imported_creator_level=top}
+endif
+Change imported_creator_focus = <focus>
+imported_creator_refresh
 endscript
 )qb";
 
@@ -979,6 +1579,23 @@ endscript
 // (src/imported_venues.cpp). A venue's element is the game's own (band_lobby_change_global). Written in the game's
 // own forms.
 constexpr std::string_view kVenueScripts = R"qb(
+// Playing online with someone else: the imported venues are left out then (every player would need them). Not
+// InInternetMode alone: with online play on, every band lobby is an internet session (band_lobby_net_setup ->
+// net_init: the party friends can join), a player alone in it too. A remote player in the game, or in the party.
+script imported_online_with_others
+if NOT InInternetMode
+    return struct{false}
+endif
+GetNumPlayersInGame struct{remote}
+if ( <num_players> > 0 )
+    return struct{true}
+endif
+if bl_does_have_remote_party_connections
+    return struct{true}
+endif
+return struct{false}
+endscript
+
 // g_crowd_members for the zone loaded (called first in create_crowd_models): its crowd config's 2D peds crowd1..crowdN
 // (N its ped viewports: an imported venue's own config, imported_venue_crowd_configs, else the game's), then the list's
 // other members (the 3D crowd's) in their order. For WoR's own zones that is WoR's list as it ships.
@@ -1175,6 +1792,218 @@ if ViewportExists id = <viewport>
         ApplyVenueToneMap_Default viewport = <viewport>
     endif
 endif
+endscript
+
+// A camera request in an imported venue (called by our CameraCuts_SetArrayPrefix with its prefix, type and name;
+// returns them): the venue's own cameras only (local_docs/107).
+//   - imported_venue_own_cameras: the songs' animated cameras (the moments, a member's mocap cameras), made for their
+//     own game's stage, become the venue's shots (its main array's for a moment, the member's close-up or stage shot
+//     at random for a mocap camera). Only the song's own camera notes: during a transition (Transition_Play's
+//     current_playing_transition, none in a song) the game's cameras stay, so the song outro's celebration keeps its
+//     moment camera, animated on each member's start node (Gustavo, local_docs/107).
+//   - An array the venue lacks becomes its nearest own array and shot (the game took WoR's default_<prefix>);
+//     Cameras_NonStandardCloseups (a member at another instrument) stays WoR's, as in WoR's own venues.
+//   - A name the array lacks: a camera of that type, else the nearest shot.
+//   - A type the array lacks: a camera of that name (the stage shots, which the other games name and WoR asks by type;
+//     its own type when it has one, so the game picks among them), else the next nearer type, else any of the array
+//     (the game took the array's first camera).
+script imported_camera_request
+if NOT GetPakManCurrentName struct{map=zones}
+    return
+endif
+FormatText checksumname = imported_zone "%s" s = <pakname>
+if NOT StructureContains structure = $imported_venue_zones <imported_zone>
+    return
+endif
+imported_prefix = <prefix>
+imported_type = <type>
+imported_name = <name>
+FormatText checksumname = imported_key "%p" p = <imported_prefix>
+if ( <imported_key> = cameras_nonstandardcloseups )
+    return
+endif
+imported_song_cameras = 0
+if ( $imported_venue_own_cameras = 1 )
+    if ( $current_playing_transition = none )
+        imported_song_cameras = 1
+    endif
+endif
+if ( <imported_song_cameras> = 1 )
+    imported_member = none
+    if ( <imported_key> = cameras_moments )
+        imported_prefix = "cameras"
+        imported_type = none
+        imported_name = none
+    elseif ( ( <imported_name> = Guitarist_Mocap01 ) OR ( <imported_name> = Guitarist_Mocap02 ) )
+        imported_member = guitarist
+    elseif ( ( <imported_name> = Singer_Mocap01 ) OR ( <imported_name> = Singer_Mocap02 ) )
+        imported_member = singer
+    elseif ( ( <imported_name> = Bassist_Mocap01 ) OR ( <imported_name> = Bassist_Mocap02 ) )
+        imported_member = bassist
+    elseif ( ( <imported_name> = Drummer_Mocap01 ) OR ( <imported_name> = Drummer_Mocap02 ) )
+        imported_member = drummer
+    endif
+    if NOT ( <imported_member> = none )
+        GetRandomValue name = imported_pick integer a = 0 b = 1
+        imported_camera_member_shot member = <imported_member> pick = <imported_pick>
+        imported_name = none
+    endif
+endif
+FormatText checksumname = imported_array "%s_%p" s = <pakname> p = <imported_prefix>
+if NOT GlobalExists name = <imported_array> type = array
+    FormatText checksumname = imported_key "%p" p = <imported_prefix>
+    imported_camera_missing_array key = <imported_key>
+    FormatText checksumname = imported_array "%s_%p" s = <pakname> p = <imported_prefix>
+    if NOT GlobalExists name = <imported_array> type = array
+        return
+    endif
+endif
+if NOT ( <imported_name> = none )
+    imported_camera_has imported_array = <imported_array> imported_has_name = <imported_name>
+    if ( <found> = 0 )
+        imported_camera_has imported_array = <imported_array> imported_has_type = <imported_name>
+        if ( <found> = 1 )
+            imported_type = <imported_name>
+            imported_name = none
+        else
+            imported_camera_missing_name missing = <imported_name>
+            FormatText checksumname = imported_array "%s_%p" s = <pakname> p = <imported_prefix>
+        endif
+    endif
+endif
+if NOT ( <imported_type> = none )
+    begin
+        imported_camera_has imported_array = <imported_array> imported_has_type = <imported_type>
+        if ( <found> = 1 )
+            break
+        endif
+        imported_camera_has imported_array = <imported_array> imported_has_name = <imported_type>
+        if ( <found> = 1 )
+            if ( <own_type> = none )
+                imported_name = <imported_type>
+                imported_type = none
+            else
+                imported_type = <own_type>
+            endif
+            break
+        endif
+        imported_camera_nearer_type nearer = <imported_type>
+        if ( <imported_type> = none )
+            break
+        endif
+    repeat 4
+endif
+return prefix = <imported_prefix> type = <imported_type> name = <imported_name>
+endscript
+
+// found = 1 when the zone's array <imported_array> has a camera of the type <imported_has_type> (or the name
+// <imported_has_name>); own_type: that camera's type (none without one).
+script imported_camera_has
+GetArraySize $ <imported_array>
+imported_count = <array_size>
+if ( <imported_count> > 0 )
+    imported_i = 0
+    begin
+        imported_cam = ( $ <imported_array> [ <imported_i> ] )
+        imported_cam_type = none
+        if StructureContains structure = <imported_cam> type
+            imported_cam_type = ( <imported_cam> . type )
+        endif
+        if GotParam struct{imported_has_type}
+            if ( <imported_cam_type> = <imported_has_type> )
+                return found = 1 own_type = <imported_cam_type>
+            endif
+        else
+            if StructureContains structure = <imported_cam> name
+                if ( ( <imported_cam> . name ) = <imported_has_name> )
+                    return found = 1 own_type = <imported_cam_type>
+                endif
+            endif
+        endif
+        imported_i = ( <imported_i> + 1 )
+    repeat <imported_count>
+endif
+return found = 0 own_type = none
+endscript
+
+// A member's own close-up (pick 0) or stage shot (pick 1), for a song's mocap camera.
+script imported_camera_member_shot
+if ( <member> = guitarist )
+    if ( <pick> = 0 )
+        return imported_prefix = "cameras_guitarist" imported_type = guitarist_closeup
+    endif
+    return imported_prefix = "cameras_guitarist" imported_type = guitarist_stage
+elseif ( <member> = singer )
+    if ( <pick> = 0 )
+        return imported_prefix = "cameras_singer" imported_type = singer_closeup
+    endif
+    return imported_prefix = "cameras_singer" imported_type = singer_stage
+elseif ( <member> = bassist )
+    if ( <pick> = 0 )
+        return imported_prefix = "cameras_bassist" imported_type = bassist_closeup
+    endif
+    return imported_prefix = "cameras_bassist" imported_type = bassist_stage
+endif
+if ( <pick> = 0 )
+    return imported_prefix = "cameras_drummer" imported_type = drummer_closeup
+endif
+return imported_prefix = "cameras_drummer" imported_type = drummer_stage
+endscript
+
+// The venue's nearest array and shot for one it lacks (key: the array's prefix as a key): WoR's across-stage shots
+// (a telephoto from the guitarist's / singer's side) as the member's stage shot, its vertical moves in front of and
+// behind the stage and the outro's no_flyby as the venue's long and stage shots, any other its main array.
+script imported_camera_missing_array
+if ( <key> = cameras_g_across_stage )
+    return imported_prefix = "cameras_guitarist" imported_type = guitarist_stage imported_name = none
+elseif ( <key> = cameras_s_across_stage )
+    return imported_prefix = "cameras_singer" imported_type = singer_stage imported_name = none
+elseif ( ( <key> = cameras_verts_front ) OR ( <key> = cameras_no_flyby ) )
+    return imported_prefix = "cameras" imported_type = longshot imported_name = none
+elseif ( <key> = cameras_verts_rear )
+    return imported_prefix = "cameras" imported_type = generic_stage_shot imported_name = none
+endif
+return imported_prefix = "cameras" imported_type = none imported_name = none
+endscript
+
+// The nearest shot for a camera name the array lacks (missing): WoR's pan to the guitarist's face as his close-up, a
+// vocal or bass solo shot as the singer's or bassist's close-up, the bassist's stage shot as his close-up; any other
+// as any camera of the array.
+script imported_camera_missing_name
+if ( <missing> = Guitar_Face_Pan )
+    return imported_prefix = "cameras_guitarist" imported_type = guitarist_closeup imported_name = none
+elseif ( <missing> = solo_vocal )
+    return imported_prefix = "cameras_singer" imported_type = singer_closeup imported_name = none
+elseif ( <missing> = solo_bass )
+    return imported_prefix = "cameras_bassist" imported_type = bassist_closeup imported_name = none
+elseif ( <missing> = bassist_stage )
+    return imported_prefix = "cameras_bassist" imported_type = bassist_closeup imported_name = none
+endif
+return imported_type = none imported_name = none
+endscript
+
+// The next nearer type for one the array answers neither by type nor by name (nearer): WoR's vertical, motion and
+// across-stage shots of a member as the member's stage shot, a stage shot as the close-up; none at the end (any
+// camera of the array).
+script imported_camera_nearer_type
+if ( <nearer> = Guitarist_vert )
+    return imported_type = guitarist_stage
+elseif ( <nearer> = Singer_vert )
+    return imported_type = singer_stage
+elseif ( <nearer> = Bassist_vert )
+    return imported_type = bassist_stage
+elseif ( ( <nearer> = Drummer_vert ) OR ( <nearer> = Drummer_Motion ) OR ( <nearer> = D_across_stage_S ) OR ( <nearer> = D_across_stage_G ) )
+    return imported_type = drummer_stage
+elseif ( <nearer> = guitarist_stage )
+    return imported_type = guitarist_closeup
+elseif ( <nearer> = singer_stage )
+    return imported_type = singer_closeup
+elseif ( <nearer> = bassist_stage )
+    return imported_type = bassist_closeup
+elseif ( <nearer> = drummer_stage )
+    return imported_type = drummer_closeup
+endif
+return imported_type = none
 endscript
 )qb";
 

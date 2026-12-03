@@ -168,6 +168,49 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
 - **Why not `disable_crowd`:** that global, which practice mode uses, crashes the game here. The venues' crowd objects
   expect the 3D crowd system that it leaves out.
 
+## Imported venues' brightness (Mods > Stage)
+
+- **What it does:** each game's imported venues get a **Brightness** row, the first under the game's venues. It goes
+  from 80 to 200 % in steps of 10; 100 % leaves them as converted. It was asked for GH Metallica's dark venues.
+- **What it changes:** the venue's 3D picture: the stage, the band and the crowd. The highway and the HUD are drawn
+  after it and do not change.
+- **How:**
+  - The launcher writes `imported_venue_brightness_<game>` (`ghm`, `gh5`, `bh`, `ghvh`).
+  - `src/imported_venues.cpp` gives each of that game's zones a `brightness` in `imported_venue_colors`. A GH
+    Metallica venue also gets its own game's screen saturation (0.6) there.
+  - `Venue_ScreenFX` (`src/imported_scripts.cpp`) puts WoR's `Brightness___Saturation` screen effect (`bright_sat`)
+    on with them. That effect is off in WoR's own venues and is turned off again in the next WoR venue.
+  - The effect multiplies the colors, so black stays black. The camera's white flashes and black fades use the same
+    effect and give its values back afterwards.
+- **Why the venues look darker than in their own games:** those games add a strong bloom. With Settings > Effects >
+  Bloom off, a venue loses that glow. With WoR's bloom on, Meadowlands' average brightness was GH Metallica's (43 out
+  of 255, against 13 with bloom off).
+- **Turning it off:** 100 %.
+
+## Imported venues' cameras
+
+- **Symptom:** with WoR's songs, some shots in GH Metallica's venues were blocked by the venue's props or showed the
+  outside of the venue.
+- **Cause:** WoR's songs ask for camera arrays that GH Metallica's and GH Van Halen's venues lack: the across-stage
+  shots, the vertical moves in front of and behind the stage, and the outro's `no_flyby`. For a missing array the game
+  takes WoR's generic one (`default_cameras_*`). Those cameras are placed for WoR's stage: a telephoto 10.5 m from the
+  guitarist or 8.2 m from the singer, and fixed spots of WoR's stage. Every WoR song uses them, about 17 s a song. The
+  songs also ask by type for stage shots that the other games' venues name only; the game then took the array's first
+  camera.
+- **Fix** (`src/imported_scripts.cpp`, our `CameraCuts_SetArrayPrefix` and `imported_camera_request`): in an imported
+  venue every request goes to the venue's own nearest camera:
+  - a missing array becomes the member's stage shot (across stage) or the venue's long and stage shots (vertical
+    moves, `no_flyby`);
+  - a type the venue names only is taken by its name;
+  - the rest goes to the next nearer shot.
+  `Cameras_NonStandardCloseups` (a member at another instrument) stays WoR's, as in WoR's own venues.
+- **Only the venue's cameras** (always on): the songs' own animated cameras (each member's mocap cameras and the
+  band moments) were made for their own game's stage. They become the venue's close-up or stage shot of the same
+  member, and the venue's main shots for a moment. This applies only to the song's own camera notes. A transition's
+  cameras stay, for example the celebration after a song: its moment camera is animated on each member's start node.
+- **Turning it off:** there is no launcher row. `ghwor_imported_venue_own_cameras = false` in `ghwor.toml` brings the
+  songs' animated cameras back. The missing-camera rule has no switch.
+
 ## Infinite front-end (launcher 3.38, Mods > Gameplay)
 
 - **What it does:** as in Clone Hero and YARG, a hammer-on, pull-off or tap note fretted before it reaches the hit

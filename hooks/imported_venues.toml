@@ -23,3 +23,11 @@ address = 0x826483D4   # lwz r11,60(r31) (sub_82648338: r31 = the object, type 4
 name = "GHWoRCullNoBoundsHook"
 registers = ["r27", "r31"]
 jump_address_on_true = 0x82648448   # addi r26,r26,1 (counted as culled)
+# A flexible particle system's emission writes the particle its pool gives without checking it; with none (the pool
+# full or its free list out of range) a job thread wrote to guest 0x20 (GH Van Halen's denser effects; local_docs/102).
+# The emission then stops for that update.
+[[midasm_hook]]
+address = 0x82672B98   # lbz r10,2707(r30) (sub_826728C0, after bl sub_82671BF0: r3 = the new particle or 0)
+name = "GHWoRParticleSlotHook"
+registers = ["r3"]
+jump_address_on_true = 0x826732BC   # lwz r25,112(r1) (the emission loop's exit)

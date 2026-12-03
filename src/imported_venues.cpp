@@ -16,9 +16,17 @@
 //            (crowd_config_nojiggle_2x_1536_xenon for GH5's and Band Hero's: 8 peds; WoR's own is 4)
 //     visualizer  1: its screens show the visualizer in its own game (that game's venues_requiring_visualizer)
 //     tone_map    its own game's tone map LUT ("tex\LUTs\lut_desat_gritty_warmHi_coolLo_dnc.dds"), in WoR's z_in_game or in
-//            the zone's pak (a .tex of the converter's when WoR lacks it)
+//            the zone's pak (a .tex of the converter's when WoR lacks it); "none": its game has no LUT (GH Metallica),
+//            the tone map is turned off there (WoR's lut_default, an S-curve, darkened its dark scenes; local_docs/104
+//            "The beams, the fog and the darkness")
 //     encore_stream  1: its game's encore sound, the 5.1 stream "<zone>_encore", is in the pack's
 //            files\data\streams\imported_encores_<game>.fsb.xen (with its index, .dat.xen)
+//     saturation  its own game's screen saturation (GH Metallica's MetallicaFX, Default_TOD_Manager's bright_sat: 0.6),
+//            our Venue_ScreenFX puts on WoR's Brightness___Saturation with it (WoR's is off: 1.0)
+// The launcher's Mods > Stage gives each game's imported venues a brightness (imported_venue_brightness_<game>, 80-200
+// %, 100 = as converted): the same Brightness___Saturation's brightness, a multiplier of the 3D scene's colors (the
+// highway and the HUD are drawn after it). GH Metallica's venues are dark in WoR (Gustavo, local_docs/104 "The
+// brightness").
 // The pak has the zone's 2D crowd as WoR names it, <zone>_2D_crowd_models (GH5's <zone>_crowd_models), in a QB file of
 // its own. At the start, from the imported characters' hook at LoadArchive (src/imported_characters.cpp; before
 // memory_create_zone_maps makes the zones' map from GHZones), each venue whose pak is there gets:
@@ -37,13 +45,29 @@
 //                        (every imported venue for now; a normal / encore choice is to come)
 //   imported_venue_zones  {<zone> = 1, ...}: every imported venue's zone; our Venue_ScreenFX leaves WoR's godray off
 //                        for them (GH5 and Band Hero never turn it on)
+//   imported_venue_jumbotrons  {<zone> = <texture>, ...}: the screens' texture the jumbotron (create_jumbotron: the
+//                        band's close-up cameras on the venue's screens) draws into, the venue's own game's
+//                        (GH Van Halen's tex\JumboTronScreen_D.dds; WoR's and GH5's tex\zones\Metalfest\
+//                        JG_MF_TVScreen_D.dds, the definitions' jumbotron=). Without it GH Van Halen's screens showed
+//                        their bars (local_docs/102)
+//   imported_venue_colors  {<zone> = {saturation = <float>, brightness = <float>}, ...}: our Venue_ScreenFX puts WoR's
+//                        Brightness___Saturation on with them (a zone is there when either is not 1);
+//                        imported_color_applied: 1 while it is on, so the next venue without one gets WoR's (off) back.
+//                        The saturation softens GH Metallica's lightshow's colored lights as its own game does
+//                        (Gustavo, local_docs/104 "The colors")
 //   imported_venue_tone_maps  {<zone> = "<LUT>", ...}: our Venue_ScreenFX applies it (WoR's gives lut_default), run
 //                        also from enable_bg_viewport_properties as GH5 does (imported_screen_fx_applied: 1 after an
 //                        imported venue's, so the next WoR venue gets WoR's own back)
+//   imported_venue_no_tone_map  {<zone> = 1, ...}: our Venue_ScreenFX turns the tone map off (Tone_Map on = 0: no LUT);
+//                        imported_tone_map_off: 1 while it is off, so the next venue with a LUT turns it on again (WoR's
+//                        own scripts never pass `on`, and the effect keeps what it was given last)
 //   imported_venue_encore_streams  {<zone> = 1, ...}: our Preload_Encore_Event_Stream preloads "<zone>_encore" (GH5's
 //                        and Band Hero's name) for it; WoR's preloads its rocker's transformation
 //   imported_encore_banks  ["streams/imported_encores_<game>", ...]: the banks there are, loaded (LoadFSB) the first
 //                        time one is needed (imported_encore_banks_loaded: 0, then 1)
+//   imported_venue_own_cameras  1 (ghwor_imported_venue_own_cameras): our CameraCuts_SetArrayPrefix gives the songs'
+//                        animated cameras (mocap, moments) the venue's own shots too; a camera the venue lacks is
+//                        its nearest own shot either way, never WoR's default_cameras_* (local_docs/107)
 //   imported_crowd_peds  {crowd1 = 1 .. crowd16 = 1}: our create_crowd_models makes g_crowd_members the config's
 //                        2D peds (crowd1..crowdN) and the 3D crowd's members (crowd_control animates that list; WoR's
 //                        lists 4 2D peds, and GH5's config's peds 5-8 stood in their bind pose)
@@ -65,6 +89,8 @@
 #include <rex/system/xmemory.h>
 
 #include <algorithm>
+#include <bit>
+#include <cstdlib>
 #include <atomic>
 #include <cstdlib>
 #include <map>
@@ -83,9 +109,24 @@ REXCVAR_DEFINE_BOOL(ghwor_imported_encore_intro, true, "GHWoR",
                     "false = it starts with its stage as after the encore (restartencore, the transition GH5 plays "
                     "for a song after the encore)");
 
+REXCVAR_DEFINE_BOOL(ghwor_imported_venue_own_cameras, true, "GHWoR",
+                    "In an imported venue the songs' own animated cameras (the mocap and band moment cameras, "
+                    "made for their own game's stage) become the venue's own shots of the same band member (or its "
+                    "stage shots for a moment): only the venue's cameras are used. The transitions' cameras stay "
+                    "(the song outro's celebration). false = the songs' animated cameras as in WoR's venues (a "
+                    "camera the venue lacks is the venue's nearest shot either way)");
+
 REXCVAR_DEFINE_STRING(imported_venues_off, "", "GHWoR",
                       "The imported venues left out of the game (the launcher's switches): their ids in the "
                       "definitions (load_z_vegas, ...), separated by |");
+
+// Each game's imported venues' brightness (the launcher's Mods > Stage, a row under each game's venues).
+#define IMPORTED_VENUE_BRIGHTNESS(game, name)                                                                      REXCVAR_DEFINE_INT32(imported_venue_brightness_##game, 100, "GHWoR",                                                                 "The brightness of the venues imported from " name ", in percent (80-200; 100 = as "                           "converted): a multiplier of the 3D scene's colors (the screen effect Brightness___"                              "Saturation), not of the highway or the HUD")
+IMPORTED_VENUE_BRIGHTNESS(ghm, "GH Metallica");
+IMPORTED_VENUE_BRIGHTNESS(gh5, "GH5");
+IMPORTED_VENUE_BRIGHTNESS(bh, "Band Hero");
+IMPORTED_VENUE_BRIGHTNESS(ghvh, "GH Van Halen");
+#undef IMPORTED_VENUE_BRIGHTNESS
 
 namespace imported_venues {
 namespace {
@@ -171,6 +212,16 @@ void AddTitle(uint8_t* base, Arena& arena, StructBuilder& s, uint32_t key, const
   s.Add(key, kTypeWideString, GuestWideString(base, arena, v.Get("name").empty() ? v.Get("zone") : v.Get("name")));
 }
 
+// A game's brightness (imported_venue_brightness_<game>) as a factor, 0.8-2.0; 1 for a game without the setting.
+float Brightness(const std::string& game) {
+  int32_t percent = 100;
+  if (game == "ghm") percent = REXCVAR_GET(imported_venue_brightness_ghm);
+  if (game == "gh5") percent = REXCVAR_GET(imported_venue_brightness_gh5);
+  if (game == "bh") percent = REXCVAR_GET(imported_venue_brightness_bh);
+  if (game == "ghvh") percent = REXCVAR_GET(imported_venue_brightness_ghvh);
+  return float(std::clamp(percent, 80, 200)) / 100.0f;
+}
+
 std::vector<std::string> SwitchedOff() {
   std::vector<std::string> ids;
   const std::string off = REXCVAR_GET(imported_venues_off);
@@ -222,6 +273,9 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
   StructBuilder visualizer_zones(base, arena);
   StructBuilder zones(base, arena);
   StructBuilder tone_maps(base, arena);
+  StructBuilder no_tone_map(base, arena);
+  StructBuilder colors(base, arena);
+  StructBuilder jumbotrons(base, arena);
   StructBuilder encore_streams(base, arena);
   // The 2D crowd's peds by name (crowd1 .. crowd16) for our create_crowd_models' rebuild of g_crowd_members
   // (imported_crowd_members_update): crowd_control animates the members of that list, WoR's 4 2D peds (crowd1..crowd4)
@@ -268,8 +322,24 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
     if (v.Get("visualizer") == "1") visualizer_zones.Add(QbKey(zone), kTypeInteger, 1);
     zones.Add(QbKey(zone), kTypeInteger, 1);
     if (v.Get("encore_stream") == "1") encore_streams.Add(QbKey(zone), kTypeInteger, 1);
-    if (!v.Get("tone_map").empty()) {
+    if (v.Get("tone_map") == "none") {
+      no_tone_map.Add(QbKey(zone), kTypeInteger, 1);
+    } else if (!v.Get("tone_map").empty()) {
       tone_maps.Add(QbKey(zone), kTypeString, GuestString(base, arena, v.Get("tone_map")));
+    }
+    {
+      float saturation = v.Get("saturation").empty() ? 1.0f : std::strtof(v.Get("saturation").c_str(), nullptr);
+      if (!(saturation > 0.0f && saturation < 1.0f)) saturation = 1.0f;
+      const float brightness = Brightness(v.Get("game"));
+      if (saturation != 1.0f || brightness != 1.0f) {
+        StructBuilder color(base, arena);
+        color.Add(QbKey("saturation"), kTypeFloat, std::bit_cast<uint32_t>(saturation));
+        color.Add(QbKey("brightness"), kTypeFloat, std::bit_cast<uint32_t>(brightness));
+        colors.Add(QbKey(zone), kTypeStruct, color.address());
+      }
+    }
+    if (!v.Get("jumbotron").empty()) {
+      jumbotrons.Add(QbKey(zone), kTypeName, QbKey(v.Get("jumbotron")));
     }
     if (!v.Get("crowd_config").empty()) {
       crowd_configs.Add(QbKey(zone), kTypeName, QbKey(v.Get("crowd_config")));
@@ -343,6 +413,11 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
       !SetGlobal(base, arena, QbKey("imported_venue_visualizer_zones"), kTypeStruct, visualizer_zones.address()) ||
       !SetGlobal(base, arena, QbKey("imported_venue_zones"), kTypeStruct, zones.address()) ||
       !SetGlobal(base, arena, QbKey("imported_venue_tone_maps"), kTypeStruct, tone_maps.address()) ||
+      !SetGlobal(base, arena, QbKey("imported_venue_no_tone_map"), kTypeStruct, no_tone_map.address()) ||
+      !SetGlobal(base, arena, QbKey("imported_tone_map_off"), kTypeInteger, 0) ||
+      !SetGlobal(base, arena, QbKey("imported_venue_colors"), kTypeStruct, colors.address()) ||
+      !SetGlobal(base, arena, QbKey("imported_color_applied"), kTypeInteger, 0) ||
+      !SetGlobal(base, arena, QbKey("imported_venue_jumbotrons"), kTypeStruct, jumbotrons.address()) ||
       !SetGlobal(base, arena, QbKey("imported_screen_fx_applied"), kTypeInteger, 0) ||
       !SetGlobal(base, arena, QbKey("imported_venue_encore_streams"), kTypeStruct, encore_streams.address()) ||
       !SetGlobal(base, arena, QbKey("imported_encore_banks"), kTypeArray,
@@ -350,6 +425,8 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
       !SetGlobal(base, arena, QbKey("imported_encore_banks_loaded"), kTypeInteger, 0) ||
       !SetGlobal(base, arena, QbKey("imported_venue_encore_intro"), kTypeInteger,
                  REXCVAR_GET(ghwor_imported_encore_intro) ? 1 : 0) ||
+      !SetGlobal(base, arena, QbKey("imported_venue_own_cameras"), kTypeInteger,
+                 REXCVAR_GET(ghwor_imported_venue_own_cameras) ? 1 : 0) ||
       !SetGlobal(base, arena, QbKey("imported_crowd_peds"), kTypeStruct, crowd_peds.address())) {
     REXLOG_WARN("[imported venues] the data for our scripts not made");
     return -1;
@@ -427,6 +504,30 @@ std::atomic<uint32_t> g_no_bounds{0};
 
 // [[midasm_hook]] 0x826483D4 (sub_82648338, loc_826483D4: lwz r11,60(r31)): r31 = the object, type 4 or 512; r27 =
 // the view's mask.
+// A flexible particle system's emission (sub_826728C0, FlexibleParticleUpdate_module's job) takes each new particle
+// from its system's own pool (sub_82671BF0) and writes it without checking the result; the pool gives none when it is
+// full or its free list is out of range. GH Van Halen's venues' denser effects (up to ~1,560 particles alive against
+// WoR's and GH5's 750 at most, created in loops through a whole song) reached that: a job thread wrote to guest 0x20
+// in the middle of a song, once in a few runs (Dallas, New York City; ghwor_905, 910; local_docs/102). Without a
+// particle the emission stops for that update, as when the system is full.
+namespace {
+std::atomic<uint32_t> g_no_particle{0};
+}  // namespace
+
+// [[midasm_hook]] 0x82672B98 (sub_826728C0, after bl sub_82671BF0: lbz r10,2707(r30)): r3 = the new particle or 0;
+// true jumps to the emission loop's exit (0x826732BC).
+bool GHWoRParticleSlotHook(PPCRegister& r3) {
+  if (r3.u32 != 0) {
+    return false;
+  }
+  const uint32_t n = g_no_particle.fetch_add(1) + 1;
+  if (n <= 4 || n % 10000 == 0) {
+    REXLOG_WARN("[imported venues] particles: a flexible system's pool gave no particle; its emission stops for this "
+                "update ({} so far)", n);
+  }
+  return true;
+}
+
 bool GHWoRCullNoBoundsHook(PPCRegister& r27, PPCRegister& r31) {
   uint8_t* base = guest_qb::GuestBase();
   const uint32_t obj = r31.u32;
