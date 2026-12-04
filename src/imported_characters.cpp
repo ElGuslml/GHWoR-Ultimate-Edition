@@ -1188,6 +1188,7 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
   const std::vector<uint32_t> singer_guitar = ImportedSingerGuitarSongs();
   uint32_t need = 20 + 12 + 4 * uint32_t(manifests.size());
   need += 20 + 8 + 16 * uint32_t(singer_guitar.size()) + 20;  // imported_vocalist_guitar_songs and _now
+  need += 20 + (20 + 12 + 4 * 10) + (20 + 12 + 4 * 4);         // imported_capture_song, _slots, _members
   for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
   for (const qb::Script& s : scripts) need += 12 + ((uint32_t(s.body.size()) + 3) & ~3u) + 20;
   const uint32_t block = memory->SystemHeapAlloc(need);
@@ -1211,6 +1212,17 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
     } else if (!singer_guitar.empty()) {
       REXLOG_INFO("[imported songs] {} songs whose singer plays a guitar (GH5's vocals_and_guitar)",
                   singer_guitar.size());
+    }
+    // The imported songs' motion capture cameras (local_docs/107 section 5): our Band_PlayClip marks the moment
+    // camera slots (Moment01-10) and the members (guitarist, bassist, vocalist, drummer) a capture clip of the song
+    // fills; imported_camera_request leaves those cameras as the song asks them in an imported venue.
+    const uint32_t capture_slots = MakeArray(base, arena, kTypeInteger, std::vector<uint32_t>(10, 0), 0x00010000);
+    const uint32_t capture_members = MakeArray(base, arena, kTypeInteger, std::vector<uint32_t>(4, 0), 0x00010000);
+    if (!capture_slots || !capture_members ||
+        !SetGlobal(base, arena, QbKey("imported_capture_song"), kTypeName, QbKey("none")) ||
+        !SetGlobal(base, arena, QbKey("imported_capture_slots"), kTypeArray, capture_slots) ||
+        !SetGlobal(base, arena, QbKey("imported_capture_members"), kTypeArray, capture_members)) {
+      REXLOG_WARN("[imported songs] imported_capture_* not made: the capture's cameras replaced in imported venues");
     }
   }
   int put = 0;

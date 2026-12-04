@@ -177,7 +177,8 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
 - **How:**
   - The launcher writes `imported_venue_brightness_<game>` (`ghm`, `gh5`, `bh`, `ghvh`).
   - `src/imported_venues.cpp` gives each of that game's zones a `brightness` in `imported_venue_colors`. A GH
-    Metallica venue also gets its own game's screen saturation (0.6) there.
+    Metallica or GH Van Halen venue also gets its own game's screen saturation (0.6) there. Neither game has a tone map
+    LUT, so their venues are drawn without WoR's (`tone_map=none` in the definitions).
   - `Venue_ScreenFX` (`src/imported_scripts.cpp`) puts WoR's `Brightness___Saturation` screen effect (`bright_sat`)
     on with them. That effect is off in WoR's own venues and is turned off again in the next WoR venue.
   - The effect multiplies the colors, so black stays black. The camera's white flashes and black fades use the same
@@ -208,6 +209,11 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
   band moments) were made for their own game's stage. They become the venue's close-up or stage shot of the same
   member, and the venue's main shots for a moment. This applies only to the song's own camera notes. A transition's
   cameras stay, for example the celebration after a song: its moment camera is animated on each member's start node.
+  An imported song's motion capture cameras stay too: GH Van Halen's and GH Metallica's songs with their own capture
+  (those whose song list entry names a `mocap_anim_pak`, the community's GH Van Halen export among them) and every
+  clip our importer converts from the old format. When such a clip plays, it marks the members and the moment camera
+  slots it fills (`imported_mark_capture_clip`). Those cameras then go to the venue's own camera of the same name. The
+  drummer has no capture clip, so the drummer's cameras still become the venue's shots.
 - **Turning it off:** there is no launcher row. `ghwor_imported_venue_own_cameras = false` in `ghwor.toml` brings the
   songs' animated cameras back. The missing-camera rule has no switch.
 
