@@ -578,13 +578,49 @@ if GotParam struct{imported_clip}
     element = ( $ <clip> )
 else)qb";
 
+// The imported songs' motion capture (local_docs/108): GH Metallica's and GH Van Halen's clips are in the old format
+// (startnodes, anims, arms, cameras without slots), which WoR's Band_PlayClip_New_CFunc does not read: the clip was
+// skipped and the band played its loops. imported_clip_from_old turns one into WoR's format when its animations are
+// loaded (the importer puts them in the song pak, as the community's GH Van Halen export does: the game finds a
+// downloaded song's files only by what its manifest names, so a pak of their own was never found); without them the
+// clip is skipped as before.
+constexpr std::string_view kOldClip = R"qb(// Imported songs (local_docs/108): an old-format clip (GH Metallica's, GH Van Halen's) in WoR's format.
+if NOT StructureContains struct{structure=element,characters}
+    if StructureContains struct{structure=element,anims}
+        imported_clip_from_old element = <element>
+        if GotParam struct{imported_converted}
+            element = <imported_converted>
+        endif
+    endif
+endif)qb";
+
+bool g_song_mocap = true;
+
 void PatchBandPlayClip(Text& t) {
   constexpr std::string_view kSong = "if NOT songglobalexists name = <clip> type = structure";
   constexpr std::string_view kGet = "getsongglobal name = <clip>";
+  constexpr std::string_view kEventTime = "if NOT GotParam struct{event_time}";
   const size_t song = Need(t.Find(kSong), kSong);
   const size_t get = Need(t.Find(kGet, song + 1), kGet);
+  const size_t event_time = Need(t.Find(kEventTime, get + 1), kEventTime);
+  if (g_song_mocap) t.Insert(event_time, kOldClip);
   t.Insert(get + 1, "endif");
   t.Insert(song, kImportedClip);
+}
+
+// --- Downloads_EnumContent (the imported songs' folders first) -------------------------------------------------------
+// The game finds a downloaded song's files in the folder whose manifest names the song, the first folder resolved
+// keeping it: the disc's known_dlc_manifest first (the official GH5-era packages), then the others' own manifests in a
+// random order. A song imported from the player's disc (under WoR's own name, the official one's) and also in an
+// official or a community package was found in that package, at random (local_docs/108: an SDK that hid the other's
+// files made the game report it damaged). Ours are resolved first, by their own manifests, the same way.
+void PatchDownloadsEnum(Text& t) {
+  constexpr std::string_view kKnown =
+      "ContentFolderManager struct{func=resolve_folders_using_manifest,manifest_array_name=known_dlc_manifest}";
+  const size_t known = Need(t.Find(kKnown), kKnown);
+  t.Insert(known,
+           "// Imported songs (local_docs/108): their folders resolved first, so their songs are found in them.\n"
+           "imported_resolve_song_folders");
 }
 
 // --- create_visualizer (the imported venues' screens) ----------------------------------------------------------------
@@ -876,6 +912,102 @@ void PatchCameraPrefix(Text& t) {
            "imported_camera_request prefix = <prefix> type = <type> name = <name>");
 }
 
+// --- the singer with a guitar (local_docs/108 section 14; our scripts in kSongScripts) ------------------------------
+// GH Metallica's band capture has James sing and play the guitar. GH5 had such a singer for its career bands with
+// vocalist_has_guitar (Johnny Cash, Kurt Cobain, Matt Bellamy, Santana; Band Hero's Taylor Swift): change_band_for_song
+// gives the vocalist the part vocals_and_guitar, persistent_band_refresh_character a mic with it, create_band_member
+// plays it as guitar. WoR keeps that code but no band of its own uses it, and one line of create_band_member broke it:
+// GH5 handed the model builder the instrument played (guitar) and the mic, WoR hands it the part, and its
+// instrument_part_sets has no vocals_and_guitar (only guitar_and_vocals, the guitarist with a mic of parts_with_mic).
+// The patches below make that mode work again and give it, in Quickplay, to the vocalist of an imported song whose
+// capture's singer plays a guitar ($imported_vocalist_guitar_songs, from the converter's songs.txt).
+bool g_with_imports = true;
+
+// create_band_member: vocals_and_guitar built as GH5 built it, a guitar with a mic (guitar_and_vocals), its strings
+// made as a guitar's.
+void PatchSingerGuitarBuild(Text& t) {
+  constexpr std::string_view kCas = "cas_instrument = <instrument>";
+  constexpr std::string_view kStrings = "if ( ( <instrument> = bass ) OR ( <instrument> = guitar ) )";
+  t.Insert(Need(t.Find(kCas), kCas) + 1,
+           "// Imported songs (local_docs/108): GH5's singer with a guitar, a guitar with a mic as GH5 built it.\n"
+           "if ( <cas_instrument> = vocals_and_guitar )\n"
+           "    cas_instrument = guitar\n"
+           "    with_mic = 1\n"
+           "endif");
+  t.Insert(Need(t.Find(kStrings), kStrings),
+           "if ( <instrument> = vocals_and_guitar )\n"
+           "    <name> : curve_createstrings instrument = guitar\n"
+           "endif");
+}
+
+void PatchBandMember(Text& t);
+
+void PatchCreateBandMember(Text& t) {
+  PatchSingerGuitarBuild(t);
+  if (g_with_imports) PatchBandMember(t);
+}
+
+// persistent_band_setup_new_character: the singer with a guitar keeps the mic (every other part but vocals hides it).
+void PatchSingerNewCharacter(Text& t) {
+  constexpr std::string_view kHide = "if ( <instrument> != vocals )";
+  t.Insert(Need(t.Find(kHide), kHide),
+           "// Imported songs (local_docs/108): the singer with a guitar keeps the mic.\n"
+           "if ( <instrument> = vocals_and_guitar )\n"
+           "    instrument = vocals\n"
+           "endif");
+}
+
+// persistent_band_update_all_aliases: the singer with a guitar (stored as guitar) is the vocalist, as in GH5's career,
+// where the part came from the band (persistent_band_get_celeb_part_from_character_id).
+void PatchSingerAliases(Text& t) {
+  constexpr std::string_view kPart = "part = ( $g_persistent_band_data [ <i> ] . instrument )";
+  t.Insert(Need(t.Find(kPart), kPart) + 1,
+           "// Imported songs (local_docs/108): the singer with a guitar is the vocalist.\n"
+           "if imported_singer_with_guitar index = <i>\n"
+           "    part = vocals_and_guitar\n"
+           "endif");
+}
+
+// persistent_band_prepare_for_song: the song's choice made at its start; the singer with a guitar shows the mic.
+void PatchSingerPrepare(Text& t) {
+  constexpr std::string_view kSong = "Playlist_GetCurrentSong";
+  constexpr std::string_view kPosition = "position_part = <part>";
+  t.Insert(Need(t.Find(kSong), kSong) + 1,
+           "// Imported songs (local_docs/108): does this song's singer play a guitar?\n"
+           "imported_vocalist_guitar_prepare song = <current_song>");
+  t.Insert(Need(t.Find(kPosition), kPosition) + 1,
+           "if imported_singer_with_guitar index = <i>\n"
+           "    position_part = vocals\n"
+           "endif");
+}
+
+// persistent_band_prepare_for_song_exit: the choice ends with the preparation (the lobby builds the singer again).
+void PatchSingerPrepareExit(Text& t) {
+  t.Insert(1, "// Imported songs (local_docs/108): the song's singer with a guitar chosen until here.\n"
+              "Change imported_vocalist_guitar_now = 0");
+}
+
+// persistent_band_refresh_changed_character: the singer compared with what create_band_member stores for one (guitar
+// and a mic), so the band is not built again for nothing.
+void PatchSingerRefreshChanged(Text& t) {
+  constexpr std::string_view kData = "object_data = ( $g_persistent_band_data [ <index> ] )";
+  t.Insert(Need(t.Find(kData), kData),
+           "// Imported songs (local_docs/108): a singer with a guitar is stored as a guitar with a mic.\n"
+           "imported_vocalist_guitar_part player = <player> part = <part> built");
+}
+
+// persistent_band_refresh_character: the vocalist's part vocals_and_guitar (and a mic) in both its paths: the
+// player's own character, and the override persistent_band_get_correct_vocals_character gives a singer no one plays.
+void PatchSingerRefresh(Text& t) {
+  constexpr std::string_view kOwn = "if CharacterProfileGetStruct name = <character_id> savegame = <character_savegame>";
+  constexpr std::string_view kOverride = "if ( <part> = vocals_and_guitar )";
+  constexpr std::string_view kHook = "imported_vocalist_guitar_part player = <player> part = <part>";
+  t.Insert(Need(t.Find(kOwn), kOwn),
+           "// Imported songs (local_docs/108): the vocalist of a song whose singer plays a guitar.\n" +
+               std::string(kHook));
+  t.Insert(Need(t.Find(kOverride), kOverride), std::string(kHook));
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -886,7 +1018,13 @@ constexpr Patcher kPatchers[] = {
     {"net_set_randomized_playlist", PatchNetPlaylistVenue, true},
     {"start_song_got_net_appearance", PatchNetAppearance, true},
     {"cas_drum_stick_bake_transforms", PatchSticks},
-    {"create_band_member", PatchBandMember},
+    {"create_band_member", PatchCreateBandMember, true},
+    {"persistent_band_setup_new_character", PatchSingerNewCharacter, true},
+    {"persistent_band_update_all_aliases", PatchSingerAliases, true},
+    {"persistent_band_prepare_for_song", PatchSingerPrepare, true},
+    {"persistent_band_prepare_for_song_exit", PatchSingerPrepareExit, true},
+    {"persistent_band_refresh_changed_character", PatchSingerRefreshChanged, true},
+    {"persistent_band_refresh_character", PatchSingerRefresh, true},
     {"register_initial_character_profiles", PatchRegister},
     {"band_lobby_build_select_rocker_submenu", PatchRockerMenu},
     {"change_band_for_song", PatchChangeBand},
@@ -908,7 +1046,9 @@ constexpr Patcher kPatchers[] = {
     {"Progression_SetProgressionNodeFlags", PatchProgressionFlags},
     {"Transition_GetProps", PatchTransitionProps},
     {"scriptevents_iterator", PatchScriptEvents},
-    {"Band_PlayClip", PatchBandPlayClip},
+    // An imported venue's clips, and (always: the songs need no other import) the imported songs' old-format clips.
+    {"Band_PlayClip", PatchBandPlayClip, true},
+    {"Downloads_EnumContent", PatchDownloadsEnum, true},
     {"create_visualizer", PatchCreateVisualizer},
     {"create_jumbotron", PatchCreateJumbotron},
     {"jumbotron_camera_startcallback", PatchJumbotronCallback},
@@ -2047,9 +2187,172 @@ return struct{true}
 endscript
 )qb";
 
+// The imported songs (local_docs/108): their folders resolved before the others' (imported_song_manifests, their
+// manifests' names, src/imported_characters.cpp makes it; loaded and resolved as Downloads_EnumContent's own loop
+// does); and an old-format clip in WoR's format, its animations in the song pak (the drummer left out: WoR's songs
+// give the drummer no clip, it plays from the drum notes, and GH Van Halen's community export left it out too).
+constexpr std::string_view kSongScripts = R"qb(
+script imported_resolve_song_folders
+GetArraySize ( $imported_song_manifests )
+manifest_count = <array_size>
+if ( <manifest_count> > 0 )
+    ContentFolderManager struct{func=add_manifest_pak_files_for_unresolved_folders}
+    manifest_i = 0
+    begin
+        pak_name = ( $imported_song_manifests [ <manifest_i> ] )
+        ContentFolderManager func = get_content_folder_index_from_file file = <pak_name>
+        if ( <device> = content )
+            if LoadPakAsync pak_name = <pak_name> heap = heap_downloads async = 1
+                if GlobalExists struct{name=dlc_manifest}
+                    ContentFolderManager struct{func=resolve_folders_using_manifest,manifest_array_name=dlc_manifest}
+                endif
+                UnloadPakAsync pak_name = <pak_name>
+            endif
+        endif
+        manifest_i = ( <manifest_i> + 1 )
+    repeat <manifest_count>
+endif
+endscript
+
+script imported_clip_from_old
+RequireParams struct{[n:element],all}
+characters = [ ]
+members = [ guitarist bassist vocalist ]
+member_i = 0
+begin
+    member = ( <members> [ <member_i> ] )
+    anim = none
+    if StructureContains structure = ( <element> . anims ) <member>
+        anim = ( <element> . anims . <member> )
+    endif
+    if NOT ( <anim> = none )
+        SetSearchAllAssetContexts
+        if anim_animexists anim = <anim>
+            anim_getanimlength anim = <anim>
+            endframe = ( <Length> * 30.0 )
+            CastToInteger struct{endframe}
+            FormatText checksumname = startnode "%s_start" s = <member>
+            if StructureContains struct{structure=element,startnodes}
+                if StructureContains structure = ( <element> . startnodes ) <member>
+                    startnode = ( <element> . startnodes . <member> )
+                endif
+            endif
+            ik_targetl = slave
+            ik_targetr = slave
+            strum = false
+            fret = false
+            chord = false
+            if StructureContains struct{structure=element,arms}
+                if StructureContains structure = ( <element> . arms ) <member>
+                    arms = ( <element> . arms . <member> )
+                    ik_targetl = ( <arms> . ik_targetl )
+                    ik_targetr = ( <arms> . ik_targetr )
+                    if ( ( <arms> . strum ) = on )
+                        strum = true
+                    endif
+                    if ( ( <arms> . fret ) = on )
+                        fret = true
+                    endif
+                    if ( ( <arms> . chord ) = on )
+                        chord = true
+                    endif
+                endif
+            endif
+            AddArrayElement {
+                array = <characters>
+                element = { name = <member> startnode = <startnode> anim = <anim> endframe = <endframe> timefactor = 1 ik_targetl = <ik_targetl> ik_targetr = <ik_targetr> strum = <strum> fret = <fret> chord = <chord> }
+            }
+            characters = <array>
+        endif
+    endif
+    member_i = ( <member_i> + 1 )
+repeat 3
+GetArraySize <characters>
+if ( <array_size> = 0 )
+    return
+endif
+cameras = [ ]
+if StructureContains struct{structure=element,cameras}
+    GetArraySize ( <element> . cameras )
+    camera_count = <array_size>
+    if ( <camera_count> > 0 )
+        camera_i = 0
+        begin
+            camera = ( <element> . cameras [ <camera_i> ] )
+            AddArrayElement {
+                array = <cameras>
+                element = { slot = <camera_i> name = ( <camera> . name ) anim = ( <camera> . anim ) }
+            }
+            cameras = <array>
+            camera_i = ( <camera_i> + 1 )
+        repeat <camera_count>
+    endif
+endif
+return imported_converted = { characters = <characters> cameras = <cameras> Commands = [ ] }
+endscript
+
+// The singer with a guitar (local_docs/108 section 14; the patches' notes above PatchSingerGuitarBuild). In Quickplay,
+// an imported song of $imported_vocalist_guitar_songs (its capture's singer plays a guitar): chosen at
+// persistent_band_prepare_for_song's start, until its end.
+script imported_vocalist_guitar_prepare
+Change imported_vocalist_guitar_now = 0
+gamemode_gettype
+if NOT ( <type> = quickplay )
+    return
+endif
+if NOT GotParam struct{song}
+    return
+endif
+if StructureContains structure = $imported_vocalist_guitar_songs <song>
+    Change imported_vocalist_guitar_now = 1
+endif
+endscript
+
+// A vocalist's part while the song's singer plays a guitar: GH5's vocals_and_guitar with a mic, or (built) what
+// create_band_member stores for it, a guitar with a mic.
+script imported_vocalist_guitar_part
+if NOT ( $imported_vocalist_guitar_now = 1 )
+    return
+endif
+if NOT GotParam struct{part}
+    return
+endif
+if NOT ( <part> = vocals )
+    return
+endif
+if GotParam struct{built}
+    return struct{part=guitar,has_mic=1}
+endif
+return struct{part=vocals_and_guitar,has_mic=1}
+endscript
+
+// Band member <index> is the singer with a guitar: stored as a guitar while its player sings.
+script imported_singer_with_guitar
+RequireParams struct{[n:index],all}
+data = ( $g_persistent_band_data [ <index> ] )
+if NOT ( ( <data> . instrument ) = guitar )
+    return struct{false}
+endif
+player = ( <data> . player )
+if ( <player> < 1 )
+    player = ( <index> + 1 )
+endif
+GetPlayerInfo <player> part
+if ( <part> = vocals )
+    return struct{true}
+endif
+return struct{false}
+endscript
+)qb";
+
 }  // namespace
 
+void SetSongMocap(bool on) {
+  g_song_mocap = on;
+}
+
 std::vector<std::string_view> PatchedScripts(bool with_imports) {
+  g_with_imports = with_imports;  // create_band_member's imported characters' part (PatchCreateBandMember)
   std::vector<std::string_view> names;
   for (const Patcher& p : kPatchers) {
     if (with_imports || p.always) names.push_back(p.name);
@@ -2097,6 +2400,7 @@ bool Patch(std::string_view name, std::span<const uint8_t> body, qb::Script& out
 
 bool CompileOwn(std::vector<qb::Script>& out, std::string* error, bool with_imports) {
   if (!qb::CompileFile(kOnlineScripts, out, error)) return false;
+  if (!qb::CompileFile(kSongScripts, out, error)) return false;
   if (!with_imports) return true;
   return qb::CompileFile(kOwnScripts, out, error) && qb::CompileFile(kBandScripts, out, error) &&
          qb::CompileFile(kVenueScripts, out, error);

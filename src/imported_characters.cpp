@@ -21,6 +21,7 @@
 #include <rex/hook.h>
 #include <rex/logging.h>
 #include <rex/ppc/context.h>
+#include <rex/runtime.h>
 #include <rex/system/kernel_state.h>
 #include <rex/system/thread_state.h>
 #include <rex/system/xmemory.h>
@@ -32,13 +33,17 @@
 #include <atomic>
 #include <cctype>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <optional>
 #include <set>
 #include <span>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -67,6 +72,12 @@ REXCVAR_DEFINE_STRING(imported_band_look_ghvh, "off", "GHWoR",
 REXCVAR_DEFINE_STRING(imported_characters_off, "", "GHWoR",
                       "The imported characters left out of the game (the launcher's Mods > Characters): their ids in "
                       "the definitions (GH3_Axel_1, ...), separated by |");
+
+REXCVAR_DEFINE_BOOL(ghwor_imported_song_mocap, true, "GHWoR",
+                    "The imported songs' motion capture (local_docs/108): GH Metallica's and GH Van Halen's songs "
+                    "imported from their discs carry their animations in the song pak, and their old-format clips "
+                    "(startnodes, anims, arms) are played in WoR's format. false = the clips are skipped and the band "
+                    "plays its loops, as with the official imports");
 
 REXCVAR_DEFINE_STRING(imported_instruments_off, "", "GHWoR",
                       "The imported guitars and basses left out of the game (the launcher's Mods > Instruments): their "
@@ -1080,12 +1091,74 @@ bool ReadScriptsFile(const std::string& data, std::vector<qb::Script>& scripts, 
   return true;
 }
 
+// The imported songs' folders (RecompLauncher's kImportedSongsPrefix, "imported-songs-<game>", in the downloadable
+// content folder <user data>\0000000000000000\41560883\00000002): their manifests' names as the game asks for a
+// folder's ("cmanifest_%x.pak", the key of its display name: the folder's name in lower case, any other character than
+// a letter or a digit an underscore, cut at 42; docs/dlc.md), for imported_resolve_song_folders (src/imported_scripts.cpp).
+// The imported songs' content folders (imported-songs-<game>), with their names in lower case.
+std::vector<std::pair<std::filesystem::path, std::string>> ImportedSongFolders() {
+  std::vector<std::pair<std::filesystem::path, std::string>> folders;
+  rex::system::KernelState* kernel = rex::system::kernel_state();
+  if (!kernel || !kernel->emulator()) return folders;
+  const std::filesystem::path content =
+      kernel->emulator()->user_data_root() / "0000000000000000" / "41560883" / "00000002";
+  std::error_code ec;
+  for (const auto& entry : std::filesystem::directory_iterator(content, ec)) {
+    std::error_code dir_ec;
+    if (!entry.is_directory(dir_ec)) continue;
+    std::string lower = rex::path_to_utf8(entry.path().filename());
+    std::transform(lower.begin(), lower.end(), lower.begin(), [](char c) { return char(std::tolower(uint8_t(c))); });
+    if (lower.rfind("imported-songs-", 0) != 0) continue;
+    folders.emplace_back(entry.path(), lower);
+  }
+  return folders;
+}
+
+std::vector<std::string> ImportedSongManifests() {
+  std::vector<std::string> names;
+  for (const auto& [path, lower] : ImportedSongFolders()) {
+    std::string key_name = lower.substr(0, 42);
+    for (char& c : key_name) {
+      if (!std::isalnum(uint8_t(c))) c = '_';
+    }
+    char name[32];
+    std::snprintf(name, sizeof(name), "cmanifest_%x.pak", QbKey(key_name));
+    names.push_back(name);
+  }
+  std::sort(names.begin(), names.end());
+  return names;
+}
+
+// The songs whose capture's singer plays a guitar (James in GH Metallica's): a line "<song> vocalist_guitar" in a
+// folder's songs.txt, written by the converter (local_docs/108 section 14). Their singer gets GH5's vocals_and_guitar
+// (imported_scripts.cpp, PatchSingerGuitarBuild). None when the songs' motion capture is off.
+std::vector<uint32_t> ImportedSingerGuitarSongs() {
+  std::vector<uint32_t> songs;
+  if (!REXCVAR_GET(ghwor_imported_song_mocap)) return songs;
+  for (const auto& [path, lower] : ImportedSongFolders()) {
+    std::ifstream in(path / "songs.txt");
+    std::string line;
+    while (std::getline(in, line)) {
+      std::istringstream words(line);
+      std::string song, word;
+      if (!(words >> song) || song[0] == '#') continue;
+      while (words >> word) {
+        if (word == "vocalist_guitar") songs.push_back(QbKey(song));
+      }
+    }
+  }
+  std::sort(songs.begin(), songs.end());
+  songs.erase(std::unique(songs.begin(), songs.end()), songs.end());
+  return songs;
+}
+
 // Our scripts into the game's globals: the count put in; `loaded` gets their keys. Without anything imported
 // (`with_imports` false) only online play's (imported_scripts.h), which read none of our data.
 int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory::Memory* memory,
                 std::vector<uint32_t>& loaded, bool with_imports = true) {
   std::vector<qb::Script> scripts;
   std::string error;
+  imported_scripts::SetSongMocap(REXCVAR_GET(ghwor_imported_song_mocap));
   for (std::string_view name : imported_scripts::PatchedScripts(with_imports)) {
     std::vector<uint8_t> body;
     qb::Script s;
@@ -1110,11 +1183,36 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
       REXLOG_WARN("[imported characters] {} damaged: not read", kScriptsFile);
     }
   }
-  uint32_t need = 0;
+  // imported_song_manifests' node, header, list and strings.
+  const std::vector<std::string> manifests = ImportedSongManifests();
+  const std::vector<uint32_t> singer_guitar = ImportedSingerGuitarSongs();
+  uint32_t need = 20 + 12 + 4 * uint32_t(manifests.size());
+  need += 20 + 8 + 16 * uint32_t(singer_guitar.size()) + 20;  // imported_vocalist_guitar_songs and _now
+  for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
   for (const qb::Script& s : scripts) need += 12 + ((uint32_t(s.body.size()) + 3) & ~3u) + 20;
-  const uint32_t block = need ? memory->SystemHeapAlloc(need) : 0;
+  const uint32_t block = memory->SystemHeapAlloc(need);
   if (!block) return 0;
   Arena arena(base, block, need);
+  {
+    std::vector<uint32_t> strings;
+    for (const std::string& m : manifests) strings.push_back(GuestString(base, arena, m));
+    const uint32_t array = MakeArray(base, arena, kTypeString, strings, 0x00010000);
+    if (!array || !SetGlobal(base, arena, QbKey("imported_song_manifests"), kTypeArray, array)) {
+      REXLOG_WARN("[imported characters] imported_song_manifests not made: imported songs resolved in any order");
+    } else if (!manifests.empty()) {
+      REXLOG_INFO("[imported songs] {} folders resolved before the other downloadable content ({}...)",
+                  manifests.size(), manifests.front());
+    }
+    StructBuilder songs(base, arena);
+    for (uint32_t song : singer_guitar) songs.Add(song, kTypeInteger, 1);
+    if (!SetGlobal(base, arena, QbKey("imported_vocalist_guitar_songs"), kTypeStruct, songs.address()) ||
+        !SetGlobal(base, arena, QbKey("imported_vocalist_guitar_now"), kTypeInteger, 0)) {
+      REXLOG_WARN("[imported songs] imported_vocalist_guitar_songs not made");
+    } else if (!singer_guitar.empty()) {
+      REXLOG_INFO("[imported songs] {} songs whose singer plays a guitar (GH5's vocals_and_guitar)",
+                  singer_guitar.size());
+    }
+  }
   int put = 0;
   for (const qb::Script& s : scripts) {
     const uint32_t size = uint32_t(s.body.size());

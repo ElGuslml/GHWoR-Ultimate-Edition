@@ -13,6 +13,11 @@
 
 namespace imported_scripts {
 
+// The imported songs' motion capture (local_docs/108; ghwor_imported_song_mocap): Band_PlayClip turns old-format clips
+// (GH Metallica's, GH Van Halen's) into WoR's when their animations are loaded. On unless set off before the scripts
+// are patched.
+void SetSongMocap(bool on);
+
 // The names of the game's scripts we change: all of them with something imported (`with_imports`), else only online
 // play's (a remote rocker or venue this machine lacks), which need none of our data.
 std::vector<std::string_view> PatchedScripts(bool with_imports = true);
