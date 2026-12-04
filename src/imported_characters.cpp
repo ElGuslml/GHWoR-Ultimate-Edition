@@ -1158,6 +1158,70 @@ std::vector<uint32_t> ImportedSingerGuitarSongs() {
   return songs;
 }
 
+// The band loop sets the imported songs' anim structs name (GH Metallica's band's own loops; local_docs/108 section
+// 19): a folder's loops.txt, written by the converter, a line a leaf, "set.component.component... = anim anim ..."
+// (a name, or #XXXXXXXX for its key). The game's own sets are globals of its qb.pak; a package's own globals would go
+// in its content index pak, which the game loads for the newest package only (get_latest_content_index_file), so
+// these are made globals at the start. Their anims are in the songs' paks. Made whatever the switches: the songs'
+// .perf names them. nodes[0] is the root, its children the sets; a node without children a leaf, an array of names.
+struct LoopNode {
+  uint32_t key = 0;
+  std::vector<size_t> children;
+  std::vector<uint32_t> anims;
+};
+
+uint32_t LoopKey(const std::string& word) {
+  if (word.size() == 9 && word[0] == '#') return uint32_t(std::strtoul(word.c_str() + 1, nullptr, 16));
+  return QbKey(word);
+}
+
+std::vector<LoopNode> ImportedLoopSets() {
+  std::vector<LoopNode> nodes(1);
+  for (const auto& [path, lower] : ImportedSongFolders()) {
+    std::ifstream in(path / "loops.txt");
+    std::string line;
+    while (std::getline(in, line)) {
+      const size_t eq = line.find('=');
+      if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
+      std::vector<uint32_t> keys;
+      std::istringstream left(Trim(line.substr(0, eq)));
+      for (std::string part; std::getline(left, part, '.');) {
+        part = Trim(part);
+        if (!part.empty()) keys.push_back(LoopKey(part));
+      }
+      std::vector<uint32_t> anims;
+      std::istringstream right(line.substr(eq + 1));
+      for (std::string word; right >> word;) anims.push_back(LoopKey(word));
+      if (keys.size() < 2 || anims.empty()) continue;
+      size_t node = 0;
+      for (uint32_t key : keys) {
+        if (!nodes[node].anims.empty()) break;  // a leaf already: the line does not fit the set
+        size_t next = 0;
+        for (size_t c : nodes[node].children) {
+          if (nodes[c].key == key) next = c;
+        }
+        if (!next) {
+          next = nodes.size();
+          nodes.push_back(LoopNode{key, {}, {}});
+          nodes[node].children.push_back(next);
+        }
+        node = next;
+      }
+      if (nodes[node].children.empty()) nodes[node].anims = std::move(anims);
+    }
+  }
+  return nodes;
+}
+
+uint32_t MakeLoopNode(uint8_t* base, Arena& arena, const std::vector<LoopNode>& nodes, size_t i) {
+  if (nodes[i].children.empty()) return MakeArray(base, arena, kTypeName, nodes[i].anims, 0x00010000);
+  StructBuilder s(base, arena);
+  for (size_t c : nodes[i].children) {
+    s.Add(nodes[c].key, nodes[c].children.empty() ? kTypeArray : kTypeStruct, MakeLoopNode(base, arena, nodes, c));
+  }
+  return s.address();
+}
+
 // Our scripts into the game's globals: the count put in; `loaded` gets their keys. Without anything imported
 // (`with_imports` false) only online play's (imported_scripts.h), which read none of our data.
 int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory::Memory* memory,
@@ -1195,6 +1259,8 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
   uint32_t need = 20 + 12 + 4 * uint32_t(manifests.size());
   need += 20 + 8 + 16 * uint32_t(singer_guitar.size()) + 20 + 20;  // imported_vocalist_guitar_*, imported_drummer_mocap
   need += 20 + (20 + 12 + 4 * 10) + (20 + 12 + 4 * 4);         // imported_capture_song, _slots, _members
+  const std::vector<LoopNode> loop_sets = ImportedLoopSets();
+  for (const LoopNode& n : loop_sets) need += 20 + 16 + 12 + 4 * uint32_t(n.anims.size());  // a global, a component, a header
   for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
   for (const qb::Script& s : scripts) need += 12 + ((uint32_t(s.body.size()) + 3) & ~3u) + 20;
   const uint32_t block = memory->SystemHeapAlloc(need);
@@ -1232,6 +1298,16 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
         !SetGlobal(base, arena, QbKey("imported_capture_members"), kTypeArray, capture_members)) {
       REXLOG_WARN("[imported songs] imported_capture_* not made: the capture's cameras replaced in imported venues");
     }
+    int sets = 0;
+    for (size_t c : loop_sets[0].children) {
+      const uint32_t set = MakeLoopNode(base, arena, loop_sets, c);
+      if (set && !arena.failed() && SetGlobal(base, arena, loop_sets[c].key, kTypeStruct, set)) {
+        ++sets;
+      } else {
+        REXLOG_WARN("[imported songs] the band loop set {:08X} not made: its songs' band without a loop", loop_sets[c].key);
+      }
+    }
+    if (sets) REXLOG_INFO("[imported songs] {} band loop sets of the imported songs made globals (loops.txt)", sets);
   }
   int put = 0;
   for (const qb::Script& s : scripts) {
@@ -1587,4 +1663,21 @@ void GHWoRImportedDefaultAnimHook(PPCRegister& r4, PPCRegister& r10) {
       return;
     }
   }
+}
+
+// [[midasm_hook]] 0x82165CF8 (hooks/imported_songs.toml; sub_82165C98, a band member's loop picker, after bl
+// sub_8239E1E8): r3 the anim set's struct, 0 when the game has no global of the set's name (r29 the member's anim
+// state, +24 the set's key). The picker read it without a check: a set an imported song's .perf names that nobody
+// made crashed the song's start (ghwor_1140). Taken as the picker's own "no loop" (li r3,0, its return), as when the
+// set lacks the stance.
+bool GHWoRLoopSetMissingHook(PPCRegister& r3, PPCRegister& r29) {
+  if (r3.u32 != 0) return false;
+  static std::atomic<uint32_t> missing{0};
+  const uint32_t n = missing.fetch_add(1) + 1;
+  if (n <= 4 || n % 10000 == 0) {
+    const uint8_t* base = GuestBase();
+    REXLOG_WARN("[imported songs] a band member's loop set {:08X} is no global: no loop played ({} so far)",
+                base ? L32(base, r29.u32 + 24) : 0u, n);
+  }
+  return true;
 }

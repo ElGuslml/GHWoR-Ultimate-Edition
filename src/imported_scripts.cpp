@@ -1048,6 +1048,27 @@ void PatchCameraStart(Text& t) {
            "imported_remap_mocap_lock camparams = <camparams>");
 }
 
+// setup_character_anims: the singer with a guitar takes the song's `rhythm` loops (GH Metallica's band songs give James,
+// who sings and plays, the member rhythm: L_SING_James_FourHorse_anims_set; local_docs/108 section 19). WoR looks the
+// member up by the instrument, guitar for him (create_band_member plays vocals_and_guitar as guitar), so he took the
+// guitarist's loops. Without a rhythm member (the song's struct or WoR's) he keeps the guitar's.
+void PatchSingerAnimMember(Text& t) {
+  constexpr std::string_view kLookup =
+      "if get_anim_struct_member anim_struct = <anim_struct> loading_into_song = <loading_into_song> member = <instrument>";
+  const size_t i = Need(t.Find(kLookup), kLookup);
+  t[i] = "if get_anim_struct_member anim_struct = <anim_struct> loading_into_song = <loading_into_song> member = "
+         "<imported_anim_member>";
+  t.Insert(i,
+           "// Imported songs (local_docs/108 section 19): the singer with a guitar's loops are the song's rhythm.\n"
+           "imported_anim_member = <instrument>\n"
+           "if GotParam struct{loading_into_song}\n"
+           "    if ( <instrument> = guitar )\n"
+           "        imported_singer_anim_member name = <name> anim_struct = <anim_struct> loading_into_song = "
+           "<loading_into_song>\n"
+           "    endif\n"
+           "endif");
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -1065,6 +1086,7 @@ constexpr Patcher kPatchers[] = {
     {"persistent_band_prepare_for_song_exit", PatchSingerPrepareExit, true},
     {"persistent_band_refresh_changed_character", PatchSingerRefreshChanged, true},
     {"persistent_band_refresh_character", PatchSingerRefresh, true},
+    {"setup_character_anims", PatchSingerAnimMember, true},
     {"register_initial_character_profiles", PatchRegister},
     {"band_lobby_build_select_rocker_submenu", PatchRockerMenu},
     {"change_band_for_song", PatchChangeBand},
@@ -2553,6 +2575,21 @@ if GotParam struct{built}
     return struct{part=guitar,has_mic=1}
 endif
 return struct{part=vocals_and_guitar,has_mic=1}
+endscript
+
+// setup_character_anims' member for band member <name>: rhythm when it is the singer with a guitar and a rhythm member
+// exists for the song (PatchSingerAnimMember).
+script imported_singer_anim_member
+persistent_band_get_index_from_object_id object = <name>
+if NOT GotParam struct{index}
+    return
+endif
+if NOT imported_singer_with_guitar index = <index>
+    return
+endif
+if get_anim_struct_member anim_struct = <anim_struct> loading_into_song = <loading_into_song> member = rhythm
+    return imported_anim_member = rhythm
+endif
 endscript
 
 // Band member <index> is the singer with a guitar: stored as a guitar while its player sings.
