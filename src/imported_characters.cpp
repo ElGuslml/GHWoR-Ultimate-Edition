@@ -79,6 +79,12 @@ REXCVAR_DEFINE_BOOL(ghwor_imported_song_mocap, true, "GHWoR",
                     "(startnodes, anims, arms) are played in WoR's format. false = the clips are skipped and the band "
                     "plays its loops, as with the official imports");
 
+REXCVAR_DEFINE_BOOL(ghwor_imported_song_drummer_mocap, true, "GHWoR",
+                    "The drummer's motion capture in the imported songs' clips (local_docs/108 section 15): GH "
+                    "Metallica's drummer clips and their cameras played (the converter makes their anims for WoR's "
+                    "drummer skeleton). WoR's own songs never give the drummer a clip. false = the drummer plays from "
+                    "the drum notes, as before");
+
 REXCVAR_DEFINE_STRING(imported_instruments_off, "", "GHWoR",
                       "The imported guitars and basses left out of the game (the launcher's Mods > Instruments): their "
                       "presets' ids in the definitions (VH_Red_Frankenstrat, ...), separated by |. A character that "
@@ -1187,7 +1193,7 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
   const std::vector<std::string> manifests = ImportedSongManifests();
   const std::vector<uint32_t> singer_guitar = ImportedSingerGuitarSongs();
   uint32_t need = 20 + 12 + 4 * uint32_t(manifests.size());
-  need += 20 + 8 + 16 * uint32_t(singer_guitar.size()) + 20;  // imported_vocalist_guitar_songs and _now
+  need += 20 + 8 + 16 * uint32_t(singer_guitar.size()) + 20 + 20;  // imported_vocalist_guitar_*, imported_drummer_mocap
   need += 20 + (20 + 12 + 4 * 10) + (20 + 12 + 4 * 4);         // imported_capture_song, _slots, _members
   for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
   for (const qb::Script& s : scripts) need += 12 + ((uint32_t(s.body.size()) + 3) & ~3u) + 20;
@@ -1207,7 +1213,9 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
     StructBuilder songs(base, arena);
     for (uint32_t song : singer_guitar) songs.Add(song, kTypeInteger, 1);
     if (!SetGlobal(base, arena, QbKey("imported_vocalist_guitar_songs"), kTypeStruct, songs.address()) ||
-        !SetGlobal(base, arena, QbKey("imported_vocalist_guitar_now"), kTypeInteger, 0)) {
+        !SetGlobal(base, arena, QbKey("imported_vocalist_guitar_now"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("imported_drummer_mocap"), kTypeInteger,
+                   REXCVAR_GET(ghwor_imported_song_mocap) && REXCVAR_GET(ghwor_imported_song_drummer_mocap) ? 1 : 0)) {
       REXLOG_WARN("[imported songs] imported_vocalist_guitar_songs not made");
     } else if (!singer_guitar.empty()) {
       REXLOG_INFO("[imported songs] {} songs whose singer plays a guitar (GH5's vocals_and_guitar)",

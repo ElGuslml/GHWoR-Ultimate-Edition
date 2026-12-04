@@ -606,6 +606,15 @@ if NOT GotParam struct{intro_event}
     endif
 endif)qb";
 
+// An old-format clip's drummer cameras (GH Metallica's drummercameras; local_docs/108 section 16), once the clip is
+// played: GH Metallica's Band_PlayClip_CFunc ran ClipPlayDrummerCamera for each, its anim on the drummer's own mocap
+// camera (the camera notes 25 / 26, Drummer_Mocap01 / 02), not on a moment slot. imported_clip_from_old keeps them as
+// imported_drummer_cameras.
+constexpr std::string_view kDrummerCameras = R"qb(// Imported songs (local_docs/108 section 16): the drummer's own capture cameras.
+if StructureContains struct{structure=element,imported_drummer_cameras}
+    imported_play_drummer_cameras anims = ( <element> . imported_drummer_cameras )
+endif)qb";
+
 bool g_song_mocap = true;
 
 void PatchBandPlayClip(Text& t) {
@@ -619,6 +628,7 @@ void PatchBandPlayClip(Text& t) {
   const size_t dropped = Need(t.Find(kDropped, event_time + 1), kDropped);
   const size_t dropped_end = Need(t.Find("endif", dropped + 1), "endif");
   t.Insert(dropped_end + 1, kMarkCapture);
+  if (g_song_mocap) t.Insert(dropped_end + 1, kDrummerCameras);
   if (g_song_mocap) t.Insert(event_time, kOldClip);
   t.Insert(event_time, "imported_capture_clip = 0");
   t.Insert(get + 1, "endif");
@@ -1025,6 +1035,19 @@ void PatchSingerRefresh(Text& t) {
   t.Insert(Need(t.Find(kOverride), kOverride), std::string(kHook));
 }
 
+// CameraCuts_StartCallback: the camera a cut takes (camparams) locked to WoR's lock target for a member's mocap camera
+// (local_docs/108 section 17). The imported venues' own camera arrays (GH5's, Band Hero's, GH Van Halen's, GH
+// Metallica's) lock their member mocap cameras (guitarist_mocap01 ..., the camera notes 10/11, 15/16, 20/21, 25/26) to
+// their games' guitarist_ / bassist_ / vocalist_ / drummer_mocap_lock_target_01/02, which WoR never makes (its own are
+// musician1..4_mocap_lock_target_01/02, by part): a song's capture camera there (imported_camera_request keeps it)
+// was a camera locked to nothing. imported_remap_mocap_lock (kVenueScripts) gives the member's WoR lock target.
+void PatchCameraStart(Text& t) {
+  constexpr std::string_view kRemap = "CameraCut_RemapBandMemberLookAts";
+  t.Insert(Need(t.Find(kRemap), kRemap) + 1,
+           "// Imported venues (local_docs/108 section 17): their games' mocap lock targets are WoR's.\n"
+           "imported_remap_mocap_lock camparams = <camparams>");
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -1074,6 +1097,7 @@ constexpr Patcher kPatchers[] = {
     {"Preload_Encore_Event_Stream", PatchPreloadEncore},
     {"Zones_PakMan_DeInit", PatchPakManDeInit},
     {"CameraCuts_SetArrayPrefix", PatchCameraPrefix},
+    {"CameraCuts_StartCallback", PatchCameraStart},
 };
 
 // "Elige un rockero" by game (local_docs/87 "The rocker menu by game"): the games (GH WoR first, its list the game's
@@ -1736,6 +1760,48 @@ endscript
 // (src/imported_venues.cpp). A venue's element is the game's own (band_lobby_change_global). Written in the game's
 // own forms.
 constexpr std::string_view kVenueScripts = R"qb(
+// A cut's camera (camparams, our CameraCuts_StartCallback) locked to its game's member mocap lock target (an imported
+// venue's own arrays: guitarist_ / bassist_ / vocalist_ / drummer_mocap_lock_target_01/02, and the head-to-head
+// vocalist2_ / drummer2_) gets WoR's for that member (musicianN_mocap_lock_target_01/02, get_musician_mocap_lock_target),
+// which WoR animates (local_docs/108 section 17).
+script imported_remap_mocap_lock
+if NOT GotParam struct{camparams}
+    return
+endif
+if NOT StructureContains structure = <camparams> LockTo
+    return
+endif
+imported_lock = ( <camparams> . LockTo )
+imported_role = none
+imported_cam = 1
+if ( <imported_lock> = guitarist_mocap_lock_target_01 )
+    imported_role = guitarist
+elseif ( <imported_lock> = guitarist_mocap_lock_target_02 )
+    imported_role = guitarist
+    imported_cam = 2
+elseif ( <imported_lock> = bassist_mocap_lock_target_01 )
+    imported_role = bassist
+elseif ( <imported_lock> = bassist_mocap_lock_target_02 )
+    imported_role = bassist
+    imported_cam = 2
+elseif ( ( <imported_lock> = vocalist_mocap_lock_target_01 ) OR ( <imported_lock> = vocalist2_mocap_lock_target_01 ) )
+    imported_role = vocalist
+elseif ( ( <imported_lock> = vocalist_mocap_lock_target_02 ) OR ( <imported_lock> = vocalist2_mocap_lock_target_02 ) )
+    imported_role = vocalist
+    imported_cam = 2
+elseif ( ( <imported_lock> = drummer_mocap_lock_target_01 ) OR ( <imported_lock> = drummer2_mocap_lock_target_01 ) )
+    imported_role = drummer
+elseif ( ( <imported_lock> = drummer_mocap_lock_target_02 ) OR ( <imported_lock> = drummer2_mocap_lock_target_02 ) )
+    imported_role = drummer
+    imported_cam = 2
+endif
+if ( <imported_role> = none )
+    return
+endif
+get_musician_mocap_lock_target name = <imported_role> camera = <imported_cam>
+return camparams = { <camparams> LockTo = <lock_target> }
+endscript
+
 // Playing online with someone else: the imported venues are left out then (every player would need them). Not
 // InInternetMode alone: with online play on, every band lobby is an internet session (band_lobby_net_setup ->
 // net_init: the party friends can join), a player alone in it too. A remote player in the game, or in the party.
@@ -2293,6 +2359,13 @@ script imported_clip_from_old
 RequireParams struct{[n:element],all}
 characters = [ ]
 members = [ guitarist bassist vocalist ]
+// The drummer's capture too ($imported_drummer_mocap, ghwor_imported_song_drummer_mocap; its anims made for WoR's
+// drummer skeleton by the converter, local_docs/108 section 15). WoR's own songs never give the drummer a clip.
+if ( $imported_drummer_mocap = 1 )
+    members = [ guitarist bassist vocalist drummer ]
+endif
+GetArraySize <members>
+member_count = <array_size>
 member_i = 0
 begin
     member = ( <members> [ <member_i> ] )
@@ -2341,29 +2414,110 @@ begin
         endif
     endif
     member_i = ( <member_i> + 1 )
-repeat 3
+repeat <member_count>
 GetArraySize <characters>
 if ( <array_size> = 0 )
     return
 endif
+// The moment cameras' slots as GH Metallica's Band_PlayClip_CFunc gave them (local_docs/108 section 16): cameras and
+// vocalist_cameras from 0, bassist_cameras from 3, guitarist_cameras from 6, secondary_cameras 9 (the camera notes 3-6
+// and 90-99 are slots 0-3 and 0-9, Moment01-10).
 cameras = [ ]
 if StructureContains struct{structure=element,cameras}
-    GetArraySize ( <element> . cameras )
-    camera_count = <array_size>
-    if ( <camera_count> > 0 )
-        camera_i = 0
-        begin
-            camera = ( <element> . cameras [ <camera_i> ] )
-            AddArrayElement {
-                array = <cameras>
-                element = { slot = <camera_i> name = ( <camera> . name ) anim = ( <camera> . anim ) }
-            }
-            cameras = <array>
-            camera_i = ( <camera_i> + 1 )
-        repeat <camera_count>
+    imported_clip_cameras_add cameras = <cameras> camera_list = ( <element> . cameras ) offset = 0
+endif
+if StructureContains struct{structure=element,vocalist_cameras}
+    imported_clip_cameras_add cameras = <cameras> camera_list = ( <element> . vocalist_cameras ) offset = 0
+endif
+if StructureContains struct{structure=element,bassist_cameras}
+    imported_clip_cameras_add cameras = <cameras> camera_list = ( <element> . bassist_cameras ) offset = 3
+endif
+if StructureContains struct{structure=element,guitarist_cameras}
+    imported_clip_cameras_add cameras = <cameras> camera_list = ( <element> . guitarist_cameras ) offset = 6
+endif
+if StructureContains struct{structure=element,secondary_cameras}
+    imported_clip_cameras_add cameras = <cameras> camera_list = ( <element> . secondary_cameras ) offset = 9
+endif
+// The drummer's own cameras (drummercameras: an anim each), played on his mocap cameras once the clip plays (our
+// Band_PlayClip's kDrummerCameras).
+drummer_cameras = [ ]
+if ( $imported_drummer_mocap = 1 )
+    if StructureContains struct{structure=element,drummercameras}
+        GetArraySize ( <element> . drummercameras )
+        camera_count = <array_size>
+        if ( <camera_count> > 0 )
+            camera_i = 0
+            begin
+                AddArrayElement {
+                    array = <drummer_cameras>
+                    element = ( <element> . drummercameras [ <camera_i> ] . anim )
+                }
+                drummer_cameras = <array>
+                camera_i = ( <camera_i> + 1 )
+            repeat <camera_count>
+        endif
     endif
 endif
-return imported_converted = { characters = <characters> cameras = <cameras> Commands = [ ] }
+return imported_converted = { characters = <characters> cameras = <cameras> Commands = [ ] imported_drummer_cameras = <drummer_cameras> }
+endscript
+
+// A camera list of an old-format clip added to <cameras> from slot <offset> (slots past 9 left out).
+script imported_clip_cameras_add
+RequireParams struct{[n:cameras,camera_list,offset],all}
+GetArraySize <camera_list>
+camera_count = <array_size>
+if ( <camera_count> > 0 )
+    camera_i = 0
+    begin
+        camera = ( <camera_list> [ <camera_i> ] )
+        slot = ( <camera_i> + <offset> )
+        if ( <slot> < 10 )
+            AddArrayElement {
+                array = <cameras>
+                element = { slot = <slot> name = ( <camera> . name ) anim = ( <camera> . anim ) }
+            }
+            cameras = <array>
+        endif
+        camera_i = ( <camera_i> + 1 )
+    repeat <camera_count>
+endif
+return cameras = <cameras>
+endscript
+
+// The drummer's capture cameras on his own mocap cameras (Drummer_Mocap01 / 02, the camera notes 25 / 26: the drummer's
+// musicianN_mocap_lock_target_01 / 02), from his start node, as WoR's start_drummer_cameras puts its looping ones and
+// GH Metallica's ClipPlayDrummerCamera put these (WoR's own ClipPlayDrummerCamera names lock targets it never makes).
+script imported_play_drummer_cameras
+RequireParams struct{[n:anims],all}
+GetArraySize <anims>
+camera_count = <array_size>
+if ( <camera_count> = 0 )
+    return
+endif
+GetPakManCurrent struct{map=zones}
+found = 0
+if ( $g_band_use_alt_positions = 1 )
+    ExtendCrc <pak> "_TRG_Waypoint_Drummer_Alt_Start" out = start_node_crc
+    if DoesWaypointExists waypoint = <start_node_crc>
+        found = 1
+    endif
+endif
+if ( <found> = 0 )
+    ExtendCrc <pak> "_TRG_Waypoint_Drummer_Start" out = start_node_crc
+endif
+// The drummer's camera <i> on his mocap camera <i> as GH Metallica's C gave it (ClipPlayDrummerCamera's index counted
+// from 0: its camera 0 named drummer_mocap_lock_target_00, which no game makes, so a drummer clip's first camera was
+// never seen, its second was Drummer_Mocap01, and Drummer_Mocap02 kept the loop's; local_docs/108 section 18).
+camera_i = 1
+begin
+    if ( <camera_i> < <camera_count> )
+        if ( <camera_i> < 3 )
+            get_musician_mocap_lock_target name = drummer camera = <camera_i>
+            momentcamera_playanim anim = ( <anims> [ <camera_i> ] ) start_node_crc = <start_node_crc> lock_target = <lock_target>
+        endif
+    endif
+    camera_i = ( <camera_i> + 1 )
+repeat <camera_count>
 endscript
 
 // The singer with a guitar (local_docs/108 section 14; the patches' notes above PatchSingerGuitarBuild). In Quickplay,
