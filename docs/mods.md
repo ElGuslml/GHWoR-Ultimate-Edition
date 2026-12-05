@@ -217,6 +217,22 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
 - **Turning it off:** there is no launcher row. `ghwor_imported_venue_own_cameras = false` in `ghwor.toml` brings the
   songs' animated cameras back. The missing-camera rule has no switch.
 
+## Imported venues: normal and encore stage
+
+- **Symptom:** every imported venue played the stage it has after its career encore. GH Metallica's Tushino Airfield
+  showed three video screens instead of the Soviet and American flags of its own Quickplay.
+- **What it does now:** a venue whose encore changes the stage is listed twice in the lobby's venue menu, for example
+  "Tushino Airfield" (the normal stage) and "Tushino Airfield (Encore)" (the stage after the encore, with the encore's
+  animation at the first song when Mods > Stage's switch is on). These venues have both: 7 of GH Metallica's, GH Van
+  Halen's London, all of GH5's and 7 of Band Hero's.
+- **How:** the converter writes `encore=1` when nodes of the venue are made or killed on the encore's progress flags
+  (`LS_ENCORE_PRE` / `POST` / `POST2`). `src/imported_venues.cpp` adds a second LevelZones entry, `<id>_encore`, that
+  loads the same zone. The encore checks of `src/imported_scripts.cpp` follow the chosen entry (`$current_level`), not
+  the zone. Going from one entry to the other loads the zone again: the encore's animation moves and breaks parts of
+  the stage (Meadowlands' light arms fall). `start_gem_scroller` and `ensure_current_venue_is_loaded` reload the venue
+  only for another zone, and our `Load_Venue` then unloads it and loads it again. The choice is not saved, and online
+  play shows no imported venue.
+
 ## Infinite front-end (launcher 3.38, Mods > Gameplay)
 
 - **What it does:** as in Clone Hero and YARG, a hammer-on, pull-off or tap note fretted before it reaches the hit

@@ -487,11 +487,14 @@ void PatchCrowdModels(Text& t) {
 // <zone>_CreateEncore when it has one, The Golden Gate's battleship sailing in, Neon Oasis' riser rising, the
 // table's closing script) and Transition_Play marks it played (encore_transitioned_played); a song after it starts
 // with the transition restartencore (<zone>_RestartEncore_TransitionSetup: the stage as after the encore). WoR has
-// the same pieces and never plays an imported zone's encore. A venue in imported_venue_encore_zones plays it at its
+// the same pieces and never plays an imported zone's encore. An entry in imported_venue_encore_zones plays it at its
 // first song (Transition_SelectTransition, where WoR's own debug_encore does), with the encore's flags at every song
 // (Progression_SetProgressionNodeFlags, run by guitar_support_init_players before Transition_Play); the songs after
 // it, a retry included, start with restartencore as in GH5. (Running each zone's CreateEncore by itself was wrong:
 // The Golden Gate's is called by nothing in GH5 and makes a transition ship at the stage's centre.)
+// The entries are LevelZones keys ($current_level), not zones (local_docs/110 "Normal and encore"): a venue whose
+// encore changes its stage is listed twice, its normal entry (the stage of its own game's Quickplay: Tushino's flags)
+// and its "(Encore)" entry, <id>_encore, both loading the same zone.
 void PatchTransitionSelect(Text& t) {
   constexpr std::string_view kPlayed = "if ( $encore_transitioned_played = true )";
   t.Insert(Need(t.Find(kPlayed), kPlayed),
@@ -499,8 +502,15 @@ void PatchTransitionSelect(Text& t) {
            "// Never online with others (WoR's own Transition_SelectEncoreTransition: never online): each machine plays\n"
            "// its transition after start_gem_scroller's net sync, so another transition on one would start its song\n"
            "// later. Alone in an internet session (a lobby with online play on) it plays.\n"
+           "// The venue's normal entry (local_docs/110): the same zone may still say its encore was played (the\n"
+           "// (Encore) entry before it; Load_Venue keeps a zone already loaded): the normal stage's intro.\n"
+           "if StructureContains structure = $imported_venue_ids ( $current_level )\n"
+           "    if NOT StructureContains structure = $imported_venue_encore_zones ( $current_level )\n"
+           "        Change struct{encore_transitioned_played=false}\n"
+           "    endif\n"
+           "endif\n"
            "if NOT imported_online_with_others\n"
-           "    if StructureContains structure = $imported_venue_encore_zones <next_zone>\n"
+           "    if StructureContains structure = $imported_venue_encore_zones ( $current_level )\n"
            "        if NOT ( $encore_transitioned_played = true )\n"
            "            // ghwor_imported_encore_intro = false: the stage as after the encore from the first song.\n"
            "            if ( $imported_venue_encore_intro = 1 )\n"
@@ -520,10 +530,65 @@ void PatchProgressionFlags(Text& t) {
            "// Imported venues (src/imported_venues.cpp): one with its encore stage has the encore's flags (online with\n"
            "// others the normal stage: no encore transition there, see Transition_SelectTransition's insertion).\n"
            "if NOT imported_online_with_others\n"
-           "    GetPakManCurrent struct{map=zones}\n"
-           "    if StructureContains structure = $imported_venue_encore_zones <pak>\n"
+           "    if StructureContains structure = $imported_venue_encore_zones ( $current_level )\n"
            "        ls_encore = 1\n"
            "    endif\n"
+           "endif");
+}
+
+// Load_Venue keeps a zone already loaded (Transitions_ResetZone only). Between a venue's normal and "(Encore)" entries
+// (the same zone) that kept what the encore's animation moved or broke: Tushino's doors open for an orchestra that is
+// not there, Meadowlands' stage wrecked (Gustavo, local_docs/110 "Normal and encore"). Going to another imported entry
+// with the zone loaded, it is unloaded first with Load_Venue's own steps for another zone, and then loaded again;
+// imported_loaded_level is the entry Load_Venue last loaded. A song again in the same entry loads nothing.
+constexpr std::string_view kLoadVenue = R"qb(// Imported venues (src/imported_venues.cpp): another entry of the same zone (normal / encore) loads it again.
+if GotParam struct{pak}
+    if ( <pak> = ( ( $LevelZones . $current_level ) . zone ) )
+        if NOT ( $current_level = $imported_loaded_level )
+            if StructureContains structure = $imported_venue_ids ( $current_level )
+                Change struct{encore_transitioned_played=false}
+                LightShow_SetMapping struct{Clear}
+                Destroy_Crowd_Models
+                destroy_movie_viewport
+                EngineCleanupLevel
+                SetPakManCurrentBlock map = zones pak = none block_scripts = <block_scripts>
+                RemoveParameter struct{pak}
+            endif
+        endif
+    endif
+endif
+Change imported_loaded_level = ( $current_level ))qb";
+
+void PatchLoadVenue(Text& t) {
+  constexpr std::string_view kGotPak = "if GotParam struct{pak}";
+  t.Insert(Need(t.Find(kGotPak), kGotPak), kLoadVenue);
+}
+
+// A song's start calls Load_Venue (venue_system_init) only when the zone loaded is not the entry's: start_gem_scroller
+// and ensure_current_venue_is_loaded compare the zones, so going from a venue's "(Encore)" entry to its normal one
+// loaded nothing (a temporary trace: Load_Venue not run; local_docs/110). For another imported entry of the zone loaded
+// their <pak> is made another name, and our Load_Venue (above) unloads the zone and loads it again.
+constexpr std::string_view kSameZoneEntry = R"qb(// Imported venues (src/imported_venues.cpp): another entry of the same zone (normal / encore) loads it again.
+if ( <pak> = ( ( $LevelZones . $current_level ) . zone ) )
+    if NOT ( $current_level = $imported_loaded_level )
+        if StructureContains structure = $imported_venue_ids ( $current_level )
+            pak = imported_other_entry
+        endif
+    endif
+endif)qb";
+
+void PatchZoneCompare(Text& t) {
+  constexpr std::string_view kCompare = "if NOT ( <pak> = ( ( $LevelZones . $current_level ) . zone ) )";
+  t.Insert(Need(t.Find(kCompare), kCompare), kSameZoneEntry);
+}
+
+// The band lobby's venue line shows LevelZones' title: an encore entry's gets " (Encore)" as the venue menu's does.
+void PatchVenueText(Text& t) {
+  constexpr std::string_view kReturn = "return text_params = { a = <venue> }";
+  t.Insert(Need(t.Find(kReturn), kReturn),
+           "// Imported venues (src/imported_venues.cpp): an encore entry, \"<title> (Encore)\" (local_docs/110).\n"
+           "if StructureContains structure = $imported_venue_encore_zones ( $g_band_lobby_current_level )\n"
+           "    FormatText textname = venue qs\"%a %b\" a = <venue> b = \"(Encore)\"\n"
            "endif");
 }
 
@@ -538,8 +603,7 @@ void PatchTransitionProps(Text& t) {
   t.Insert(Need(t.Find(kReturn), kReturn),
            "// Imported venues (src/imported_venues.cpp): GH5's common encore steps.\n"
            "if ( <Common_Transition_Props> = Common_Encore_Transition )\n"
-           "    GetPakManCurrent struct{map=zones}\n"
-           "    if StructureContains structure = $imported_venue_encore_zones <pak>\n"
+           "    if StructureContains structure = $imported_venue_encore_zones ( $current_level )\n"
            "        Common_Transition_Props = imported_common_encore_transition\n"
            "    endif\n"
            "endif");
@@ -557,8 +621,7 @@ void PatchScriptEvents(Text& t) {
   t.Insert(first,
            "// Imported venues (src/imported_venues.cpp): GH5's encore is the song's intro, not a transformation.\n"
            "imported_encore = 0\n"
-           "GetPakManCurrent struct{map=zones}\n"
-           "if StructureContains structure = $imported_venue_encore_zones <pak>\n"
+           "if StructureContains structure = $imported_venue_encore_zones ( $current_level )\n"
            "    imported_encore = 1\n"
            "endif");
 }
@@ -1105,6 +1168,10 @@ constexpr Patcher kPatchers[] = {
     {"band_lobby_build_select_venue_submenu", PatchVenueMenu},
     {"create_crowd_models", PatchCrowdModels},
     {"Transition_SelectTransition", PatchTransitionSelect},
+    {"band_lobby_VenueText", PatchVenueText},
+    {"Load_Venue", PatchLoadVenue},
+    {"start_gem_scroller", PatchZoneCompare},
+    {"ensure_current_venue_is_loaded", PatchZoneCompare},
     {"Progression_SetProgressionNodeFlags", PatchProgressionFlags},
     {"Transition_GetProps", PatchTransitionProps},
     {"scriptevents_iterator", PatchScriptEvents},
@@ -1989,10 +2056,15 @@ begin
     if ( <venue_id> = <current_venue> )
         found = 1
     endif
+    venue_text = ( <venue> . text )
+    // An encore entry (local_docs/110): "<title> (Encore)", the title maybe a localized string.
+    if StructureContains structure = <venue> encore
+        FormatText textname = venue_text qs"%a %b" a = <venue_text> b = "(Encore)"
+    endif
     AddArrayElement {
         array = <array>
         element = {
-            text = ( <venue> . text )
+            text = <venue_text>
             checksum = <venue_id>
             choose_script = band_lobby_change_global
             select_params = {

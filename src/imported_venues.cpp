@@ -21,6 +21,9 @@
 //            "The beams, the fog and the darkness")
 //     encore_stream  1: its game's encore sound, the 5.1 stream "<zone>_encore", is in the pack's
 //            files\data\streams\imported_encores_<game>.fsb.xen (with its index, .dat.xen)
+//     encore  1 (or absent: GH5's and Band Hero's packs before it): the encore changes the stage (nodes made or killed on
+//            the encore's progress flags), so the venue is listed twice: <name> and <name> (Encore), the second with the
+//            id <id>_encore (local_docs/110 "Normal and encore"); 0: listed once
 //     saturation  its own game's screen saturation (GH Metallica's MetallicaFX, Default_TOD_Manager's bright_sat: 0.6),
 //            our Venue_ScreenFX puts on WoR's Brightness___Saturation with it (WoR's is off: 1.0)
 // The launcher's Mods > Stage gives each game's imported venues a brightness (imported_venue_brightness_<game>, 80-200
@@ -31,18 +34,19 @@
 // its own. At the start, from the imported characters' hook at LoadArchive (src/imported_characters.cpp; before
 // memory_create_zone_maps makes the zones' map from GHZones), each venue whose pak is there gets:
 //   LevelZones.<id>      {zone = <zone>, name = "<zone>", title = <name>}: Load_Venue loads "<zone>.pak" by it
+//   LevelZones.<id>_encore  the same for its encore stage (encore=1): another entry loading the same zone
 //   GHZones.<zone>       a copy of GHZones.Z_PunkStage with its name: the zone's budgets (Common_GH_Zone_Params)
 // and our scripts read (src/imported_scripts.cpp):
 //   imported_venue_ids   {<id> = 1, ...}: is_venue_unlocked says unlocked (no tag of theirs in the save)
 //   imported_venue_menu  {wor_text = "GH WoR", games = [{id, text, venues = [{id, text}]}]}: the venue menu by game
 //   imported_venue_crowd_configs  {<zone> = <crowd_config>, ...}: create_crowd_models' layout for the zone
-//   imported_venue_encore_zones  {<zone> = 1, ...}: the venue plays its encore transition at its first song, then its
-//                        encore stage (restartencore), as GH5 after an encore
+//   imported_venue_encore_zones  {<id>_encore = 1, ...}: the entries (LevelZones keys, $current_level) that play their
+//                        encore transition at their first song, then their encore stage (restartencore), as GH5 after
+//                        an encore; the venue's normal entry plays its normal stage (as its own game's Quickplay)
 //   imported_common_encore_transition  GH5's Common_Encore_Transition, its encore's common steps (WoR's ends the song)
 //   imported_venue_visualizer_zones  {<zone> = 1, ...}: create_visualizer keeps the visualizer for it (WoR's own list,
 //                        venues_requiring_visualizer, names WoR's zones only), drawn into the zone's
 //                        OG_visualizer.dds as in its own game
-//                        (every imported venue for now; a normal / encore choice is to come)
 //   imported_venue_zones  {<zone> = 1, ...}: every imported venue's zone; our Venue_ScreenFX leaves WoR's godray off
 //                        for them (GH5 and Band Hero never turn it on)
 //   imported_venue_jumbotrons  {<zone> = <texture>, ...}: the screens' texture the jumbotron (create_jumbotron: the
@@ -94,6 +98,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -249,7 +254,7 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
   if (fs && REXCVAR_GET(ghwor_imported_venues)) {
     for (const auto& [game, text] : kGames) ReadDefinitions(fs, game, venues);
   }
-  const uint32_t size = 4096 + 768 * uint32_t(venues.size());
+  const uint32_t size = 4096 + 1536 * uint32_t(venues.size());
   const uint32_t block = memory->SystemHeapAlloc(size);
   if (!block) return -1;
   Arena arena(base, block, size);
@@ -266,9 +271,9 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
   std::map<std::string, std::vector<const Venue*>> by_game;
   StructBuilder ids(base, arena);
   StructBuilder crowd_configs(base, arena);
-  // The zones that play with their encore stage (our Transition_SelectTransition / Progression_SetProgressionNodeFlags,
-  // src/imported_scripts.cpp): every imported venue for now (Gustavo, 2026-12-01); a choice between the normal and the
-  // encore stage is to come (local_docs/95).
+  // The entries that play with their encore stage (our Transition_SelectTransition / Progression_SetProgressionNodeFlags,
+  // src/imported_scripts.cpp), keyed by the LevelZones entry ($current_level): each venue whose encore changes its stage
+  // is listed twice, normal and "(Encore)" (Gustavo, 2026-12-05; local_docs/110 "Normal and encore").
   StructBuilder encore_zones(base, arena);
   StructBuilder visualizer_zones(base, arena);
   StructBuilder zones(base, arena);
@@ -286,6 +291,7 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
   const uint32_t locked = GlobalArray(base, "Preset_Musician_Profiles_Locked");
   const uint32_t empty_word = locked && L32(base, locked + 4) == 0 ? L32(base, locked) : 0x00010000;
   int added = 0, switched_off = 0;
+  std::set<const Venue*> with_encore;
   for (const Venue& v : venues) {
     const std::string id = v.Get("id"), zone = v.Get("zone");
     if (id.empty() || zone.empty()) {
@@ -318,7 +324,25 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
       break;
     }
     ids.Add(QbKey(id), kTypeInteger, 1);
-    encore_zones.Add(QbKey(zone), kTypeInteger, 1);
+    // Its encore stage: a second entry loading the same zone (Load_Venue keeps a zone already loaded, so going from
+    // one to the other loads nothing; the encore's progress flags are set at every song).
+    if (v.Get("encore") != "0") {
+      const std::string encore_id = id + "_encore";
+      StructBuilder encore_entry(base, arena);
+      encore_entry.Add(QbKey("zone"), kTypeName, QbKey(zone));
+      encore_entry.Add(QbKey("name"), kTypeString, GuestString(base, arena, zone));
+      AddTitle(base, arena, encore_entry, QbKey("title"), v);
+      if (Component(base, level_zones, QbKey(encore_id))) {
+        REXLOG_INFO("[imported venues] {} has no encore entry: the game has a venue {}", id, encore_id);
+      } else if (arena.failed() || !AppendComponent(base, arena, level_zones, QbKey(encore_id), kTypeStruct,
+                                                    encore_entry.address())) {
+        REXLOG_WARN("[imported venues] no guest memory for {}'s encore entry", id);
+      } else {
+        ids.Add(QbKey(encore_id), kTypeInteger, 1);
+        encore_zones.Add(QbKey(encore_id), kTypeInteger, 1);
+        with_encore.insert(&v);
+      }
+    }
     if (v.Get("visualizer") == "1") visualizer_zones.Add(QbKey(zone), kTypeInteger, 1);
     zones.Add(QbKey(zone), kTypeInteger, 1);
     if (v.Get("encore_stream") == "1") encore_streams.Add(QbKey(zone), kTypeInteger, 1);
@@ -346,7 +370,8 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
     }
     by_game[v.Get("game")].push_back(&v);
     ++added;
-    REXLOG_INFO("[imported venues] {} ({}, \"{}\") added to LevelZones and GHZones", id, zone, title);
+    REXLOG_INFO("[imported venues] {} ({}, \"{}\") added to LevelZones and GHZones{}", id, zone, title,
+                with_encore.count(&v) ? ", with its encore entry" : "");
   }
   // The encores' sounds' banks there are (the converter's files\data\streams\imported_encores_<game>), for our
   // Preload_Encore_Event_Stream's LoadFSB (as guitar_startup_spawned loads the game's own: "streams/sixchannelfiles").
@@ -370,6 +395,14 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
       e.Add(QbKey("id"), kTypeName, QbKey(v->Get("id")));
       AddTitle(base, arena, e, QbKey("text"), *v);
       venue_structs.push_back(e.address());
+      if (with_encore.count(v)) {
+        // "(Encore)" added by the menu's script (FormatText qs"%a %b": the title may be a localized string)
+        StructBuilder enc(base, arena);
+        enc.Add(QbKey("id"), kTypeName, QbKey(v->Get("id") + "_encore"));
+        AddTitle(base, arena, enc, QbKey("text"), *v);
+        enc.Add(QbKey("encore"), kTypeInteger, 1);
+        venue_structs.push_back(enc.address());
+      }
     }
     StructBuilder g(base, arena);
     g.Add(QbKey("id"), kTypeName, QbKey(std::string("imported_venues_") + game));
@@ -410,6 +443,9 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
       !SetGlobal(base, arena, QbKey("imported_venue_ids"), kTypeStruct, ids.address()) ||
       !SetGlobal(base, arena, QbKey("imported_venue_crowd_configs"), kTypeStruct, crowd_configs.address()) ||
       !SetGlobal(base, arena, QbKey("imported_venue_encore_zones"), kTypeStruct, encore_zones.address()) ||
+      // the entry Load_Venue last loaded (our Load_Venue, src/imported_scripts.cpp: another entry of the same zone
+      // loads it again)
+      !SetGlobal(base, arena, QbKey("imported_loaded_level"), kTypeName, QbKey("none")) ||
       !SetGlobal(base, arena, QbKey("imported_venue_visualizer_zones"), kTypeStruct, visualizer_zones.address()) ||
       !SetGlobal(base, arena, QbKey("imported_venue_zones"), kTypeStruct, zones.address()) ||
       !SetGlobal(base, arena, QbKey("imported_venue_tone_maps"), kTypeStruct, tone_maps.address()) ||
