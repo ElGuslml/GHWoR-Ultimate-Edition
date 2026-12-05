@@ -43,6 +43,9 @@
 //   imported_venue_encore_zones  {<id>_encore = 1, ...}: the entries (LevelZones keys, $current_level) that play their
 //                        encore transition at their first song, then their encore stage (restartencore), as GH5 after
 //                        an encore; the venue's normal entry plays its normal stage (as its own game's Quickplay)
+//   imported_venue_encore_post2  {<id>_encore = 1, ...}: the encore entries whose stage is made on LS_ENCORE_POST2,
+//                        not LS_ENCORE_POST (encore_flag=LS_ENCORE_POST2: GH Metallica's Tushino, its S&M orchestra;
+//                        local_docs/110 "The orchestra")
 //   imported_common_encore_transition  GH5's Common_Encore_Transition, its encore's common steps (WoR's ends the song)
 //   imported_venue_visualizer_zones  {<zone> = 1, ...}: create_visualizer keeps the visualizer for it (WoR's own list,
 //                        venues_requiring_visualizer, names WoR's zones only), drawn into the zone's
@@ -275,6 +278,7 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
   // src/imported_scripts.cpp), keyed by the LevelZones entry ($current_level): each venue whose encore changes its stage
   // is listed twice, normal and "(Encore)" (Gustavo, 2026-12-05; local_docs/110 "Normal and encore").
   StructBuilder encore_zones(base, arena);
+  StructBuilder encore_post2(base, arena);
   StructBuilder visualizer_zones(base, arena);
   StructBuilder zones(base, arena);
   StructBuilder tone_maps(base, arena);
@@ -340,6 +344,7 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
       } else {
         ids.Add(QbKey(encore_id), kTypeInteger, 1);
         encore_zones.Add(QbKey(encore_id), kTypeInteger, 1);
+        if (v.Get("encore_flag") == "LS_ENCORE_POST2") encore_post2.Add(QbKey(encore_id), kTypeInteger, 1);
         with_encore.insert(&v);
       }
     }
@@ -443,6 +448,7 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
       !SetGlobal(base, arena, QbKey("imported_venue_ids"), kTypeStruct, ids.address()) ||
       !SetGlobal(base, arena, QbKey("imported_venue_crowd_configs"), kTypeStruct, crowd_configs.address()) ||
       !SetGlobal(base, arena, QbKey("imported_venue_encore_zones"), kTypeStruct, encore_zones.address()) ||
+      !SetGlobal(base, arena, QbKey("imported_venue_encore_post2"), kTypeStruct, encore_post2.address()) ||
       // the entry Load_Venue last loaded (our Load_Venue, src/imported_scripts.cpp: another entry of the same zone
       // loads it again)
       !SetGlobal(base, arena, QbKey("imported_loaded_level"), kTypeName, QbKey("none")) ||

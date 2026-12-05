@@ -524,15 +524,94 @@ void PatchTransitionSelect(Text& t) {
            "endif");
 }
 
+// GH Metallica's Tushino has a second encore stage (local_docs/110 "The orchestra"): its own
+// Progression_SetProgressionNodeFlags turns LS_ENCORE_POST2 on in place of LS_ENCORE_POST for No Leaf Clover at
+// Tushino (its career encore song): the S&M orchestra and the second flags; LS_ENCORE_POST's three screens were never
+// seen there. WoR has no such flag (our Load_Venue makes it). An encore entry in imported_venue_encore_post2 (the
+// definitions' encore_flag = LS_ENCORE_POST2) has POST2 in place of POST. POST2 is turned off only where it is not
+// wanted: the next song of the same entry keeps the orchestra it has (0 then 1 would kill and make it again).
+// GH Metallica's stage gear (local_docs/110 "The stage gear"): the same script of GH Metallica's sets, at every song,
+// flags its venues make nodes from (createdfromvariable) and WoR never makes (our Load_Venue makes them):
+// ls_perf_openingact (the opening act's amps, OPEN_RavenAmps, in 8 venues) off for a Metallica song,
+// LS_PERF_METALLICA on then (no node of ours), ls_perf_standard (Meadowlands' and The Forum's stage monitors) on and
+// ls_perf_round / _m1.._m8 / _v (their cables and 8 mic stands in the round) on for a song with in_the_round. The band
+// stands in the round only with GH Metallica's own capture of those 6 songs (Battery, Master of Puppets ...), which
+// no song of ours has yet (the song converter): the standard stage always for now. A Metallica song by its artist,
+// qs"Metallica" (WoR's props of GH Metallica's songs have no band field). The song from Playlist_GetCurrentSong, as
+// the game's scripts take it (a bare $current_song crashed the venue's load).
+constexpr std::string_view kStageGear = R"qb(// Imported venues (src/imported_venues.cpp): GH Metallica's stage gear, the standard stage and the opening act's amps.
+ChangeNodeFlag struct{ls_perf_standard,1}
+ChangeNodeFlag struct{ls_perf_round,0}
+ChangeNodeFlag struct{ls_perf_round_m1,0}
+ChangeNodeFlag struct{ls_perf_round_m2,0}
+ChangeNodeFlag struct{ls_perf_round_m3,0}
+ChangeNodeFlag struct{ls_perf_round_m4,0}
+ChangeNodeFlag struct{ls_perf_round_m5,0}
+ChangeNodeFlag struct{ls_perf_round_m6,0}
+ChangeNodeFlag struct{ls_perf_round_m7,0}
+ChangeNodeFlag struct{ls_perf_round_m8,0}
+ChangeNodeFlag struct{ls_perf_round_v,0}
+Playlist_GetCurrentSong
+imported_song = <current_song>
+imported_metallica = 0
+if NOT ( <imported_song> = null OR <imported_song> = none )
+    if FastStructureContains structure = $gh_songlist_props name = <imported_song>
+        if StructureContains structure = ( $gh_songlist_props . <imported_song> ) artist
+            if ( ( $gh_songlist_props . <imported_song> . artist ) = qs"Metallica" )
+                imported_metallica = 1
+            endif
+        endif
+    endif
+endif
+if ( <imported_metallica> = 1 )
+    ChangeNodeFlag struct{ls_perf_openingact,0}
+    ChangeNodeFlag struct{LS_PERF_METALLICA,1}
+else
+    ChangeNodeFlag struct{ls_perf_openingact,1}
+    ChangeNodeFlag struct{LS_PERF_METALLICA,0}
+endif)qb";
+
 void PatchProgressionFlags(Text& t) {
   constexpr std::string_view kBranch = "if ( <ls_encore> = 1 )";
-  t.Insert(Need(t.Find(kBranch), kBranch),
+  constexpr std::string_view kPost = "ChangeNodeFlag struct{LS_ENCORE_POST,1}";
+  const size_t branch = Need(t.Find(kBranch), kBranch);
+  const size_t post = Need(t.Find(kPost, branch), kPost);
+  t[post] =
+      "if ( <imported_post2> = 1 )\n"
+      "    ChangeNodeFlag struct{LS_ENCORE_POST,0}\n"
+      "    ChangeNodeFlag struct{LS_ENCORE_POST2,1}\n"
+      "else\n"
+      "    ChangeNodeFlag struct{LS_ENCORE_POST,1}\n"
+      "endif";
+  constexpr std::string_view kZoneSetup = "GetPakManCurrentName struct{map=zones}";
+  t.Insert(Need(t.Find(kZoneSetup), kZoneSetup), kStageGear);
+  t.Insert(branch,
            "// Imported venues (src/imported_venues.cpp): one with its encore stage has the encore's flags (online with\n"
            "// others the normal stage: no encore transition there, see Transition_SelectTransition's insertion).\n"
+           "imported_post2 = 0\n"
            "if NOT imported_online_with_others\n"
            "    if StructureContains structure = $imported_venue_encore_zones ( $current_level )\n"
            "        ls_encore = 1\n"
+           "        if StructureContains structure = $imported_venue_encore_post2 ( $current_level )\n"
+           "            imported_post2 = 1\n"
+           "        endif\n"
            "    endif\n"
+           "endif\n"
+           "if ( <imported_post2> = 0 )\n"
+           "    ChangeNodeFlag struct{LS_ENCORE_POST2,0}\n"
+           "endif");
+}
+
+// A zone's own <zone>_<type>_TransitionSetup comes with its zone; an imported zone may need more at a transition's
+// start (Tushino's hangar doors open for its orchestra in the songs after its encore, local_docs/110 "The orchestra"):
+// the converter writes <zone>_imported_<type>_TransitionSetup into the zone's own QB file, run after the zone's.
+void PatchTransitionPlay(Text& t) {
+  constexpr std::string_view kOffset = "Transition_FindTimeOffset <...>";
+  t.Insert(Need(t.Find(kOffset), kOffset),
+           "// Imported venues (src/imported_venues.cpp): a converted zone's own additions to the transition's setup.\n"
+           "FormatText checksumname = event \"%s_imported_%p_TransitionSetup\" p = <type_textnl> s = <pakname>\n"
+           "if ScriptExists <event>\n"
+           "    SpawnScriptNow <event>\n"
            "endif");
 }
 
@@ -541,7 +620,26 @@ void PatchProgressionFlags(Text& t) {
 // not there, Meadowlands' stage wrecked (Gustavo, local_docs/110 "Normal and encore"). Going to another imported entry
 // with the zone loaded, it is unloaded first with Load_Venue's own steps for another zone, and then loaded again;
 // imported_loaded_level is the entry Load_Venue last loaded. A song again in the same entry loads nothing.
-constexpr std::string_view kLoadVenue = R"qb(// Imported venues (src/imported_venues.cpp): another entry of the same zone (normal / encore) loads it again.
+constexpr std::string_view kLoadVenue = R"qb(// Imported venues (src/imported_venues.cpp): GH Metallica's node flags WoR never makes (Tushino's orchestra, the
+// stage gear; our Progression_SetProgressionNodeFlags), all at once: before the zone's nodes are loaded, since a node
+// is listed under its flag as it loads. (CreateNodeFlag on a flag already there would set it to 0.)
+if NOT NodeFlagExists struct{LS_ENCORE_POST2}
+    CreateNodeFlag struct{LS_ENCORE_POST2}
+    CreateNodeFlag struct{ls_perf_standard}
+    CreateNodeFlag struct{ls_perf_round}
+    CreateNodeFlag struct{ls_perf_round_m1}
+    CreateNodeFlag struct{ls_perf_round_m2}
+    CreateNodeFlag struct{ls_perf_round_m3}
+    CreateNodeFlag struct{ls_perf_round_m4}
+    CreateNodeFlag struct{ls_perf_round_m5}
+    CreateNodeFlag struct{ls_perf_round_m6}
+    CreateNodeFlag struct{ls_perf_round_m7}
+    CreateNodeFlag struct{ls_perf_round_m8}
+    CreateNodeFlag struct{ls_perf_round_v}
+    CreateNodeFlag struct{ls_perf_openingact}
+    CreateNodeFlag struct{LS_PERF_METALLICA}
+endif
+// Imported venues (src/imported_venues.cpp): another entry of the same zone (normal / encore) loads it again.
 if GotParam struct{pak}
     if ( <pak> = ( ( $LevelZones . $current_level ) . zone ) )
         if NOT ( $current_level = $imported_loaded_level )
@@ -1173,6 +1271,7 @@ constexpr Patcher kPatchers[] = {
     {"start_gem_scroller", PatchZoneCompare},
     {"ensure_current_venue_is_loaded", PatchZoneCompare},
     {"Progression_SetProgressionNodeFlags", PatchProgressionFlags},
+    {"Transition_Play", PatchTransitionPlay},
     {"Transition_GetProps", PatchTransitionProps},
     {"scriptevents_iterator", PatchScriptEvents},
     // An imported venue's clips, and (always: the songs need no other import) the imported songs' old-format clips.

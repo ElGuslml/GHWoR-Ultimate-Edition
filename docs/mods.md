@@ -232,6 +232,21 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
   the stage (Meadowlands' light arms fall). `start_gem_scroller` and `ensure_current_venue_is_loaded` reload the venue
   only for another zone, and our `Load_Venue` then unloads it and loads it again. The choice is not saved, and online
   play shows no imported venue.
+- **Tushino's orchestra:** GH Metallica turns `LS_ENCORE_POST2` on, not `LS_ENCORE_POST`, for No Leaf Clover at
+  Tushino, its career encore song. That flag makes the S&M orchestra and the second flags. `LS_ENCORE_POST`'s three
+  screens never show in its career. WoR has no such flag:
+  - our `Load_Venue` makes it before a zone loads;
+  - the converter writes `encore_flag=LS_ENCORE_POST2` for a zone with nodes on it;
+  - that zone's encore entry has POST2 in place of POST (`imported_venue_encore_post2`).
+
+  The songs after the encore, and the first one with the encore's animation off, open the hangar doors in front of the
+  orchestra through `z_tushino_imported_RestartEncore_TransitionSetup`. The converter writes that script into the
+  zone's own QB file, and our `Transition_Play` runs any `<zone>_imported_<type>_TransitionSetup` after the zone's own.
+- **GH Metallica's stage gear:** its venues make some nodes from flags GH Metallica sets at every song and WoR never
+  makes: the opening act's amplifiers (`ls_perf_openingact`, eight venues) for a song that is not Metallica's, and
+  Meadowlands' and The Forum's stage monitors (`ls_perf_standard`). Our `Load_Venue` makes the flags and our
+  `Progression_SetProgressionNodeFlags` sets them; a Metallica song is one whose artist is "Metallica". The stage in
+  the round (cables and eight mic stands for six songs) stays off until a song brings GH Metallica's own capture of it.
 
 ## Infinite front-end (launcher 3.38, Mods > Gameplay)
 
