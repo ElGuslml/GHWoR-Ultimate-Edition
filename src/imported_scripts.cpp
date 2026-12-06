@@ -128,10 +128,10 @@ void PatchBandMember(Text& t) {
 }
 
 // --- register_initial_character_profiles ---------------------------------------------------------------------------
-// Our eight arrays (src/imported_characters.cpp, 64 profiles each: one CharacterProfileRegister copies 64 at most)
+// Our kProfileArrays arrays (imported_scripts.h, 64 profiles each: one CharacterProfileRegister copies 64 at most)
 // counted in max_profiles and registered as the game's empty Preset_Musician_Profiles_Locked is. The C++ always makes
-// the eight (empty ones too).
-constexpr int kArrays = 8;
+// all of them (empty ones too).
+constexpr int kArrays = kProfileArrays;
 
 void PatchRegister(Text& t) {
   constexpr std::string_view kDebug = "GetArraySize struct{$Preset_Musician_Profiles_Debug}";
@@ -147,10 +147,14 @@ void PatchRegister(Text& t) {
   }
   t.Insert(i + 2, count);
   i = Need(t.Find(kLocked), kLocked);
-  std::string reg = "// Imported characters: registered as the game's own Preset_Musician_Profiles_Locked.";
+  // Without the game's character_id_callback: agora_character_id_callback appends each profile's id to
+  // g_agora_character_id_array by AddArrayElement and Change, a copy of the whole array per profile, and the main
+  // region kept the copies' room (about 8.5 bytes x N squared: 8.9 MB with 1,024 looks, which left a song with motion
+  // capture 0.2 MB, local_docs/112). Only agora_output_checksums reads that array, a stats dump no script calls.
+  std::string reg = "// Imported characters: registered as the game's own Preset_Musician_Profiles_Locked, no id callback.";
   for (int n = 1; n <= kArrays; ++n) {
     reg += "\nCharacterProfileRegister struct{type=constant,category=locked,profiles=$imported_profiles_" +
-           std::to_string(n) + ",character_id_callback=agora_character_id_callback}";
+           std::to_string(n) + "}";
   }
   t.Insert(i + 1, reg);
 }
@@ -1289,7 +1293,8 @@ constexpr Patcher kPatchers[] = {
 };
 
 // "Elige un rockero" by game (local_docs/87 "The rocker menu by game"): the games (GH WoR first, its list the game's
-// own), a game's characters, a character's variants. Each level a state of band_lobby_submenu_states of its own, made
+// own), a game's pages when it has more than 50 characters (local_docs/112), a game's or page's characters, a
+// character's variants. Each level a state of band_lobby_submenu_states of its own, made
 // as band_lobby_build_select_rocker_submenu makes select_rocker<i>; the data is the C++'s imported_rocker_menu
 // (src/imported_characters.cpp, SetRockerMenu). Written in the game's own forms.
 constexpr std::string_view kOwnScripts = R"qb(
@@ -1360,12 +1365,19 @@ num_games = <array_size>
 i = 0
 begin
     game = ( <games> [ <i> ] )
+    pages = ( <game> . pages )
+    GetArraySize <pages>
+    if ( <array_size> > 0 )
+        choose = imported_build_rocker_pages
+    else
+        choose = imported_build_rocker_characters
+    endif
     AddArrayElement {
         array = <array>
         element = {
             text = ( <game> . text )
             checksum = ( <game> . id )
-            choose_script = imported_build_rocker_characters
+            choose_script = <choose>
             select_params = { game_index = <i> }
         }
     }
@@ -1388,7 +1400,52 @@ Change band_lobby_submenu_states = <submenu_states>
 band_lobby_change_menu action = Forward menu = <games_menu> player = <player> submenu_index = <submenu_index> no_forced
 endscript
 
-// Level 2: a game's characters (the preview shows each one's first variant).
+// Level 2 of a game with pages: its pages (SetRockerMenu: 50 characters each, named by the first and the last).
+script imported_build_rocker_pages
+RequireParams struct{[n:player,submenu_index,game_index],all}
+submenu_states = ( $band_lobby_submenu_states )
+games = ( ( $imported_rocker_menu ) . games )
+pages = ( ( <games> [ <game_index> ] ) . pages )
+array = [ ]
+GetArraySize <pages>
+num_pages = <array_size>
+i = 0
+begin
+    page = ( <pages> [ <i> ] )
+    AddArrayElement {
+        array = <array>
+        element = {
+            text = ( <page> . text )
+            checksum = ( <page> . id )
+            choose_script = imported_build_rocker_characters
+            select_params = {
+                game_index = <game_index>
+                page_index = <i>
+            }
+        }
+    }
+    i = ( <i> + 1 )
+repeat <num_pages>
+FormatText checksumname = games_menu "imported_rocker_games%i" i = <submenu_index>
+FormatText checksumname = pages_menu "imported_rocker_pages%i" i = <submenu_index>
+state = {
+    options = <array>
+    add_shortcuts = 0
+    back_script = imported_rocker_back
+    back_params = {
+        menu = <games_menu>
+        player = <player>
+        submenu_index = <submenu_index>
+    }
+    title = qs'D1D16496'
+}
+AddParam structure_name = submenu_states name = <pages_menu> value = <state>
+Change band_lobby_submenu_states = <submenu_states>
+band_lobby_change_menu action = Forward menu = <pages_menu> player = <player> submenu_index = <submenu_index> no_forced
+endscript
+
+// Level 2 (or 3 under a page, page_index): a game's characters, or a page's (the preview shows each one's first
+// variant). character_index is the character's place in the game's whole list.
 script imported_build_rocker_characters
 RequireParams struct{[n:player,submenu_index,game_index],all}
 get_savegame_from_player player = <player>
@@ -1400,6 +1457,13 @@ array = [ ]
 GetArraySize <characters>
 num_characters = <array_size>
 i = 0
+FormatText checksumname = back_menu "imported_rocker_games%i" i = <submenu_index>
+if GotParam struct{page_index}
+    page = ( ( <game> . pages ) [ <page_index> ] )
+    i = ( <page> . first )
+    num_characters = ( <page> . count )
+    FormatText checksumname = back_menu "imported_rocker_pages%i" i = <submenu_index>
+endif
 begin
     character = ( <characters> [ <i> ] )
     first = ( <character> . first )
@@ -1431,14 +1495,13 @@ begin
     }
     i = ( <i> + 1 )
 repeat <num_characters>
-FormatText checksumname = games_menu "imported_rocker_games%i" i = <submenu_index>
 FormatText checksumname = characters_menu "imported_rocker_characters%i" i = <submenu_index>
 state = {
     options = <array>
     add_shortcuts = 0
     back_script = imported_rocker_back
     back_params = {
-        menu = <games_menu>
+        menu = <back_menu>
         player = <player>
         submenu_index = <submenu_index>
     }
@@ -1543,7 +1606,7 @@ return struct{false}
 endscript
 
 // The Rocker Creator by game (ui_create_character_selection from the main menu, local_docs/101): its level in
-// imported_creator_level (top, wor, game, character; src/imported_characters.cpp's SetRockerMenu makes it). true at
+// imported_creator_level (top, wor, game, page, character; src/imported_characters.cpp's SetRockerMenu makes it). true at
 // the first level, or with no imported game (the creator as the game's).
 script imported_creator_at_top
 if NOT imported_rocker_menu_has_games
@@ -1575,7 +1638,8 @@ endscript
 
 // The level's own profiles out of the game's list (CharacterProfileGetList): the created rockers at the first level,
 // the others without ours in GH WoR (the game's Guitar Heroes, as the creator listed them), a character's variants in
-// the menu's order at its level, none at a game's (imported_creator_add_items gives its characters).
+// the menu's order at its level, none at a game's or a page's (imported_creator_add_items gives its pages or
+// characters).
 script imported_creator_list
 RequireParams struct{[n:profile_list],all}
 if NOT imported_rocker_menu_has_games
@@ -1584,6 +1648,9 @@ endif
 level = ( $imported_creator_level )
 kept = [ ]
 if ( <level> = game )
+    return profile_list = <kept>
+endif
+if ( <level> = page )
     return profile_list = <kept>
 endif
 if ( <level> = character )
@@ -1694,36 +1761,103 @@ elseif ( <level> = game )
     GetArraySize <games>
     game_index = ( $imported_creator_game )
     if ( <game_index> < <array_size> )
-        characters = ( ( <games> [ <game_index> ] ) . characters )
-        GetArraySize <characters>
-        num_characters = <array_size>
-        if ( <num_characters> > 0 )
+        game = ( <games> [ <game_index> ] )
+        pages = ( <game> . pages )
+        GetArraySize <pages>
+        num_pages = <array_size>
+        if ( <num_pages> > 0 )
             i = 0
             begin
-                character = ( <characters> [ <i> ] )
+                page = ( <pages> [ <i> ] )
                 add_character_selection_item {
-                    name = ( <character> . text )
-                    bio = ( <character> . text )
+                    name = ( <page> . text )
+                    bio = ( <page> . text )
                     pad_choose_script = imported_creator_open
-                    pad_choose_params = { level = character game_index = <game_index> character_index = <i> }
+                    pad_choose_params = { level = page game_index = <game_index> page_index = <i> }
                     additional_focus_script = imported_creator_item_focus
                     additional_focus_params = {
-                        item = ( <character> . id )
-                        preview_id = ( <character> . first )
+                        item = ( <page> . id )
                         savegame = <savegame>
                         vmenu = create_character_selection_vmenu
                     }
                     additional_unfocus_script = change_character_unfocus
                     additional_unfocus_params = { savegame = <savegame> }
                 }
-                if ( ( <character> . id ) = <focus> )
+                if ( ( <page> . id ) = <focus> )
                     focus_index = <menu_index>
                 endif
                 menu_index = ( <menu_index> + 1 )
                 i = ( <i> + 1 )
-            repeat <num_characters>
+            repeat <num_pages>
+        else
+            characters = ( <game> . characters )
+            GetArraySize <characters>
+            imported_creator_add_characters {
+                savegame = <savegame>
+                menu_index = <menu_index>
+                focus_index = <focus_index>
+                focus = <focus>
+                game_index = <game_index>
+                first_index = 0
+                count = <array_size>
+            }
         endif
     endif
+elseif ( <level> = page )
+    GetArraySize <games>
+    game_index = ( $imported_creator_game )
+    if ( <game_index> < <array_size> )
+        pages = ( ( <games> [ <game_index> ] ) . pages )
+        GetArraySize <pages>
+        page_index = ( $imported_creator_page )
+        if ( <page_index> < <array_size> )
+            page = ( <pages> [ <page_index> ] )
+            imported_creator_add_characters {
+                savegame = <savegame>
+                menu_index = <menu_index>
+                focus_index = <focus_index>
+                focus = <focus>
+                game_index = <game_index>
+                first_index = ( <page> . first )
+                count = ( <page> . count )
+            }
+        endif
+    endif
+endif
+return menu_index = <menu_index> focus_index = <focus_index>
+endscript
+
+// A game's characters [first_index, first_index + count) as the creator's elements (imported_creator_add_items, at a
+// game's level or a page's); character_index is the character's place in the game's whole list.
+script imported_creator_add_characters
+RequireParams struct{[n:savegame,menu_index,focus_index,focus,game_index,first_index,count],all}
+if ( <count> > 0 )
+    games = ( ( $imported_rocker_menu ) . games )
+    characters = ( ( <games> [ <game_index> ] ) . characters )
+    i = <first_index>
+    begin
+        character = ( <characters> [ <i> ] )
+        add_character_selection_item {
+            name = ( <character> . text )
+            bio = ( <character> . text )
+            pad_choose_script = imported_creator_open
+            pad_choose_params = { level = character game_index = <game_index> character_index = <i> }
+            additional_focus_script = imported_creator_item_focus
+            additional_focus_params = {
+                item = ( <character> . id )
+                preview_id = ( <character> . first )
+                savegame = <savegame>
+                vmenu = create_character_selection_vmenu
+            }
+            additional_unfocus_script = change_character_unfocus
+            additional_unfocus_params = { savegame = <savegame> }
+        }
+        if ( ( <character> . id ) = <focus> )
+            focus_index = <menu_index>
+        endif
+        menu_index = ( <menu_index> + 1 )
+        i = ( <i> + 1 )
+    repeat <count>
 endif
 return menu_index = <menu_index> focus_index = <focus_index>
 endscript
@@ -1761,7 +1895,7 @@ endif
 ui_event_wait struct{event=menu_refresh}
 endscript
 
-// A level opened (GH WoR, a game, a character).
+// A level opened (GH WoR, a game, a page, a character).
 script imported_creator_open
 RequireParams struct{[n:level],all}
 if ScriptIsRunning struct{ui_create_character_selection}
@@ -1770,6 +1904,9 @@ endif
 Change imported_creator_level = <level>
 if GotParam struct{game_index}
     Change imported_creator_game = <game_index>
+endif
+if GotParam struct{page_index}
+    Change imported_creator_page = <page_index>
 endif
 if GotParam struct{character_index}
     Change imported_creator_character = <character_index>
@@ -1786,16 +1923,33 @@ if ScriptIsRunning struct{ui_create_character_selection}
 endif
 level = ( $imported_creator_level )
 focus = imported_rocker_wor
+games = ( ( $imported_rocker_menu ) . games )
+GetArraySize <games>
+num_games = <array_size>
+game_index = ( $imported_creator_game )
+num_pages = 0
+if ( <game_index> < <num_games> )
+    pages = ( ( <games> [ <game_index> ] ) . pages )
+    GetArraySize <pages>
+    num_pages = <array_size>
+endif
 if ( <level> = character )
     if imported_creator_find_character
         focus = ( <character> . id )
     endif
+    if ( <num_pages> > 0 )
+        Change struct{imported_creator_level=page}
+    else
+        Change struct{imported_creator_level=game}
+    endif
+elseif ( <level> = page )
+    page_index = ( $imported_creator_page )
+    if ( <page_index> < <num_pages> )
+        focus = ( ( <pages> [ <page_index> ] ) . id )
+    endif
     Change struct{imported_creator_level=game}
 elseif ( <level> = game )
-    games = ( ( $imported_rocker_menu ) . games )
-    GetArraySize <games>
-    game_index = ( $imported_creator_game )
-    if ( <game_index> < <array_size> )
+    if ( <game_index> < <num_games> )
         focus = ( ( <games> [ <game_index> ] ) . id )
     endif
     Change struct{imported_creator_level=top}

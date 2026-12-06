@@ -13,6 +13,15 @@
 
 namespace imported_scripts {
 
+// Our characters' profiles (src/imported_characters.cpp; local_docs/112): the arrays imported_profiles_1 ..
+// kProfileArrays, kProfilesPerArray each (one CharacterProfileRegister copies 64 at most: the 65th crashes in
+// sub_821CF258), which our register_initial_character_profiles counts and registers. kMaxLooks looks switched on at
+// once (the launcher's Mods > Characters says so past it); the arrays' other 128 places are the songs' variants.
+inline constexpr int kProfileArrays = 18;
+inline constexpr size_t kProfilesPerArray = 64;
+inline constexpr size_t kMaxLooks = 1024;
+static_assert(kMaxLooks < kProfileArrays * kProfilesPerArray);
+
 // The imported songs' motion capture (local_docs/108; ghwor_imported_song_mocap): Band_PlayClip turns old-format clips
 // (GH Metallica's, GH Van Halen's) into WoR's when their animations are loaded. On unless set off before the scripts
 // are patched.

@@ -201,6 +201,12 @@ uint32_t GuestWideString(uint8_t* base, Arena& arena, const std::string& utf8) {
     if (n > 1) c &= (0xFF >> (n + 1));
     for (int k = 1; k < n && i + k < utf8.size(); ++k) c = (c << 6) | (uint8_t(utf8[i + k]) & 0x3F);
     i += n;
+    // The game's fonts have no middle dot, U+00B7 (the launcher's look names, "Traje 1 <dot> Estilo 2", drew a
+    // stray glyph; local_docs/112): a comma, "Traje 1, Estilo 2".
+    if (c == 0xB7) {
+      if (!w.empty() && w.back() == u' ') w.pop_back();
+      c = ',';
+    }
     w.push_back(c < 0x10000 ? char16_t(c) : u'?');
   }
   const uint32_t a = arena.Alloc(uint32_t(w.size() + 1) * 2);

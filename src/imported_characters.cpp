@@ -510,12 +510,12 @@ std::map<std::string, InstrumentPreset> AddInstruments(uint8_t* base, rex::memor
   return out;
 }
 
-// Our profiles' arrays, imported_profiles_1 .. 8, 64 profiles each at most: one CharacterProfileRegister copies at
-// most 64 into a stack vector (sub_821CF258, the 65th crashes at the start; Panchovix's finding). Our version of
-// register_initial_character_profiles counts and registers the eight (type constant, category locked), so the game's
-// own Preset_Musician_Profiles_Locked stays as it ships.
-constexpr int kProfileArrays = 8;
-constexpr size_t kProfilesPerArray = 64;
+// Our profiles' arrays, imported_profiles_1 .. kProfileArrays, 64 profiles each at most: one CharacterProfileRegister
+// copies at most 64 into a stack vector (sub_821CF258, the 65th crashes at the start; Panchovix's finding). Our version
+// of register_initial_character_profiles counts and registers them (type constant, category locked), so the game's
+// own Preset_Musician_Profiles_Locked stays as it ships. Their sizes are in imported_scripts.h (local_docs/112).
+using imported_scripts::kProfileArrays;
+using imported_scripts::kProfilesPerArray;
 const uint32_t kRegisterProfilesScript = 0x42B9FA1A;  // register_initial_character_profiles
 
 // The definitions into CAS_Full_Body and `profiles` (for imported_profiles_N); the count of characters added.
@@ -730,7 +730,7 @@ uint32_t LE32(const std::string& s, size_t at) {
 //   imported_stick_offsets  {our skeleton_id = {left = (x,y,z), right = (x,y,z)}}: the drum sticks' bake offsets the
 //                           converter computed (stick_left / stick_right in the definitions), by the game's own rule
 //                           (local_docs/87 "The drum sticks' offsets")
-//   imported_profiles_1 .. 8 our characters' profiles, 64 each at most (kProfileArrays)
+//   imported_profiles_1 .. N our characters' profiles, 64 each at most (N = kProfileArrays)
 bool SetScriptData(uint8_t* base, rex::memory::Memory* memory, const std::vector<ScriptAlias>& aliases,
                    const std::vector<uint32_t>& profiles) {
   const uint32_t size = 2 * 8 + uint32_t(aliases.size()) * (16 + 16 + 8 + 2 * (16 + 16)) + 2 * 20 +
@@ -965,12 +965,15 @@ bool SetSongBands(uint8_t* base, rex::memory::Memory* memory, const std::vector<
   return ok;
 }
 
+// The characters a page of "Elige un rockero" / the Rocker Creator lists (SetRockerMenu).
+constexpr size_t kRockerPageSize = 50;
+
 bool SetRockerMenu(uint8_t* base, rex::memory::Memory* memory, const std::vector<MenuEntry>& all_entries) {
   std::vector<MenuEntry> entries;   // the hidden ones (songs' variants) are only in imported_character_ids
   for (const MenuEntry& e : all_entries) {
     if (!e.hidden) entries.push_back(e);
   }
-  const uint32_t size = 4096 + 512 * uint32_t(all_entries.size());
+  const uint32_t size = 8192 + 768 * uint32_t(all_entries.size());
   const uint32_t block = memory->SystemHeapAlloc(size);
   if (!block) return false;
   Arena arena(base, block, size);
@@ -1000,6 +1003,7 @@ bool SetRockerMenu(uint8_t* base, rex::memory::Memory* memory, const std::vector
       if (e.game == game && std::find(groups.begin(), groups.end(), e.group) == groups.end()) groups.push_back(e.group);
     }
     std::vector<uint32_t> character_structs;
+    std::vector<std::string> character_names;
     for (const std::string& group : groups) {
       std::vector<uint32_t> variant_structs;
       const MenuEntry* first = nullptr;
@@ -1014,8 +1018,8 @@ bool SetRockerMenu(uint8_t* base, rex::memory::Memory* memory, const std::vector
       }
       StructBuilder c(base, arena);
       c.Add(QbKey("id"), kTypeName, QbKey(game + "_" + group));
-      c.Add(QbKey("text"), kTypeWideString, GuestWideString(base, arena, first->group_name.empty() ? group
-                                                                                                : first->group_name));
+      character_names.push_back(first->group_name.empty() ? group : first->group_name);
+      c.Add(QbKey("text"), kTypeWideString, GuestWideString(base, arena, character_names.back()));
       c.Add(QbKey("first"), kTypeName, first->id);
       c.Add(QbKey("variants"), kTypeArray, MakeStructArray(base, arena, variant_structs, empty_word));
       character_structs.push_back(c.address());
@@ -1024,23 +1028,45 @@ bool SetRockerMenu(uint8_t* base, rex::memory::Memory* memory, const std::vector
     for (const auto& [id, name] : kGames) {
       if (game == id) text = name;
     }
+    // Pages of kRockerPageSize characters for a game with more (an empty array otherwise): one menu level of a few
+    // hundred elements runs out of the UI's element pools (local_docs/112: the Rocker Creator crashed with 188). A
+    // page names its numbers and its first and last characters, "51-100 (Grim Ripper #3 - Slash #7)" (no game name:
+    // the lobby's element is narrow); the menus list its characters [first, first + count).
+    std::vector<uint32_t> page_structs;
+    if (character_structs.size() > kRockerPageSize) {
+      for (size_t at = 0; at < character_structs.size(); at += kRockerPageSize) {
+        const size_t count = std::min(kRockerPageSize, character_structs.size() - at);
+        StructBuilder pg(base, arena);
+        pg.Add(QbKey("id"), kTypeName, QbKey(game + "_page_" + std::to_string(at / kRockerPageSize)));
+        pg.Add(QbKey("text"), kTypeWideString,
+               GuestWideString(base, arena,
+                               std::to_string(at + 1) + "-" + std::to_string(at + count) + " (" + character_names[at] +
+                                   " - " + character_names[at + count - 1] + ")"));
+        pg.Add(QbKey("first"), kTypeInteger, uint32_t(at));
+        pg.Add(QbKey("count"), kTypeInteger, uint32_t(count));
+        page_structs.push_back(pg.address());
+      }
+    }
     StructBuilder g(base, arena);
     g.Add(QbKey("id"), kTypeName, QbKey(game));
     g.Add(QbKey("text"), kTypeWideString, GuestWideString(base, arena, text));
     g.Add(QbKey("characters"), kTypeArray, MakeStructArray(base, arena, character_structs, empty_word));
+    g.Add(QbKey("pages"), kTypeArray, MakeStructArray(base, arena, page_structs, empty_word));
     game_structs.push_back(g.address());
   }
   StructBuilder menu(base, arena);
   menu.Add(QbKey("wor_text"), kTypeWideString, GuestWideString(base, arena, "GH WoR"));
   menu.Add(QbKey("games"), kTypeArray, MakeStructArray(base, arena, game_structs, empty_word));
   // The Rocker Creator's level (src/imported_scripts.cpp, imported_creator_*): top (CREAR ROCKERO, the created
-  // rockers, GH WoR and the games), wor (the game's Guitar Heroes), game (imported_creator_game's characters) or
-  // character (imported_creator_character's variants of that game); imported_creator_focus the element to focus when
-  // a level is built again on the way back up (none: the game's own focus). ui_init_character_selection sets top.
+  // rockers, GH WoR and the games), wor (the game's Guitar Heroes), game (imported_creator_game's characters, or its
+  // pages when it has some), page (imported_creator_page's characters) or character (imported_creator_character's
+  // variants of that game); imported_creator_focus the element to focus when a level is built again on the way back
+  // up (none: the game's own focus). ui_init_character_selection sets top.
   return !arena.failed() && SetGlobal(base, arena, QbKey("imported_rocker_menu"), kTypeStruct, menu.address()) &&
          SetGlobal(base, arena, QbKey("imported_character_ids"), kTypeStruct, ids.address()) &&
          SetGlobal(base, arena, QbKey("imported_creator_level"), kTypeName, QbKey("top")) &&
          SetGlobal(base, arena, QbKey("imported_creator_game"), kTypeInteger, 0) &&
+         SetGlobal(base, arena, QbKey("imported_creator_page"), kTypeInteger, 0) &&
          SetGlobal(base, arena, QbKey("imported_creator_character"), kTypeInteger, 0) &&
          SetGlobal(base, arena, QbKey("imported_creator_focus"), kTypeName, QbKey("none"));
 }
@@ -1469,6 +1495,15 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
                   before - characters.size());
     }
   }
+  // At most kMaxLooks looks on at once (local_docs/112: the room the engine's tables were measured and sized for); the
+  // ones past it, in the packs' order, are left out. The launcher's Mods > Characters counts them against it.
+  if (characters.size() > imported_scripts::kMaxLooks) {
+    REXLOG_WARN("[imported characters] {} looks switched on, {} at most: the last {} left out (from '{}'); switch "
+                "some off in the launcher's Mods > Characters",
+                characters.size(), imported_scripts::kMaxLooks, characters.size() - imported_scripts::kMaxLooks,
+                characters[imported_scripts::kMaxLooks].Get("id"));
+    characters.resize(imported_scripts::kMaxLooks);
+  }
   // The songs' guitarists with a guitar of the song's (hidden profiles, before the characters are added).
   const auto variants = SongVariants(characters, definitions, songs, presets);
   std::vector<ScriptAlias> aliases;
@@ -1510,19 +1545,50 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
 // sub_825087C8, sizes only the archives' vector by it, 44 bytes each, and the vector never grows afterwards). The
 // game had 1 registered when cas_pieces came; ours get records of their own on top of the game's 4.
 // r5 = the files of every archive it makes room for (max_files, 10000 from InitArchiveFileSys' script call; 36 bytes
-// each, allocated once): WoR's archives hold 9,153 and our five games' 731 (2026-12-01), 9,884 of the 10,000, so ours
-// get kOurFiles more (72 KB).
-constexpr uint32_t kOurFiles = 2048;
+// each, allocated once; zone paks are not in it): WoR's archives hold 9,153, so ours get the files their indexes list
+// (731 for 152 looks, 2026-12-01; ~4.8 a look) and kSpareFiles more, at least kMinOurFiles (local_docs/112).
+constexpr uint32_t kMinOurFiles = 2048;
+constexpr uint32_t kSpareFiles = 512;
+// When no index can be read: room for kMaxLooks looks at ~5 files each.
+constexpr uint32_t kUnreadOurFiles = 6144;
+
+// The files our archives' indexes list (pak\archive\<name>.pak.xen: 32-byte entries keyed by the file's kind, up to
+// one of kind ".last"); false when none could be read.
+bool CountOurFiles(rex::filesystem::VirtualFileSystem* fs, uint32_t& files, int& archives) {
+  files = 0;
+  archives = 0;
+  if (!fs) return false;
+  const uint32_t last = QbKey(".last");
+  for (const char* name : kOurArchives) {
+    const std::string index =
+        ReadGameFile(fs, ("game:\\data\\pak\\archive\\" + std::string(name) + ".pak.xen").c_str(), 64u << 20);
+    if (index.empty()) continue;
+    ++archives;
+    for (size_t at = 0; at + 32 <= index.size(); at += 32) {
+      const uint32_t kind = L32(reinterpret_cast<const uint8_t*>(index.data()), uint32_t(at));
+      if (kind == 0 || kind == last) break;
+      ++files;
+    }
+  }
+  return archives > 0;
+}
+
 void GHWoRImportedArchiveRoomHook(PPCRegister& r4, PPCRegister& r5) {
   if (!REXCVAR_GET(ghwor_imported_characters)) {
     return;
   }
   constexpr uint32_t kOurs = uint32_t(std::size(kOurArchives));
+  uint32_t listed = 0;
+  int archives = 0;
+  const bool read = CountOurFiles(REX_KERNEL_FS(), listed, archives);
+  const uint32_t ours = read ? std::max(kMinOurFiles, listed + kSpareFiles) : kUnreadOurFiles;
   REXLOG_INFO("[imported characters] the archive manager made for {} archives (the game's {} and {} of ours) and {} "
-              "files (the game's {} and {} for ours)",
-              r4.u32 + kOurs, r4.u32, kOurs, r5.u32 + kOurFiles, r5.u32, kOurFiles);
+              "files (the game's {} and {} for ours: {})",
+              r4.u32 + kOurs, r4.u32, kOurs, r5.u32 + ours, r5.u32, ours,
+              read ? fmt::format("{} listed by our {} archives' indexes", listed, archives)
+                   : std::string("no index of ours read"));
   r4.u64 = r4.u32 + kOurs;
-  r5.u64 = r5.u32 + kOurFiles;
+  r5.u64 = r5.u32 + ours;
   g_archive_room.store(kOurs, std::memory_order_relaxed);
 }
 
@@ -1533,7 +1599,9 @@ void GHWoRImportedArchiveRoomHook(PPCRegister& r4, PPCRegister& r5) {
 // write of the stack's top, 2026-12-01; Panchovix's "192 ids per call", reply_importer_2026-11-30.md). The vector
 // is pointed at a guest buffer of the thread's own with room for every profile ours and the game's can be; the
 // function and its sort (sub_821CE388) use it only through those three words, and its result is a new array.
-constexpr uint32_t kProfileListRoom = 1024;   // the game's 129, our 8 x 64, and room to spare
+// The game's own profiles (129, and its created and temporary ones: max_profiles 151 without ours) and all our arrays'
+// places, with room to spare.
+constexpr uint32_t kProfileListRoom = 256 + uint32_t(kProfileArrays * kProfilesPerArray);
 void GHWoRImportedProfileListHook(PPCRegister& r1) {
   if (!REXCVAR_GET(ghwor_imported_characters)) {
     return;

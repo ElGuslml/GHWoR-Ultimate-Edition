@@ -335,6 +335,9 @@ inline constexpr bool kHasModPacks = true;
 // imported from the player's own copy (GH III Recomp installed, its disc image or a folder) as Mods\imported-gh3; the
 // game registers its archive (src/imported_characters.cpp) and leaves out the characters of imported_characters_off.
 inline constexpr bool kCharacterImport = true;
+// The game's cap on looks switched on at once (src/imported_scripts.h, kMaxLooks; local_docs/112): Mods > Characters
+// counts against it.
+inline constexpr int kCharacterImportMaxLooks = 1024;
 
 // NativeXRenderer's pipeline list (its D129, pipelines.h): Play first runs the game's --native_x_renderer_prepare_pipelines
 // ("Compiling shaders") when the executable, the list (<TITLEID>.pipelines.list beside it) or the graphics driver
