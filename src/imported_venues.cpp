@@ -98,6 +98,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstdlib>
+#include <cstring>
 #include <atomic>
 #include <cstdlib>
 #include <map>
@@ -128,6 +129,12 @@ REXCVAR_DEFINE_STRING(imported_venues_off, "", "GHWoR",
                       "The imported venues left out of the game (the launcher's switches): their ids in the "
                       "definitions (load_z_vegas, ...), separated by |");
 
+REXCVAR_DEFINE_INT32(ghwor_zone_heap_extra_mb, 4, "GHWoR",
+                     "MiB added to heap_zones (31.88 MiB, the heap the venue's zone pak is loaded into) when the game "
+                     "creates it, taken from its other memory (the bottom-up heap): room for an imported venue larger "
+                     "than WoR's own largest zone (GH Metallica's Ice Cave with its crowd's sounds); 0-16, 0 = the "
+                     "console's size. The engine's Windows build has 36 MB");
+
 // Each game's imported venues' brightness (the launcher's Mods > Stage, a row under each game's venues).
 #define IMPORTED_VENUE_BRIGHTNESS(game, name)                                                                      REXCVAR_DEFINE_INT32(imported_venue_brightness_##game, 100, "GHWoR",                                                                 "The brightness of the venues imported from " name ", in percent (80-200; 100 = as "                           "converted): a multiplier of the 3D scene's colors (the screen effect Brightness___"                              "Saturation), not of the highway or the HUD")
 IMPORTED_VENUE_BRIGHTNESS(ghm, "GH Metallica");
@@ -149,6 +156,12 @@ constexpr std::pair<const char*, const char*> kGames[] = {
 
 constexpr char kZonesFolder[] = "game:\\data\\zones\\";
 constexpr char kStreamsFolder[] = "game:\\data\\streams\\";
+
+// heap_zones' size: memory_get_heap_sizes' (31 MB + 900 KB) and what GHWoRZoneHeapRoomHook adds.
+uint64_t ZoneHeapBytes() {
+  return 31ull * 1024 * 1024 + 900 * 1024 +
+         (uint64_t(std::clamp<int32_t>(REXCVAR_GET(ghwor_zone_heap_extra_mb), 0, 16)) << 20);
+}
 // The WoR zone whose GHZones entry ours copy (Common_GH_Zone_Params: every stage of the game's has those budgets).
 constexpr char kLikeZone[] = "Z_PunkStage";
 
@@ -310,8 +323,17 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
       REXLOG_INFO("[imported venues] {} ({}) left out: the game has a venue of that key", id, zone);
       continue;
     }
-    if (!fs->ResolvePath(std::string(kZonesFolder) + zone + ".pak.xen")) {
+    const rex::filesystem::Entry* pak = fs->ResolvePath(std::string(kZonesFolder) + zone + ".pak.xen");
+    if (!pak) {
       REXLOG_WARN("[imported venues] {} left out: its pak ZONES\\{}.pak.xen is not there", id, zone);
+      continue;
+    }
+    // heap_zones holds one slot the size of the largest zone pak (rounded up to 4 KB) and must keep 50 KB free
+    // (memory_create_zone_maps); a larger pak crashed the boot (local_docs/110 "The zone slot").
+    if ((pak->size() + 4095) / 4096 * 4096 > ZoneHeapBytes() - 50 * 1024) {
+      REXLOG_WARN("[imported venues] {} left out: its pak ({} bytes) does not fit heap_zones ({} bytes, "
+                  "ghwor_zone_heap_extra_mb {})", id, pak->size(), ZoneHeapBytes(),
+                  REXCVAR_GET(ghwor_zone_heap_extra_mb));
       continue;
     }
     const std::string title = v.Get("name").empty() ? zone : v.Get("name");
@@ -586,4 +608,23 @@ bool GHWoRCullNoBoundsHook(PPCRegister& r27, PPCRegister& r31) {
                 guest_qb::L32(base, obj + 60), r27.u32, n);
   }
   return true;
+}
+
+// [[midasm_hook]] 0x824EDE78 (MemInitHeap, sub_824EDDA8, at its call of sub_82392C68 with the heap's description at
+// r1+96: +12 the name, a string (MemInitHeap name = "heap_zones"), +20 the size): heap_zones gets
+// ghwor_zone_heap_extra_mb more (local_docs/110).
+void GHWoRZoneHeapRoomHook(PPCRegister& r1) {
+  const int32_t mb = std::clamp<int32_t>(REXCVAR_GET(ghwor_zone_heap_extra_mb), 0, 16);
+  uint8_t* base = guest_qb::GuestBase();
+  if (mb <= 0 || !base) {
+    return;
+  }
+  const uint32_t name = guest_qb::L32(base, r1.u32 + 108);
+  static constexpr char kHeap[] = "heap_zones";
+  if (!name || std::memcmp(base + name, kHeap, sizeof(kHeap)) != 0) {
+    return;
+  }
+  const uint32_t size = guest_qb::L32(base, r1.u32 + 116);
+  guest_qb::S32(base, r1.u32 + 116, size + (uint32_t(mb) << 20));
+  REXLOG_INFO("[imported venues] heap_zones: {} + {} MiB = {} bytes", size, mb, size + (uint32_t(mb) << 20));
 }
