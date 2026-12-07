@@ -1234,6 +1234,9 @@ std::vector<std::string> ImportedSongManifests() {
 // The songs a folder's songs.txt (written by the converter) gives `note`: a line "<song> <note> ...". Notes:
 //   vocalist_guitar  the capture's singer plays a guitar (James in GH Metallica's; local_docs/108 section 14): the
 //                    singer gets GH5's vocals_and_guitar (imported_scripts.cpp, PatchSingerGuitarBuild)
+//   vocalist_bass    with vocalist_guitar: the instrument is a bass (Lemmy in Ace of Spades, local_docs/118)
+//   default_band     WoR's props name a band of its own for the song (Ace of Spades: Band_Lemmy), which stops its
+//                    clips outside the career: the imported clips play with any band (PatchMomentsBand)
 //   drummer_capture  the song's clips give the drummer a capture (local_docs/114): a look with a kit of its own drums
 //                    it with that kit (imported_kit_apply)
 //   kit_notes        the song's scriptevents carry GH Metallica's kit notes (imported_kit_note, local_docs/114): the
@@ -1494,6 +1497,8 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
   // imported_song_manifests' node, header, list and strings.
   const std::vector<std::string> manifests = ImportedSongManifests();
   const std::vector<uint32_t> singer_guitar = ImportedSongsWithNote("vocalist_guitar");
+  const std::vector<uint32_t> singer_bass = ImportedSongsWithNote("vocalist_bass");
+  const std::vector<uint32_t> default_band = ImportedSongsWithNote("default_band");
   const std::vector<uint32_t> drummer_capture = REXCVAR_GET(ghwor_imported_song_drummer_mocap)
                                                     ? ImportedSongsWithNote("drummer_capture")
                                                     : std::vector<uint32_t>();
@@ -1505,6 +1510,7 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
   need += 20;  // imported_round_now
   if (const uint32_t valid = GlobalArray(base, "g_valid_script_events")) need += 4 * (L32(base, valid + 4) + 1);
   need += 20 + 8 + 16 * uint32_t(singer_guitar.size()) + 20 + 20;  // imported_vocalist_guitar_*, imported_drummer_mocap
+  need += 20 + 8 + 16 * uint32_t(default_band.size());              // imported_default_band_songs
   need += 20 + 8 + 16 * uint32_t(drummer_capture.size()) + 20;    // imported_drummer_capture_songs, imported_kit_saved
   need += 20 + (20 + 12 + 4 * 10) + (20 + 12 + 4 * 4);          // imported_capture_song, _slots, _members
   const std::vector<LoopNode> loop_sets = ImportedLoopSets();
@@ -1525,15 +1531,27 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
                   manifests.size(), manifests.front());
     }
     StructBuilder songs(base, arena);
-    for (uint32_t song : singer_guitar) songs.Add(song, kTypeInteger, 1);
+    // 1 a guitar, 2 a bass (imported_vocalist_guitar_prepare).
+    for (uint32_t song : singer_guitar) {
+      songs.Add(song, kTypeInteger, std::binary_search(singer_bass.begin(), singer_bass.end(), song) ? 2 : 1);
+    }
     if (!SetGlobal(base, arena, QbKey("imported_vocalist_guitar_songs"), kTypeStruct, songs.address()) ||
         !SetGlobal(base, arena, QbKey("imported_vocalist_guitar_now"), kTypeInteger, 0) ||
         !SetGlobal(base, arena, QbKey("imported_drummer_mocap"), kTypeInteger,
                    REXCVAR_GET(ghwor_imported_song_mocap) && REXCVAR_GET(ghwor_imported_song_drummer_mocap) ? 1 : 0)) {
       REXLOG_WARN("[imported songs] imported_vocalist_guitar_songs not made");
     } else if (!singer_guitar.empty()) {
-      REXLOG_INFO("[imported songs] {} songs whose singer plays a guitar (GH5's vocals_and_guitar)",
-                  singer_guitar.size());
+      REXLOG_INFO("[imported songs] {} songs whose singer plays a guitar (GH5's vocals_and_guitar), {} of them a bass",
+                  singer_guitar.size(), singer_bass.size());
+    }
+    // The songs whose clips play whatever band WoR's props give them (PatchMomentsBand, local_docs/118).
+    StructBuilder band_songs(base, arena);
+    for (uint32_t song : default_band) band_songs.Add(song, kTypeInteger, 1);
+    if (!SetGlobal(base, arena, QbKey("imported_default_band_songs"), kTypeStruct, band_songs.address())) {
+      REXLOG_WARN("[imported songs] imported_default_band_songs not made: a song with a band of its own plays no clip");
+    } else if (!default_band.empty()) {
+      REXLOG_INFO("[imported songs] {} songs whose clips play with any band (WoR gives them a band of their own)",
+                  default_band.size());
     }
     // The songs whose drummer plays a capture, for a look with a kit of its own (imported_kit_apply, local_docs/114).
     StructBuilder drum_songs(base, arena), kit_saved(base, arena);

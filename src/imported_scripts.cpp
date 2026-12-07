@@ -1143,19 +1143,27 @@ void PatchCameraPrefix(Text& t) {
 bool g_with_imports = true;
 
 // create_band_member: vocals_and_guitar built as GH5 built it, a guitar with a mic (guitar_and_vocals), its strings
-// made as a guitar's.
+// made as a guitar's. A song whose singer plays a bass ($imported_vocalist_guitar_now 2: Lemmy in Ace of Spades,
+// local_docs/118) gets a bass with a mic (bass_and_vocals) and a bass's strings, and the singer plays as a bass.
 void PatchSingerGuitarBuild(Text& t) {
+  constexpr std::string_view kPlayed = "instrument_played = guitar";
   constexpr std::string_view kCas = "cas_instrument = <instrument>";
   constexpr std::string_view kStrings = "if ( ( <instrument> = bass ) OR ( <instrument> = guitar ) )";
+  t.Insert(Need(t.Find(kPlayed), kPlayed) + 1,
+           "// Imported songs (local_docs/118): the singer of a song whose capture plays a bass.\n"
+           "if ( $imported_vocalist_guitar_now = 2 )\n"
+           "    instrument_played = bass\n"
+           "endif");
   t.Insert(Need(t.Find(kCas), kCas) + 1,
-           "// Imported songs (local_docs/108): GH5's singer with a guitar, a guitar with a mic as GH5 built it.\n"
+           "// Imported songs (local_docs/108): GH5's singer with a guitar, a guitar (or a bass) with a mic as GH5 "
+           "built it.\n"
            "if ( <cas_instrument> = vocals_and_guitar )\n"
-           "    cas_instrument = guitar\n"
+           "    cas_instrument = <instrument_played>\n"
            "    with_mic = 1\n"
            "endif");
   t.Insert(Need(t.Find(kStrings), kStrings),
            "if ( <instrument> = vocals_and_guitar )\n"
-           "    <name> : curve_createstrings instrument = guitar\n"
+           "    <name> : curve_createstrings instrument = <instrument_played>\n"
            "endif");
 }
 
@@ -1254,10 +1262,24 @@ void PatchSingerAnimMember(Text& t) {
            "// Imported songs (local_docs/108 section 19): the singer with a guitar's loops are the song's rhythm.\n"
            "imported_anim_member = <instrument>\n"
            "if GotParam struct{loading_into_song}\n"
-           "    if ( <instrument> = guitar )\n"
+           "    if ( ( <instrument> = guitar ) OR ( <instrument> = bass ) )\n"
            "        imported_singer_anim_member name = <name> anim_struct = <anim_struct> loading_into_song = "
            "<loading_into_song>\n"
            "    endif\n"
+           "endif");
+}
+
+// determine_if_moments_should_play: a song whose props name a band of its own (get_band_configuration; WoR's disc
+// gives GH Metallica's Ace of Spades band = Band_Lemmy) plays no clip and no moment camera outside the career. An
+// imported song's clips are made for whatever band plays it (Lemmy's three in Ace of Spades, local_docs/118): the
+// converter names such a song default_band in songs.txt ($imported_default_band_songs), and here it counts as the
+// default band.
+void PatchMomentsBand(Text& t) {
+  constexpr std::string_view kBand = "get_band_configuration song = <current_song> skip_dlc_check";
+  t.Insert(Need(t.Find(kBand), kBand) + 1,
+           "// Imported songs (local_docs/118): their clips are made for any band.\n"
+           "if StructureContains structure = $imported_default_band_songs <current_song>\n"
+           "    band = default_band\n"
            "endif");
 }
 
@@ -1374,6 +1396,7 @@ constexpr Patcher kPatchers[] = {
     {"scriptevents_iterator", PatchScriptEvents},
     // An imported venue's clips, and (always: the songs need no other import) the imported songs' old-format clips.
     {"Band_PlayClip", PatchBandPlayClip, true},
+    {"determine_if_moments_should_play", PatchMomentsBand, true},
     {"handle_drummer_moment_anim_blending", PatchDrummerMomentBlend, true},
     {"end_moment_anim", PatchEndMomentAnim, true},
     {"hold_drumkit_piece", PatchHoldDrumkitPiece, true},
@@ -2979,11 +3002,21 @@ begin
                     startnode = ( <element> . startnodes . <member> )
                 endif
             endif
+            // Without arms for the member GH Metallica's Band_PlayClip_CFunc (its sub_8219ED08) left its arms as its
+            // loop had them: a guitarist or a bassist went on playing (its generic solos and looks, G_Solo10,
+            // B_Look02, ...: with slave hands they reached for targets the anim does not move; local_docs/118).
             ik_targetl = slave
             ik_targetr = slave
             strum = false
             fret = false
             chord = false
+            if ( ( <member> = guitarist ) OR ( <member> = bassist ) )
+                ik_targetl = guitar
+                ik_targetr = guitar
+                strum = true
+                fret = true
+                chord = true
+            endif
             if StructureContains struct{structure=element,arms}
                 if StructureContains structure = ( <element> . arms ) <member>
                     arms = ( <element> . arms . <member> )
@@ -3126,15 +3159,16 @@ endif
 if NOT GotParam struct{song}
     return
 endif
+// 1 a guitar, 2 a bass (the converter's vocalist_bass).
 if StructureContains structure = $imported_vocalist_guitar_songs <song>
-    Change imported_vocalist_guitar_now = 1
+    Change imported_vocalist_guitar_now = ( $imported_vocalist_guitar_songs . <song> )
 endif
 endscript
 
 // A vocalist's part while the song's singer plays a guitar: GH5's vocals_and_guitar with a mic, or (built) what
 // create_band_member stores for it, a guitar with a mic.
 script imported_vocalist_guitar_part
-if NOT ( $imported_vocalist_guitar_now = 1 )
+if ( $imported_vocalist_guitar_now = 0 )
     return
 endif
 if NOT GotParam struct{part}
@@ -3144,6 +3178,9 @@ if NOT ( <part> = vocals )
     return
 endif
 if GotParam struct{built}
+    if ( $imported_vocalist_guitar_now = 2 )
+        return struct{part=bass,has_mic=1}
+    endif
     return struct{part=guitar,has_mic=1}
 endif
 return struct{part=vocals_and_guitar,has_mic=1}
@@ -3168,7 +3205,7 @@ endscript
 script imported_singer_with_guitar
 RequireParams struct{[n:index],all}
 data = ( $g_persistent_band_data [ <index> ] )
-if NOT ( ( <data> . instrument ) = guitar )
+if NOT ( ( ( <data> . instrument ) = guitar ) OR ( ( <data> . instrument ) = bass ) )
     return struct{false}
 endif
 player = ( <data> . player )
