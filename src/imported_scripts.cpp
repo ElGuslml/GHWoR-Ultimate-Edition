@@ -1307,6 +1307,27 @@ void PatchDefaultKitAnims(Text& t) {
            "endif");
 }
 
+// lightshow_add_mood_override_reason / lightshow_remove_mood_override_reason: GH Metallica's and GH Van Halen's zones
+// have no starpower mood (their games never change the light show at Star Power). WoR's override set a mood the zone's
+// mapping lacks and held the song's moods off until Star Power ended: the lights stood still, the stage often dark
+// (local_docs/117). In such a zone Star Power leaves the light show to the song, as in those games; both scripts
+// return, so add and remove stay paired. WoR's, GH5's and Band Hero's zones define starpower: unchanged.
+void PatchMoodOverride(Text& t) {
+  constexpr std::string_view kSwitch = "switch ( <reason> )";
+  t.Insert(Need(t.Find(kSwitch), kSwitch),
+           "// Imported venues (local_docs/117): no starpower mood in the zone, no Star Power override.\n"
+           "if ( <reason> = starpower )\n"
+           "    if GetPakManCurrentName struct{map=zones}\n"
+           "        FormatText checksumname = imported_mapping \"%s_lightshow_mapping\" s = <pakname>\n"
+           "        if GlobalExists name = <imported_mapping>\n"
+           "            if NOT StructureContains structure = $ <imported_mapping> starpower\n"
+           "                return\n"
+           "            endif\n"
+           "        endif\n"
+           "    endif\n"
+           "endif");
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -1365,6 +1386,8 @@ constexpr Patcher kPatchers[] = {
     {"enable_bg_viewport_properties", PatchBgViewport},
     {"Preload_Encore_Event_Stream", PatchPreloadEncore},
     {"Zones_PakMan_DeInit", PatchPakManDeInit},
+    {"lightshow_add_mood_override_reason", PatchMoodOverride},
+    {"lightshow_remove_mood_override_reason", PatchMoodOverride},
     {"CameraCuts_SetArrayPrefix", PatchCameraPrefix},
     {"CameraCuts_StartCallback", PatchCameraStart},
 };
