@@ -31,11 +31,3 @@ address = 0x82672B98   # lbz r10,2707(r30) (sub_826728C0, after bl sub_82671BF0:
 name = "GHWoRParticleSlotHook"
 registers = ["r3"]
 jump_address_on_true = 0x826732BC   # lwz r25,112(r1) (the emission loop's exit)
-# heap_zones (31.88 MiB) holds one slot the size of the largest zone pak; GH Metallica's Ice Cave with its crowd's
-# sounds (~33.9 MB) is larger than WoR's own largest (~33.08 MB). The heap gets ghwor_zone_heap_extra_mb more at its
-# creation (local_docs/110).
-[[midasm_hook]]
-address = 0x824EDE78   # addi r4,r1,96 (MemInitHeap sub_824EDDA8, before bl sub_82392C68; a branch target;
-                       # r1+108 the name string, r1+116 the size)
-name = "GHWoRZoneHeapRoomHook"
-registers = ["r1"]

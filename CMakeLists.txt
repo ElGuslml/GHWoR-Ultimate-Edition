@@ -77,6 +77,7 @@ set(GHWOR_SOURCES
     src/imported_characters.cpp
     src/imported_edits.cpp
     src/imported_scripts.cpp
+    src/game_memory.cpp
     src/imported_venues.cpp
     src/intro.cpp
     src/keyboard.cpp

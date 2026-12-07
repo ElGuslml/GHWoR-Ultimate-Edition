@@ -257,7 +257,7 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
   sounds, 33.9 MB) crashed the game at startup, so the converters left that venue's crowd silent.
 - **Cause:** the game loads a venue into heap_zones (31.88 MiB), which holds one slot as large as the largest zone
   file and must keep 50 KB free.
-- **Fix** (`src/imported_venues.cpp`, `hooks/imported_venues.toml`): heap_zones gets 4 MiB more when the game creates
+- **Fix** (`src/game_memory.cpp`, `hooks/game_memory.toml`; see [game-memory.md](game-memory.md)): heap_zones gets 4 MiB more when the game creates
   it (35.88 MiB; the engine's own Windows build has 36 MB), taken from the game's other memory. The converters allow
   zone files up to 37,046,272 bytes. The game leaves out an imported venue whose file does not fit, with a warning in
   the log, instead of crashing.

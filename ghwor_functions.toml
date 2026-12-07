@@ -18,7 +18,7 @@ longjmp_address = 0x82798C70
 includes = ["hooks/song_sync.toml", "hooks/perf_measure.toml", "hooks/lighting_job.toml", "hooks/draw_stamps.toml",
             "hooks/note_effects.toml", "hooks/gameplay.toml", "hooks/imported_characters.toml",
             "hooks/cloth_step.toml", "hooks/imported_venues.toml", "hooks/screen_fx.toml",
-            "hooks/imported_songs.toml"]
+            "hooks/imported_songs.toml", "hooks/game_memory.toml"]
 
 # Codegen: the registers no call passes on are local variables of each function, not fields of the PPCContext, so
 # the compiler keeps them in host registers and the __savegprlr/__restgprlr helpers are elided, as in GH5, GH Van
