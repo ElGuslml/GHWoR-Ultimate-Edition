@@ -35,6 +35,7 @@
 // memory_create_zone_maps makes the zones' map from GHZones), each venue whose pak is there gets:
 //   LevelZones.<id>      {zone = <zone>, name = "<zone>", title = <name>}: Load_Venue loads "<zone>.pak" by it
 //   LevelZones.<id>_encore  the same for its encore stage (encore=1): another entry loading the same zone
+//                        (both with an unnamed in_the_round with in_the_round=1, as GH Metallica's round venues)
 //   GHZones.<zone>       a copy of GHZones.Z_PunkStage with its name: the zone's budgets (Common_GH_Zone_Params)
 // and our scripts read (src/imported_scripts.cpp):
 //   imported_venue_ids   {<id> = 1, ...}: is_venue_unlocked says unlocked (no tag of theirs in the save)
@@ -341,6 +342,9 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
     entry.Add(QbKey("zone"), kTypeName, QbKey(zone));
     entry.Add(QbKey("name"), kTypeString, GuestString(base, arena, zone));
     AddTitle(base, arena, entry, QbKey("title"), v);
+    // GH Metallica's in-the-round venues (Meadowlands, The Forum): its LevelZones' flag, read by our
+    // Progression_SetProgressionNodeFlags for a round song (local_docs/115).
+    if (v.Get("in_the_round") == "1") entry.Add(0, kTypeName, QbKey("in_the_round"));
     const uint32_t params = CloneStruct(base, arena, like_struct, {},
                                         {{QbKey("name"), kTypeString, GuestString(base, arena, zone)}});
     if (arena.failed() || !params || !AppendComponent(base, arena, level_zones, QbKey(id), kTypeStruct,
@@ -358,6 +362,7 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
       encore_entry.Add(QbKey("zone"), kTypeName, QbKey(zone));
       encore_entry.Add(QbKey("name"), kTypeString, GuestString(base, arena, zone));
       AddTitle(base, arena, encore_entry, QbKey("title"), v);
+      if (v.Get("in_the_round") == "1") encore_entry.Add(0, kTypeName, QbKey("in_the_round"));
       if (Component(base, level_zones, QbKey(encore_id))) {
         REXLOG_INFO("[imported venues] {} has no encore entry: the game has a venue {}", id, encore_id);
       } else if (arena.failed() || !AppendComponent(base, arena, level_zones, QbKey(encore_id), kTypeStruct,

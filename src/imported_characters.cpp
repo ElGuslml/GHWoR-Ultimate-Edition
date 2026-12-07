@@ -82,8 +82,9 @@ REXCVAR_DEFINE_BOOL(ghwor_imported_song_mocap, true, "GHWoR",
 REXCVAR_DEFINE_BOOL(ghwor_imported_song_drummer_mocap, true, "GHWoR",
                     "The drummer's motion capture in the imported songs' clips (local_docs/108 section 15): GH "
                     "Metallica's drummer clips and their cameras played (the converter makes their anims for WoR's "
-                    "drummer skeleton). WoR's own songs never give the drummer a clip. false = the drummer plays from "
-                    "the drum notes, as before");
+                    "drummer skeleton), the kit's cymbals moved by the drum notes during them too, and a look with a "
+                    "kit of its own (Lars Ulrich's) given that kit in them (local_docs/114). WoR's own songs never give "
+                    "the drummer a clip. false = the drummer plays from the drum notes, as before");
 
 REXCVAR_DEFINE_STRING(imported_instruments_off, "", "GHWoR",
                       "The imported guitars and basses left out of the game (the launcher's Mods > Instruments): their "
@@ -238,7 +239,7 @@ void ReadDefinitions(rex::filesystem::VirtualFileSystem* fs, const std::string& 
 struct MenuEntry {
   uint32_t id = 0;
   std::string name, game, group, group_name, variant;
-  bool hidden = false;   // a song's variant (body=): a profile of its own, in no menu
+  bool hidden = false;   // a song's variant (body=) or a kit's (kit_of=): a profile of its own, in no menu
 };
 
 // An imported character's data for our scripts (SetScriptData).
@@ -329,7 +330,8 @@ std::vector<std::string> SplitText(const std::string& text, char separator) {
 //                 the ids); a bridge's guitar_string_start / guitar_string_end / bass_string_start / bass_string_end
 //                 "<global>:<field>=<number>,..." (the strings' placement: a global struct of that name made from the
 //                 numbers, a number with a point a float, else an integer; the component names the global, as the
-//                 game's bridges do, read by set_guitar_string_properties)
+//                 game's bridges do, read by set_guitar_string_properties); hidden=1: in no list of the rocker
+//                 editor (the game's own flag, read by cas_item_is_visible; Lars Ulrich's kit, local_docs/114)
 //   [instrument_preset]  id, instrument (guitar or bass), name (the menus'), parts "CAS_Guitar_Body:Guitar_Body_VH1;..."
 // Each part becomes an entry of its array {desc_id, frontend_desc (its id, '_' as spaces), mesh, pak_num = 0,
 // random_weight = 0 (no random rocker gets it), ...}; each preset whose parts are all in the game one of
@@ -421,6 +423,7 @@ std::map<std::string, InstrumentPreset> AddInstruments(uint8_t* base, rex::memor
     e.Add(QbKey("mesh"), kTypeName, QbKey(mesh));
     e.Add(QbKey("pak_num"), kTypeInteger, 0);
     e.Add(QbKey("random_weight"), kTypeInteger, 0);
+    if (p.Get("hidden") == "1") e.Add(0, kTypeName, QbKey("hidden"));
     for (const char* key : {"guitar_string_start", "guitar_string_end", "bass_string_start", "bass_string_end"}) {
       const std::string value = p.Get(key);
       if (value.empty()) continue;
@@ -641,12 +644,21 @@ int AddCharacters(uint8_t* base, rex::memory::Memory* memory, const std::vector<
       }
       instruments += fmt::format(", {} {}", kind, want);
     }
+    // Its drum kit (drums=, a CAS_Drums part: a kit variant's, KitVariants).
+    if (const std::string drums = ch.Get("drums"); !drums.empty()) {
+      appearance_drop.push_back(QbKey("CAS_Drums"));
+      StructBuilder d(base, arena);
+      d.Add(k_desc, kTypeName, QbKey(drums));
+      appearance_set.push_back({QbKey("CAS_Drums"), kTypeStruct, d.address()});
+      instruments += fmt::format(", drums {}", drums);
+    }
     if (!instruments.empty()) ++instrument_count;
     const uint32_t appearance = CloneStruct(base, arena, like_appearance, appearance_drop, appearance_set);
     // The instruments the player chose for it in the Rocker Creator (src/imported_edits.cpp; not a song's variant,
     // which no menu lists): its profile's appearance has them, `appearance` stays the one Restablecer gives back.
+    const bool variant = !body_of.empty() || !ch.Get("kit_of").empty();   // in no menu, nothing of the editor's
     const uint32_t chosen =
-        appearance && body_of.empty() ? imported_edits::Appearance(base, memory, id, appearance) : appearance;
+        appearance && !variant ? imported_edits::Appearance(base, memory, id, appearance) : appearance;
     const uint32_t name = GuestWideString(base, arena, ch.Get("name").empty() ? id : ch.Get("name"));
     const uint32_t profile = CloneStruct(base, arena, like_profile, {QbKey("locked")},
                                          {{k_name, kTypeName, QbKey(id)},
@@ -658,13 +670,18 @@ int AddCharacters(uint8_t* base, rex::memory::Memory* memory, const std::vector<
     }
     if (body) new_bodies.push_back(body);
     new_profiles.push_back(profile);
-    if (body_of.empty()) imported_edits::Track(base, id, appearance, profile);
+    if (!variant) imported_edits::Track(base, id, appearance, profile);
     menu_out.push_back({QbKey(id), ch.Get("name").empty() ? id : ch.Get("name"),
                         ch.Get("game").empty() ? "other" : ch.Get("game"), ch.Get("group").empty() ? id : ch.Get("group"),
-                        ch.Get("group_name"), ch.Get("variant"), !body_of.empty()});
+                        ch.Get("group_name"), ch.Get("variant"), variant});
     new_names.push_back(QbKey(id));
     if (!body_of.empty()) {
       REXLOG_INFO("[imported characters] '{}': {} with another guitar{}, for a song's band", id, body_of, instruments);
+      continue;
+    }
+    if (!ch.Get("kit_of").empty()) {   // its skeleton_id is its look's: the alias and the animation are the look's
+      REXLOG_INFO("[imported characters] '{}': {} with its own kit{} (drummer skeleton {}), for its capture songs", id,
+                  ch.Get("kit_of"), instruments, ch.Get("body_skeleton2"));
       continue;
     }
     const uint32_t like_skeleton_c = Component(base, like_body, QbKey("skeleton_id"));
@@ -873,6 +890,59 @@ std::optional<SongBand> SongBandOf(const Character& song, const std::vector<Char
     band[i] = c ? c : SongLook(present, definitions, id);
   }
   return band;
+}
+
+// A look with a drum kit of its own (local_docs/114): kit= (a CAS_Drums part of the definitions, hidden) and
+// kit_skeleton= (its drummer skeleton with that kit's bones: the kit's pieces are modelled there and the look's motion
+// capture hits them there). Its variant (<id>__kit) is the look with that kit and drummer skeleton, a full body and a
+// profile of its own in no menu, appended to `characters` (before AddCharacters); our imported_kit_apply puts it in
+// the look's place when the look drums a song of a drummer's capture (imported_drummer_capture_songs). A kit the game
+// lacks (its part left out) gives no variant. Returns {look id = variant id}.
+std::map<std::string, std::string> KitVariants(uint8_t* base, std::vector<Character>& characters) {
+  std::map<std::string, std::string> out;
+  std::set<uint32_t> kits;
+  const uint32_t drums = GlobalArray(base, "CAS_Drums");
+  for (uint32_t e : drums ? ArrayStructs(base, drums) : std::vector<uint32_t>()) {
+    if (const uint32_t c = Component(base, e, QbKey("desc_id"))) kits.insert(L32(base, c + 8));
+  }
+  std::vector<Character> add;
+  for (const Character& c : characters) {
+    const std::string kit = c.Get("kit"), skeleton = c.Get("kit_skeleton");
+    if (kit.empty() || skeleton.empty() || !c.Get("body").empty()) continue;
+    if (!kits.count(QbKey(kit))) {
+      REXLOG_WARN("[imported characters] '{}': its kit '{}' is not in CAS_Drums: the game's kits only", c.Get("id"),
+                  kit);
+      continue;
+    }
+    Character v = c;
+    v.fields["id"] = c.Get("id") + "__kit";
+    v.fields["body_skeleton2"] = skeleton;
+    v.fields["drums"] = kit;
+    v.fields["kit_of"] = c.Get("id");
+    v.fields.erase("kit");
+    v.fields.erase("kit_skeleton");
+    out[c.Get("id")] = v.Get("id");
+    add.push_back(std::move(v));
+  }
+  characters.insert(characters.end(), add.begin(), add.end());
+  return out;
+}
+
+// {look = its kit variant} for our scripts (imported_kit_variants), the pairs both in the game.
+bool SetKitVariants(uint8_t* base, rex::memory::Memory* memory, const std::map<std::string, std::string>& kits,
+                    const std::vector<MenuEntry>& added) {
+  const uint32_t size = 64 + 16 * uint32_t(kits.size());
+  const uint32_t block = memory->SystemHeapAlloc(size);
+  if (!block) return false;
+  Arena arena(base, block, size);
+  auto in_game = [&](const std::string& id) {
+    return std::any_of(added.begin(), added.end(), [&](const MenuEntry& e) { return e.id == QbKey(id); });
+  };
+  StructBuilder s(base, arena);
+  for (const auto& [look, variant] : kits) {
+    if (in_game(look) && in_game(variant)) s.Add(QbKey(look), kTypeName, QbKey(variant));
+  }
+  return !arena.failed() && SetGlobal(base, arena, QbKey("imported_kit_variants"), kTypeStruct, s.address());
 }
 
 // The variants the songs need (their guitarist in the song's band), appended to `characters` (before AddCharacters):
@@ -1161,10 +1231,17 @@ std::vector<std::string> ImportedSongManifests() {
   return names;
 }
 
-// The songs whose capture's singer plays a guitar (James in GH Metallica's): a line "<song> vocalist_guitar" in a
-// folder's songs.txt, written by the converter (local_docs/108 section 14). Their singer gets GH5's vocals_and_guitar
-// (imported_scripts.cpp, PatchSingerGuitarBuild). None when the songs' motion capture is off.
-std::vector<uint32_t> ImportedSingerGuitarSongs() {
+// The songs a folder's songs.txt (written by the converter) gives `note`: a line "<song> <note> ...". Notes:
+//   vocalist_guitar  the capture's singer plays a guitar (James in GH Metallica's; local_docs/108 section 14): the
+//                    singer gets GH5's vocals_and_guitar (imported_scripts.cpp, PatchSingerGuitarBuild)
+//   drummer_capture  the song's clips give the drummer a capture (local_docs/114): a look with a kit of its own drums
+//                    it with that kit (imported_kit_apply)
+//   kit_notes        the song's scriptevents carry GH Metallica's kit notes (imported_kit_note, local_docs/114): the
+//                    kit follows them during a drummer's clip
+//   round_flags      the song's scriptevents change GH Metallica's round stage (imported_round_node_flag,
+//                    local_docs/115)
+// None when the songs' motion capture is off.
+std::vector<uint32_t> ImportedSongsWithNote(std::string_view note) {
   std::vector<uint32_t> songs;
   if (!REXCVAR_GET(ghwor_imported_song_mocap)) return songs;
   for (const auto& [path, lower] : ImportedSongFolders()) {
@@ -1175,7 +1252,7 @@ std::vector<uint32_t> ImportedSingerGuitarSongs() {
       std::string song, word;
       if (!(words >> song) || song[0] == '#') continue;
       while (words >> word) {
-        if (word == "vocalist_guitar") songs.push_back(QbKey(song));
+        if (word == note) songs.push_back(QbKey(song));
       }
     }
   }
@@ -1248,12 +1325,147 @@ uint32_t MakeLoopNode(uint8_t* base, Arena& arena, const std::vector<LoopNode>& 
   return s.address();
 }
 
+// --- The drum kit's cymbals during the drummer's clips (local_docs/114) --------------------------------------------
+// WoR moves the cymbals and the hi-hat when the drummer hits them (hit_drumkit_piece into Drum_Kit_Branch's four
+// blends), but Drum_Kit_Branch is drumdroid_tree's first input (applydifference [Drum_Kit_Branch, the drummer]), and
+// new_drummer_static_tree's Switch moment_blend plays either a moment (moment_branch: a clip) or drumdroid_tree. So
+// during a capture clip of an imported song the hits reached a branch that was off and the cymbals stood still. The
+// kit's applydifference node is moved above that Switch: drumdroid_tree keeps the drummer alone, and the kit's
+// difference is added to whichever branch plays. Only existing nodes are moved (three pointers in the trees' arrays),
+// so every blend id stays unique. WoR's own songs give the drummer no clip; its moments get the hits too.
+struct TreeSlot {
+  uint32_t slot = 0;  // where the array holds the element (the array's +8 for one element, else its list's entry)
+  uint32_t node = 0;  // the element, a struct
+};
+
+// A tree node's inputs: the struct's unnamed array of structs (0 when it has none).
+uint32_t TreeInputs(const uint8_t* base, uint32_t s) {
+  for (uint32_t c = L32(base, s + 4), guard = 0; c && guard < 1000; c = L32(base, c + 12), ++guard) {
+    if (L32(base, c + 4) == 0 && base[c + 2] == kTypeArray) {
+      const uint32_t array = L32(base, c + 8);
+      return array && base[array + 2] == kTypeStruct ? array : 0;
+    }
+  }
+  return 0;
+}
+
+std::vector<TreeSlot> TreeInputSlots(const uint8_t* base, uint32_t s) {
+  std::vector<TreeSlot> out;
+  const uint32_t array = TreeInputs(base, s);
+  if (!array) return out;
+  const uint32_t count = L32(base, array + 4);
+  if (count == 1) return {{array + 8, L32(base, array + 8)}};
+  const uint32_t list = L32(base, array + 8);
+  for (uint32_t i = 0; i < count && i < 64; ++i) out.push_back({list + 4 * i, L32(base, list + 4 * i)});
+  return out;
+}
+
+// The first node under `s` (depth first, by the inputs only: a {$global} input is not followed) that `match` takes.
+template <typename Match>
+TreeSlot FindTreeNode(const uint8_t* base, uint32_t s, const Match& match, int depth = 0) {
+  if (!s || depth > 40) return {};
+  for (const TreeSlot& in : TreeInputSlots(base, s)) {
+    if (!in.node) continue;
+    if (match(in.node)) return in;
+    const TreeSlot found = FindTreeNode(base, in.node, match, depth + 1);
+    if (found.slot) return found;
+  }
+  return {};
+}
+
+uint32_t NodeValue(const uint8_t* base, uint32_t s, uint32_t key) {
+  const uint32_t c = Component(base, s, key);
+  return c ? L32(base, c + 8) : 0;
+}
+
+bool MoveDrumKitAboveClips(uint8_t* base) {
+  if (!REXCVAR_GET(ghwor_imported_song_mocap) || !REXCVAR_GET(ghwor_imported_song_drummer_mocap)) return false;
+  const uint32_t static_node = GlobalNode(base, QbKey("new_drummer_static_tree"));
+  const uint32_t droid_node = GlobalNode(base, QbKey("drumdroid_tree"));
+  const uint32_t static_tree = static_node && base[static_node + 2] == kTypeStruct ? L32(base, static_node + 12) : 0;
+  const uint32_t droid_tree = droid_node && base[droid_node + 2] == kTypeStruct ? L32(base, droid_node + 12) : 0;
+  if (!static_tree || !droid_tree) {
+    REXLOG_WARN("[imported songs] the drummer's trees not found: the cymbals stay still during a drummer's clip");
+    return false;
+  }
+  const uint32_t kit_key = QbKey("Drum_Kit_Branch");
+  const uint32_t apply_key = QbKey("applydifference");
+  const uint32_t type_key = QbKey("type");
+  // {type=Switch, id=moment_blend, [moment branch, {$drumdroid_tree}]}
+  const TreeSlot clip_switch = FindTreeNode(base, static_tree, [&](uint32_t s) {
+    return NodeValue(base, s, QbKey("id")) == QbKey("moment_blend");
+  });
+  // {type=applydifference, strength=1, [{$Drum_Kit_Branch}, the drummer]}
+  const TreeSlot kit_apply = FindTreeNode(base, droid_tree, [&](uint32_t s) {
+    if (NodeValue(base, s, type_key) != apply_key) return false;
+    const std::vector<TreeSlot> in = TreeInputSlots(base, s);
+    if (in.size() != 2 || !in[0].node) return false;
+    const uint32_t first = L32(base, in[0].node + 4);  // {$Drum_Kit_Branch}: one component naming the global
+    return first && L32(base, first + 8) == kit_key && !L32(base, first + 12);
+  });
+  const std::vector<TreeSlot> kit_inputs =
+      kit_apply.node ? TreeInputSlots(base, kit_apply.node) : std::vector<TreeSlot>();
+  if (!clip_switch.slot || !kit_apply.slot || kit_inputs.size() != 2 || !kit_inputs[1].node) {
+    REXLOG_WARN("[imported songs] the drummer's trees not as expected (clip switch {:08X}, kit node {:08X}): the "
+                "cymbals stay still during a drummer's clip",
+                clip_switch.node, kit_apply.node);
+    return false;
+  }
+  S32(base, kit_apply.slot, kit_inputs[1].node);     // drumdroid_tree: the drummer without the kit
+  S32(base, kit_inputs[1].slot, clip_switch.node);   // the kit's difference over the clip switch
+  S32(base, clip_switch.slot, kit_apply.node);       // new_drummer_static_tree: the kit's node where the switch was
+  REXLOG_INFO("[imported songs] the drum kit's cymbals move during the drummer's clips too (Drum_Kit_Branch above "
+              "moment_blend)");
+  return true;
+}
+
+// Lars's kit has a fourth cymbal (GH Metallica's GH_Drum_Cymbal_4, bone 123; a tom's on WoR's kit), which WoR's
+// Drum_Kit_Branch has no blend for: a fifth input, db_drum_cymbal_4, a copy of db_drum_cymbal_3's node with its own
+// id (local_docs/114 "The cymbals Lars hits"). Default_Kit_anims gives it its still branch, imported_kit_hit its hits.
+bool AddFourthCymbalBlend(uint8_t* base, Arena& arena) {
+  const uint32_t node = GlobalNode(base, QbKey("Drum_Kit_Branch"));
+  const uint32_t kit = node && base[node + 2] == kTypeStruct ? L32(base, node + 12) : 0;
+  const uint32_t inputs = kit ? TreeInputs(base, kit) : 0;
+  const std::vector<TreeSlot> in = kit ? TreeInputSlots(base, kit) : std::vector<TreeSlot>();
+  const uint32_t count = Component(base, kit, QbKey("num_inputs"));
+  if (!inputs || in.size() != 4 || !in[2].node || !count || base[count + 2] != kTypeInteger ||
+      L32(base, count + 8) != 4 || NodeValue(base, in[2].node, QbKey("id")) != QbKey("db_drum_cymbal_3")) {
+    REXLOG_WARN("[imported songs] Drum_Kit_Branch not as expected: Lars's fourth cymbal stays still in his clips");
+    return false;
+  }
+  const uint32_t blend =
+      CloneStruct(base, arena, in[2].node, {}, {{QbKey("id"), kTypeName, QbKey("db_drum_cymbal_4")}});
+  if (!blend || !AppendToArray(base, arena, inputs, {blend})) return false;
+  S32(base, count + 8, 5);
+  return true;
+}
+
+// A song's scriptevents run only scripts of g_valid_script_events (CheckValidScriptEvents, sub_821E3718, drops the
+// others): `name` added to it.
+bool AddValidScriptEvent(uint8_t* base, Arena& arena, std::string_view name) {
+  const uint32_t array = GlobalArray(base, "g_valid_script_events");
+  const uint32_t count = array ? L32(base, array + 4) : 0;
+  if (count < 2 || base[array + 2] != kTypeName) return false;
+  const uint32_t key = QbKey(name), old = L32(base, array + 8);
+  for (uint32_t i = 0; i < count; ++i) {
+    if (L32(base, old + 4 * i) == key) return true;
+  }
+  const uint32_t list = arena.Alloc(4 * (count + 1));
+  if (!list) return false;
+  std::memcpy(base + list, base + old, 4 * count);
+  S32(base, list + 4 * count, key);
+  S32(base, array + 8, list);
+  S32(base, array + 4, count + 1);
+  return true;
+}
+
 // Our scripts into the game's globals: the count put in; `loaded` gets their keys. Without anything imported
 // (`with_imports` false) only online play's (imported_scripts.h), which read none of our data.
 int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory::Memory* memory,
                 std::vector<uint32_t>& loaded, bool with_imports = true) {
   std::vector<qb::Script> scripts;
   std::string error;
+  const bool kit_above_clips = MoveDrumKitAboveClips(base);
   imported_scripts::SetSongMocap(REXCVAR_GET(ghwor_imported_song_mocap));
   for (std::string_view name : imported_scripts::PatchedScripts(with_imports)) {
     std::vector<uint8_t> body;
@@ -1281,10 +1493,20 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
   }
   // imported_song_manifests' node, header, list and strings.
   const std::vector<std::string> manifests = ImportedSongManifests();
-  const std::vector<uint32_t> singer_guitar = ImportedSingerGuitarSongs();
+  const std::vector<uint32_t> singer_guitar = ImportedSongsWithNote("vocalist_guitar");
+  const std::vector<uint32_t> drummer_capture = REXCVAR_GET(ghwor_imported_song_drummer_mocap)
+                                                    ? ImportedSongsWithNote("drummer_capture")
+                                                    : std::vector<uint32_t>();
+  const std::vector<uint32_t> kit_notes = kit_above_clips ? ImportedSongsWithNote("kit_notes") : std::vector<uint32_t>();
+  // The songs whose scriptevents change GH Metallica's round stage (imported_round_node_flag, local_docs/115).
+  const bool round_flags = !ImportedSongsWithNote("round_flags").empty();
   uint32_t need = 20 + 12 + 4 * uint32_t(manifests.size());
+  need += 20 + 8 + 16 * uint32_t(kit_notes.size()) + 3 * 20 + 256;  // imported_kit_note_songs, _now, _cymbal_4_*
+  need += 20;  // imported_round_now
+  if (const uint32_t valid = GlobalArray(base, "g_valid_script_events")) need += 4 * (L32(base, valid + 4) + 1);
   need += 20 + 8 + 16 * uint32_t(singer_guitar.size()) + 20 + 20;  // imported_vocalist_guitar_*, imported_drummer_mocap
-  need += 20 + (20 + 12 + 4 * 10) + (20 + 12 + 4 * 4);         // imported_capture_song, _slots, _members
+  need += 20 + 8 + 16 * uint32_t(drummer_capture.size()) + 20;    // imported_drummer_capture_songs, imported_kit_saved
+  need += 20 + (20 + 12 + 4 * 10) + (20 + 12 + 4 * 4);          // imported_capture_song, _slots, _members
   const std::vector<LoopNode> loop_sets = ImportedLoopSets();
   for (const LoopNode& n : loop_sets) need += 20 + 16 + 12 + 4 * uint32_t(n.anims.size());  // a global, a component, a header
   for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
@@ -1312,6 +1534,42 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
     } else if (!singer_guitar.empty()) {
       REXLOG_INFO("[imported songs] {} songs whose singer plays a guitar (GH5's vocals_and_guitar)",
                   singer_guitar.size());
+    }
+    // The songs whose drummer plays a capture, for a look with a kit of its own (imported_kit_apply, local_docs/114).
+    StructBuilder drum_songs(base, arena), kit_saved(base, arena);
+    for (uint32_t song : drummer_capture) drum_songs.Add(song, kTypeInteger, 1);
+    if (!SetGlobal(base, arena, QbKey("imported_drummer_capture_songs"), kTypeStruct, drum_songs.address()) ||
+        !SetGlobal(base, arena, QbKey("imported_kit_saved"), kTypeStruct, kit_saved.address())) {
+      REXLOG_WARN("[imported songs] imported_drummer_capture_songs not made");
+    } else if (!drummer_capture.empty()) {
+      REXLOG_INFO("[imported songs] {} songs whose drummer plays a capture", drummer_capture.size());
+    }
+    // The songs with GH Metallica's kit notes: during a drummer's clip the kit follows them (imported_kit_note,
+    // local_docs/114), Lars's kit's fourth cymbal through a fifth blend.
+    const bool fourth_cymbal = kit_above_clips && !kit_notes.empty() && AddFourthCymbalBlend(base, arena);
+    if (!kit_notes.empty() && !AddValidScriptEvent(base, arena, "imported_kit_note")) {
+      REXLOG_WARN("[imported songs] imported_kit_note not made a valid scriptevent: the songs' kit notes not played");
+    }
+    StructBuilder kit_songs(base, arena);
+    for (uint32_t song : kit_notes) kit_songs.Add(song, kTypeInteger, 1);
+    if (!SetGlobal(base, arena, QbKey("imported_kit_note_songs"), kTypeStruct, kit_songs.address()) ||
+        !SetGlobal(base, arena, QbKey("imported_kit_notes_now"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("imported_kit_cymbal_4_now"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("imported_kit_cymbal_4_blend"), kTypeInteger, fourth_cymbal ? 1 : 0)) {
+      REXLOG_WARN("[imported songs] imported_kit_note_songs not made: the kit follows WoR's drummer in every clip");
+    } else if (!kit_notes.empty()) {
+      REXLOG_INFO("[imported songs] {} songs with GH Metallica's kit notes: the kit follows them in a drummer's clip "
+                  "({})",
+                  kit_notes.size(), fourth_cymbal ? "Lars's fourth cymbal a blend of its own" : "no fourth cymbal");
+    }
+    // GH Metallica's round stage (our Progression_SetProgressionNodeFlags sets imported_round_now at every song) and
+    // a round song's own changes of it (local_docs/115).
+    if (!SetGlobal(base, arena, QbKey("imported_round_now"), kTypeInteger, 0)) {
+      REXLOG_WARN("[imported songs] imported_round_now not made");
+    }
+    if (round_flags && !AddValidScriptEvent(base, arena, "imported_round_node_flag")) {
+      REXLOG_WARN("[imported songs] imported_round_node_flag not made a valid scriptevent: the round stage's set pieces "
+                  "stay as the song starts");
     }
     // The imported songs' motion capture cameras (local_docs/107 section 5): our Band_PlayClip marks the moment
     // camera slots (Moment01-10) and the members (guitarist, bassist, vocalist, drummer) a capture clip of the song
@@ -1504,8 +1762,10 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
                 characters[imported_scripts::kMaxLooks].Get("id"));
     characters.resize(imported_scripts::kMaxLooks);
   }
-  // The songs' guitarists with a guitar of the song's (hidden profiles, before the characters are added).
+  // The songs' guitarists with a guitar of the song's, and the looks with a kit of their own (hidden profiles, before
+  // the characters are added).
   const auto variants = SongVariants(characters, definitions, songs, presets);
+  const auto kits = KitVariants(base, characters);
   std::vector<ScriptAlias> aliases;
   std::vector<uint32_t> profiles;
   std::vector<MenuEntry> menu;
@@ -1514,13 +1774,14 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   } else {
     imported_edits::Load();   // the instruments chosen in the Rocker Creator, given as each character is made
     const int added = AddCharacters(base, kernel->memory(), characters, presets, aliases, profiles, menu);
-    REXLOG_INFO("[imported characters] {} of {} characters added to CAS_Full_Body and imported_profiles_1..{}, and {} "
-                "songs' variants",
-                added, characters.size() - variants.size(), kProfileArrays, variants.size());
+    REXLOG_INFO("[imported characters] {} CAS_Full_Body entries added for {} characters and {} kit variants "
+                "(imported_profiles_1..{}), {} songs' variants",
+                added, characters.size() - variants.size() - kits.size(), kits.size(), kProfileArrays, variants.size());
   }
   if (!SetScriptData(base, kernel->memory(), aliases, profiles) || !SetRockerMenu(base, kernel->memory(), menu) ||
       !imported_edits::SetScriptData(base, kernel->memory()) ||
       !SetSongBands(base, kernel->memory(), songs, characters, definitions, menu, variants) ||
+      !SetKitVariants(base, kernel->memory(), kits, menu) ||
       imported_venues::Register(fs, base, kernel->memory()) < 0) {
     REXLOG_WARN("[imported characters] the data for our scripts not made: our scripts not loaded");
     return;
@@ -1749,3 +2010,4 @@ bool GHWoRLoopSetMissingHook(PPCRegister& r3, PPCRegister& r29) {
   }
   return true;
 }
+

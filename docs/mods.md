@@ -213,7 +213,7 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
   (those whose song list entry names a `mocap_anim_pak`, the community's GH Van Halen export among them) and every
   clip our importer converts from the old format. When such a clip plays, it marks the members and the moment camera
   slots it fills (`imported_mark_capture_clip`). Those cameras then go to the venue's own camera of the same name. The
-  drummer has no capture clip, so the drummer's cameras still become the venue's shots.
+  drummer's clips of GH Metallica's songs play his own capture cameras on his mocap cameras.
 - **Turning it off:** there is no launcher row. `ghwor_imported_venue_own_cameras = false` in `ghwor.toml` brings the
   songs' animated cameras back. The missing-camera rule has no switch.
 

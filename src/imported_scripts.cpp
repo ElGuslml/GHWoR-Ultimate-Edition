@@ -213,8 +213,10 @@ void PatchChangeBand(Text& t) {
     if (t.Is(i, kFalse)) last = i;
   }
   t.Insert(Need(last, kFalse),
-           "// Imported characters (src/imported_characters.cpp): a song of an imported band gets its band.\n"
-           "imported_band_apply");
+           "// Imported characters (src/imported_characters.cpp): a song of an imported band gets its band, and a\n"
+           "// drummer with a kit of its own that kit in a song of a drummer's capture.\n"
+           "imported_band_apply\n"
+           "imported_kit_apply");
 }
 
 // The players' own characters back once the song is over: won, failed, or left (and at the next apply).
@@ -539,25 +541,18 @@ void PatchTransitionSelect(Text& t) {
 // ls_perf_openingact (the opening act's amps, OPEN_RavenAmps, in 8 venues) off for a Metallica song,
 // LS_PERF_METALLICA on then (no node of ours), ls_perf_standard (Meadowlands' and The Forum's stage monitors) on and
 // ls_perf_round / _m1.._m8 / _v (their cables and 8 mic stands in the round) on for a song with in_the_round. The band
-// stands in the round only with GH Metallica's own capture of those 6 songs (Battery, Master of Puppets ...), which
-// no song of ours has yet (the song converter): the standard stage always for now. A Metallica song by its artist,
+// stands in the round with GH Metallica's own capture of those 6 songs (Battery, Master of Puppets ...): the round
+// stage for such a song (its props' in_the_round, WoR keeps it) in a venue whose LevelZones entry has in_the_round (the
+// definitions' in_the_round=1: Meadowlands and The Forum, as in GH Metallica), imported_round_now = 1 meanwhile for
+// the song's own changes of it (imported_round_node_flag; local_docs/115). A Metallica song by its artist,
 // qs"Metallica" (WoR's props of GH Metallica's songs have no band field). The song from Playlist_GetCurrentSong, as
 // the game's scripts take it (a bare $current_song crashed the venue's load).
-constexpr std::string_view kStageGear = R"qb(// Imported venues (src/imported_venues.cpp): GH Metallica's stage gear, the standard stage and the opening act's amps.
-ChangeNodeFlag struct{ls_perf_standard,1}
-ChangeNodeFlag struct{ls_perf_round,0}
-ChangeNodeFlag struct{ls_perf_round_m1,0}
-ChangeNodeFlag struct{ls_perf_round_m2,0}
-ChangeNodeFlag struct{ls_perf_round_m3,0}
-ChangeNodeFlag struct{ls_perf_round_m4,0}
-ChangeNodeFlag struct{ls_perf_round_m5,0}
-ChangeNodeFlag struct{ls_perf_round_m6,0}
-ChangeNodeFlag struct{ls_perf_round_m7,0}
-ChangeNodeFlag struct{ls_perf_round_m8,0}
-ChangeNodeFlag struct{ls_perf_round_v,0}
+constexpr std::string_view kStageGear = R"qb(// Imported venues (src/imported_venues.cpp): GH Metallica's stage gear, the standard or the round stage and the
+// opening act's amps.
 Playlist_GetCurrentSong
 imported_song = <current_song>
 imported_metallica = 0
+imported_round = 0
 if NOT ( <imported_song> = null OR <imported_song> = none )
     if FastStructureContains structure = $gh_songlist_props name = <imported_song>
         if StructureContains structure = ( $gh_songlist_props . <imported_song> ) artist
@@ -565,8 +560,40 @@ if NOT ( <imported_song> = null OR <imported_song> = none )
                 imported_metallica = 1
             endif
         endif
+        if StructureContains structure = ( $gh_songlist_props . <imported_song> ) in_the_round
+            if ( ( $gh_songlist_props . <imported_song> . in_the_round ) = 1 )
+                if StructureContains structure = ( $LevelZones . $current_level ) in_the_round
+                    imported_round = 1
+                endif
+            endif
+        endif
     endif
 endif
+Change imported_round_now = <imported_round>
+if ( <imported_round> = 1 )
+    ChangeNodeFlag struct{ls_perf_standard,0}
+    ChangeNodeFlag struct{ls_perf_round,1}
+    ChangeNodeFlag struct{ls_perf_round_m1,1}
+    ChangeNodeFlag struct{ls_perf_round_m2,1}
+    ChangeNodeFlag struct{ls_perf_round_m3,1}
+    ChangeNodeFlag struct{ls_perf_round_m4,1}
+    ChangeNodeFlag struct{ls_perf_round_m5,1}
+    ChangeNodeFlag struct{ls_perf_round_m6,1}
+    ChangeNodeFlag struct{ls_perf_round_m7,1}
+    ChangeNodeFlag struct{ls_perf_round_m8,1}
+else
+    ChangeNodeFlag struct{ls_perf_standard,1}
+    ChangeNodeFlag struct{ls_perf_round,0}
+    ChangeNodeFlag struct{ls_perf_round_m1,0}
+    ChangeNodeFlag struct{ls_perf_round_m2,0}
+    ChangeNodeFlag struct{ls_perf_round_m3,0}
+    ChangeNodeFlag struct{ls_perf_round_m4,0}
+    ChangeNodeFlag struct{ls_perf_round_m5,0}
+    ChangeNodeFlag struct{ls_perf_round_m6,0}
+    ChangeNodeFlag struct{ls_perf_round_m7,0}
+    ChangeNodeFlag struct{ls_perf_round_m8,0}
+endif
+ChangeNodeFlag struct{ls_perf_round_v,0}
 if ( <imported_metallica> = 1 )
     ChangeNodeFlag struct{ls_perf_openingact,0}
     ChangeNodeFlag struct{LS_PERF_METALLICA,1}
@@ -1234,6 +1261,52 @@ void PatchSingerAnimMember(Text& t) {
            "endif");
 }
 
+// --- the cymbals Lars hits in his clips (local_docs/114 "The cymbals Lars hits") -----------------------------------
+// WoR swings its kit's cymbals and hi-hat from its drummer's own hits (hit_drumkit_piece, from the chart's drummer
+// notes), which during a drummer's capture clip are not what the capture hits. The imported GH Metallica songs carry
+// GH Metallica's own kit notes as scriptevents (imported_kit_note, kBandScripts); while a drummer plays a clip
+// (handle_drummer_moment_anim_blending, spawned on the drummer by the clip's C function) the kit follows those and
+// WoR's hits leave it (hold_drumkit_piece through imported_kit_wor_hit). The scriptevent must be in
+// g_valid_script_events (src/imported_characters.cpp AddValidScriptEvent).
+constexpr std::string_view kDrummerClipTag = "SetTags imported_drummer_clip = 0";
+
+// handle_drummer_moment_anim_blending: the drummer's tag on while its clip's moment blend is on.
+void PatchDrummerMomentBlend(Text& t) {
+  constexpr std::string_view kOff =
+      "anim_command struct{target=moment_blend,command=partialswitch_setstate,params={off,blendduration=0.1}}";
+  t.Insert(Need(t.Find(kOff), kOff) + 1, std::string(kDrummerClipTag));
+  t.Insert(1, "// Imported songs (local_docs/114): the kit follows GH Metallica's kit notes during a drummer's clip.\n"
+              "SetTags imported_drummer_clip = 1");
+}
+
+// end_moment_anim: it kills handle_drummer_moment_anim_blending, whose own end then never comes.
+void PatchEndMomentAnim(Text& t) {
+  constexpr std::string_view kKill = "obj_killspawnedscript struct{name=handle_drummer_moment_anim_blending}";
+  t.Insert(Need(t.Find(kKill), kKill) + 1, std::string(kDrummerClipTag));
+}
+
+// hold_drumkit_piece: WoR's hit on each drummer through imported_kit_wor_hit, which leaves it during a drummer's
+// clip in a song with GH Metallica's kit notes (hit_drumkit_piece itself is one of the game's compiled scripts, type
+// 29: no text to patch).
+void PatchHoldDrumkitPiece(Text& t) {
+  constexpr std::string_view kHit =
+      "( <drummer_ids> [ <index> ] ) : hit_drumkit_piece strength = <strength> pieces_hit = <pieces_hit>";
+  t[Need(t.Find(kHit), kHit)] =
+      "( <drummer_ids> [ <index> ] ) : imported_kit_wor_hit strength = <strength> pieces_hit = <pieces_hit>";
+}
+
+// Default_Kit_anims: the fifth blend (db_drum_cymbal_4, src/imported_characters.cpp MoveDrumKitAboveClips) gets its
+// still branch as the other four.
+void PatchDefaultKitAnims(Text& t) {
+  const size_t end = t.Find("endscript").value_or(t.size());
+  t.Insert(end,
+           "// Imported songs (local_docs/114): Lars's kit's cymbal 4.\n"
+           "if ( $imported_kit_cymbal_4_blend = 1 )\n"
+           "    <name> : anim_command target = db_drum_cymbal_4 command = degenerateblend_addbranch params = { "
+           "blendduration = 0.0 tree = $gh_drum_cymbal_3_branch params = { strength = 0.0 anim = gh_drum_cymbal_3_1 } }\n"
+           "endif");
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -1280,6 +1353,10 @@ constexpr Patcher kPatchers[] = {
     {"scriptevents_iterator", PatchScriptEvents},
     // An imported venue's clips, and (always: the songs need no other import) the imported songs' old-format clips.
     {"Band_PlayClip", PatchBandPlayClip, true},
+    {"handle_drummer_moment_anim_blending", PatchDrummerMomentBlend, true},
+    {"end_moment_anim", PatchEndMomentAnim, true},
+    {"hold_drumkit_piece", PatchHoldDrumkitPiece, true},
+    {"Default_Kit_anims", PatchDefaultKitAnims, true},
     {"Downloads_EnumContent", PatchDownloadsEnum, true},
     {"create_visualizer", PatchCreateVisualizer},
     {"create_jumbotron", PatchCreateJumbotron},
@@ -2060,8 +2137,9 @@ repeat 4
 Change imported_band_saved = <saved>
 endscript
 
-// The players' own characters back (unless a player chose another meanwhile).
+// The players' own characters back (unless a player chose another meanwhile): the kit variants first, then the band.
 script imported_band_restore
+imported_kit_restore
 saved = ( $imported_band_saved )
 GetMaxPlayers
 player = 1
@@ -2077,6 +2155,152 @@ begin
     player = ( <player> + 1 )
 repeat <max_players>
 Change imported_band_saved = { }
+endscript
+
+// Called after imported_band_apply (local_docs/114). A look with a drum kit of its own ($imported_kit_variants: Lars
+// Ulrich's) that drums a song whose clips give the drummer a capture ($imported_drummer_capture_songs) plays its kit
+// variant there: the same look with that kit, and its drummer skeleton with the kit's pieces where the capture hits
+// them. Off the network only (the other side may lack the variant).
+script imported_kit_apply
+Change imported_kit_notes_now = 0
+Change imported_kit_cymbal_4_now = 0
+if ( $is_network_game = 1 )
+    return
+endif
+Playlist_GetCurrentSong
+if ( <current_song> = null OR <current_song> = none )
+    return
+endif
+if StructureContains structure = ( $imported_kit_note_songs ) <current_song>
+    Change imported_kit_notes_now = 1
+endif
+songs = ( $imported_drummer_capture_songs )
+if NOT StructureContains structure = <songs> <current_song>
+    return
+endif
+kits = ( $imported_kit_variants )
+saved = { }
+get_player_infos_in_use
+i = 0
+begin
+    player = ( <player_infos_in_use> [ <i> ] )
+    GetPlayerInfo <player> part
+    if ( <part> = drum )
+        GetPlayerInfo <player> chosen_character_id
+        // A player's own look is its chosen_character_id; a band member played by the game (the band's drummer) has
+        // its look in character_id only (local_docs/114).
+        look = <chosen_character_id>
+        if NOT StructureContains structure = <kits> <look>
+            GetPlayerInfo <player> character_id
+            look = <character_id>
+        endif
+        if StructureContains structure = <kits> <look>
+            variant = ( <kits> . <look> )
+            GetPlayerInfo <player> chosen_character_savegame
+            FormatText checksumname = key "player%i" i = <player>
+            AddParam structure_name = saved name = <key> value = { id = <chosen_character_id> savegame = <chosen_character_savegame> member = <variant> }
+            GetPlayerInfo <player> character_savegame
+            savegame = <character_savegame>
+            if ( <savegame> < 0 )
+                get_persistent_band_savegame
+            endif
+            set_chosen_character_id player = <player> id = <variant> savegame = <savegame> no_store
+            Change imported_kit_cymbal_4_now = 1
+        endif
+    endif
+    i = ( <i> + 1 )
+repeat 4
+Change imported_kit_saved = <saved>
+endscript
+
+// The looks imported_kit_apply gave their kit variant back (unless a player chose another meanwhile).
+script imported_kit_restore
+Change imported_kit_notes_now = 0
+Change imported_kit_cymbal_4_now = 0
+saved = ( $imported_kit_saved )
+GetMaxPlayers
+player = 1
+begin
+    FormatText checksumname = key "player%i" i = <player>
+    if StructureContains structure = <saved> <key>
+        entry = ( <saved> . <key> )
+        GetPlayerInfo <player> chosen_character_id
+        if ( <chosen_character_id> = ( <entry> . member ) )
+            set_chosen_character_id player = <player> id = ( <entry> . id ) savegame = ( <entry> . savegame ) no_store
+        endif
+    endif
+    player = ( <player> + 1 )
+repeat <max_players>
+Change imported_kit_saved = { }
+endscript
+
+// A change of GH Metallica's in-the-round stage (a scriptevent of an imported GH Metallica song: its performance's
+// ChangeNodeFlag of ls_perf_round_m1..m8, a mic stand or a set piece the band walks to; local_docs/115): only while the
+// round stage is up (our Progression_SetProgressionNodeFlags), never on a standard stage.
+script imported_round_node_flag
+if NOT ( $imported_round_now = 1 )
+    return
+endif
+ChangeNodeFlag <flag> <value>
+endscript
+
+// A kit note of GH Metallica's (a scriptevent of an imported GH Metallica song: what Lars hits in the capture, its
+// <song>_drums_notes 78-85; local_docs/114) on every drummer's kit.
+script imported_kit_note
+if NOT ( $imported_kit_notes_now = 1 )
+    return
+endif
+if NOT check_for_drummers
+    return
+endif
+i = 0
+begin
+    ( <drummer_ids> [ <i> ] ) : imported_kit_hit note = <note>
+    i = ( <i> + 1 )
+repeat <num_drummers>
+endscript
+
+// On the drummer (hold_drumkit_piece's call): WoR's own hit, but during a drummer's clip in a song with GH Metallica's
+// kit notes the kit follows those (imported_kit_hit) instead.
+script imported_kit_wor_hit
+if ( $imported_kit_notes_now = 1 )
+    GetSingleTag imported_drummer_clip
+    if GotParam imported_drummer_clip
+        if ( <imported_drummer_clip> = 1 )
+            return
+        endif
+    endif
+endif
+hit_drumkit_piece strength = <strength> pieces_hit = <pieces_hit>
+endscript
+
+// On the drummer: a kit note moves its cymbal or hi-hat while the drummer plays a clip (the tag of
+// handle_drummer_moment_anim_blending); outside a clip WoR's own hits (hit_drumkit_piece) move the kit. The notes as
+// GH Metallica's Drumkit_anim_iterator plays them: 78 the hi-hat closed, 79 and 84 open, 80 cymbal 3, 81 cymbal 1,
+// 82 cymbal 2, 85 cymbal 4 (Lars's kit only: on WoR's kit its bone is a tom's).
+script imported_kit_hit
+GetSingleTag imported_drummer_clip
+if NOT GotParam imported_drummer_clip
+    return
+endif
+if NOT ( <imported_drummer_clip> = 1 )
+    return
+endif
+if ( <note> = 78 )
+    anim_command target = db_drum_hh command = degenerateblend_addbranch params = { blendduration = 0.2 tree = $gh_drum_cymbal_3_branch params = { strength = 1.0 anim = GH_Drum_Cymbal_HH_Closed } }
+elseif ( <note> = 79 OR <note> = 84 )
+    anim_command target = db_drum_hh command = degenerateblend_addbranch params = { blendduration = 0.2 tree = $gh_drum_cymbal_3_branch params = { strength = 1.0 anim = GH_Drum_Cymbal_HH_Open } }
+elseif ( <note> = 80 )
+    anim_command target = db_drum_cymbal_3 command = degenerateblend_addbranch params = { blendduration = 0.25 tree = $gh_drum_cymbal_3_branch params = { strength = 1.0 anim = random @1 gh_drum_cymbal_3_1 @1 GH_Drum_Cymbal_3_2 @1 GH_Drum_Cymbal_3_3 endrandom } }
+elseif ( <note> = 81 )
+    anim_command target = db_drum_cymbal_1 command = degenerateblend_addbranch params = { blendduration = 0.25 tree = $gh_drum_cymbal_1_branch params = { strength = 1.0 } }
+elseif ( <note> = 82 )
+    anim_command target = db_drum_cymbal_2 command = degenerateblend_addbranch params = { blendduration = 0.25 tree = $gh_drum_cymbal_2_branch params = { strength = 1.0 } }
+elseif ( <note> = 85 )
+    if ( $imported_kit_cymbal_4_now = 1 AND $imported_kit_cymbal_4_blend = 1 )
+        anim_command target = db_drum_cymbal_4 command = degenerateblend_addbranch params = { blendduration = 0.25 tree = $gh_drum_cymbal_3_branch params = { strength = 1.0 anim = GH_Drum_Cymbal_4 } }
+    endif
+endif
 endscript
 
 // true while the player plays the member imported_band_apply gave it (persistent_band_get_correct_vocals_character
