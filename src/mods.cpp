@@ -96,7 +96,7 @@ REXCVAR_DEFINE_BOOL(ghwor_dolby_timing, true, "GHWoR",
                     "whatever speakers it is told (audio_speaker_config_from_output): the timing every player had "
                     "before, so no one calibrates again; false = a console's, -30 ms only with 5.1");
 REXCVAR_DEFINE_INT32(ghwor_highway_scale, 100, "GHWoR",
-                     "The note highway's size with one player, in percent (80-120 in the launcher; it shrinks and grows "
+                     "The note highway's size with one player, in percent (40-120 in the launcher; it shrinks and grows "
                      "from the strike line); 100 = as on the console");
 REXCVAR_DEFINE_INT32(ghwor_highway_length, 100, "GHWoR",
                      "The note highway's length in time, in percent (100, 125, 150 or 170): the notes seen that much "
@@ -224,7 +224,7 @@ void Configure() {
   static std::once_flag once;
   std::call_once(once, [] {
     std::string summary;
-    const int32_t scale = std::clamp(REXCVAR_GET(ghwor_highway_scale), 50, 150);
+    const int32_t scale = std::clamp(REXCVAR_GET(ghwor_highway_scale), 40, 150);
     TheHighway().scale = scale / 100.0;
     if (scale != 100) {
       script::Set("highway_scale_chart[0].hw_x_scale", scale / 100.0);

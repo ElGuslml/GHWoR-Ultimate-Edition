@@ -303,7 +303,7 @@ ghwor_online_text = true
 # be added here to tune it (docs/star-power-reverb.md).
 ghwor_star_power_reverb = false
 # The launcher's Mods (src/mods.cpp, docs/mods.md), changes of the game's own script data when it starts. The note
-# highway's size with one player in percent (the launcher offers 80-120; from the strike line, the gems, sidebars and
+# highway's size with one player in percent (the launcher offers 40-120; from the strike line, the gems, sidebars and
 # meters with it); its length in time in percent (100, 125, 150, 170: the notes seen that much earlier, the console's
 # highway continued in its own perspective, at the same speed at the strike line, for every player); its perspective in
 # percent of the console's (25-150: flatter or steeper), and with ghwor_highway_keep_speed the notes at the console's

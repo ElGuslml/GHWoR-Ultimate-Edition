@@ -144,7 +144,7 @@ From then on, the launcher keeps itself up to date: when a new version comes out
 - 🛣️ **Your note highway (optional):** in the launcher's **Mods** tab: your own pictures on the highway, from a
   gallery of your folder with favorites, one picture or a random one at each song, bright ones darkened so that the
   notes stand out, all previewed with the game's own highway (read from your game files). The highway smaller or
-  larger when you play alone (80-120 %), longer so that the notes show up earlier at the same speed, as in Clone Hero
+  larger when you play alone (40-120 %), longer so that the notes show up earlier at the same speed, as in Clone Hero
   (up to 170 %, the highway continued in its own perspective), its perspective flatter or steeper (with the notes at
   the console's speed if you want), the community's black highway, each of the note effects (the burst on a hit, Star Power's blue one, a sustain's sparks, the open note's wave) hidden if you want, and the crowd hidden during songs. In **Mods → Sound**, the whammy bar's sound effect, and how much of your
   instrument stays when you miss a note (0-100 %; the console mutes it). All as on the console by default.

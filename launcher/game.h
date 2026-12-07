@@ -242,13 +242,14 @@ inline constexpr std::array<Toggle, 22> kToggles{{
 }};
 
 // Rows of the game's own with several values (game_types.h's Choice, launcher 3.29): Mods > Highway, the note
-// highway's size with one player (80-120 % by 5, Gustavo's steps), its length in time (the console's highway continued
+// highway's size with one player (40-120 % by 5, Gustavo's steps), its length in time (the console's highway continued
 // in its own perspective, the notes seen earlier at the same speed: 100, 125, 150, 170 %), its perspective (25-150 % of
 // the console's compression by 25: flatter or steeper) and its look (the original, or the community's black highway),
 // each a change of the game's script data when it starts (src/mods.cpp, docs/mods.md). Mods > Sound: how much of the
 // player's instrument track stays on a miss (0-100 % by 10, Gustavo's steps; 0 = muted as on the console). Their titles, hints, help and the styles'
 // names are game.cpp's (GameTexts::choices, choice_help, choice_values).
-inline constexpr const char* kHighwayScales[] = {"80", "85", "90", "95", "100", "105", "110", "115", "120"};
+inline constexpr const char* kHighwayScales[] = {"40",  "45",  "50",  "55",  "60",  "65",  "70",  "75",  "80",
+                                                 "85",  "90",  "95",  "100", "105", "110", "115", "120"};
 inline constexpr const char* kHighwayLengths[] = {"100", "125", "150", "170"};
 inline constexpr const char* kHighwayPerspectives[] = {"25", "50", "75", "100", "125", "150"};
 inline constexpr const char* kHighwayStyles[] = {"original", "dark"};

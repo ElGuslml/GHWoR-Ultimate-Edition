@@ -12,7 +12,7 @@ Every option is off by default, which means the game is as on the console, and e
 
 | Row | cvar (`ghwor_options.toml`) | Values |
 |---|---|---|
-| Highway scale | `ghwor_highway_scale` | 80-120 % in steps of 5; 100 = the console's |
+| Highway scale | `ghwor_highway_scale` | 40-120 % in steps of 5; 100 = the console's |
 | Highway length | `ghwor_highway_length` | 100, 125, 150 or 170 %; 100 = the console's |
 | Highway perspective | `ghwor_highway_perspective` | 25-150 % in steps of 25; 100 = the console's |
 | Highway style | `ghwor_highway_style` | `"original"`, `"dark"` |
@@ -48,6 +48,9 @@ highways' scaling, the highway's geometry, and a cheat.
   angle's error (3.8 degrees at 85 %). This happens only while one highway is on screen, the one-player row being the
   scale's. Checked in Star Power at 85 % (the debug menu's Star Power "Always", a bot): the glows on the rails.
 - **Limit:** at 115-120 % the highway's right edge reaches the Star Power bar in the bottom right corner.
+- **Small sizes:** a note takes the same time over a shorter highway, so it looks slower (0.4 of the console's speed
+  on screen at 40 %); the game's Hyperspeed makes up for part of it. The meters shrink with the highway. Below 80 %
+  not yet checked in the game (2026-12-05).
 
 ## Highway length and perspective
 
