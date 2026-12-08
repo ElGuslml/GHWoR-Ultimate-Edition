@@ -51,6 +51,7 @@ set(GHWOR_HOST_SOURCES
     src/keyboard.cpp
     src/lighting_job.cpp
     src/matchmaking.cpp
+    src/missing_textures.cpp
     src/mods.cpp
     src/native_x_renderer_ghwor.cpp
     src/note_effects.cpp
