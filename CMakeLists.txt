@@ -88,6 +88,7 @@ set(GHWOR_SOURCES
     src/highway_effects.cpp
     src/native_x_renderer_ghwor.cpp
     src/note_effects.cpp
+    src/song_sort.cpp
     src/online_text.cpp
     src/options.cpp
     src/players.cpp

@@ -504,6 +504,24 @@ order. Which value the game uses:
 A pack on changes the game's data; a player online with others who do not have it may see the game behave
 differently (the section's note says so).
 
+## Imported songs: GH Van Halen's, and Alex Van Halen's kits
+
+Mods > Import's Songs tick converts GH Van Halen's 47 songs from the player's own copy into `imported-songs-ghvh`, with
+their motion capture and clips (the drummer's too), as GH Metallica's. The charts are GH Van Halen's own disc; what it
+lacks (vocal star power, band moments, the songs' durations and difficulty ratings) and its lower difficulties' star
+power (expert's in all) are as AddyMills's "GHVH Export Pack" has them, so online play takes both alike. Ice Cream
+Man's singer plays his acoustic.
+
+In a song with Alex's capture he plays one of his own five kits (imported with the characters): in GH Van Halen's
+imported venues the kit that venue gave him there; elsewhere the one chosen in Mods > Characters ("Alex's drum kit",
+`imported_kit_ghvh = "1"` .. `"5"`). Off: `ghwor_imported_song_drummer_mocap = false` (the drummer plays from the notes
+on WoR's kit). `local_docs/122`.
+
+Guest artists (Mods > Characters, a row under GH Metallica, GH5 and Band Hero; `imported_guests_ghm`, `_gh5`, `_bh` =
+`"on"`, off by default): in Quickplay+ their songs get their guest in his place, apart from the band's row: Lemmy and
+King Diamond; Johnny Cash, Kurt Cobain, Carlos Santana, Shirley Manson and Matt Bellamy (those who played sing with a
+guitar); No Doubt whole, Taylor Swift and Adam Levine. The rest of the band is the players' own.
+
 ## Turning them off
 
 Set each row back to its default (Reset mods), or set the cvars to `100`, `100`, `100`, `"original"`, `true`, `true`,

@@ -2204,9 +2204,11 @@ Change imported_band_saved = { }
 endscript
 
 // Called after imported_band_apply (local_docs/114). A look with a drum kit of its own ($imported_kit_variants: Lars
-// Ulrich's) that drums a song whose clips give the drummer a capture ($imported_drummer_capture_songs) plays its kit
-// variant there: the same look with that kit, and its drummer skeleton with the kit's pieces where the capture hits
-// them. Off the network only (the other side may lack the variant).
+// Ulrich's, Alex Van Halen's) that drums a song whose clips give the drummer a capture ($imported_drummer_capture_songs)
+// plays its kit variant there: the same look with that kit, and its drummer skeleton with the kit's pieces where the
+// capture hits them. A look with a kit per venue ($imported_kit_venue_variants: Alex's five, local_docs/122) plays the
+// venue's ($current_level) in GH Van Halen's venues, the chosen one elsewhere. Off the network only (the other side
+// may lack the variant).
 script imported_kit_apply
 Change imported_kit_notes_now = 0
 Change imported_kit_cymbal_4_now = 0
@@ -2242,6 +2244,14 @@ begin
         endif
         if StructureContains structure = <kits> <look>
             variant = ( <kits> . <look> )
+            venue_kits = ( $imported_kit_venue_variants )
+            if StructureContains structure = <venue_kits> <look>
+                per_venue = ( <venue_kits> . <look> )
+                level = ( $current_level )
+                if StructureContains structure = <per_venue> <level>
+                    variant = ( <per_venue> . <level> )
+                endif
+            endif
             GetPlayerInfo <player> chosen_character_savegame
             FormatText checksumname = key "player%i" i = <player>
             AddParam structure_name = saved name = <key> value = { id = <chosen_character_id> savegame = <chosen_character_savegame> member = <variant> }

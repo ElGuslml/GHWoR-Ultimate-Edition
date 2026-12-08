@@ -73,6 +73,20 @@ REXCVAR_DEFINE_STRING(imported_band_look_ghm, "off", "GHWoR",
                       "GH Metallica's band in its songs (the launcher's Mods > Characters): off, the players' own "
                       "characters; normal, its looks of today; alternate, its 80s looks; zombie, its zombie band");
 
+REXCVAR_DEFINE_STRING(imported_guests_ghm, "off", "GHWoR",
+                      "GH Metallica's guest artists in their songs (Lemmy, King Diamond; the launcher's Mods > "
+                      "Characters): on or off, apart from its band (local_docs/122)");
+REXCVAR_DEFINE_STRING(imported_guests_gh5, "off", "GHWoR",
+                      "GH5's guest artists in their songs (Johnny Cash, Kurt Cobain, Carlos Santana, Shirley Manson, "
+                      "Matt Bellamy; the launcher's Mods > Characters): on or off (local_docs/122)");
+REXCVAR_DEFINE_STRING(imported_guests_bh, "off", "GHWoR",
+                      "Band Hero's guest artists in their songs (Taylor Swift, No Doubt, Adam Levine; the launcher's "
+                      "Mods > Characters): on or off (local_docs/122)");
+
+REXCVAR_DEFINE_STRING(imported_kit_ghvh, "1", "GHWoR",
+                      "Alex Van Halen's drum kit (1-5, GH Van Halen's own) in his capture songs outside GH Van "
+                      "Halen's venues, which give him theirs (the launcher's Mods > Characters; local_docs/122)");
+
 REXCVAR_DEFINE_STRING(imported_characters_off, "", "GHWoR",
                       "The imported characters left out of the game (the launcher's Mods > Characters): their ids in "
                       "the definitions (GH3_Axel_1, ...), separated by |");
@@ -913,6 +927,20 @@ std::string ChosenLook(const std::string& game) {
   return "";
 }
 
+// A game's guest artists in their songs (imported_guests_<game>): the definitions' [song] blocks with guest=1, apart
+// from the band's option (local_docs/122).
+bool GuestsOn(const std::string& game) {
+  std::string choice = "off";
+  if (game == "ghm") choice = LowerText(REXCVAR_GET(imported_guests_ghm));
+  if (game == "gh5") choice = LowerText(REXCVAR_GET(imported_guests_gh5));
+  if (game == "bh") choice = LowerText(REXCVAR_GET(imported_guests_bh));
+  return choice == "on";
+}
+
+// The songs whose guest sings with a guitar (a guest block's vocalist_guitar=1 and song=, its WoR name) while their
+// game's guests are on: SetSongBands finds them, LoadScripts adds them to imported_vocalist_guitar_songs.
+std::vector<uint32_t> g_guest_singer_guitar;
+
 // A definition by its id (switched off or not); nullptr when none.
 const Character* Definition(const std::vector<Character>& definitions, const std::string& id) {
   if (id.empty()) return nullptr;
@@ -970,6 +998,14 @@ std::optional<SongBand> SongBandOf(const Character& song, const std::vector<Char
       break;
     }
   }
+  // A guest's song (guest=1: GH Metallica's Lemmy and King Diamond, GH5's and Band Hero's guests): its members as the
+  // song names them, while the game's guests are on.
+  if (song.Get("guest") == "1") {
+    if (!GuestsOn(game)) return std::nullopt;
+    SongBand band{};
+    for (size_t i = 0; i < band.size(); ++i) band[i] = SongLook(present, definitions, song.Get(kPositions[i]));
+    return band;
+  }
   const std::string look = ChosenLook(game);
   if (look.empty()) return std::nullopt;
   SongBand band{};
@@ -981,57 +1017,94 @@ std::optional<SongBand> SongBandOf(const Character& song, const std::vector<Char
   return band;
 }
 
-// A look with a drum kit of its own (local_docs/114): kit= (a CAS_Drums part of the definitions, hidden) and
-// kit_skeleton= (its drummer skeleton with that kit's bones: the kit's pieces are modelled there and the look's motion
-// capture hits them there). Its variant (<id>__kit) is the look with that kit and drummer skeleton, a full body and a
-// profile of its own in no menu, appended to `characters` (before AddCharacters); our imported_kit_apply puts it in
-// the look's place when the look drums a song of a drummer's capture (imported_drummer_capture_songs). A kit the game
-// lacks (its part left out) gives no variant. Returns {look id = variant id}.
-std::map<std::string, std::string> KitVariants(uint8_t* base, std::vector<Character>& characters) {
-  std::map<std::string, std::string> out;
-  std::set<uint32_t> kits;
+// A look with drum kits of its own (local_docs/114, 122): kit= (CAS_Drums parts of the definitions, hidden; one, Lars
+// Ulrich's, or several, Alex Van Halen's five, separated by commas) and kit_skeleton= (its drummer skeleton with the
+// kits' bones: their pieces are modelled there and the look's motion capture hits them there); kit_venues= (venue=kit,
+// ...: the imported venues where the source game gave the drummer that kit) and kit_choice= (the setting whose number
+// picks the kit elsewhere, imported_kit_ghvh; none: the first). A variant per kit (<id>__kit for one, <id>__kit<n> for
+// several) is the look with that kit and drummer skeleton, a full body and a profile of its own in no menu, appended to
+// `characters` (before AddCharacters); our imported_kit_apply puts one in the look's place when the look drums a song
+// of a drummer's capture (imported_drummer_capture_songs): the venue's kit, else the chosen one. A kit the game lacks
+// (its part left out) gives no variant.
+struct KitChoice {
+  std::map<std::string, std::string> chosen;                          // look = the variant outside its venues
+  std::map<std::string, std::map<std::string, std::string>> venues;  // look = {venue = variant}
+  size_t variants = 0;
+};
+
+KitChoice KitVariants(uint8_t* base, std::vector<Character>& characters) {
+  KitChoice out;
+  std::set<uint32_t> in_drums;
   const uint32_t drums = GlobalArray(base, "CAS_Drums");
   for (uint32_t e : drums ? ArrayStructs(base, drums) : std::vector<uint32_t>()) {
-    if (const uint32_t c = Component(base, e, QbKey("desc_id"))) kits.insert(L32(base, c + 8));
+    if (const uint32_t c = Component(base, e, QbKey("desc_id"))) in_drums.insert(L32(base, c + 8));
   }
   std::vector<Character> add;
   for (const Character& c : characters) {
-    const std::string kit = c.Get("kit"), skeleton = c.Get("kit_skeleton");
-    if (kit.empty() || skeleton.empty() || !c.Get("body").empty()) continue;
-    if (!kits.count(QbKey(kit))) {
-      REXLOG_WARN("[imported characters] '{}': its kit '{}' is not in CAS_Drums: the game's kits only", c.Get("id"),
-                  kit);
-      continue;
+    const std::string skeleton = c.Get("kit_skeleton");
+    const std::vector<std::string> kits = SplitText(c.Get("kit"), ',');
+    if (kits.empty() || skeleton.empty() || !c.Get("body").empty()) continue;
+    const std::string look = c.Get("id");
+    int choice = 1;
+    if (c.Get("kit_choice") == "imported_kit_ghvh") choice = std::atoi(REXCVAR_GET(imported_kit_ghvh).c_str());
+    std::map<std::string, std::string> variant_of;  // kit = variant
+    for (size_t i = 0; i < kits.size(); ++i) {
+      if (!in_drums.count(QbKey(kits[i]))) {
+        REXLOG_WARN("[imported characters] '{}': its kit '{}' is not in CAS_Drums: the game's kits only", look,
+                    kits[i]);
+        continue;
+      }
+      Character v = c;
+      v.fields["id"] = look + (kits.size() == 1 ? std::string("__kit") : "__kit" + std::to_string(i + 1));
+      v.fields["body_skeleton2"] = skeleton;
+      v.fields["drums"] = kits[i];
+      v.fields["kit_of"] = look;
+      for (const char* f : {"kit", "kit_skeleton", "kit_venues", "kit_choice"}) v.fields.erase(f);
+      variant_of[kits[i]] = v.Get("id");
+      if (int(i) + 1 == choice || !out.chosen.count(look)) out.chosen[look] = v.Get("id");
+      add.push_back(std::move(v));
     }
-    Character v = c;
-    v.fields["id"] = c.Get("id") + "__kit";
-    v.fields["body_skeleton2"] = skeleton;
-    v.fields["drums"] = kit;
-    v.fields["kit_of"] = c.Get("id");
-    v.fields.erase("kit");
-    v.fields.erase("kit_skeleton");
-    out[c.Get("id")] = v.Get("id");
-    add.push_back(std::move(v));
+    for (const std::string& pair : SplitText(c.Get("kit_venues"), ',')) {
+      const size_t eq = pair.find('=');
+      if (eq == std::string::npos) continue;
+      auto it = variant_of.find(pair.substr(eq + 1));
+      if (it != variant_of.end()) out.venues[look][pair.substr(0, eq)] = it->second;
+    }
   }
+  out.variants = add.size();
   characters.insert(characters.end(), add.begin(), add.end());
   return out;
 }
 
-// {look = its kit variant} for our scripts (imported_kit_variants), the pairs both in the game.
-bool SetKitVariants(uint8_t* base, rex::memory::Memory* memory, const std::map<std::string, std::string>& kits,
+// For our scripts: imported_kit_variants {look = its chosen kit variant} and imported_kit_venue_variants {look = {venue
+// = its kit variant there}}, the looks and variants both in the game.
+bool SetKitVariants(uint8_t* base, rex::memory::Memory* memory, const KitChoice& kits,
                     const std::vector<MenuEntry>& added) {
-  const uint32_t size = 64 + 16 * uint32_t(kits.size());
+  size_t pairs = kits.chosen.size() + kits.venues.size();
+  for (const auto& [look, venues] : kits.venues) pairs += venues.size();
+  const uint32_t size = 128 + 32 * uint32_t(pairs);
   const uint32_t block = memory->SystemHeapAlloc(size);
   if (!block) return false;
   Arena arena(base, block, size);
   auto in_game = [&](const std::string& id) {
     return std::any_of(added.begin(), added.end(), [&](const MenuEntry& e) { return e.id == QbKey(id); });
   };
-  StructBuilder s(base, arena);
-  for (const auto& [look, variant] : kits) {
+  StructBuilder s(base, arena), by_venue(base, arena);
+  for (const auto& [look, variant] : kits.chosen) {
     if (in_game(look) && in_game(variant)) s.Add(QbKey(look), kTypeName, QbKey(variant));
   }
-  return !arena.failed() && SetGlobal(base, arena, QbKey("imported_kit_variants"), kTypeStruct, s.address());
+  for (const auto& [look, venues] : kits.venues) {
+    if (!in_game(look)) continue;
+    StructBuilder v(base, arena);
+    for (const auto& [venue, variant] : venues) {
+      if (!in_game(variant)) continue;
+      v.Add(QbKey(venue), kTypeName, QbKey(variant));
+      v.Add(QbKey(venue + "_encore"), kTypeName, QbKey(variant));   // its "(Encore)" entry (local_docs/110)
+    }
+    by_venue.Add(QbKey(look), kTypeStruct, v.address());
+  }
+  return !arena.failed() && SetGlobal(base, arena, QbKey("imported_kit_variants"), kTypeStruct, s.address()) &&
+         SetGlobal(base, arena, QbKey("imported_kit_venue_variants"), kTypeStruct, by_venue.address());
 }
 
 // The variants the songs need (a member of the song's band who plays another instrument in it than his own: the
@@ -1100,6 +1173,9 @@ bool SetSongBands(uint8_t* base, rex::memory::Memory* memory, const std::vector<
     }
     const std::optional<SongBand> band = SongBandOf(song, present, definitions);
     if (!band) continue;   // its game's band switched off
+    if (song.Get("guest") == "1" && song.Get("vocalist_guitar") == "1" && !song.Get("song").empty()) {
+      g_guest_singer_guitar.push_back(QbKey(song.Get("song")));
+    }
     StructBuilder e(base, arena);
     e.Add(QbKey("title"), kTypeLocalString, title);
     e.Add(QbKey("artist"), kTypeLocalString, artist);
@@ -1599,7 +1675,10 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
   }
   // imported_song_manifests' node, header, list and strings.
   const std::vector<std::string> manifests = ImportedSongManifests();
-  const std::vector<uint32_t> singer_guitar = ImportedSongsWithNote("vocalist_guitar");
+  std::vector<uint32_t> singer_guitar = ImportedSongsWithNote("vocalist_guitar");
+  singer_guitar.insert(singer_guitar.end(), g_guest_singer_guitar.begin(), g_guest_singer_guitar.end());
+  std::sort(singer_guitar.begin(), singer_guitar.end());
+  singer_guitar.erase(std::unique(singer_guitar.begin(), singer_guitar.end()), singer_guitar.end());
   const std::vector<uint32_t> singer_bass = ImportedSongsWithNote("vocalist_bass");
   const std::vector<uint32_t> default_band = ImportedSongsWithNote("default_band");
   const std::vector<uint32_t> drummer_capture = REXCVAR_GET(ghwor_imported_song_drummer_mocap)
@@ -1897,7 +1976,8 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
     const int added = AddCharacters(base, kernel->memory(), characters, presets, aliases, profiles, menu);
     REXLOG_INFO("[imported characters] {} CAS_Full_Body entries added for {} characters and {} kit variants "
                 "(imported_profiles_1..{}), {} songs' variants",
-                added, characters.size() - variants.size() - kits.size(), kits.size(), kProfileArrays, variants.size());
+                added, characters.size() - variants.size() - kits.variants, kits.variants, kProfileArrays,
+                variants.size());
   }
   if (!SetScriptData(base, kernel->memory(), aliases, profiles) || !SetRockerMenu(base, kernel->memory(), menu) ||
       !imported_edits::SetScriptData(base, kernel->memory()) ||

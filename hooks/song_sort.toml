@@ -1,0 +1,19 @@
+# The song list sorted with a leading "The" counted (src/song_sort.cpp, docs/song-list-order.md). The game drops "The "
+# when it sorts titles and artists and when it picks a song's alphabetical header; each of its three tests is answered
+# "not equal" right after the compare.
+[[midasm_hook]]
+address = 0x820F98A8   # cmpwi cr6,r3,0 (sub_820F97D8, the sort's text compare: the first text's 4 letters against "THE ")
+name = "GHWoRSongSortTheHook"
+registers = ["r3"]
+[[midasm_hook]]
+address = 0x820F98C0   # cmpwi cr6,r3,0 (the same for the second text)
+name = "GHWoRSongSortTheHook"
+registers = ["r3"]
+[[midasm_hook]]
+address = 0x82114E3C   # cmpwi cr6,r3,0 (sub_82114C78, the alphabetical headers: a song's text against "The ")
+name = "GHWoRSongSortTheHook"
+registers = ["r3"]
+[[midasm_hook]]
+address = 0x82113AF8   # cmpwi cr6,r3,0 (sub_82113960, the jump to the next letter: the same test)
+name = "GHWoRSongSortTheHook"
+registers = ["r3"]
