@@ -16,17 +16,17 @@
 //
 // ghwor_imported_characters = false: our archives are not registered (the game as it ships).
 
-#include <rex/cvar.h>
-#include <rex/filesystem/vfs.h>
-#include <rex/hook.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/filesystem/file_system.h>
+#include <rex/ppc/hook.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/runtime.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/thread_state.h>
-#include <rex/system/xmemory.h>
-
-#include <rex/filesystem.h>
+#include <rex/ppc/call.h>
+#include <rex/kernel/heap.h>
+#include <rex/kernel/thread_state.h>
+#include <rex/kernel/title_runtime.h>
+#include <rex/path_settings.h>
+#include <rex/string/text.h>
 
 #include <algorithm>
 #include <array>
@@ -37,6 +37,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <map>
 #include <mutex>
@@ -54,60 +55,15 @@
 #include "imported_venues.h"
 #include "qb_script.h"
 
-REXCVAR_DEFINE_BOOL(ghwor_imported_characters, true, "GHWoR",
-                    "Load the characters the launcher imported from other Guitar Hero games (the archive "
-                    "pak\\archive\\cas_imported.pak, registered before the game's cas_pieces). false = not loaded");
 
-REXCVAR_DEFINE_STRING(ghwor_auto_assign_characters, "all", "GHWoR",
-                      "Who gets a song's band (imported_band_look_<game> not off; the definitions' [song] blocks, "
-                      "Quickplay+ off the network): all = every part, the players' too; bots = only the parts no one "
-                      "plays; off = no part. Their own characters come back after the song (nothing stored); the "
-                      "members play their instruments of that song");
 
-REXCVAR_DEFINE_STRING(imported_band_look_ghvh, "off", "GHWoR",
-                      "GH Van Halen's band in its songs (the launcher's Mods > Characters): off, the players' own "
-                      "characters; normal, the band's looks of the game's own songs; alternate, its young (retro) "
-                      "looks, GH Van Halen's alternate band");
 
-REXCVAR_DEFINE_STRING(imported_band_look_ghm, "off", "GHWoR",
-                      "GH Metallica's band in its songs (the launcher's Mods > Characters): off, the players' own "
-                      "characters; normal, its looks of today; alternate, its 80s looks; zombie, its zombie band");
 
-REXCVAR_DEFINE_STRING(imported_guests_ghm, "off", "GHWoR",
-                      "GH Metallica's guest artists in their songs (Lemmy, King Diamond; the launcher's Mods > "
-                      "Characters): on or off, apart from its band (local_docs/122)");
-REXCVAR_DEFINE_STRING(imported_guests_gh5, "off", "GHWoR",
-                      "GH5's guest artists in their songs (Johnny Cash, Kurt Cobain, Carlos Santana, Shirley Manson, "
-                      "Matt Bellamy; the launcher's Mods > Characters): on or off (local_docs/122)");
-REXCVAR_DEFINE_STRING(imported_guests_bh, "off", "GHWoR",
-                      "Band Hero's guest artists in their songs (Taylor Swift, No Doubt, Adam Levine; the launcher's "
-                      "Mods > Characters): on or off (local_docs/122)");
 
-REXCVAR_DEFINE_STRING(imported_kit_ghvh, "1", "GHWoR",
-                      "Alex Van Halen's drum kit (1-5, GH Van Halen's own) in his capture songs outside GH Van "
-                      "Halen's venues, which give him theirs (the launcher's Mods > Characters; local_docs/122)");
 
-REXCVAR_DEFINE_STRING(imported_characters_off, "", "GHWoR",
-                      "The imported characters left out of the game (the launcher's Mods > Characters): their ids in "
-                      "the definitions (GH3_Axel_1, ...), separated by |");
 
-REXCVAR_DEFINE_BOOL(ghwor_imported_song_mocap, true, "GHWoR",
-                    "The imported songs' motion capture (local_docs/108): GH Metallica's and GH Van Halen's songs "
-                    "imported from their discs carry their animations in the song pak, and their old-format clips "
-                    "(startnodes, anims, arms) are played in WoR's format. false = the clips are skipped and the band "
-                    "plays its loops, as with the official imports");
 
-REXCVAR_DEFINE_BOOL(ghwor_imported_song_drummer_mocap, true, "GHWoR",
-                    "The drummer's motion capture in the imported songs' clips (local_docs/108 section 15): GH "
-                    "Metallica's drummer clips and their cameras played (the converter makes their anims for WoR's "
-                    "drummer skeleton), the kit's cymbals moved by the drum notes during them too, and a look with a "
-                    "kit of its own (Lars Ulrich's) given that kit in them (local_docs/114). WoR's own songs never give "
-                    "the drummer a clip. false = the drummer plays from the drum notes, as before");
 
-REXCVAR_DEFINE_STRING(imported_instruments_off, "", "GHWoR",
-                      "The imported guitars and basses left out of the game (the launcher's Mods > Instruments): their "
-                      "presets' ids in the definitions (VH_Red_Frankenstrat, ...), separated by |. A character that "
-                      "plays one then plays its like profile's");
 
 // The archive manager's registration (LoadArchive's call): r3 = the manager, r4 = the archive's path (a C string,
 // without ".xen"), r5 = 1 to check the files' names against their descriptions (LoadArchive's
@@ -129,9 +85,24 @@ constexpr uint32_t kCallFrame = 0x80;
 
 // The thread's own context, when the hook's r1 is it (src/star_power_reverb.cpp's LiveContext).
 PPCContext* LiveContext(PPCRegister& r1) {
-  rex::runtime::ThreadState* thread = rex::runtime::ThreadState::Get();
-  PPCContext* ctx = thread ? thread->context() : nullptr;
-  return ctx && &ctx->r1 == &r1 && r1.u32 > kCallFrame ? ctx : nullptr;
+  rex::kernel::ThreadState* thread = rex::kernel::ThreadState::Get();
+  PPCContext* ctx = thread ? thread->GetContext() : nullptr;
+  // SDK 0.13: the hook call moves the context's r1 under the red zone (rex::ppc::kRedZone) and the hook gets r1 as
+  // it was (the SDK fork's change 144), a copy: the live context is the one whose r1 is that much lower. The guest
+  // calls then take their frames below the red zone too.
+  return ctx && ctx->r1.u32 + rex::ppc::kRedZone == r1.u32 && r1.u32 > kCallFrame ? ctx : nullptr;
+}
+
+// The title's file system (with the overlays); null before the title runs.
+rex::filesystem::IFileSystem* FileSystem() {
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? &runtime->GetFileSystem() : nullptr;
+}
+
+// The guest's system heap; null before the title runs.
+rex::kernel::ISystemHeap* SystemHeap() {
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? &runtime->GetGuestHeap() : nullptr;
 }
 
 // A call of the game's code from a hook (src/star_power_reverb.cpp's GuestCall): on the thread's own context, its
@@ -142,7 +113,7 @@ class GuestCall {
   explicit GuestCall(PPCContext& live) : live_(live), saved_(live) {}
   ~GuestCall() {
     live_ = saved_;
-    live_.fpscr.restoreGuestBits(saved_.fpscr.csr);
+    live_.fpscr.RestoreGuestBits(saved_.fpscr.csr);
   }
   GuestCall(const GuestCall&) = delete;
   GuestCall& operator=(const GuestCall&) = delete;
@@ -228,7 +199,7 @@ std::atomic<size_t> g_default_anim_count{0};
 
 
 // An archive's definitions (pak\archive\<archive>.txt) appended to `out`.
-void ReadDefinitions(rex::filesystem::VirtualFileSystem* fs, const std::string& archive, std::vector<Character>& out) {
+void ReadDefinitions(rex::filesystem::IFileSystem* fs, const std::string& archive, std::vector<Character>& out) {
   const std::string text = ReadGameFile(fs, ("game:\\data\\pak\\archive\\" + archive + ".txt").c_str(), 4u << 20);
   size_t at = 0;
   bool in_block = false;
@@ -479,7 +450,7 @@ uint32_t MakeNumbers(uint8_t* base, Arena& arena, const std::string& text) {
 
 // The definitions' parts into the game's CAS arrays and their presets into the rocker editor's lists; the presets in
 // the game (their ids in lower case) for AddCharacters.
-std::map<std::string, InstrumentPreset> AddInstruments(uint8_t* base, rex::memory::Memory* memory,
+std::map<std::string, InstrumentPreset> AddInstruments(uint8_t* base, rex::kernel::ISystemHeap* memory,
                                                        const std::vector<Character>& parts,
                                                        const std::vector<Character>& presets) {
   std::map<std::string, InstrumentPreset> out;
@@ -625,7 +596,7 @@ const uint32_t kRegisterProfilesScript = 0x42B9FA1A;  // register_initial_charac
 // The definitions into CAS_Full_Body and `profiles` (for imported_profiles_N); the count of characters added.
 // `aliases` gets each one's skeleton_id and its like body's (GHWoRImportedArchiveHook makes the global
 // imported_skeleton_like of them).
-int AddCharacters(uint8_t* base, rex::memory::Memory* memory, const std::vector<Character>& characters,
+int AddCharacters(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<Character>& characters,
                   const std::map<std::string, InstrumentPreset>& presets, std::vector<ScriptAlias>& aliases,
                   std::vector<uint32_t>& profiles_out, std::vector<MenuEntry>& menu_out) {
   const uint32_t full_body = GlobalArray(base, "CAS_Full_Body");
@@ -743,7 +714,7 @@ int AddCharacters(uint8_t* base, rex::memory::Memory* memory, const std::vector<
         appearance_set.push_back(
             {array, kTypeStruct, PartStruct(base, arena, desc, look == it->second.looks.end() ? nullptr : &look->second)});
       }
-      instruments += fmt::format(", {} {}", kind, want);
+      instruments += std::format(", {} {}", kind, want);
     }
     // Its drum kit (drums=, a CAS_Drums part: a kit variant's, KitVariants).
     if (const std::string drums = ch.Get("drums"); !drums.empty()) {
@@ -751,7 +722,7 @@ int AddCharacters(uint8_t* base, rex::memory::Memory* memory, const std::vector<
       StructBuilder d(base, arena);
       d.Add(k_desc, kTypeName, QbKey(drums));
       appearance_set.push_back({QbKey("CAS_Drums"), kTypeStruct, d.address()});
-      instruments += fmt::format(", drums {}", drums);
+      instruments += std::format(", drums {}", drums);
     }
     if (!instruments.empty()) ++instrument_count;
     const uint32_t appearance = CloneStruct(base, arena, like_appearance, appearance_drop, appearance_set);
@@ -799,7 +770,7 @@ int AddCharacters(uint8_t* base, rex::memory::Memory* memory, const std::vector<
                 instruments,
                 new_default_anims.empty() || new_default_anims.back().first != QbKey(ch.Get("skeleton_id") + "_default")
                     ? std::string(", no default animation (its like body has no skeleton_id)")
-                    : fmt::format(", default animation {:08X} -> {:08X}", new_default_anims.back().first,
+                    : std::format(", default animation {:08X} -> {:08X}", new_default_anims.back().first,
                                   new_default_anims.back().second));
   }
   if (new_bodies.empty() || !AppendToArray(base, arena, full_body, new_bodies)) {
@@ -849,7 +820,7 @@ uint32_t LE32(const std::string& s, size_t at) {
 //                           converter computed (stick_left / stick_right in the definitions), by the game's own rule
 //                           (local_docs/87 "The drum sticks' offsets")
 //   imported_profiles_1 .. N our characters' profiles, 64 each at most (N = kProfileArrays)
-bool SetScriptData(uint8_t* base, rex::memory::Memory* memory, const std::vector<ScriptAlias>& aliases,
+bool SetScriptData(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<ScriptAlias>& aliases,
                    const std::vector<uint32_t>& profiles) {
   const uint32_t size = 2 * 8 + uint32_t(aliases.size()) * (16 + 16 + 8 + 2 * (16 + 16)) + 2 * 20 +
                         kProfileArrays * (12 + 20) + 4 * uint32_t(profiles.size());
@@ -864,7 +835,7 @@ bool SetScriptData(uint8_t* base, rex::memory::Memory* memory, const std::vector
     const size_t to = std::min(profiles.size(), from + kProfilesPerArray);
     const uint32_t array = MakeStructArray(
         base, arena, std::vector<uint32_t>(profiles.begin() + from, profiles.begin() + to), empty_word);
-    if (!array || !SetGlobal(base, arena, QbKey(fmt::format("imported_profiles_{}", n + 1)), kTypeArray, array)) {
+    if (!array || !SetGlobal(base, arena, QbKey(std::format("imported_profiles_{}", n + 1)), kTypeArray, array)) {
       return false;
     }
   }
@@ -919,8 +890,8 @@ constexpr const char* kPositions[] = {"guitarist", "bassist", "drummer", "vocali
 // band (GH Metallica's); "" when off (the players' own characters). A game without the option: off.
 std::string ChosenLook(const std::string& game) {
   std::string choice = "off";
-  if (game == "ghvh") choice = LowerText(REXCVAR_GET(imported_band_look_ghvh));
-  if (game == "ghm") choice = LowerText(REXCVAR_GET(imported_band_look_ghm));
+  if (game == "ghvh") choice = LowerText(ghwor::GetSettings().imported_band_look_ghvh.Get());
+  if (game == "ghm") choice = LowerText(ghwor::GetSettings().imported_band_look_ghm.Get());
   if (choice == "normal") return "1";
   if (choice == "alternate") return "2";
   if (choice == "zombie") return "zombie";
@@ -931,9 +902,9 @@ std::string ChosenLook(const std::string& game) {
 // from the band's option (local_docs/122).
 bool GuestsOn(const std::string& game) {
   std::string choice = "off";
-  if (game == "ghm") choice = LowerText(REXCVAR_GET(imported_guests_ghm));
-  if (game == "gh5") choice = LowerText(REXCVAR_GET(imported_guests_gh5));
-  if (game == "bh") choice = LowerText(REXCVAR_GET(imported_guests_bh));
+  if (game == "ghm") choice = LowerText(ghwor::GetSettings().imported_guests_ghm.Get());
+  if (game == "gh5") choice = LowerText(ghwor::GetSettings().imported_guests_gh5.Get());
+  if (game == "bh") choice = LowerText(ghwor::GetSettings().imported_guests_bh.Get());
   return choice == "on";
 }
 
@@ -1046,7 +1017,7 @@ KitChoice KitVariants(uint8_t* base, std::vector<Character>& characters) {
     if (kits.empty() || skeleton.empty() || !c.Get("body").empty()) continue;
     const std::string look = c.Get("id");
     int choice = 1;
-    if (c.Get("kit_choice") == "imported_kit_ghvh") choice = std::atoi(REXCVAR_GET(imported_kit_ghvh).c_str());
+    if (c.Get("kit_choice") == "imported_kit_ghvh") choice = std::atoi(ghwor::GetSettings().imported_kit_ghvh.Get().c_str());
     std::map<std::string, std::string> variant_of;  // kit = variant
     for (size_t i = 0; i < kits.size(); ++i) {
       if (!in_drums.count(QbKey(kits[i]))) {
@@ -1078,7 +1049,7 @@ KitChoice KitVariants(uint8_t* base, std::vector<Character>& characters) {
 
 // For our scripts: imported_kit_variants {look = its chosen kit variant} and imported_kit_venue_variants {look = {venue
 // = its kit variant there}}, the looks and variants both in the game.
-bool SetKitVariants(uint8_t* base, rex::memory::Memory* memory, const KitChoice& kits,
+bool SetKitVariants(uint8_t* base, rex::kernel::ISystemHeap* memory, const KitChoice& kits,
                     const std::vector<MenuEntry>& added) {
   size_t pairs = kits.chosen.size() + kits.venues.size();
   for (const auto& [look, venues] : kits.venues) pairs += venues.size();
@@ -1148,7 +1119,7 @@ std::map<std::pair<std::string, std::string>, std::string> SongVariants(
   return variants;
 }
 
-bool SetSongBands(uint8_t* base, rex::memory::Memory* memory, const std::vector<Character>& songs,
+bool SetSongBands(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<Character>& songs,
                   const std::vector<Character>& present, const std::vector<Character>& definitions,
                   const std::vector<MenuEntry>& added,
                   const std::map<std::pair<std::string, std::string>, std::string>& variants) {
@@ -1197,7 +1168,7 @@ bool SetSongBands(uint8_t* base, rex::memory::Memory* memory, const std::vector<
     }
     if (members) entries.push_back(e.address());
   }
-  std::string mode = LowerText(REXCVAR_GET(ghwor_auto_assign_characters));
+  std::string mode = LowerText(ghwor::GetSettings().auto_assign_characters.Get());
   if (mode != "bots" && mode != "off") mode = "all";
   StructBuilder saved(base, arena);
   const bool ok = !arena.failed() &&
@@ -1208,8 +1179,8 @@ bool SetSongBands(uint8_t* base, rex::memory::Memory* memory, const std::vector<
   if (ok && !songs.empty()) {
     REXLOG_INFO("[imported characters] {} of {} songs with a band of imported characters ({} members with their "
                 "song's instrument, {} variants); GH Van Halen's band {}, GH Metallica's {}, for {}",
-                entries.size(), songs.size(), with_guitar, variants.size(), REXCVAR_GET(imported_band_look_ghvh),
-                REXCVAR_GET(imported_band_look_ghm), mode);
+                entries.size(), songs.size(), with_guitar, variants.size(), ghwor::GetSettings().imported_band_look_ghvh.Get(),
+                ghwor::GetSettings().imported_band_look_ghm.Get(), mode);
   }
   return ok;
 }
@@ -1217,7 +1188,7 @@ bool SetSongBands(uint8_t* base, rex::memory::Memory* memory, const std::vector<
 // The characters a page of "Elige un rockero" / the Rocker Creator lists (SetRockerMenu).
 constexpr size_t kRockerPageSize = 50;
 
-bool SetRockerMenu(uint8_t* base, rex::memory::Memory* memory, const std::vector<MenuEntry>& all_entries) {
+bool SetRockerMenu(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<MenuEntry>& all_entries) {
   std::vector<MenuEntry> entries;   // the hidden ones (songs' variants) are only in imported_character_ids
   for (const MenuEntry& e : all_entries) {
     if (!e.hidden) entries.push_back(e);
@@ -1379,15 +1350,14 @@ bool ReadScriptsFile(const std::string& data, std::vector<qb::Script>& scripts, 
 // The imported songs' content folders (imported-songs-<game>), with their names in lower case.
 std::vector<std::pair<std::filesystem::path, std::string>> ImportedSongFolders() {
   std::vector<std::pair<std::filesystem::path, std::string>> folders;
-  rex::system::KernelState* kernel = rex::system::kernel_state();
-  if (!kernel || !kernel->emulator()) return folders;
-  const std::filesystem::path content =
-      kernel->emulator()->user_data_root() / "0000000000000000" / "41560883" / "00000002";
+  const std::filesystem::path user_root = REX_PATHS().user_root.Get();
+  if (user_root.empty()) return folders;
+  const std::filesystem::path content = user_root / "0000000000000000" / "41560883" / "00000002";
   std::error_code ec;
   for (const auto& entry : std::filesystem::directory_iterator(content, ec)) {
     std::error_code dir_ec;
     if (!entry.is_directory(dir_ec)) continue;
-    std::string lower = rex::path_to_utf8(entry.path().filename());
+    std::string lower = rex::string::PathToUTF8(entry.path().filename());
     std::transform(lower.begin(), lower.end(), lower.begin(), [](char c) { return char(std::tolower(uint8_t(c))); });
     if (lower.rfind("imported-songs-", 0) != 0) continue;
     folders.emplace_back(entry.path(), lower);
@@ -1425,7 +1395,7 @@ std::vector<std::string> ImportedSongManifests() {
 // None when the songs' motion capture is off.
 std::vector<uint32_t> ImportedSongsWithNote(std::string_view note) {
   std::vector<uint32_t> songs;
-  if (!REXCVAR_GET(ghwor_imported_song_mocap)) return songs;
+  if (!ghwor::GetSettings().imported_song_mocap.Get()) return songs;
   for (const auto& [path, lower] : ImportedSongFolders()) {
     std::ifstream in(path / "songs.txt");
     std::string line;
@@ -1561,7 +1531,7 @@ uint32_t NodeValue(const uint8_t* base, uint32_t s, uint32_t key) {
 }
 
 bool MoveDrumKitAboveClips(uint8_t* base) {
-  if (!REXCVAR_GET(ghwor_imported_song_mocap) || !REXCVAR_GET(ghwor_imported_song_drummer_mocap)) return false;
+  if (!ghwor::GetSettings().imported_song_mocap.Get() || !ghwor::GetSettings().imported_song_drummer_mocap.Get()) return false;
   const uint32_t static_node = GlobalNode(base, QbKey("new_drummer_static_tree"));
   const uint32_t droid_node = GlobalNode(base, QbKey("drumdroid_tree"));
   const uint32_t static_tree = static_node && base[static_node + 2] == kTypeStruct ? L32(base, static_node + 12) : 0;
@@ -1643,12 +1613,12 @@ bool AddValidScriptEvent(uint8_t* base, Arena& arena, std::string_view name) {
 
 // Our scripts into the game's globals: the count put in; `loaded` gets their keys. Without anything imported
 // (`with_imports` false) only online play's (imported_scripts.h), which read none of our data.
-int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory::Memory* memory,
+int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISystemHeap* memory,
                 std::vector<uint32_t>& loaded, bool with_imports = true) {
   std::vector<qb::Script> scripts;
   std::string error;
   const bool kit_above_clips = MoveDrumKitAboveClips(base);
-  imported_scripts::SetSongMocap(REXCVAR_GET(ghwor_imported_song_mocap));
+  imported_scripts::SetSongMocap(ghwor::GetSettings().imported_song_mocap.Get());
   for (std::string_view name : imported_scripts::PatchedScripts(with_imports)) {
     std::vector<uint8_t> body;
     qb::Script s;
@@ -1681,7 +1651,7 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
   singer_guitar.erase(std::unique(singer_guitar.begin(), singer_guitar.end()), singer_guitar.end());
   const std::vector<uint32_t> singer_bass = ImportedSongsWithNote("vocalist_bass");
   const std::vector<uint32_t> default_band = ImportedSongsWithNote("default_band");
-  const std::vector<uint32_t> drummer_capture = REXCVAR_GET(ghwor_imported_song_drummer_mocap)
+  const std::vector<uint32_t> drummer_capture = ghwor::GetSettings().imported_song_drummer_mocap.Get()
                                                     ? ImportedSongsWithNote("drummer_capture")
                                                     : std::vector<uint32_t>();
   const std::vector<uint32_t> kit_notes = kit_above_clips ? ImportedSongsWithNote("kit_notes") : std::vector<uint32_t>();
@@ -1720,7 +1690,7 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
     if (!SetGlobal(base, arena, QbKey("imported_vocalist_guitar_songs"), kTypeStruct, songs.address()) ||
         !SetGlobal(base, arena, QbKey("imported_vocalist_guitar_now"), kTypeInteger, 0) ||
         !SetGlobal(base, arena, QbKey("imported_drummer_mocap"), kTypeInteger,
-                   REXCVAR_GET(ghwor_imported_song_mocap) && REXCVAR_GET(ghwor_imported_song_drummer_mocap) ? 1 : 0)) {
+                   ghwor::GetSettings().imported_song_mocap.Get() && ghwor::GetSettings().imported_song_drummer_mocap.Get() ? 1 : 0)) {
       REXLOG_WARN("[imported songs] imported_vocalist_guitar_songs not made");
     } else if (!singer_guitar.empty()) {
       REXLOG_INFO("[imported songs] {} songs whose singer plays a guitar (GH5's vocals_and_guitar), {} of them a bass",
@@ -1814,11 +1784,11 @@ int LoadScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memo
 }
 
 // Online play's scripts alone (nothing imported here; a friend's imported rocker or venue is still handled).
-void LoadOnlineScripts(rex::filesystem::VirtualFileSystem* fs, uint8_t* base) {
-  rex::system::KernelState* kernel = rex::system::kernel_state();
-  if (!kernel || !kernel->memory()) return;
+void LoadOnlineScripts(rex::filesystem::IFileSystem* fs, uint8_t* base) {
+  rex::kernel::ISystemHeap* memory = SystemHeap();
+  if (!memory) return;
   std::vector<uint32_t> loaded;
-  const int put = LoadScripts(fs, base, kernel->memory(), loaded, false);
+  const int put = LoadScripts(fs, base, memory, loaded, false);
   REXLOG_INFO("[imported characters] online play's scripts loaded alone ({})", put);
 }
 
@@ -1831,11 +1801,11 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   if (!base || !GuestStringIs(base, r4.u32, kCasPieces) || g_done.exchange(true, std::memory_order_relaxed)) {
     return;
   }
-  rex::filesystem::VirtualFileSystem* fs = REX_KERNEL_FS();
+  rex::filesystem::IFileSystem* fs = FileSystem();
   std::vector<std::string> present;
-  if (REXCVAR_GET(ghwor_imported_characters)) {
+  if (ghwor::GetSettings().imported_characters.Get()) {
     for (const char* name : kOurArchives) {
-      if (fs && fs->ResolvePath("game:\\data\\pak\\archive\\" + std::string(name) + ".pak.xen")) {
+      if (fs && fs->Stat("game:\\data\\pak\\archive\\" + std::string(name) + ".pak.xen")) {
         present.push_back(name);
       }
     }
@@ -1850,8 +1820,8 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
     return;
   }
   PPCContext* ctx = LiveContext(r1);
-  rex::system::KernelState* kernel = rex::system::kernel_state();
-  if (!ctx || !kernel || !kernel->memory()) {
+  rex::kernel::ISystemHeap* memory = SystemHeap();
+  if (!ctx || !memory) {
     REXLOG_WARN("[imported characters] no guest context at LoadArchive: our archives not registered");
     return;
   }
@@ -1873,7 +1843,7 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
                   room);
       continue;
     }
-    const uint32_t path = kernel->memory()->SystemHeapAlloc(uint32_t(archive.size() + 1));
+    const uint32_t path = memory->SystemHeapAlloc(uint32_t(archive.size() + 1));
     if (!path) {
       REXLOG_WARN("[imported characters] no guest memory for the path: {} not registered", archive);
       continue;
@@ -1913,7 +1883,7 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   // The presets the player switched off in the launcher (imported_instruments_off): not added (their parts stay,
   // unseen: no preset names them).
   {
-    const std::string off = REXCVAR_GET(imported_instruments_off);
+    const std::string off = ghwor::GetSettings().imported_instruments_off.Get();
     std::vector<std::string> ids;
     for (size_t a = 0; a <= off.size();) {
       size_t b = off.find('|', a);
@@ -1933,10 +1903,10 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   std::erase_if(characters, [](const Character& c) { return c.section != "character"; });
   const std::vector<Character> definitions = characters;   // before the switched-off ones leave
   const std::map<std::string, InstrumentPreset> presets =
-      AddInstruments(base, kernel->memory(), instrument_parts, instrument_presets);
+      AddInstruments(base, memory, instrument_parts, instrument_presets);
   // The characters the player switched off in the launcher (imported_characters_off): not added at all.
   {
-    const std::string off = REXCVAR_GET(imported_characters_off);
+    const std::string off = ghwor::GetSettings().imported_characters_off.Get();
     std::vector<std::string> ids;
     for (size_t a = 0; a <= off.size();) {
       size_t b = off.find('|', a);
@@ -1973,22 +1943,22 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
     REXLOG_INFO("[imported characters] no definitions: the archives' pieces only");
   } else {
     imported_edits::Load();   // the instruments chosen in the Rocker Creator, given as each character is made
-    const int added = AddCharacters(base, kernel->memory(), characters, presets, aliases, profiles, menu);
+    const int added = AddCharacters(base, memory, characters, presets, aliases, profiles, menu);
     REXLOG_INFO("[imported characters] {} CAS_Full_Body entries added for {} characters and {} kit variants "
                 "(imported_profiles_1..{}), {} songs' variants",
                 added, characters.size() - variants.size() - kits.variants, kits.variants, kProfileArrays,
                 variants.size());
   }
-  if (!SetScriptData(base, kernel->memory(), aliases, profiles) || !SetRockerMenu(base, kernel->memory(), menu) ||
-      !imported_edits::SetScriptData(base, kernel->memory()) ||
-      !SetSongBands(base, kernel->memory(), songs, characters, definitions, menu, variants) ||
-      !SetKitVariants(base, kernel->memory(), kits, menu) ||
-      imported_venues::Register(fs, base, kernel->memory()) < 0) {
+  if (!SetScriptData(base, memory, aliases, profiles) || !SetRockerMenu(base, memory, menu) ||
+      !imported_edits::SetScriptData(base, memory) ||
+      !SetSongBands(base, memory, songs, characters, definitions, menu, variants) ||
+      !SetKitVariants(base, memory, kits, menu) ||
+      imported_venues::Register(fs, base, memory) < 0) {
     REXLOG_WARN("[imported characters] the data for our scripts not made: our scripts not loaded");
     return;
   }
   std::vector<uint32_t> loaded;
-  const int scripts = LoadScripts(fs, base, kernel->memory(), loaded);
+  const int scripts = LoadScripts(fs, base, memory, loaded);
   REXLOG_INFO("[imported characters] {} scripts of ours loaded, {} skeleton aliases, {} drum stick offsets", scripts,
               aliases.size(),
               std::count_if(aliases.begin(), aliases.end(), [](const ScriptAlias& a) { return a.has_sticks; }));
@@ -2016,7 +1986,7 @@ constexpr uint32_t kUnreadOurFiles = 6144;
 
 // The files our archives' indexes list (pak\archive\<name>.pak.xen: 32-byte entries keyed by the file's kind, up to
 // one of kind ".last"); false when none could be read.
-bool CountOurFiles(rex::filesystem::VirtualFileSystem* fs, uint32_t& files, int& archives) {
+bool CountOurFiles(rex::filesystem::IFileSystem* fs, uint32_t& files, int& archives) {
   files = 0;
   archives = 0;
   if (!fs) return false;
@@ -2036,18 +2006,18 @@ bool CountOurFiles(rex::filesystem::VirtualFileSystem* fs, uint32_t& files, int&
 }
 
 void GHWoRImportedArchiveRoomHook(PPCRegister& r4, PPCRegister& r5) {
-  if (!REXCVAR_GET(ghwor_imported_characters)) {
+  if (!ghwor::GetSettings().imported_characters.Get()) {
     return;
   }
   constexpr uint32_t kOurs = uint32_t(std::size(kOurArchives));
   uint32_t listed = 0;
   int archives = 0;
-  const bool read = CountOurFiles(REX_KERNEL_FS(), listed, archives);
+  const bool read = CountOurFiles(FileSystem(), listed, archives);
   const uint32_t ours = read ? std::max(kMinOurFiles, listed + kSpareFiles) : kUnreadOurFiles;
   REXLOG_INFO("[imported characters] the archive manager made for {} archives (the game's {} and {} of ours) and {} "
               "files (the game's {} and {} for ours: {})",
               r4.u32 + kOurs, r4.u32, kOurs, r5.u32 + ours, r5.u32, ours,
-              read ? fmt::format("{} listed by our {} archives' indexes", listed, archives)
+              read ? std::format("{} listed by our {} archives' indexes", listed, archives)
                    : std::string("no index of ours read"));
   r4.u64 = r4.u32 + kOurs;
   r5.u64 = r5.u32 + ours;
@@ -2065,14 +2035,14 @@ void GHWoRImportedArchiveRoomHook(PPCRegister& r4, PPCRegister& r5) {
 // places, with room to spare.
 constexpr uint32_t kProfileListRoom = 256 + uint32_t(kProfileArrays * kProfilesPerArray);
 void GHWoRImportedProfileListHook(PPCRegister& r1) {
-  if (!REXCVAR_GET(ghwor_imported_characters)) {
+  if (!ghwor::GetSettings().imported_characters.Get()) {
     return;
   }
   thread_local uint32_t buffer = 0;
   uint8_t* base = GuestBase();
   if (!buffer) {
-    rex::system::KernelState* kernel = rex::system::kernel_state();
-    buffer = base && kernel && kernel->memory() ? kernel->memory()->SystemHeapAlloc(kProfileListRoom * 4) : 0;
+    rex::kernel::ISystemHeap* memory = SystemHeap();
+    buffer = base && memory ? memory->SystemHeapAlloc(kProfileListRoom * 4) : 0;
     if (!buffer) {
       REXLOG_WARN("[imported characters] no guest memory for the profile list: the game's 192 kept");
       return;
@@ -2160,7 +2130,7 @@ void GHWoRCasLookupHook(PPCRegister& r3, PPCRegister& r4) {
 }
 
 void GHWoRCasLookupMissHook(PPCRegister& r3) {
-  if (!REXCVAR_GET(ghwor_imported_characters)) {
+  if (!ghwor::GetSettings().imported_characters.Get()) {
     return;
   }
   uint8_t* base = GuestBase();

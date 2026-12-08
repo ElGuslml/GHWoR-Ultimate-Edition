@@ -26,12 +26,12 @@
 
 #include "guest_qb.h"
 
-#include <rex/cvar.h>
-#include <rex/hook.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/ppc/hook.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/heap.h>
+#include <rex/kernel/thread_state.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -40,21 +40,7 @@
 #include <string>
 #include <string_view>
 
-REXCVAR_DECLARE(int32_t, ghwor_zone_heap_extra_mb);
 
-REXCVAR_DEFINE_INT32(ghwor_memory_region_extra_mb, 32, "GHWoR",
-                     "MiB added to the game's memory block (360 MiB on the console) at the boot, taken from the 512 "
-                     "MiB physical space the console's system and executable used (about 64 MiB of it stays free "
-                     "through a song here): the bottom-up heap gets them; 0-48, 0 = the console's size");
-REXCVAR_DEFINE_BOOL(ghwor_memory_virtual_heaps, true, "GHWoR",
-                    "The heaps only the CPU reads (the song's, the musicians' animations, anim nodes, skeletons) take "
-                    "their memory from the guest's virtual memory, outside the 512 MiB physical space, not from the "
-                    "game's block, which keeps that room for the others; false = every heap in the block, as on the "
-                    "console");
-REXCVAR_DEFINE_INT32(ghwor_song_heap_mb, 64, "GHWoR",
-                     "MiB of heap_song (the song pak with its animations, the song's arrays; 9 MB on the console) "
-                     "when it is in the guest's virtual memory (ghwor_memory_virtual_heaps): a larger song pak no "
-                     "longer takes the bottom-up heap; 9-256");
 
 namespace {
 
@@ -88,13 +74,20 @@ int VirtualIndex(std::string_view name) {
   return -1;
 }
 
+// The guest's address space, from the guest thread the hook runs on (SDK 0.13: the title's GuestMemory keeps it
+// private, the thread's state carries it); null on a thread without one.
+rex::kernel::GuestAddressSpace* AddressSpace() {
+  rex::kernel::ThreadState* thread = rex::kernel::ThreadState::Get();
+  return thread ? thread->GetAddressSpace() : nullptr;
+}
+
 uint32_t PhysicalFreeMiB() {
-  rex::system::KernelState* kernel = rex::system::kernel_state();
-  if (!kernel || !kernel->memory()) {
+  rex::kernel::GuestAddressSpace* memory = AddressSpace();
+  if (!memory) {
     return 0;
   }
-  auto* heap = kernel->memory()->GetPhysicalHeap();
-  return heap ? uint32_t(uint64_t(heap->unreserved_page_count()) * heap->page_size() / kMiB) : 0;
+  auto* heap = memory->GetPhysicalHeap();
+  return heap ? uint32_t(uint64_t(heap->GetUnreservedPageCount()) * heap->GetPageSize() / kMiB) : 0;
 }
 
 // A block of the guest's virtual memory (64 KB pages), kept for the heap's name.
@@ -108,16 +101,16 @@ uint32_t TakeBlock(int index, uint32_t size) {
   if (b.in_use) {
     return 0;  // a second heap of the name alive at once: in the block as the console
   }
-  rex::system::KernelState* kernel = rex::system::kernel_state();
-  if (!kernel || !kernel->memory()) {
+  rex::kernel::GuestAddressSpace* memory = AddressSpace();
+  if (!memory) {
     return 0;
   }
-  auto* heap = kernel->memory()->LookupHeap(0x40000000);
+  auto* heap = memory->LookupHeap(0x40000000);
   const uint32_t rounded = (size + 0xFFFF) & ~0xFFFFu;
   uint32_t address = 0;
   if (!heap ||
-      !heap->Alloc(rounded, 0x10000, rex::memory::kMemoryAllocationReserve | rex::memory::kMemoryAllocationCommit,
-                   rex::memory::kMemoryProtectRead | rex::memory::kMemoryProtectWrite, false, &address)) {
+      !heap->Alloc(rounded, 0x10000, rex::kernel::kMemoryAllocationReserve | rex::kernel::kMemoryAllocationCommit,
+                   rex::kernel::kMemoryProtectRead | rex::kernel::kMemoryProtectWrite, false, &address)) {
     REXLOG_WARN("[game memory] {}: no {} bytes of virtual memory; the heap stays in the game's block",
                 kVirtualHeaps[index], rounded);
     return 0;
@@ -134,7 +127,7 @@ uint32_t TakeBlock(int index, uint32_t size) {
 // [[midasm_hook]] 0x82392AA0, after `addis r29,r3,-192` (sub_82392A08: r29 = the block's size, 372 MiB - 12 MiB,
 // before XPhysicalAlloc).
 void GHWoRMemoryRegionHook(PPCRegister& r29) {
-  const int32_t mb = std::clamp<int32_t>(REXCVAR_GET(ghwor_memory_region_extra_mb), 0, 48);
+  const int32_t mb = std::clamp<int32_t>(ghwor::GetSettings().memory_region_extra_mb.Get(), 0, 48);
   const uint32_t before = r29.u32;
   r29.u32 += uint32_t(mb) * kMiB;
   REXLOG_INFO("[game memory] the game's block: {} MiB + {} MiB = {} MiB (physical memory free before it: {} MiB)",
@@ -145,7 +138,7 @@ void GHWoRMemoryRegionHook(PPCRegister& r29) {
 void GHWoRMemoryRegionAllocatedHook(PPCRegister& r3) {
   if (!r3.u32) {
     REXLOG_ERROR("[game memory] the game's block could not be allocated (ghwor_memory_region_extra_mb {}): lower it",
-                 REXCVAR_GET(ghwor_memory_region_extra_mb));
+                 ghwor::GetSettings().memory_region_extra_mb.Get());
     return;
   }
   REXLOG_INFO("[game memory] the game's block at {:08X}; physical memory free after it: {} MiB", r3.u32,
@@ -169,14 +162,14 @@ void GHWoRMemInitHeapHook(PPCRegister& r1) {
   const std::string_view name(reinterpret_cast<const char*>(base + name_address));
   const uint32_t size = L32(base, r1.u32 + 116);
   if (name == "heap_zones") {
-    const int32_t mb = std::clamp<int32_t>(REXCVAR_GET(ghwor_zone_heap_extra_mb), 0, 16);
+    const int32_t mb = std::clamp<int32_t>(ghwor::GetSettings().zone_heap_extra_mb.Get(), 0, 16);
     if (mb > 0) {
       S32(base, r1.u32 + 116, size + uint32_t(mb) * kMiB);
       REXLOG_INFO("[imported venues] heap_zones: {} + {} MiB = {} bytes", size, mb, size + uint32_t(mb) * kMiB);
     }
     return;
   }
-  if (!REXCVAR_GET(ghwor_memory_virtual_heaps) || !size) {
+  if (!ghwor::GetSettings().memory_virtual_heaps.Get() || !size) {
     return;
   }
   const int index = VirtualIndex(name);
@@ -185,7 +178,7 @@ void GHWoRMemInitHeapHook(PPCRegister& r1) {
   }
   uint32_t new_size = size;
   if (name == "heap_song") {
-    new_size = std::max(size, uint32_t(std::clamp<int32_t>(REXCVAR_GET(ghwor_song_heap_mb), 9, 256)) * kMiB);
+    new_size = std::max(size, uint32_t(std::clamp<int32_t>(ghwor::GetSettings().song_heap_mb.Get(), 9, 256)) * kMiB);
     S32(base, r1.u32 + 116, new_size);
   }
   t_pending = index;

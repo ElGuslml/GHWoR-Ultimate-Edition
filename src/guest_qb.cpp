@@ -2,10 +2,8 @@
 
 #include "guest_qb.h"
 
-#include <rex/filesystem.h>
-#include <rex/filesystem/vfs.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/filesystem/file_system.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <algorithm>
 #include <atomic>
@@ -15,8 +13,8 @@
 namespace guest_qb {
 
 uint8_t* GuestBase() {
-  rex::system::KernelState* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 // Whether the guest's C string at `address` is `text`, ignoring case.
@@ -57,20 +55,22 @@ std::string Trim(std::string s) {
 }
 
 // A file of the game's data (with the overlays), whole; empty when missing or larger than `max`.
-std::string ReadGameFile(rex::filesystem::VirtualFileSystem* fs, const char* path, size_t max) {
-  rex::filesystem::Entry* entry = fs->ResolvePath(path);
-  if (!entry || entry->size() == 0 || entry->size() > max) {
+std::string ReadGameFile(rex::filesystem::IFileSystem* fs, const char* path, size_t max) {
+  rex::filesystem::OpenOptions options;
+  options.access = rex::filesystem::Access::kReadData;
+  options.require_file = true;
+  rex::Result<rex::filesystem::Opened> opened = fs->Open(path, options);
+  if (!opened || !opened->file) {
     return {};
   }
-  rex::filesystem::File* file = nullptr;
-  if (entry->Open(rex::filesystem::FileAccess::kFileReadData, &file) != rex::X_STATUS(0) || !file) {
+  const uint64_t size = opened->file->GetInfo().size;
+  if (size == 0 || size > max) {
     return {};
   }
-  std::string text(entry->size(), '\0');
-  size_t read = 0;
-  file->ReadSync(std::span<uint8_t>(reinterpret_cast<uint8_t*>(text.data()), text.size()), 0, &read);
-  file->Destroy();
-  text.resize(read);
+  std::string text(size, '\0');
+  const rex::Result<size_t> read =
+      opened->file->Read(std::span<uint8_t>(reinterpret_cast<uint8_t*>(text.data()), text.size()), 0);
+  text.resize(read ? *read : 0);
   return text;
 }
 

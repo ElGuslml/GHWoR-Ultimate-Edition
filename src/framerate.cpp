@@ -10,7 +10,7 @@
 //   blank (the vblank callback sub_8239FB20 counts them at 0x8298C1E0), 2 = every second one, 0 = immediate.
 // The engine's clock is real time: the main thread measures each frame with the time base (sub_8242C450) and the
 // game scales by the frame's duration in seconds. So with the SDK's emulated vblank at a higher rate
-// (video_mode_refresh_rate, which src/options.cpp sets from ghwor_frame_rate) the game presents at that rate
+// (ui.video_mode_refresh_rate, which src/options.cpp sets from ghwor_frame_rate) the game presents at that rate
 // and keeps its speed (GH Metallica, the same engine: at 120 Hz it ran at 120 FPS, 8.33 ms per frame in a song, and the
 // career's first song took as long from its start to the bot's failure as at 60, 74.5 s and 75.8 s; with vsync off,
 // the vblank every millisecond, about 660 FPS in the menus: the game has no cap of its own).
@@ -21,11 +21,10 @@
 #include "keyboard.h"
 
 #include <native_x_renderer/native_x_renderer.h>
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <algorithm>
 #include <atomic>
@@ -37,21 +36,8 @@
 #include <unordered_map>
 
 // src/song_sync.cpp's: begin_song_after_intro (below) runs every frame with it.
-REXCVAR_DECLARE(bool, ghwor_song_start_sync);
 
-REXCVAR_DEFINE_INT32(ghwor_frame_rate, 60, "GHWoR",
-                     "Frame rate: 60 as on the console, or 72, 75, 90, 100, 120, 144, 160, 165 or 240, or with "
-                     "V-Sync off 300, 360, 480 or 1000 (experimental; the launcher's Unlimited): the emulated "
-                     "vertical blank runs "
-                     "at that rate (video_mode_refresh_rate, set at startup) and the game presents on every one; its "
-                     "clock is real time, so it keeps its speed");
 
-REXCVAR_DEFINE_BOOL(ghwor_frame_rate_fix, true, "GHWoR",
-                    "With the vertical blank above 60 Hz: what the game counts in frames keeps the console's speed "
-                    "(script waits in game frames, the whammy on sustains, the loading screen's animations, clocks "
-                    "counted in vertical blanks) "
-                    "and scripts are given the button presses of the frames they skip (false = those run faster, to "
-                    "compare)");
 
 // The engine keeps its vertical blanks per second in the global 0x82860438: 60, or 50 for a PAL video mode
 // (sub_82403098, sub_824AD5E0; a script can set it, sub_824FFAB0). Some of its clocks count vertical blanks and
@@ -62,17 +48,21 @@ REXCVAR_DEFINE_BOOL(ghwor_frame_rate_fix, true, "GHWoR",
 // time.
 namespace {
 
-// The emulated vertical blanks per second (the SDK's vblank thread): video_mode_refresh_rate with vsync, one a
-// millisecond without. Read once a second.
+// The emulated vertical blanks per second (the SDK's vblank thread): with gpu.vsync, gpu.vblank_rate, or the video
+// mode's refresh rate (ui.video_mode_refresh_rate) when it is 0; one a millisecond without. Read once a second.
 double VblankRate() {
   thread_local double rate = 60.0;
   thread_local std::chrono::steady_clock::time_point read;
   const auto now = std::chrono::steady_clock::now();
   if (read == std::chrono::steady_clock::time_point{} || now - read > std::chrono::seconds(1)) {
     read = now;
-    rate = rex::cvar::Query<bool>("vsync")
-               ? std::clamp(rex::cvar::Query<double>("video_mode_refresh_rate"), 24.0, 1000.0)
-               : 1000.0;
+    if (ghwor::SettingValue<bool>("gpu.vsync", true)) {
+      const double vblank = ghwor::SettingValue<double>("gpu.vblank_rate", 0.0);
+      rate = std::clamp(vblank > 0.0 ? vblank : ghwor::SettingValue<double>("ui.video_mode_refresh_rate", 60.0), 24.0,
+                        1000.0);
+    } else {
+      rate = 1000.0;
+    }
   }
   return rate;
 }
@@ -91,7 +81,7 @@ struct FrameWait {
 std::mutex g_frame_waits_mutex;
 std::unordered_map<uint32_t, FrameWait> g_frame_waits;  // by the wait's guest address (the script + 184)
 
-bool HighRate() { return REXCVAR_GET(ghwor_frame_rate_fix) && VblankRate() != 60.0; }
+bool HighRate() { return ghwor::GetSettings().frame_rate_fix.Get() && VblankRate() != 60.0; }
 
 // A frame at the chosen rate: one vertical blank.
 double FrameSeconds() { return 1.0 / VblankRate(); }
@@ -118,7 +108,7 @@ double LastFrameSeconds() {
 
 // The game's vertical blanks per second scaled to the emulated rate (unchanged at 60 Hz).
 void ScaleVblankRate(PPCRegister& rate) {
-  if (!REXCVAR_GET(ghwor_frame_rate_fix)) {
+  if (!ghwor::GetSettings().frame_rate_fix.Get()) {
     return;
   }
   const double vblank_rate = VblankRate();
@@ -305,12 +295,12 @@ bool FrameExact(uint32_t script) {
 constexpr uint32_t kSongStartPoll = 0x647F97EE;
 
 bool SongStartPoll(uint32_t script) {
-  return script == kSongStartPoll && REXCVAR_GET(ghwor_song_start_sync);
+  return script == kSongStartPoll && ghwor::GetSettings().song_start_sync.Get();
 }
 
 uint32_t WaitingScript(uint32_t wait) {
-  auto* kernel = rex::system::kernel_state();
-  const uint8_t* base = kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  const uint8_t* base = runtime ? runtime->GetMembase().GetBase() : nullptr;
   if (!base) {
     return 0;
   }
@@ -430,8 +420,8 @@ thread_local PatchedState g_star_patched[4];
 thread_local int g_star_patched_count = 0;
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t LoadWord(const uint8_t* base, uint32_t address) {

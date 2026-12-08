@@ -17,9 +17,8 @@
 
 #include "script_globals.h"
 
-#include <rex/logging.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
+#include <rex/logging/log_category.h>
 
 #include <algorithm>
 #include <atomic>
@@ -51,8 +50,8 @@ constexpr uint8_t kTypeArray = 12;
 constexpr uint8_t kTypeAlias = 26;
 
 uint8_t* Base() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 // Whether the host has the guest's bytes there (a pointer followed from the game's data, checked before it is read).

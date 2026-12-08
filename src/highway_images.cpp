@@ -10,35 +10,20 @@
 #include "highway_images.h"
 
 #include <native_x_renderer/native_x_renderer.h>
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cctype>
 #include <chrono>
 #include <filesystem>
+#include <format>
 #include <mutex>
 #include <random>
 #include <string>
 #include <vector>
 
-REXCVAR_DEFINE_STRING(ghwor_highway_folder, "", "GHWoR",
-                      "The folder of the note highway's pictures (the launcher's gallery): PNG, JPEG, BMP or TGA, any "
-                      "size (stretched over the highway). Empty: none");
-REXCVAR_DEFINE_STRING(ghwor_highway_image, "", "GHWoR",
-                      "The note highway's picture: a file of ghwor_highway_folder, \"<random>\" for a random one at "
-                      "each song, or empty for the game's own");
-REXCVAR_DEFINE_STRING(ghwor_highway_random_from, "all", "GHWoR",
-                      "Where a random highway picture comes from: \"all\" the folder's, or \"favorites\" "
-                      "(ghwor_highway_favorites; all when none of them is there)");
-REXCVAR_DEFINE_STRING(ghwor_highway_favorites, "", "GHWoR",
-                      "The favorite highway pictures, file names separated by |");
-REXCVAR_DEFINE_STRING(ghwor_highway_dim, "off", "GHWoR",
-                      "Bright highway pictures darkened toward black, for every picture: \"off\", \"auto\" (only as much "
-                      "as a picture is bright) or a brightness in percent (90-40)");
-REXCVAR_DEFINE_STRING(ghwor_highway_image_dims, "", "GHWoR",
-                      "Pictures with a darkening of their own: name:value separated by | (value as ghwor_highway_dim)");
 
 namespace {
 
@@ -111,7 +96,7 @@ void ShowLocked(State& state, const std::string& name) {
   native_x_renderer::ReplaceTexture(kHighwayTexture, state.folder / std::filesystem::u8path(name), brightness);
   REXLOG_INFO("[mods] the highway's picture: {} ({})", name,
               brightness < 0 ? std::string("darkened automatically")
-              : brightness < 1.0f ? fmt::format("darkened to {:.0f} %", brightness * 100.0f)
+              : brightness < 1.0f ? std::format("darkened to {:.0f} %", brightness * 100.0f)
                                   : std::string("as it is"));
 }
 
@@ -122,12 +107,12 @@ namespace ghwor::highway {
 void Configure() {
   State& state = TheState();
   std::lock_guard lock(state.mutex);
-  const std::string image = REXCVAR_GET(ghwor_highway_image);
-  const std::string folder = REXCVAR_GET(ghwor_highway_folder);
+  const std::string image = ghwor::GetSettings().highway_image.Get();
+  const std::string folder = ghwor::GetSettings().highway_folder.Get();
   if (image.empty() || folder.empty()) return;
   state.folder = std::filesystem::u8path(folder);
-  state.global_dim = Lower(REXCVAR_GET(ghwor_highway_dim));
-  for (const std::string& item : Split(REXCVAR_GET(ghwor_highway_image_dims), '|')) {
+  state.global_dim = Lower(ghwor::GetSettings().highway_dim.Get());
+  for (const std::string& item : Split(ghwor::GetSettings().highway_image_dims.Get(), '|')) {
     const size_t colon = item.rfind(':');
     if (colon != std::string::npos) state.dims.emplace_back(item.substr(0, colon), Lower(item.substr(colon + 1)));
   }
@@ -156,8 +141,8 @@ void Configure() {
     }
   }
   std::sort(all.begin(), all.end());
-  if (Lower(REXCVAR_GET(ghwor_highway_random_from)) == "favorites") {
-    for (const std::string& favorite : Split(REXCVAR_GET(ghwor_highway_favorites), '|')) {
+  if (Lower(ghwor::GetSettings().highway_random_from.Get()) == "favorites") {
+    for (const std::string& favorite : Split(ghwor::GetSettings().highway_favorites.Get(), '|')) {
       auto it = std::find_if(all.begin(), all.end(), [&](const std::string& n) { return Lower(n) == Lower(favorite); });
       if (it != all.end()) state.pool.push_back(*it);
     }

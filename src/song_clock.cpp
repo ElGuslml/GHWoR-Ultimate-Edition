@@ -38,21 +38,17 @@
 
 #include "song_clock.h"
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <mutex>
 #include <string>
 
-REXCVAR_DEFINE_BOOL(ghwor_song_clock_exact, true, "GHWoR",
-                    "The song's clock advanced by the time between the vertical blanks themselves: it no longer gains "
-                    "on the music with V-Sync off (a blank counted twice when frames run faster than the blanks) nor "
-                    "at a hitch longer than 10 blanks. false = the game's own sums of the last blanks' intervals");
 
 namespace {
 
@@ -76,8 +72,8 @@ struct Blanks {
 Blanks g_blanks;
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint64_t Load64(const uint8_t* base, uint32_t address) {
@@ -160,7 +156,7 @@ bool GHWoRSongClockUpdateHook(PPCRegister& r3, PPCRegister& r29, PPCRegister& r3
   if (!base) {
     return false;
   }
-  const bool exact = REXCVAR_GET(ghwor_song_clock_exact);
+  const bool exact = ghwor::GetSettings().song_clock_exact.Get();
   const uint64_t count = r3.u64;
   const uint64_t last = Load64(base, r31.u32 + kLastCountOffset);
   const bool ahead = count == last;
@@ -243,12 +239,12 @@ void SongClockSongEnded() {
   if (!report.active || report.updates == 0) {
     return;
   }
-  const bool exact = REXCVAR_GET(ghwor_song_clock_exact);
+  const bool exact = ghwor::GetSettings().song_clock_exact.Get();
   REXLOG_INFO("[song sync] the song's clock over {:.1f} s of vertical blanks, {} updates: {} counted a blank in "
               "advance, {} found the count behind, {} had more than 10 blanks{}; the game's own sums {:+.2f} ms from "
               "the blanks' times ({})",
               report.blanks, report.updates, report.ahead, report.behind, report.many,
-              report.unmeasured ? fmt::format(", {} not measured", report.unmeasured) : std::string(),
+              report.unmeasured ? std::format(", {} not measured", report.unmeasured) : std::string(),
               (report.game - report.blanks) * 1000.0,
               exact ? "not used: ghwor_song_clock_exact" : "the clock's: ghwor_song_clock_exact is off");
 }

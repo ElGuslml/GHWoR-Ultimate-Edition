@@ -17,20 +17,15 @@
 //
 // Off (ghwor_drum_kit_five_lanes = false): the game's own test.
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <atomic>
 #include <cstdint>
 #include <cstring>
 
-REXCVAR_DEFINE_BOOL(ghwor_drum_kit_five_lanes, true, "GHWoR",
-                    "A drum kit plays on five lanes (Guitar Hero's) unless the launcher marks it four-lane "
-                    "(gamepad_device_subtypes \"8:1\"); false = the game's own test, five lanes only for a kit that "
-                    "holds the left stick's click (a Guitar Hero kit's sign), four for every other");
 
 namespace {
 
@@ -44,8 +39,8 @@ constexpr uint32_t kFourLaneMark = 128;
 constexpr uint32_t kReadsForGood = 300;
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t Load32(const uint8_t* base, uint32_t address) {
@@ -64,7 +59,7 @@ void Store32(uint8_t* base, uint32_t address, uint32_t value) {
 // [[midasm_hook]] 0x823CFEB8 (sub_823CF980, "cmpwi cr6,r11,11" after "lwz r11,8(r30)"): r11 = the port's type, r30 =
 // the port. A drum kit without the four-lane mark becomes type 10 here, in the register and in the port.
 void GHWoRDrumKitLanesHook(PPCRegister& type, PPCRegister& port) {
-  if (type.u32 != kTypeDrumKit || !REXCVAR_GET(ghwor_drum_kit_five_lanes)) {
+  if (type.u32 != kTypeDrumKit || !ghwor::GetSettings().drum_kit_five_lanes.Get()) {
     return;
   }
   uint8_t* base = GuestBase();

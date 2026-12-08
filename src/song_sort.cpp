@@ -6,15 +6,12 @@
 // (0x82002784). So "The Unforgiven" sorted under U. Gustavo (2026-12-07): sorted with the "The". Each of the four
 // compares is answered "not equal" (r3 = 1) before its test; the "(" rule stays.
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
-REXCVAR_DEFINE_BOOL(ghwor_songlist_ignore_the, false, "GHWoR",
-                    "The song list sorts titles and artists without a leading \"The\", as on the console. false = "
-                    "\"The\" counts (\"The Unforgiven\" under T)");
 
 void GHWoRSongSortTheHook(PPCRegister& r3) {
-  if (REXCVAR_GET(ghwor_songlist_ignore_the)) return;
+  if (ghwor::GetSettings().songlist_ignore_the.Get()) return;
   r3.u64 = 1;
 }

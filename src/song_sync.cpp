@@ -47,22 +47,17 @@
 #include "framerate.h"
 #include "song_clock.h"
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <mutex>
 #include <string>
 
-REXCVAR_DEFINE_BOOL(ghwor_song_start_sync, true, "GHWoR",
-                    "A song's music started with its notes: a song that follows another (a chapter's next part, after "
-                    "a cinematic) no longer starts its clock past the music's start with an audio calibration larger "
-                    "than the video's (the notes then stayed ahead of the music until a pause), and above 60 FPS the "
-                    "music starts within a frame of its time. false = the game's own arithmetic");
 
 namespace {
 
@@ -88,8 +83,8 @@ std::mutex g_mutex;
 WaitingStream g_stream;
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 double LoadDouble(const uint8_t* base, uint32_t address) {
@@ -133,7 +128,7 @@ void GHWoRSongSeekHook(PPCRegister& r4) {
 // [[midasm_hook]] 0x823D0B74 (ResetSongTimer, sub_823D0B38: "addi r31,r10,14936", before f0, the new time in seconds,
 // is stored to the clock and to its start at +8). Rule A.
 void GHWoRSongResetHook(PPCRegister& f0) {
-  if (!REXCVAR_GET(ghwor_song_start_sync)) {
+  if (!ghwor::GetSettings().song_start_sync.Get()) {
     return;
   }
   std::lock_guard lock(g_mutex);
@@ -166,7 +161,7 @@ void GHWoRSongPlayHook() {
   if (!base) {
     return;
   }
-  const bool on = REXCVAR_GET(ghwor_song_start_sync);
+  const bool on = ghwor::GetSettings().song_start_sync.Get();
   const double late = LoadDouble(base, kSongClock) - stream.start;
   const bool set_back = on && late > kPlayLate;
   if (set_back) {
@@ -174,7 +169,7 @@ void GHWoRSongPlayHook() {
   }
   REXLOG_INFO("[song sync] the music starts from {:.3f} s with the notes' clock {:+.1f} ms from it{}{}{}",
               stream.start, late * 1000.0,
-              stream.reset_moved ? fmt::format("; its reset to {:+.1f} ms was moved (rule A)",
+              stream.reset_moved ? std::format("; its reset to {:+.1f} ms was moved (rule A)",
                                                (stream.reset_from - stream.start) * 1000.0)
                                  : std::string(),
               set_back ? "; the clock set back to the start (rule B)" : "",

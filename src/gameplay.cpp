@@ -26,11 +26,10 @@
 //   carried over from the last note never count again without a new change, and after a miss an early fret needs
 //   fretting again. Strummed notes do not read the candidate. local_docs/82.
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <algorithm>
 #include <array>
@@ -40,13 +39,6 @@
 #include <cstring>
 #include <mutex>
 
-REXCVAR_DEFINE_BOOL(ghwor_infinite_front_end, false, "GHWoR",
-                    "HOPOs and taps fretted before they reach the hit window count as they enter it, as in Clone Hero "
-                    "and YARG (a miss clears it); false = as on the console");
-REXCVAR_DEFINE_INT32(ghwor_sustain_leniency_ms, 0, "GHWoR",
-                     "Sustain drop leniency in milliseconds (0-200 by 5 in the launcher): a sustained note's fret let "
-                     "go is still held for that long, so letting go a moment early or lifting a fret for an instant "
-                     "does not drop the sustain; 0 = as on the console");
 
 namespace {
 
@@ -54,13 +46,13 @@ constexpr uint32_t kSustaining = 0x181E0;  // the player's frets sustaining
 constexpr uint32_t kFrets[5] = {0x1, 0x10, 0x100, 0x1000, 0x10000};
 
 int32_t LeniencyMs() {
-  static const int32_t ms = std::clamp(REXCVAR_GET(ghwor_sustain_leniency_ms), 0, 500);
+  static const int32_t ms = std::clamp(ghwor::GetSettings().sustain_leniency_ms.Get(), 0, 500);
   return ms;
 }
 
 uint8_t* Base() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t Load32(const uint8_t* base, uint32_t address) {
@@ -102,7 +94,7 @@ std::atomic<int> g_logged{0};
 constexpr uint32_t kLastFrets = 0x180D8;  // the player's frets held in the last frame
 
 bool FrontEnd() {
-  static const bool on = REXCVAR_GET(ghwor_infinite_front_end);
+  static const bool on = ghwor::GetSettings().infinite_front_end.Get();
   return on;
 }
 

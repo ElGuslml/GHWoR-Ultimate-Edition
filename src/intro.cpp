@@ -28,16 +28,12 @@
 
 #include "intro.h"
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 
 #include <atomic>
 #include <cstdint>
 
-REXCVAR_DEFINE_BOOL(ghwor_skip_intro, false, "GHWoR",
-                    "Shorten the videos at the game's start: the logos (played while the game loads) end as soon as the "
-                    "game has loaded, and the intro movie after them is not played: the autosave notice and the main "
-                    "menu right after the loading; false = as on the console");
 
 namespace {
 
@@ -50,7 +46,7 @@ std::atomic<bool> g_logos_logged{false};
 std::atomic<bool> g_done{false};
 
 bool Enabled() {
-  static const bool enabled = REXCVAR_GET(ghwor_skip_intro);
+  static const bool enabled = ghwor::GetSettings().skip_intro.Get();
   return enabled;
 }
 

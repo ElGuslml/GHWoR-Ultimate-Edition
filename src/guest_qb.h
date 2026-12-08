@@ -10,7 +10,7 @@
 #include <vector>
 
 namespace rex::filesystem {
-class VirtualFileSystem;
+class IFileSystem;
 }
 
 namespace guest_qb {
@@ -43,7 +43,7 @@ uint32_t QbKey(std::string_view name);
 std::string Trim(std::string s);
 
 // A file of the game's data (with the overlays), whole; empty when missing or larger than `max`.
-std::string ReadGameFile(rex::filesystem::VirtualFileSystem* fs, const char* path, size_t max);
+std::string ReadGameFile(rex::filesystem::IFileSystem* fs, const char* path, size_t max);
 
 // Guest memory, big-endian.
 uint32_t L32(const uint8_t* base, uint32_t a);

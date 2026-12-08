@@ -4,21 +4,21 @@
 #include <cstdint>
 
 namespace rex::filesystem {
-class VirtualFileSystem;
+class IFileSystem;
 }
-namespace rex::memory {
-class Memory;
+namespace rex::kernel {
+class ISystemHeap;
 }
 
 namespace imported_venues {
 
 // Whether any game's definitions are there (pak files of venues the launcher imported).
-bool Present(rex::filesystem::VirtualFileSystem* fs);
+bool Present(rex::filesystem::IFileSystem* fs);
 
 // Each defined venue whose zone pak is there put into the game's lists (LevelZones, GHZones), and the data our
 // scripts read made (imported_venue_ids, imported_venue_menu; empty without venues). Called once at LoadArchive,
 // before memory_create_zone_maps makes the zones' map from GHZones. The count of venues added; -1 when the data for
 // our scripts could not be made (then our scripts must not be loaded).
-int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory::Memory* memory);
+int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISystemHeap* memory);
 
 }  // namespace imported_venues

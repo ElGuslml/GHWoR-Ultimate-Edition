@@ -87,14 +87,13 @@
 
 #include "imported_venues.h"
 
-#include <rex/cvar.h>
-#include <rex/filesystem.h>
-#include <rex/filesystem/vfs.h>
-#include <rex/hook.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/filesystem/file_system.h>
+#include <rex/ppc/hook.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/heap.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <algorithm>
 #include <bit>
@@ -109,41 +108,12 @@
 
 #include "guest_qb.h"
 
-REXCVAR_DEFINE_BOOL(ghwor_imported_venues, true, "GHWoR",
-                    "Load the venues the launcher imported from other Guitar Hero games (data\\zones\\"
-                    "imported_venues_<game>.txt and their zone paks): the band lobby's venue menu lists them by game. "
-                    "false = not loaded");
 
-REXCVAR_DEFINE_BOOL(ghwor_imported_encore_intro, true, "GHWoR",
-                    "An imported venue plays its encore transition (its own game's animation) at its first song; "
-                    "false = it starts with its stage as after the encore (restartencore, the transition GH5 plays "
-                    "for a song after the encore)");
 
-REXCVAR_DEFINE_BOOL(ghwor_imported_venue_own_cameras, true, "GHWoR",
-                    "In an imported venue the songs' own animated cameras (the mocap and band moment cameras, "
-                    "made for their own game's stage) become the venue's own shots of the same band member (or its "
-                    "stage shots for a moment): only the venue's cameras are used. The transitions' cameras stay "
-                    "(the song outro's celebration). false = the songs' animated cameras as in WoR's venues (a "
-                    "camera the venue lacks is the venue's nearest shot either way)");
 
-REXCVAR_DEFINE_STRING(imported_venues_off, "", "GHWoR",
-                      "The imported venues left out of the game (the launcher's switches): their ids in the "
-                      "definitions (load_z_vegas, ...), separated by |");
 
-REXCVAR_DEFINE_INT32(ghwor_zone_heap_extra_mb, 4, "GHWoR",
-                     "MiB added to heap_zones (31.88 MiB, the heap the venue's zone pak is loaded into) when the game "
-                     "creates it, taken from its other memory (the bottom-up heap): room for an imported venue larger "
-                     "than WoR's own largest zone (GH Metallica's Ice Cave with its crowd's sounds); 0-16, 0 = the "
-                     "console's size. The engine's Windows build has 36 MB");
 
 // Each game's imported venues' brightness (the launcher's Mods > Stage, a row under each game's venues).
-#define IMPORTED_VENUE_BRIGHTNESS(game, name)                                                                      REXCVAR_DEFINE_INT32(imported_venue_brightness_##game, 100, "GHWoR",                                                                 "The brightness of the venues imported from " name ", in percent (80-200; 100 = as "                           "converted): a multiplier of the 3D scene's colors (the screen effect Brightness___"                              "Saturation), not of the highway or the HUD")
-IMPORTED_VENUE_BRIGHTNESS(ghm, "GH Metallica");
-IMPORTED_VENUE_BRIGHTNESS(gh5, "GH5");
-IMPORTED_VENUE_BRIGHTNESS(bh, "Band Hero");
-IMPORTED_VENUE_BRIGHTNESS(ghvh, "GH Van Halen");
-IMPORTED_VENUE_BRIGHTNESS(ghsh, "GH Smash Hits");
-#undef IMPORTED_VENUE_BRIGHTNESS
 
 namespace imported_venues {
 namespace {
@@ -162,7 +132,7 @@ constexpr char kStreamsFolder[] = "game:\\data\\streams\\";
 // heap_zones' size: memory_get_heap_sizes' (31 MB + 900 KB) and what GHWoRMemInitHeapHook adds (src/game_memory.cpp).
 uint64_t ZoneHeapBytes() {
   return 31ull * 1024 * 1024 + 900 * 1024 +
-         (uint64_t(std::clamp<int32_t>(REXCVAR_GET(ghwor_zone_heap_extra_mb), 0, 16)) << 20);
+         (uint64_t(std::clamp<int32_t>(ghwor::GetSettings().zone_heap_extra_mb.Get(), 0, 16)) << 20);
 }
 // The WoR zone whose GHZones entry ours copy (Common_GH_Zone_Params: every stage of the game's has those budgets).
 constexpr char kLikeZone[] = "Z_PunkStage";
@@ -176,7 +146,7 @@ struct Venue {
 };
 
 // A game's definitions (imported_venues_<game>.txt) appended to `out`.
-void ReadDefinitions(rex::filesystem::VirtualFileSystem* fs, const std::string& game, std::vector<Venue>& out) {
+void ReadDefinitions(rex::filesystem::IFileSystem* fs, const std::string& game, std::vector<Venue>& out) {
   const std::string text =
       ReadGameFile(fs, (std::string(kZonesFolder) + "imported_venues_" + game + ".txt").c_str(), 1u << 20);
   size_t at = 0;
@@ -238,17 +208,17 @@ void AddTitle(uint8_t* base, Arena& arena, StructBuilder& s, uint32_t key, const
 // A game's brightness (imported_venue_brightness_<game>) as a factor, 0.8-2.0; 1 for a game without the setting.
 float Brightness(const std::string& game) {
   int32_t percent = 100;
-  if (game == "ghm") percent = REXCVAR_GET(imported_venue_brightness_ghm);
-  if (game == "gh5") percent = REXCVAR_GET(imported_venue_brightness_gh5);
-  if (game == "bh") percent = REXCVAR_GET(imported_venue_brightness_bh);
-  if (game == "ghvh") percent = REXCVAR_GET(imported_venue_brightness_ghvh);
-  if (game == "ghsh") percent = REXCVAR_GET(imported_venue_brightness_ghsh);
+  if (game == "ghm") percent = ghwor::GetSettings().imported_venue_brightness_ghm.Get();
+  if (game == "gh5") percent = ghwor::GetSettings().imported_venue_brightness_gh5.Get();
+  if (game == "bh") percent = ghwor::GetSettings().imported_venue_brightness_bh.Get();
+  if (game == "ghvh") percent = ghwor::GetSettings().imported_venue_brightness_ghvh.Get();
+  if (game == "ghsh") percent = ghwor::GetSettings().imported_venue_brightness_ghsh.Get();
   return float(std::clamp(percent, 80, 200)) / 100.0f;
 }
 
 std::vector<std::string> SwitchedOff() {
   std::vector<std::string> ids;
-  const std::string off = REXCVAR_GET(imported_venues_off);
+  const std::string off = ghwor::GetSettings().imported_venues_off.Get();
   for (size_t a = 0; a <= off.size();) {
     size_t b = off.find('|', a);
     if (b == std::string::npos) b = off.size();
@@ -260,17 +230,17 @@ std::vector<std::string> SwitchedOff() {
 
 }  // namespace
 
-bool Present(rex::filesystem::VirtualFileSystem* fs) {
-  if (!fs || !REXCVAR_GET(ghwor_imported_venues)) return false;
+bool Present(rex::filesystem::IFileSystem* fs) {
+  if (!fs || !ghwor::GetSettings().imported_venues.Get()) return false;
   for (const auto& [game, text] : kGames) {
-    if (fs->ResolvePath(std::string(kZonesFolder) + "imported_venues_" + game + ".txt")) return true;
+    if (fs->Stat(std::string(kZonesFolder) + "imported_venues_" + game + ".txt")) return true;
   }
   return false;
 }
 
-int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory::Memory* memory) {
+int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISystemHeap* memory) {
   std::vector<Venue> venues;
-  if (fs && REXCVAR_GET(ghwor_imported_venues)) {
+  if (fs && ghwor::GetSettings().imported_venues.Get()) {
     for (const auto& [game, text] : kGames) ReadDefinitions(fs, game, venues);
   }
   const uint32_t size = 4096 + 1536 * uint32_t(venues.size());
@@ -326,17 +296,17 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
       REXLOG_INFO("[imported venues] {} ({}) left out: the game has a venue of that key", id, zone);
       continue;
     }
-    const rex::filesystem::Entry* pak = fs->ResolvePath(std::string(kZonesFolder) + zone + ".pak.xen");
+    const rex::Result<rex::filesystem::FileStat> pak = fs->Stat(std::string(kZonesFolder) + zone + ".pak.xen");
     if (!pak) {
       REXLOG_WARN("[imported venues] {} left out: its pak ZONES\\{}.pak.xen is not there", id, zone);
       continue;
     }
     // heap_zones holds one slot the size of the largest zone pak (rounded up to 4 KB) and must keep 50 KB free
     // (memory_create_zone_maps); a larger pak crashed the boot (local_docs/110 "The zone slot").
-    if ((pak->size() + 4095) / 4096 * 4096 > ZoneHeapBytes() - 50 * 1024) {
+    if ((pak->size + 4095) / 4096 * 4096 > ZoneHeapBytes() - 50 * 1024) {
       REXLOG_WARN("[imported venues] {} left out: its pak ({} bytes) does not fit heap_zones ({} bytes, "
-                  "ghwor_zone_heap_extra_mb {})", id, pak->size(), ZoneHeapBytes(),
-                  REXCVAR_GET(ghwor_zone_heap_extra_mb));
+                  "ghwor_zone_heap_extra_mb {})", id, pak->size, ZoneHeapBytes(),
+                  ghwor::GetSettings().zone_heap_extra_mb.Get());
       continue;
     }
     const std::string title = v.Get("name").empty() ? zone : v.Get("name");
@@ -412,8 +382,8 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
   std::vector<uint32_t> banks;
   for (const auto& [game, text] : kGames) {
     const std::string bank = std::string("imported_encores_") + game;
-    if (by_game.count(game) && fs->ResolvePath(std::string(kStreamsFolder) + bank + ".fsb.xen") &&
-        fs->ResolvePath(std::string(kStreamsFolder) + bank + ".dat.xen")) {
+    if (by_game.count(game) && fs->Stat(std::string(kStreamsFolder) + bank + ".fsb.xen") &&
+        fs->Stat(std::string(kStreamsFolder) + bank + ".dat.xen")) {
       banks.push_back(GuestString(base, arena, "streams/" + bank));
       REXLOG_INFO("[imported venues] the encores' sounds of {}: streams\\{}", text, bank);
     }
@@ -495,9 +465,9 @@ int Register(rex::filesystem::VirtualFileSystem* fs, uint8_t* base, rex::memory:
                  MakeArray(base, arena, kTypeString, banks, empty_word)) ||
       !SetGlobal(base, arena, QbKey("imported_encore_banks_loaded"), kTypeInteger, 0) ||
       !SetGlobal(base, arena, QbKey("imported_venue_encore_intro"), kTypeInteger,
-                 REXCVAR_GET(ghwor_imported_encore_intro) ? 1 : 0) ||
+                 ghwor::GetSettings().imported_encore_intro.Get() ? 1 : 0) ||
       !SetGlobal(base, arena, QbKey("imported_venue_own_cameras"), kTypeInteger,
-                 REXCVAR_GET(ghwor_imported_venue_own_cameras) ? 1 : 0) ||
+                 ghwor::GetSettings().imported_venue_own_cameras.Get() ? 1 : 0) ||
       !SetGlobal(base, arena, QbKey("imported_crowd_peds"), kTypeStruct, crowd_peds.address())) {
     REXLOG_WARN("[imported venues] the data for our scripts not made");
     return -1;
@@ -533,8 +503,8 @@ void GHWoRMeshSortRoomHook(PPCRegister& r1, PPCRegister& r6) {
     return;
   }
   if (!t_sort_stack) {
-    rex::system::KernelState* kernel = rex::system::kernel_state();
-    t_sort_stack = kernel && kernel->memory() ? kernel->memory()->SystemHeapAlloc(kSortStack) : 0;
+    rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+    t_sort_stack = runtime ? runtime->GetGuestHeap().SystemHeapAlloc(kSortStack) : 0;
     if (!t_sort_stack) {
       return;
     }

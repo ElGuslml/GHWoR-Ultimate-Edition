@@ -40,12 +40,14 @@
 // at 120 the render thread spent half its time in the present's (measured in GH Van Halen in a song with
 // NativeXRenderer: 47 % of its samples there). They spin and sleep in slices like the loops above.
 
-#include <rex/cvar.h>
+#include "settings.h"
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xevent.h>
-#include <rex/system/xmemory.h>
-#include <rex/thread.h>
+#include <rex/kernel/object/event_object.h>
+#include <rex/kernel/object/kernel_thread.h>
+#include <rex/kernel/object/object_table.h>
+#include <rex/kernel/title_runtime.h>
+#include <rex/platform/sync.h>
+#include <rex/platform/thread.h>
 
 #include <immintrin.h>
 
@@ -59,19 +61,6 @@
 #endif
 #include <windows.h>
 
-REXCVAR_DEFINE_INT32(ghwor_wait_sleep_us, 200, "GHWoR",
-                     "Game threads waiting for work: sleep this many microseconds per check once the wait "
-                     "is longer than ghwor_wait_spin_us (0 = busy wait, as on the console)");
-REXCVAR_DEFINE_INT32(ghwor_wait_spin_us, 100, "GHWoR",
-                     "Game threads waiting for work: busy-wait this long before sleeping");
-REXCVAR_DEFINE_BOOL(ghwor_job_wake_one, true, "GHWoR",
-                    "With ghwor_wait_smart, a job queued wakes one waiting job worker (an auto-reset event "
-                    "set) instead of pulsing the game's manual-reset event, which woke all three for each job: two "
-                    "of them found it taken and slept again (false = the game's pulse)");
-REXCVAR_DEFINE_BOOL(ghwor_wait_smart, true, "GHWoR",
-                    "Job workers block on the game's job event, the main thread waits for its jobs without taking "
-                    "the queue's lock, the render thread sleeps until shortly before the vertical blank (false = "
-                    "every wait sleeps in slices of ghwor_wait_sleep_us)");
 
 namespace {
 
@@ -87,11 +76,20 @@ struct WaitState {
   Clock::time_point last;
 };
 
-bool Smart() { return REXCVAR_GET(ghwor_wait_smart) && REXCVAR_GET(ghwor_wait_sleep_us) > 0; }
+bool Smart() { return ghwor::GetSettings().wait_smart.Get() && ghwor::GetSettings().wait_sleep_us.Get() > 0; }
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
+}
+
+// When the title ends the game makes no more progress, and a thread waiting here, mostly asleep or spinning in host
+// code, cannot be stopped from outside (the SDK redirects only a thread in recompiled code): it asks itself, and leaves
+// as the SDK stops a guest thread (TBRBRecomp's src/gpu_wait.cpp and src/audio_barrier.cpp).
+void StopIfPending() {
+  if (rex::kernel::KernelThread::IsStopPending()) {
+    rex::kernel::KernelThread::CheckStop();
+  }
 }
 
 uint32_t LoadWord(const uint8_t* base, uint32_t address) {
@@ -102,7 +100,8 @@ uint32_t LoadWord(const uint8_t* base, uint32_t address) {
 
 // One check of a wait whose condition is still false.
 void SpinOrSleep(WaitState& state) {
-  const int32_t sleep_us = REXCVAR_GET(ghwor_wait_sleep_us);
+  StopIfPending();
+  const int32_t sleep_us = ghwor::GetSettings().wait_sleep_us.Get();
   if (sleep_us <= 0) {
     return;
   }
@@ -111,12 +110,13 @@ void SpinOrSleep(WaitState& state) {
     state.start = now;
   }
   state.last = now;
-  const int32_t spin_us = std::max(0, REXCVAR_GET(ghwor_wait_spin_us));
+  const int32_t spin_us = std::max(0, ghwor::GetSettings().wait_spin_us.Get());
   if (now - state.start < std::chrono::microseconds(spin_us)) {
     _mm_pause();
     return;
   }
-  rex::thread::PreciseSleep(std::chrono::microseconds(sleep_us));
+  // On the timer alone (the old SDK's PreciseSleep): SleepFor would spin its last 250 us.
+  rex::platform::SleepOnTimer(std::chrono::microseconds(sleep_us));
   state.last = Clock::now();
 }
 
@@ -151,28 +151,21 @@ HANDLE JobWakeEvent() {
   return event;
 }
 
-// XEvent's host event, which the SDK keeps protected (only its own waits use it): a pointer to the member, formed in
-// a derived class that is never instantiated.
-struct EventHandleAccess : rex::system::XEvent {
-  static rex::thread::WaitHandle* Get(rex::system::XEvent* event) {
-    return (event->*&EventHandleAccess::GetWaitHandle)();
-  }
-};
-
 // Blocks until the game pulses the job event or kJobEventTimeout passes. False if it cannot (the caller sleeps a
 // slice instead), or now and then when the event stays signaled, which would end every wait at once.
 bool WaitForJob(JobWait& state) {
-  auto* kernel = rex::system::kernel_state();
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
   uint8_t* base = GuestBase();
-  if (!kernel || !base) {
+  if (!runtime || !base) {
     return false;
   }
   if (state.immediate >= 8) {
     state.immediate = 0;
     return false;
   }
-  auto event = kernel->object_table()->LookupObject<rex::system::XEvent>(LoadWord(base, kJobEventHandle));
-  rex::thread::WaitHandle* wait = event ? EventHandleAccess::Get(event.get()) : nullptr;
+  // The event's host event (EventObject::event; the pin keeps the object alive through the wait).
+  auto event = runtime->GetObjectTable().Get<rex::kernel::EventObject>(LoadWord(base, kJobEventHandle));
+  rex::platform::Event* wait = event ? event->event.get() : nullptr;
   if (!wait) {
     return false;
   }
@@ -189,7 +182,7 @@ bool WaitForJob(JobWait& state) {
   }
   // The game's event still ends the wait: its own pulse with ghwor_job_wake_one off, and its NtSetEvent when the job
   // system shuts down.
-  HANDLE handles[3] = {wait->native_handle(), state.timer, JobWakeEvent()};
+  HANDLE handles[3] = {static_cast<HANDLE>(wait->GetNativeHandle()), state.timer, JobWakeEvent()};
   const DWORD count = handles[2] ? 3 : 2;
   const Clock::time_point start = Clock::now();
   const DWORD result = WaitForMultipleObjects(count, handles, FALSE, INFINITE);
@@ -229,22 +222,25 @@ void SignalCounter(int index) {
 // own lateness; checked in slices from there.
 constexpr auto kVblankMargin = 2ms;
 
-// The vertical blank's period as the SDK's vblank thread keeps it: 1 / video_mode_refresh_rate with vsync (60 Hz by
-// default; 120 for a higher frame rate), or none without vsync (a vblank every millisecond: nothing to predict).
-// Read once a second.
+// The vertical blank's period as the SDK's vblank thread keeps it: with vsync 1 / gpu.vblank_rate, or 1 /
+// ui.video_mode_refresh_rate when it is 0 (60 Hz by default; SDK 0.13 takes a higher frame rate in gpu.vblank_rate,
+// src/framerate.cpp), or none without vsync (a vblank every millisecond: nothing to predict). Read once a second.
 std::chrono::nanoseconds VblankPeriod() {
   thread_local std::chrono::nanoseconds period{0};
   thread_local Clock::time_point read;
   const Clock::time_point now = Clock::now();
   if (read == Clock::time_point{} || now - read > 1s) {
     read = now;
-    const double hz = std::clamp(rex::cvar::Query<double>("video_mode_refresh_rate"), 24.0, 1000.0);
-    period = rex::cvar::Query<bool>("vsync") ? std::chrono::nanoseconds(int64_t(1e9 / hz)) : std::chrono::nanoseconds(0);
+    const double vblank = ghwor::SettingValue<double>("gpu.vblank_rate", 0.0);
+    const double hz = std::clamp(vblank > 0.0 ? vblank : ghwor::SettingValue<double>("ui.video_mode_refresh_rate", 0.0),
+                                 24.0, 1000.0);
+    period = ghwor::SettingValue<bool>("gpu.vsync", false) ? std::chrono::nanoseconds(int64_t(1e9 / hz)) : std::chrono::nanoseconds(0);
   }
   return period;
 }
 
 void VblankWait(Vblank& state, int index, uint64_t counter, uint64_t target) {
+  StopIfPending();
   const Clock::time_point now = Clock::now();
   if (counter != state.value) {
     // An advance seen within a slice of the previous check is a good anchor; one found after other work is not
@@ -276,7 +272,7 @@ void VblankWait(Vblank& state, int index, uint64_t counter, uint64_t target) {
     const auto margin = std::min<std::chrono::nanoseconds>(kVblankMargin, period / 2);
     const auto sleep = std::min<std::chrono::nanoseconds>(due - now - margin, period);
     if (sleep > std::min<std::chrono::nanoseconds>(1ms, period / 4)) {
-      rex::thread::PreciseSleep(std::chrono::duration_cast<std::chrono::microseconds>(sleep));
+      rex::platform::SleepOnTimer(std::chrono::duration_cast<std::chrono::microseconds>(sleep));
       state.checked = state.wait.last = Clock::now();
       return;
     }
@@ -290,6 +286,7 @@ void VblankWait(Vblank& state, int index, uint64_t counter, uint64_t target) {
 // [[midasm_hook]] 0x825FF264 (sub_825FF208, a job worker with an empty queue): before "li r4,0" and the
 // WaitForSingleObject(event, 0) that follows, once per check of the queue.
 void GHWoRJobWaitHook() {
+  StopIfPending();
   if (Smart() && WaitForJob(t_job_event)) {
     return;
   }
@@ -301,7 +298,7 @@ void GHWoRJobWaitHook() {
 // waiting worker woke for each job, saw the queue not empty (it reads it without the lock) and ran for the lock, and
 // all but one found the job taken and slept again. Here one waiting worker is woken.
 bool GHWoRJobPulseHook() {
-  if (!Smart() || !REXCVAR_GET(ghwor_job_wake_one) || !JobWakeEvent()) {
+  if (!Smart() || !ghwor::GetSettings().job_wake_one.Get() || !JobWakeEvent()) {
     return false;
   }
   SetEvent(JobWakeEvent());
@@ -325,6 +322,7 @@ void GHWoRJobGroupWaitHook(PPCRegister& r31, PPCRegister& r30) {
   if (first + second == 0) {
     return;
   }
+  StopIfPending();
   const Clock::time_point start = Clock::now();
   while (LoadWord(base, first_address) == first && LoadWord(base, second_address) == second &&
          Clock::now() - start < 20us) {

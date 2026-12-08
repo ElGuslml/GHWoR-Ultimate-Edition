@@ -17,11 +17,10 @@
 //   (sub_822B78E0) is asked for nothing then: it answers 0, as it does when its 44 systems are all in use (the scripts
 //   already live with that), and fastdestroy2dparticlesystem finds no system of that id.
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <atomic>
 #include <cstdint>
@@ -29,17 +28,6 @@
 #include <string>
 #include <string_view>
 
-REXCVAR_DEFINE_BOOL(ghwor_fx_hit_burst, true, "GHWoR",
-                    "The burst of flames and sparks on the strike line when you hit a note; false hides it. true = as on "
-                    "the console");
-REXCVAR_DEFINE_BOOL(ghwor_fx_star_power_burst, true, "GHWoR",
-                    "The blue burst on a hit while your Star Power is on; false hides it. true = as on the console");
-REXCVAR_DEFINE_BOOL(ghwor_fx_sustain, true, "GHWoR",
-                    "The sparks on the strike line while you hold a sustained note (and the bass's open sustains' "
-                    "glow); false hides them. true = as on the console");
-REXCVAR_DEFINE_BOOL(ghwor_fx_open_note, true, "GHWoR",
-                    "The wave across the highway when you hit an open note or a kick; false hides it. true = as on the "
-                    "console");
 
 namespace {
 
@@ -61,25 +49,25 @@ static_assert(kKickRing == 0x32910AD1 && kKickFourLanes == 0x1508AEA0 && kKickFi
 constexpr uint8_t kTypeName = 13;
 
 bool HitBurst() {
-  static const bool on = REXCVAR_GET(ghwor_fx_hit_burst);
+  static const bool on = ghwor::GetSettings().fx_hit_burst.Get();
   return on;
 }
 bool StarPowerBurst() {
-  static const bool on = REXCVAR_GET(ghwor_fx_star_power_burst);
+  static const bool on = ghwor::GetSettings().fx_star_power_burst.Get();
   return on;
 }
 bool Sustain() {
-  static const bool on = REXCVAR_GET(ghwor_fx_sustain);
+  static const bool on = ghwor::GetSettings().fx_sustain.Get();
   return on;
 }
 bool OpenNote() {
-  static const bool on = REXCVAR_GET(ghwor_fx_open_note);
+  static const bool on = ghwor::GetSettings().fx_open_note.Get();
   return on;
 }
 
 uint8_t* Base() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 bool Plausible(uint32_t address) { return address >= 0x10000 && address < 0xFFFF0000 && !(address & 3); }

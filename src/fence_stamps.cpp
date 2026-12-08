@@ -27,33 +27,29 @@
 // ghwor_fence_stamps_unwatched = false (the D3D fences of vertex and index buffers) and
 // ghwor_draw_stamps_unwatched = false (the render objects' frame and the textures' fence) store as the game does.
 
-#include <rex/cvar.h>
+#include "settings.h"
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/heap.h>
+#include <rex/kernel/thread_state.h>
 
 #include <bit>
 #include <cstdint>
 
-REXCVAR_DEFINE_BOOL(ghwor_fence_stamps_unwatched, true, "GHWoR",
-                    "The fence D3D writes into a vertex or index buffer's header when SetStreamSource or SetIndices "
-                    "unbinds it is written where the renderers' page watches do not see it: no fault, and the page "
-                    "is not uploaded or compared again for it. false = the game's own store");
-REXCVAR_DEFINE_BOOL(ghwor_draw_stamps_unwatched, true, "GHWoR",
-                    "The frame a render object was last drawn in, and the fence D3D writes into a texture's header when "
-                    "SetTexture unbinds it, are written where the renderers' page watches do not see them: no fault on "
-                    "the textures' pages they share. false = the game's own store");
 
 namespace {
 
 // Writes `value` at `address` (guest virtual) through the physical view; false if it is not in physical memory (no
 // watch there: the game's store does it).
+//
+// SDK 0.13: the title's GuestMemory keeps the address space private, but the guest thread the hook runs on carries it
+// (its ThreadState), with the physical view's GetPhysicalAddress and TranslatePhysical. On a thread without one the
+// game's own store runs.
 bool StoreUnwatched(bool enabled, uint32_t address, uint32_t value) {
   if (!enabled) {
     return false;
   }
-  auto* kernel = rex::system::kernel_state();
-  rex::memory::Memory* memory = kernel ? kernel->memory() : nullptr;
+  rex::kernel::ThreadState* thread = rex::kernel::ThreadState::Get();
+  rex::kernel::GuestAddressSpace* memory = thread ? thread->GetAddressSpace() : nullptr;
   if (!memory) {
     return false;
   }
@@ -72,20 +68,20 @@ bool StoreUnwatched(bool enabled, uint32_t address, uint32_t value) {
 
 // stw r11,8(r28) at 0x822D4D50 (SetStreamSource: the stream's previous vertex buffer).
 bool GHWoRStreamFenceHook(PPCRegister& r11, PPCRegister& r28) {
-  return StoreUnwatched(REXCVAR_GET(ghwor_fence_stamps_unwatched), r28.u32 + 8, r11.u32);
+  return StoreUnwatched(ghwor::GetSettings().fence_stamps_unwatched.Get(), r28.u32 + 8, r11.u32);
 }
 
 // stw r11,8(r30) at 0x822D4E94 (SetIndices: the previous index buffer).
 bool GHWoRIndicesFenceHook(PPCRegister& r11, PPCRegister& r30) {
-  return StoreUnwatched(REXCVAR_GET(ghwor_fence_stamps_unwatched), r30.u32 + 8, r11.u32);
+  return StoreUnwatched(ghwor::GetSettings().fence_stamps_unwatched.Get(), r30.u32 + 8, r11.u32);
 }
 
 // stw r11,8(r28) at 0x822D862C (SetTexture: the sampler's previous texture).
 bool GHWoRTextureFenceHook(PPCRegister& r11, PPCRegister& r28) {
-  return StoreUnwatched(REXCVAR_GET(ghwor_draw_stamps_unwatched), r28.u32 + 8, r11.u32);
+  return StoreUnwatched(ghwor::GetSettings().draw_stamps_unwatched.Get(), r28.u32 + 8, r11.u32);
 }
 
 // stw r11,112(r29) at 0x8263D35C (sub_8263D160: the frame the render object is drawn in).
 bool GHWoRObjectFrameHook(PPCRegister& r11, PPCRegister& r29) {
-  return StoreUnwatched(REXCVAR_GET(ghwor_draw_stamps_unwatched), r29.u32 + 112, r11.u32);
+  return StoreUnwatched(ghwor::GetSettings().draw_stamps_unwatched.Get(), r29.u32 + 112, r11.u32);
 }

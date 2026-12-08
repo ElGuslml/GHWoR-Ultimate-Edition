@@ -32,22 +32,16 @@
 
 #include "online_text.h"
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <array>
 #include <atomic>
 #include <cstdint>
 #include <cstring>
 
-REXCVAR_DEFINE_BOOL(ghwor_online_text, true, "GHWoR",
-                    "The online menus as on the PlayStation 3, as online play here is through Steam: \"FIND ONLINE "
-                    "PLAYERS\" and the other lobby texts that name Xbox LIVE in the game's PS3 words (in its language), "
-                    "and no Xbox LIVE Party item in Options; with online play, no Facebook / Twitter prompt at a "
-                    "profile's first online start (false: as on the Xbox 360)");
 
 namespace {
 
@@ -77,13 +71,13 @@ std::atomic<bool> g_party_logged{false};
 std::atomic<bool> g_social_logged{false};
 
 bool Enabled() {
-  static const bool enabled = REXCVAR_GET(ghwor_online_text);
+  static const bool enabled = ghwor::GetSettings().online_text.Get();
   return enabled;
 }
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t Load32(const uint8_t* base, uint32_t address) {
@@ -97,7 +91,7 @@ uint32_t Load32(const uint8_t* base, uint32_t address) {
 namespace ghwor {
 
 bool SocialPromptSkipActive() {
-  static const bool active = Enabled() && rex::cvar::Query<bool>("online_play");
+  static const bool active = Enabled() && ghwor::SettingValue<bool>("kernel.online_play", false);
   return active;
 }
 

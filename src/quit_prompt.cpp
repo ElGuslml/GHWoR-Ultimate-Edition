@@ -1,7 +1,7 @@
 // ghwor - quitting from the main menu.
 //
 // The game has no way out of itself (on the console the dashboard was). In the main menu, B now asks whether to quit
-// the game: the SDK's quit prompt (rex/ui/overlay/quit_prompt.h, on the recomp branch), a dialog in the game's
+// the game: the SDK's quit prompt (rex::ui::IUISystem::OfferQuitPrompt), a dialog in the game's
 // language where A quits (the window closes, as with its close button) and B cancels. The game does not see those
 // presses. GH Van Halen also offered it on its title screen ("PRESS ANY BUTTON TO ROCK"); this game has none: after
 // the intro video and the autosave notice ("CONTINUE") it opens the main menu (Play, Create, Shop, My Stuff, Options;
@@ -17,16 +17,18 @@
 // GH5's sub_82216F98 instruction for instruction, the table object at [0x829A8854]); the hook reads the same table
 // once per frame on the main thread, which runs the scripts, and offers the prompt while that element exists and no
 // dialog box does (0xCC5FECBC, dialog_box_container, as GH5's: a message box over the menu takes B itself; GH Van
-// Halen's popupelement). quit_prompt = false (an SDK cvar) disables it.
+// Halen's popupelement). ui.quit_prompt = false (an SDK setting) disables it.
+
+#include "quit_prompt.h"
 
 #include "players.h"
 
-#include <rex/logging.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
-#include <rex/ui/overlay/quit_prompt.h>
+#include <rex/kernel/title_runtime.h>
+#include <rex/ui/ui_system.h>
 
+#include <atomic>
 #include <cstdint>
 #include <cstring>
 
@@ -36,9 +38,13 @@ constexpr uint32_t kElementTable = 0x829A8854;  // the screen elements' table ob
 constexpr uint32_t kMainMenuContainer = 0x55074978;  // GH5's 0xA7988D2C
 constexpr uint32_t kDialogBox = 0xCC5FECBC;  // QBKey("dialog_box_container")
 
+// The UI system that shows the prompt (RegisterQuitPrompt; null before it). The app stops the title before the UI
+// system goes away, so the hook never sees it destroyed.
+std::atomic<rex::ui::IUISystem*> g_ui{nullptr};
+
 const uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t Load32(const uint8_t* base, uint32_t address) {
@@ -98,6 +104,14 @@ void GHWoRQuitPromptHook() {
   }
   ghwor::UpdatePressWindow(dialog);
   if (main_menu && !dialog) {
-    rex::ui::OfferQuitPrompt();
+    if (rex::ui::IUISystem* ui = g_ui.load(std::memory_order_acquire)) {
+      ui->OfferQuitPrompt();
+    }
   }
 }
+
+namespace ghwor {
+
+void RegisterQuitPrompt(rex::ui::IUISystem& ui) { g_ui.store(&ui, std::memory_order_release); }
+
+}  // namespace ghwor

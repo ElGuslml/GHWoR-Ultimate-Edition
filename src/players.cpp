@@ -20,26 +20,18 @@
 
 #include "players.h"
 
-#include <rex/cvar.h>
-#include <rex/input/input_system.h>
-#include <rex/logging.h>
+#include "keyboard.h"
+#include "settings.h"
+#include <rex/hid/input_system.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/runtime.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <cstdint>
 #include <cstring>
 
 #include "widescreen.h"
 
-REXCVAR_DEFINE_BOOL(ghwor_profile_follows_press, true, "GHWoR",
-                    "The first controller to press a button when the game starts plays with the profile; off: the "
-                    "first controller connected does, as before");
-REXCVAR_DEFINE_BOOL(ghwor_kind_follows_controller, true, "GHWoR",
-                    "A slot played on another kind of controller than the game was told of (the keyboard playing "
-                    "guitar where the slot's controller sings) is asked for its kind again, outside a song; off: "
-                    "the kind of the controller the slot had when it connected, as before");
 
 namespace {
 
@@ -50,24 +42,39 @@ constexpr uint32_t kPortState = 228;
 constexpr uint32_t kStateWaiting = 1;
 constexpr uint32_t kStateReading = 2;
 
-// The buttons user 0 holds, with the keyboard's: its controller after a swap too.
+// The buttons user 0's controllers hold: its controller after a swap too. IInputSystem::GetStateForUI leaves the
+// keyboard's pad out (UserZeroPresses has its presses); GetState is the game's read, with the host filter and the press
+// window's swap.
 uint16_t UserZeroButtons() {
-  auto* kernel = rex::system::kernel_state();
-  if (!kernel || !kernel->emulator()) {
+  rex::hid::IInputSystem* input = ghwor::InputSystem();
+  if (!input) {
     return 0;
   }
-  auto* input = static_cast<rex::input::InputSystem*>(kernel->emulator()->input_system());
-  rex::input::X_INPUT_STATE state{};
-  using rex::X_RESULT;
-  if (!input || input->GetStateForUI(0, &state) != X_ERROR_SUCCESS) {
+  auto state = input->GetStateForUI(0);
+  return state ? state->buttons : 0;
+}
+
+// The buttons user 0 pressed since the last call, with the keyboard's, as the SDK keeps them from the game's reads
+// (IInputSystem::TakePadPresses). A swap clears them: the controller that pressed first and became user 0's is seen
+// by UserZeroButtons.
+uint16_t UserZeroPresses() {
+  rex::hid::IInputSystem* input = ghwor::InputSystem();
+  if (!input) {
     return 0;
   }
-  return static_cast<uint16_t>(state.gamepad.buttons);
+  auto presses = input->TakePadPresses(0);
+  return presses ? *presses : 0;
+}
+
+void SetPrimaryPressWindow(bool open) {
+  if (rex::hid::IInputSystem* input = ghwor::InputSystem()) {
+    input->SetPrimaryPressWindow(open);
+  }
 }
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t Load32(const uint8_t* base, uint32_t address) {
@@ -88,14 +95,15 @@ void Store32(uint8_t* base, uint32_t address, uint32_t value) {
 // two frames.
 void GHWoRControllerPortHook(PPCRegister& r3) {
   uint8_t* base = GuestBase();
-  if (!base || !REXCVAR_GET(ghwor_kind_follows_controller) || ghwor::SongShown()) {
+  if (!base || !ghwor::GetSettings().kind_follows_controller.Get() || ghwor::SongShown()) {
     return;
   }
   if (Load32(base, r3.u32 + kPortState) != kStateReading) {
     return;
   }
   const uint32_t user = Load32(base, r3.u32 + kPortUser);
-  if (!rex::input::TakeDeviceKindChange(user)) {
+  rex::hid::IInputSystem* input = ghwor::InputSystem();
+  if (!input || !input->TakeDeviceKindChange(user)) {
     return;
   }
   Store32(base, r3.u32 + kPortState, kStateWaiting);
@@ -113,18 +121,19 @@ void UpdatePressWindow(bool dialog) {
   if (window == Window::kDone) {
     return;
   }
-  if (!REXCVAR_GET(ghwor_profile_follows_press)) {
+  if (!ghwor::GetSettings().profile_follows_press.Get()) {
     window = Window::kDone;
     return;
   }
   const bool open = window == Window::kOpen;
   if (open) {
-    // A button held when the window opened is no press until it is let go of, as in the SDK.
+    // A button held when the window opened is no press until it is let go of, as in the SDK (the keyboard's: its
+    // presses taken when the window opened, below).
     const uint16_t buttons = UserZeroButtons();
-    const uint16_t pressed = static_cast<uint16_t>(buttons & ~held);
+    const uint16_t pressed = static_cast<uint16_t>((buttons & ~held) | UserZeroPresses());
     held = buttons;
     if (pressed != 0) {
-      rex::input::SetPrimaryPressWindow(false);
+      SetPrimaryPressWindow(false);
       window = Window::kDone;
       REXLOG_INFO("[players] the first press is user 0's, the profile's (buttons {:04X})", pressed);
       return;
@@ -132,14 +141,15 @@ void UpdatePressWindow(bool dialog) {
   }
   if (dialog) {
     if (open) {
-      rex::input::SetPrimaryPressWindow(false);
+      SetPrimaryPressWindow(false);
       window = Window::kPaused;
     }
     return;
   }
   if (!open) {
     held = 0xFFFF;
-    rex::input::SetPrimaryPressWindow(true);
+    UserZeroPresses();  // the presses before the window opened are not its
+    SetPrimaryPressWindow(true);
     window = Window::kOpen;
     REXLOG_INFO("[players] the first controller to press takes the profile");
   }

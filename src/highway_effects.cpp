@@ -21,11 +21,10 @@
 // error, the middle ones' height, position and scale in y times s. The positions computed from the height are
 // recognised by their value (the struct may share the script's local), so none is scaled twice.
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <atomic>
 #include <cmath>
@@ -104,8 +103,8 @@ const std::unordered_map<uint32_t, Target>& Targets() {
 std::atomic<bool> g_highway[4] = {false, false, false, false};
 
 uint8_t* Base() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 // Guest addresses from the game's own structs (its heaps, virtual and physical, and the image): not null, aligned.

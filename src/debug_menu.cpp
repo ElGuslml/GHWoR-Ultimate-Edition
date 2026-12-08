@@ -25,11 +25,10 @@
 // (tools/port/map2.pkl), matched instruction by instruction. Analysis: GH Metallica's local_docs/43-debug-menu.md,
 // GH5's local_docs/23-gh-metallica-1.0-port.md, this repository's local_docs/17-gh-metallica-1.0-port.md.
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <array>
 #include <cstdint>
@@ -42,9 +41,6 @@
 #include "online_text.h"
 #include "script_globals.h"
 
-REXCVAR_DEFINE_BOOL(ghwor_debug_menu, false, "GHWoR",
-                    "The game's own debug menu (Neversoft's): an item in the main menu and the pause menu that opens "
-                    "it; false = as on the console");
 
 namespace {
 
@@ -58,7 +54,7 @@ constexpr uint8_t kTypeGlobalAlias = 26;
 constexpr uint32_t kScriptName = 244;  // the running script's name in the interpreter's script object
 
 bool DebugMenu() {
-  static const bool enabled = REXCVAR_GET(ghwor_debug_menu);
+  static const bool enabled = ghwor::GetSettings().debug_menu.Get();
   return enabled;
 }
 
@@ -77,8 +73,8 @@ bool Active() {
 }
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t Load32(const uint8_t* base, uint32_t address) {

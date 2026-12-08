@@ -30,13 +30,13 @@
 
 #include "imported_edits.h"
 
-#include <rex/cvar.h>
-#include <rex/filesystem.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/kernel/heap.h>
+#include <rex/kernel/title_runtime.h>
+#include <rex/logging/log_category.h>
+#include <rex/path_settings.h>
 #include <rex/ppc/context.h>
-#include <rex/runtime.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/string/text.h>
 
 #include <algorithm>
 #include <array>
@@ -45,6 +45,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <map>
 #include <mutex>
@@ -57,7 +58,6 @@
 
 #include "guest_qb.h"
 
-REXCVAR_DECLARE(bool, ghwor_imported_characters);
 
 namespace imported_edits {
 namespace {
@@ -597,10 +597,9 @@ Entry* FindEntry(uint32_t key) {
 }
 
 std::filesystem::path FilePath() {
-  std::filesystem::path root = rex::to_path(rex::cvar::Query<std::string>("profile_root"));
+  std::filesystem::path root = ghwor::SettingValue<std::filesystem::path>("kernel.profile_root", {});
   if (root.empty()) {
-    rex::system::KernelState* kernel = rex::system::kernel_state();
-    if (kernel && kernel->emulator()) root = kernel->emulator()->user_data_root();
+    root = REX_PATHS().user_root.Get();
   }
   return root.empty() ? std::filesystem::path() : root / kTitleFolder / kFileName;
 }
@@ -633,7 +632,7 @@ bool WriteFile() {
 
 // The appearance `built` with an entry's instruments: each line's part taken out, set when it has a value. 0 with
 // `error` when a line cannot be read or there is no guest memory.
-uint32_t MakeAppearance(uint8_t* base, rex::memory::Memory* memory, uint32_t built, const Entry& entry,
+uint32_t MakeAppearance(uint8_t* base, rex::kernel::ISystemHeap* memory, uint32_t built, const Entry& entry,
                         std::string& error) {
   std::vector<std::pair<uint32_t, Value>> parts;
   std::vector<uint32_t> drop;
@@ -709,10 +708,10 @@ void OnSet(uint8_t* base, uint32_t key, uint32_t own, uint32_t given) {
     for (size_t p = 0; p < instrument.parts.size(); ++p) entry.lines.emplace_back(instrument.parts[p], parts[i].exact[p]);
     changed += std::string(changed.empty() ? "" : ", ") + instrument.name;
   }
-  rex::system::KernelState* kernel = rex::system::kernel_state();
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
   uint32_t appearance_now = target.built;
   if (!entry.lines.empty()) {
-    appearance_now = kernel && kernel->memory() ? MakeAppearance(base, kernel->memory(), target.built, entry, error) : 0;
+    appearance_now = runtime ? MakeAppearance(base, &runtime->GetGuestHeap(), target.built, entry, error) : 0;
     if (!appearance_now) {
       REXLOG_WARN("[imported characters] {}: the instruments chosen not given ({}): not kept", target.id, error);
       return;
@@ -735,7 +734,7 @@ void OnSet(uint8_t* base, uint32_t key, uint32_t own, uint32_t given) {
                 target.id, written ? "" : "; the file not written");
   } else {
     REXLOG_INFO("[imported characters] {}: the {} chosen in the editor kept{}", target.id, changed,
-                written ? fmt::format(" ({})", rex::path_to_utf8(g_file))
+                written ? std::format(" ({})", rex::string::PathToUTF8(g_file))
                         : std::string(" for this session only (the file not written)"));
   }
 }
@@ -766,10 +765,10 @@ void Load() {
     g_entries.back().lines.emplace_back(line.substr(0, space), Trim(line.substr(space + 1)));
   }
   REXLOG_INFO("[imported characters] {} imported characters with instruments chosen in the editor ({})",
-              g_entries.size(), rex::path_to_utf8(g_file));
+              g_entries.size(), rex::string::PathToUTF8(g_file));
 }
 
-uint32_t Appearance(uint8_t* base, rex::memory::Memory* memory, const std::string& id, uint32_t built) {
+uint32_t Appearance(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::string& id, uint32_t built) {
   std::lock_guard lock(g_mutex);
   const Entry* entry = FindEntry(QbKey(id));
   if (!entry || !built) return built;
@@ -793,7 +792,7 @@ void Track(uint8_t* base, const std::string& id, uint32_t built, uint32_t profil
   g_targets[QbKey(id)] = {id, built, profile, std::move(*parts)};
 }
 
-bool SetScriptData(uint8_t* base, rex::memory::Memory* memory) {
+bool SetScriptData(uint8_t* base, rex::kernel::ISystemHeap* memory) {
   std::lock_guard lock(g_mutex);
   const uint32_t size = 64 + 16 * uint32_t(g_targets.size());
   const uint32_t block = memory->SystemHeapAlloc(size);
@@ -812,7 +811,7 @@ bool SetScriptData(uint8_t* base, rex::memory::Memory* memory) {
 // the object's Set (vtable +12). For a constant profile of ours (its vtable 0x82005220, its struct's name one we
 // track) the new appearance's instruments are kept and given (imported_edits.h); the call itself goes on (a blr).
 void GHWoRImportedProfileSetHook(PPCRegister& r3, PPCRegister& r4) {
-  if (!REXCVAR_GET(ghwor_imported_characters)) {
+  if (!ghwor::GetSettings().imported_characters.Get()) {
     return;
   }
   uint8_t* base = guest_qb::GuestBase();

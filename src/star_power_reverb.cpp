@@ -41,14 +41,13 @@
 // ghwor_star_power_reverb_send_db and ghwor_star_power_reverb_multi_preset let the user raise it. Songs played with
 // the option on had the Star Power echo sound right by ear.
 
-#include <rex/cvar.h>
-#include <rex/hook.h>
-#include <rex/logging.h>
-#include <rex/memory/utils.h>
+#include "settings.h"
+#include <rex/ppc/hook.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/thread_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/ppc/call.h>
+#include <rex/kernel/heap.h>
+#include <rex/kernel/thread_state.h>
 
 #include <algorithm>
 #include <array>
@@ -57,6 +56,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <format>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -64,19 +64,8 @@
 #include <utility>
 #include <vector>
 
-REXCVAR_DEFINE_BOOL(ghwor_star_power_reverb, false, "GHWoR",
-                    "Guitar Hero World Tour's Star Power sound: while a player's Star Power is on, his instrument goes "
-                    "through an echo timed to the song, a reverb and a high pass, with World Tour's settings for each "
-                    "instrument; false = as on the console (Star Power raises his send to the venue's reverb)");
-REXCVAR_DEFINE_DOUBLE(ghwor_star_power_reverb_send_db, 0.0, "GHWoR",
-                      "With ghwor_star_power_reverb: dB added to World Tour's send of the player's instrument into the "
-                      "echo and the reverb (0 = World Tour's level; +4 to +8 for more of the effect; the send stops at "
-                      "4x, +12 dB, the engine's limit)");
-REXCVAR_DEFINE_BOOL(ghwor_star_power_reverb_multi_preset, false, "GHWoR",
-                    "With ghwor_star_power_reverb: one player's Star Power takes World Tour's settings for several "
-                    "players (no echo, a large 3 s reverb) instead of the single player ones; false = World Tour's");
 
-// The game's functions called from the hooks (REX_IMPORT, rex/hook.h: the generated code's own __imp__ symbols, called
+// The game's functions called from the hooks (REX_IMPORT, rex/ppc/hook.h: the generated code's own __imp__ symbols, called
 // with an explicit context, GuestCall below). The two script functions do not read r4 (the script): 0 is passed.
 REX_IMPORT(__imp__sub_82512900, CreateEffectSendStack, uint32_t(uint32_t, uint32_t));  // r3 = the struct
 REX_IMPORT(__imp__sub_82512818, SetSoundBussEffects, uint32_t(uint32_t, uint32_t));    // r3 = the struct
@@ -149,34 +138,36 @@ constexpr uint32_t kLoggedSends = 100;
 constexpr uint32_t kLoggedCleanups = 20;
 
 bool Enabled() {
-  static const bool enabled = REXCVAR_GET(ghwor_star_power_reverb);
+  static const bool enabled = ghwor::GetSettings().star_power_reverb.Get();
   return enabled;
 }
 
 // The two settings for the user (read once at the start).
 double SendDbKnob() {
-  static const double db = REXCVAR_GET(ghwor_star_power_reverb_send_db);
+  static const double db = ghwor::GetSettings().star_power_reverb_send_db.Get();
   return db;
 }
 bool MultiPresetKnob() {
-  static const bool multi = REXCVAR_GET(ghwor_star_power_reverb_multi_preset);
+  static const bool multi = ghwor::GetSettings().star_power_reverb_multi_preset.Get();
   return multi;
 }
 
 // --- Guest memory ---
 
-rex::memory::Memory* GuestMemory() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel ? kernel->memory() : nullptr;
+// The guest's address space, from the guest thread the hook runs on (SDK 0.13: the title's GuestMemory keeps it
+// private, the thread's state carries it); null on a thread without one.
+rex::kernel::GuestAddressSpace* GuestMemory() {
+  rex::kernel::ThreadState* thread = rex::kernel::ThreadState::Get();
+  return thread ? thread->GetAddressSpace() : nullptr;
 }
 
 // Whether [address, address + size) is the game's memory, readable (and writable when asked), all in one heap.
 bool GuestRange(uint32_t address, uint32_t size, bool writable) {
-  rex::memory::Memory* memory = GuestMemory();
+  rex::kernel::GuestAddressSpace* memory = GuestMemory();
   if (!memory || address == 0 || size == 0 || address > UINT32_MAX - (size - 1)) {
     return false;
   }
-  rex::memory::BaseHeap* heap = memory->LookupHeap(address);
+  rex::kernel::BaseHeap* heap = memory->LookupHeap(address);
   if (!heap) {
     return false;
   }
@@ -203,9 +194,12 @@ void Store32(uint32_t address, uint32_t value) {
 // code is then called on it, below the live frames. Null otherwise (a context the SDK made for a call of its own), and
 // the game's code is not called.
 PPCContext* LiveContext(PPCRegister& r1) {
-  rex::runtime::ThreadState* thread = rex::runtime::ThreadState::Get();
-  PPCContext* ctx = thread ? thread->context() : nullptr;
-  return ctx && &ctx->r1 == &r1 && r1.u32 > kCallFrame ? ctx : nullptr;
+  rex::kernel::ThreadState* thread = rex::kernel::ThreadState::Get();
+  PPCContext* ctx = thread ? thread->GetContext() : nullptr;
+  // SDK 0.13: the hook call moves the context's r1 under the red zone (rex::ppc::kRedZone) and the hook gets r1 as
+  // it was (the SDK fork's change 144), a copy: the live context is the one whose r1 is that much lower. The guest
+  // calls then take their frames below the red zone too.
+  return ctx && ctx->r1.u32 + rex::ppc::kRedZone == r1.u32 && r1.u32 > kCallFrame ? ctx : nullptr;
 }
 
 // A call of the game's code from a hook, made as the SDK's FunctionDispatcher::ExecuteTrap makes an APC's: on the
@@ -218,7 +212,7 @@ class GuestCall {
   explicit GuestCall(PPCContext& live) : live_(live), saved_(live) {}
   ~GuestCall() {
     live_ = saved_;
-    live_.fpscr.restoreGuestBits(saved_.fpscr.csr);
+    live_.fpscr.RestoreGuestBits(saved_.fpscr.csr);
   }
   GuestCall(const GuestCall&) = delete;
   GuestCall& operator=(const GuestCall&) = delete;
@@ -226,7 +220,7 @@ class GuestCall {
   template <typename Function, typename... Args>
   uint32_t operator()(const Function& function, Args... args) {
     live_.r1.u64 = saved_.r1.u32 - kCallFrame;
-    return function(live_, GuestMemory()->virtual_membase(), args...);
+    return function(live_, GuestMemory()->GetVirtualMembase(), args...);
   }
 
  private:
@@ -375,7 +369,7 @@ Blobs g_blobs;
 constexpr uint32_t kBlobBlockSize = 0x1000;  // the nine structs take 1848 bytes
 
 bool WriteBlobs() {
-  rex::memory::Memory* memory = GuestMemory();
+  rex::kernel::GuestAddressSpace* memory = GuestMemory();
   const uint32_t block = memory ? memory->SystemHeapAlloc(kBlobBlockSize) : 0;
   if (!block || !GuestRange(block, kBlobBlockSize, true)) {
     return false;
@@ -851,8 +845,8 @@ bool GHWoRStarPowerSendHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4, P
   if (g_ons.fetch_add(1, std::memory_order_relaxed) < kLoggedSends) {
     const std::string delay =
         delay_ms > 0.0f
-            ? fmt::format("echo delay {:.0f} ms (a beat of {} ms, {:.0f} BPM)", delay_ms, beat_ms, 60000.0f / beat_ms)
-            : fmt::format("echo delay left as it was (a beat of {} ms)", beat_ms);
+            ? std::format("echo delay {:.0f} ms (a beat of {} ms, {:.0f} BPM)", delay_ms, beat_ms, 60000.0f / beat_ms)
+            : std::format("echo delay left as it was (a beat of {} ms)", beat_ms);
     REXLOG_INFO("[star power reverb] player {} on ({}): World Tour's {} preset, {}, send {:+.1f} dB ({:.3f}) on {} of "
                 "{} track{}",
                 player, PartName(tracks.part), preset.name, delay, send_db, volume, sent, tracks.count,

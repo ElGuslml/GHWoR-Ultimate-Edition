@@ -61,9 +61,9 @@
 // multipliers, each sample's step along the movement. The movement is the camera's and the band's since the last
 // frame the effect ran, so above 60 FPS its streaks are shorter than the console's (read from the code, not measured).
 
-#include <rex/cvar.h>
-#include <rex/hook.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/ppc/hook.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
 #include "widescreen.h"
@@ -75,36 +75,6 @@
 #include <cstring>
 #include <string>
 
-REXCVAR_DEFINE_BOOL(ghwor_fx_bloom, true, "GHWoR",
-                    "Screen effects: the bloom, the glow around lights and bright surfaces; false = off");
-REXCVAR_DEFINE_BOOL(ghwor_fx_depth_of_field, true, "GHWoR",
-                    "Screen effects: the depth of field, the background blurred in some camera shots and behind the "
-                    "menus and the pause menu; false = off");
-REXCVAR_DEFINE_BOOL(ghwor_fx_grain, true, "GHWoR",
-                    "Screen effects: the film grain over the image; false = off (always off while the color "
-                    "correction is off)");
-REXCVAR_DEFINE_BOOL(ghwor_fx_color, true, "GHWoR",
-                    "Screen effects: the color correction (brightness, contrast, saturation): each venue's look, fades "
-                    "to black, the image greyed while the rock meter is red; false = off, and the grain with it");
-REXCVAR_DEFINE_BOOL(ghwor_fx_vignette, true, "GHWoR",
-                    "Screen effects: the vignette, the corners darkened where a venue or a moment turns it on; "
-                    "false = off");
-REXCVAR_DEFINE_BOOL(ghwor_fx_ambient_occlusion, true, "GHWoR",
-                    "Screen effects: the game's own ambient occlusion (0x800: the stage's corners darkened, computed "
-                    "at 640x360 before the band is drawn); false = off");
-REXCVAR_DEFINE_INT32(ghwor_fx_depth_of_field_strength, 100, "GHWoR",
-                     "Screen effects: the depth of field's strength in percent (25, 50, 75 or 100 in the launcher): "
-                     "how much of the blurred copy is mixed into what is out of focus; 100 = as on the console");
-REXCVAR_DEFINE_BOOL(ghwor_fx_depth_of_field_ultrawide, true, "GHWoR",
-                    "Screen effects, on a screen wider than 16:9: the depth of field's blur as wide across as down, as "
-                    "on the console (its horizontal pass narrowed by the factor the 3D views are widened by); false = "
-                    "as the game draws it, wider across by that factor");
-REXCVAR_DEFINE_BOOL(ghwor_fx_motion_blur, true, "GHWoR",
-                    "Screen effects: the motion blur, the 3D scene smeared along the camera's and the band's moves "
-                    "(not at camera cuts); false = off");
-REXCVAR_DEFINE_INT32(ghwor_fx_motion_blur_strength, 100, "GHWoR",
-                     "Screen effects: the motion blur's length in percent (25 to 200 in the launcher): the game's "
-                     "camera and object multipliers scaled; 100 = the game's own");
 
 namespace {
 
@@ -119,21 +89,21 @@ constexpr uint32_t kAmbientOcclusion = 0x800;
 // NativeXRenderer's own ambient occlusion (native_x_renderer_ao, its D178), read once: it replaces the game's, which
 // is computed before the band is drawn (the stage's corners at 640x360) and would darken the stage a second time.
 bool NativeAmbientOcclusion() {
-  static const bool on = rex::cvar::Query<bool>("native_x_renderer") &&
-                         rex::cvar::Query<std::string>("native_x_renderer_ao") != "off" &&
-                         !rex::cvar::Query<std::string>("native_x_renderer_ao").empty();
+  static const bool on = ghwor::SettingValue<bool>("native_x_renderer.enabled", false) &&
+                         ghwor::SettingValue<std::string>("native_x_renderer.ao", std::string()) != "off" &&
+                         !ghwor::SettingValue<std::string>("native_x_renderer.ao", std::string()).empty();
   return on;
 }
 
 uint32_t EffectsOff() {
   uint32_t off = 0;
-  off |= REXCVAR_GET(ghwor_fx_motion_blur) ? 0 : kMotionBlur;
-  off |= REXCVAR_GET(ghwor_fx_bloom) ? 0 : kBloom;
-  off |= REXCVAR_GET(ghwor_fx_depth_of_field) ? 0 : kDepthOfField;
-  off |= REXCVAR_GET(ghwor_fx_grain) ? 0 : kGrain;
-  off |= REXCVAR_GET(ghwor_fx_color) ? 0 : kColor;
-  off |= REXCVAR_GET(ghwor_fx_vignette) ? 0 : kVignette;
-  off |= REXCVAR_GET(ghwor_fx_ambient_occlusion) && !NativeAmbientOcclusion() ? 0 : kAmbientOcclusion;
+  off |= ghwor::GetSettings().fx_motion_blur.Get() ? 0 : kMotionBlur;
+  off |= ghwor::GetSettings().fx_bloom.Get() ? 0 : kBloom;
+  off |= ghwor::GetSettings().fx_depth_of_field.Get() ? 0 : kDepthOfField;
+  off |= ghwor::GetSettings().fx_grain.Get() ? 0 : kGrain;
+  off |= ghwor::GetSettings().fx_color.Get() ? 0 : kColor;
+  off |= ghwor::GetSettings().fx_vignette.Get() ? 0 : kVignette;
+  off |= ghwor::GetSettings().fx_ambient_occlusion.Get() && !NativeAmbientOcclusion() ? 0 : kAmbientOcclusion;
   // In GH Van Halen the color pass also toned the grain down, and without it the grain was far stronger, so the grain
   // goes with the color (the launcher's rule). Here, as in GH5, the grain is in the other pass: kept the same until it
   // is seen.
@@ -234,7 +204,7 @@ class SavedWords {
 // The depth of field's strength (25-100 % in the launcher; at most 100: the game's strengths are 0-1, the share of the
 // blurred copy).
 double DofStrength() {
-  const int32_t percent = std::clamp(REXCVAR_GET(ghwor_fx_depth_of_field_strength), 0, 100);
+  const int32_t percent = std::clamp(ghwor::GetSettings().fx_depth_of_field_strength.Get(), 0, 100);
   static std::atomic<int32_t> logged{-1};
   if (logged.exchange(percent) != percent) {
     REXLOG_INFO("[screen fx] depth of field at {} % of its strength (ghwor_fx_depth_of_field_strength)", percent);
@@ -280,7 +250,7 @@ REX_HOOK_RAW(sub_82639ED0) {
 // read at 0x8263A67C); the vertical pass's c1 is (0, 1 / 180). On a screen wider than 16:9 the copy holds the widened
 // view, so the step across is divided by the factor: the blur as wide across as down in the scene, as on the console.
 void GHWoRDofBlurWidthHook(PPCRegister& f0) {
-  if (!REXCVAR_GET(ghwor_fx_depth_of_field_ultrawide)) {
+  if (!ghwor::GetSettings().fx_depth_of_field_ultrawide.Get()) {
     return;
   }
   const double factor = ghwor::AspectFactor();
@@ -301,8 +271,8 @@ void GHWoRDofBlurWidthHook(PPCRegister& f0) {
 // strength other than 100 %: both multipliers scaled for the call.
 REX_HOOK_RAW(sub_8263F230) {
   const uint32_t blur = ctx.r3.u32;
-  const bool on = REXCVAR_GET(ghwor_fx_motion_blur);
-  const int32_t percent = std::clamp(REXCVAR_GET(ghwor_fx_motion_blur_strength), 0, 400);
+  const bool on = ghwor::GetSettings().fx_motion_blur.Get();
+  const int32_t percent = std::clamp(ghwor::GetSettings().fx_motion_blur_strength.Get(), 0, 400);
   static std::atomic<int32_t> logged{-1};
   const int32_t state = on ? percent : -2;
   if (logged.exchange(state) != state) {

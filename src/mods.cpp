@@ -74,11 +74,10 @@
 
 #include "mods.h"
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/kernel/title_runtime.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
 
 #include <algorithm>
 #include <atomic>
@@ -91,43 +90,6 @@
 #include "highway_images.h"
 #include "script_globals.h"
 
-REXCVAR_DEFINE_BOOL(ghwor_dolby_timing, true, "GHWoR",
-                    "The notes', the input's and the drums' timing with the game's Dolby Digital offsets (-30 ms each) "
-                    "whatever speakers it is told (audio_speaker_config_from_output): the timing every player had "
-                    "before, so no one calibrates again; false = a console's, -30 ms only with 5.1");
-REXCVAR_DEFINE_INT32(ghwor_highway_scale, 100, "GHWoR",
-                     "The note highway's size with one player, in percent (40-120 in the launcher; it shrinks and grows "
-                     "from the strike line); 100 = as on the console");
-REXCVAR_DEFINE_INT32(ghwor_highway_length, 100, "GHWoR",
-                     "The note highway's length in time, in percent (100, 125, 150 or 170): the notes seen that much "
-                     "earlier, the console's highway continued in its own perspective, at the same speed at the strike "
-                     "line; 100 = as on the console");
-REXCVAR_DEFINE_INT32(ghwor_highway_perspective, 100, "GHWoR",
-                     "The note highway's perspective, in percent of the console's (25-150 in the launcher): below 100 "
-                     "flatter, as seen from higher, above 100 steeper; 100 = as on the console");
-REXCVAR_DEFINE_BOOL(ghwor_highway_keep_speed, false, "GHWoR",
-                    "With a highway perspective other than 100, the notes reach the strike line at the console's speed: "
-                    "the times on the highway multiplied by the perspective's speed there (shorter below 100, longer "
-                    "above); false = the console's times, the notes slower near the strike line below 100 and faster "
-                    "above");
-REXCVAR_DEFINE_STRING(ghwor_highway_style, "original", "GHWoR",
-                      "The note highway's look: original, or dark (the community's black highway)");
-REXCVAR_DEFINE_BOOL(ghwor_crowd, true, "GHWoR",
-                    "The crowd in the venues; false hides it during songs (the game's soundcheck cheat). true = as on "
-                    "the console");
-REXCVAR_DEFINE_INT32(ghwor_highway_opacity, 100, "GHWoR",
-                     "The note highway's opacity in percent: below 100 the venue shows through it (the game's cut-out of "
-                     "the venue under the highway left out); 100 = as on the console");
-REXCVAR_DEFINE_BOOL(ghwor_whammy_sound, true, "GHWoR",
-                    "The whammy bar bends a held sustain's pitch; false keeps the pitch (the bar still wobbles the note "
-                    "and fills Star Power). true = as on the console");
-REXCVAR_DEFINE_BOOL(ghwor_miss_lower, true, "GHWoR",
-                    "Your instrument's track lowered on a miss or a strum without a note, to ghwor_miss_volume; false: "
-                    "never lowered. true = as on the console");
-REXCVAR_DEFINE_INT32(ghwor_miss_volume, 0, "GHWoR",
-                     "How much of your instrument's track stays when you miss a note or strum without one, in percent "
-                     "(0-100 by 10 in the launcher; guitar and bass): 0 = muted until the next hit, as on the console; "
-                     "100 = never muted");
 
 namespace ghwor::mods {
 namespace {
@@ -224,7 +186,7 @@ void Configure() {
   static std::once_flag once;
   std::call_once(once, [] {
     std::string summary;
-    const int32_t scale = std::clamp(REXCVAR_GET(ghwor_highway_scale), 40, 150);
+    const int32_t scale = std::clamp(ghwor::GetSettings().highway_scale.Get(), 40, 150);
     TheHighway().scale = scale / 100.0;
     if (scale != 100) {
       script::Set("highway_scale_chart[0].hw_x_scale", scale / 100.0);
@@ -232,8 +194,8 @@ void Configure() {
       summary += " highway scale " + std::to_string(scale) + " %";
     }
 
-    const int32_t perspective = std::clamp(REXCVAR_GET(ghwor_highway_perspective), 10, 200);
-    const int32_t asked = std::clamp(REXCVAR_GET(ghwor_highway_length), 100, 300);
+    const int32_t perspective = std::clamp(ghwor::GetSettings().highway_perspective.Get(), 10, 200);
+    const int32_t asked = std::clamp(ghwor::GetSettings().highway_length.Get(), 100, 300);
     // The length that fits: the far end, with the one-player scale, no higher than y = 50.
     int32_t length = asked;
     const double room = (kPlayline - kHighestTop) / std::max(1.0, scale / 100.0);
@@ -281,7 +243,7 @@ void Configure() {
       }
       // The times on the highway: the length's, and with ghwor_highway_keep_speed the perspective's speed.
       const double speed = perspective != 100 ? StrikeLineSpeed(p) : 1.0;
-      const bool keep_speed = perspective != 100 && REXCVAR_GET(ghwor_highway_keep_speed);
+      const bool keep_speed = perspective != 100 && ghwor::GetSettings().highway_keep_speed.Get();
       const double time = k * (keep_speed ? speed : 1.0);
       if (time != 1.0) {
         script::Scale("difficulty_list_props.*.scroll_time", time);
@@ -312,7 +274,7 @@ void Configure() {
                   highway.one_player.e);
     }
 
-    const std::string style = REXCVAR_GET(ghwor_highway_style);
+    const std::string style = ghwor::GetSettings().highway_style.Get();
     if (style == "dark") {
       for (int i = 0; i < 3; ++i) {
         script::Set("highway_normal[" + std::to_string(i) + "]", 0);
@@ -325,7 +287,7 @@ void Configure() {
     }
     // The highway's opacity: the alpha of its colors (the normal one, Star Power's after a miss, a miss's flash), and
     // the game's cut-out of the venue under it left out (GHWoRHighwayPrepassHook).
-    const int32_t opacity = std::clamp(REXCVAR_GET(ghwor_highway_opacity), 0, 100);
+    const int32_t opacity = std::clamp(ghwor::GetSettings().highway_opacity.Get(), 0, 100);
     if (opacity < 100) {
       const double alpha = std::round(255.0 * opacity / 100.0);
       script::Set("highway_normal[3]", alpha);
@@ -333,15 +295,15 @@ void Configure() {
       script::Set("highway_pulse[3]", alpha);
       summary += " highway opacity " + std::to_string(opacity) + " %";
     }
-    if (!REXCVAR_GET(ghwor_crowd)) {
+    if (!ghwor::GetSettings().crowd.Get()) {
       script::ReadAs("options_cheats_set_soundcheck", "cheat_soundcheckmode", 1);
       summary += " crowd off";
     }
-    if (!REXCVAR_GET(ghwor_whammy_sound)) {
+    if (!ghwor::GetSettings().whammy_sound.Get()) {
       summary += " whammy sound off";
     }
     const int32_t miss =
-        REXCVAR_GET(ghwor_miss_lower) ? std::clamp(REXCVAR_GET(ghwor_miss_volume), 0, 100) : 100;
+        ghwor::GetSettings().miss_lower.Get() ? std::clamp(ghwor::GetSettings().miss_volume.Get(), 0, 100) : 100;
     if (miss > 0) {
       script::TrackReaders();
       summary += " instrument on a miss " + std::to_string(miss) + " %";
@@ -354,7 +316,7 @@ void Configure() {
     // IsDolbyDigitalEnabled; on xenon -45 / -61 / +53 and -30 / -30 / -30 ms (gem, input, drum MIDI). The base takes the
     // Dolby offsets and the Dolby set adds nothing: -75 / -91 / +23 with 5.1, stereo and mono alike, the timing every
     // player had while the SDK always answered Dolby Digital (docs/speakers-and-dolby.md).
-    if (REXCVAR_GET(ghwor_dolby_timing)) {
+    if (ghwor::GetSettings().dolby_timing.Get()) {
       script::Set("default_lag_settings.xenon.gem_lag_ms", -45 - 30);
       script::Set("default_lag_settings.xenon.input_lag_ms", -61 - 30);
       script::Set("default_lag_settings.xenon.drum_midi_lag_ms", 53 - 30);
@@ -372,20 +334,20 @@ void Configure() {
 namespace {
 
 bool WhammySound() {
-  static const bool on = REXCVAR_GET(ghwor_whammy_sound);
+  static const bool on = ghwor::GetSettings().whammy_sound.Get();
   return on;
 }
 
 // The launcher's switch off (3.30): never lowered, as at 100 %.
 int32_t MissVolume() {
   static const int32_t volume =
-      REXCVAR_GET(ghwor_miss_lower) ? std::clamp(REXCVAR_GET(ghwor_miss_volume), 0, 100) : 100;
+      ghwor::GetSettings().miss_lower.Get() ? std::clamp(ghwor::GetSettings().miss_volume.Get(), 0, 100) : 100;
   return volume;
 }
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t Load32(const uint8_t* base, uint32_t address) {
@@ -434,7 +396,7 @@ void MissVolumeStore(PPCRegister& r30, PPCRegister& f1, PPCRegister& f31) {
 // drawn into bg_viewport before the venue, so the venue is never drawn under the highway (black behind a see-through
 // one). With the highway's opacity below 100 the flag is cleared: the window is an ordinary one of bg_viewport.
 void GHWoRHighwayPrepassHook(PPCRegister& r30) {
-  static const bool see_through = std::clamp(REXCVAR_GET(ghwor_highway_opacity), 0, 100) < 100;
+  static const bool see_through = std::clamp(ghwor::GetSettings().highway_opacity.Get(), 0, 100) < 100;
   if (!see_through) {
     return;
   }
