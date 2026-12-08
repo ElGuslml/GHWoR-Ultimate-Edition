@@ -142,6 +142,7 @@ IMPORTED_VENUE_BRIGHTNESS(ghm, "GH Metallica");
 IMPORTED_VENUE_BRIGHTNESS(gh5, "GH5");
 IMPORTED_VENUE_BRIGHTNESS(bh, "Band Hero");
 IMPORTED_VENUE_BRIGHTNESS(ghvh, "GH Van Halen");
+IMPORTED_VENUE_BRIGHTNESS(ghsh, "GH Smash Hits");
 #undef IMPORTED_VENUE_BRIGHTNESS
 
 namespace imported_venues {
@@ -241,6 +242,7 @@ float Brightness(const std::string& game) {
   if (game == "gh5") percent = REXCVAR_GET(imported_venue_brightness_gh5);
   if (game == "bh") percent = REXCVAR_GET(imported_venue_brightness_bh);
   if (game == "ghvh") percent = REXCVAR_GET(imported_venue_brightness_ghvh);
+  if (game == "ghsh") percent = REXCVAR_GET(imported_venue_brightness_ghsh);
   return float(std::clamp(percent, 80, 200)) / 100.0f;
 }
 
