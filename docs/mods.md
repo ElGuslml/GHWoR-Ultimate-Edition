@@ -529,6 +529,15 @@ Guest artists (Mods > Characters, a row under GH Metallica, GH5 and Band Hero; `
 King Diamond; Johnny Cash, Kurt Cobain, Carlos Santana, Shirley Manson and Matt Bellamy (those who played sing with a
 guitar); No Doubt whole, Taylor Swift and Adam Levine. The rest of the band is the players' own.
 
+## GH Smash Hits' character, guitars and highways
+
+Mods > Import's Characters, Instruments and Highways ticks for GH Smash Hits: Mario Greendale (its only full-body
+character; its other rockers are create-a-rocker profiles, not imported), in "Elige un rockero" under GH Smash Hits;
+its five licensed guitars (PRS Custom 24, PRS SC 250, Schecter Series C, Ultra III, Devil Spine) as presets with their
+finishes and inlays, in the guitar lists as "<name> (GH Smash Hits)", their parts in the rocker editor; its 17 own
+highway pictures ("GH Smash Hits - ...") and six World Tour ones it names otherwise, written under World Tour's names
+(the same pictures GH Metallica's import writes). `local_docs/123`.
+
 ## Turning them off
 
 Set each row back to its default (Reset mods), or set the cvars to `100`, `100`, `100`, `"original"`, `true`, `true`,
