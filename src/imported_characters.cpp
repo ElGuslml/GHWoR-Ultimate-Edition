@@ -62,12 +62,16 @@ REXCVAR_DEFINE_STRING(ghwor_auto_assign_characters, "all", "GHWoR",
                       "Who gets a song's band (imported_band_look_<game> not off; the definitions' [song] blocks, "
                       "Quickplay+ off the network): all = every part, the players' too; bots = only the parts no one "
                       "plays; off = no part. Their own characters come back after the song (nothing stored); the "
-                      "song's guitarist plays its instrument");
+                      "members play their instruments of that song");
 
 REXCVAR_DEFINE_STRING(imported_band_look_ghvh, "off", "GHWoR",
                       "GH Van Halen's band in its songs (the launcher's Mods > Characters): off, the players' own "
                       "characters; normal, the band's looks of the game's own songs; alternate, its young (retro) "
                       "looks, GH Van Halen's alternate band");
+
+REXCVAR_DEFINE_STRING(imported_band_look_ghm, "off", "GHWoR",
+                      "GH Metallica's band in its songs (the launcher's Mods > Characters): off, the players' own "
+                      "characters; normal, its looks of today; alternate, its 80s looks; zombie, its zombie band");
 
 REXCVAR_DEFINE_STRING(imported_characters_off, "", "GHWoR",
                       "The imported characters left out of the game (the launcher's Mods > Characters): their ids in "
@@ -338,11 +342,93 @@ std::vector<std::string> SplitText(const std::string& text, char separator) {
 // cag_factory_presets / cab_factory_presets (the rocker editor's instrument list), and the instrument a character's
 // guitar= / bass= names (AddCharacters). All before BuildCasLookupTables, as the full bodies.
 
-// A preset in the game: its parts (the array's key, the desc_id).
+// A preset's part beyond its desc_id, as the game's own factory presets have it (GH Metallica's, local_docs/121): its
+// colours (chosen_materials {material1 = grey_4guitar ...}) and its create-a-part layers (cap [{base_tex, pre_layer
+// [{texture, flags, color ...}]}], the images by their names: the composer reads <name>.img from the archives).
+struct CapLayer {
+  uint32_t texture = 0;
+  int32_t flags = 0;
+  std::vector<uint32_t> colors;
+};
+struct CapEntry {
+  uint32_t base_tex = 0;
+  std::vector<CapLayer> layers;
+};
+struct PartLook {
+  std::vector<std::pair<uint32_t, uint32_t>> colors;   // material key, colour name
+  std::vector<CapEntry> cap;
+};
+// A preset in the game: its parts (the array's key, the desc_id) and what each part has beyond its desc_id.
 struct InstrumentPreset {
   bool bass = false;
   std::vector<std::pair<uint32_t, uint32_t>> parts;
+  std::map<uint32_t, PartLook> looks;   // by the array's key
 };
+
+// The definitions' colors= and cap= of a preset (the launcher's: "array:material1=grey_4guitar,...;..." and
+// "array>base|texture,flags,color[,color];..."), by the array's key.
+std::map<uint32_t, PartLook> ParsePartLooks(const std::string& colors, const std::string& cap) {
+  std::map<uint32_t, PartLook> out;
+  for (const std::string& item : SplitText(colors, ';')) {
+    const size_t colon = item.find(':');
+    if (colon == std::string::npos || colon == 0) continue;
+    PartLook& look = out[QbKey(item.substr(0, colon))];
+    for (const std::string& pair : SplitText(item.substr(colon + 1), ',')) {
+      const size_t eq = pair.find('=');
+      if (eq == std::string::npos || eq == 0) continue;
+      look.colors.emplace_back(QbKey(Trim(pair.substr(0, eq))), QbKey(Trim(pair.substr(eq + 1))));
+    }
+  }
+  for (const std::string& item : SplitText(cap, ';')) {
+    const size_t gt = item.find('>');
+    if (gt == std::string::npos || gt == 0) continue;
+    const std::vector<std::string> names = SplitText(item.substr(gt + 1), '|');
+    if (names.empty()) continue;
+    CapEntry entry;
+    entry.base_tex = QbKey(names[0]);
+    for (size_t i = 1; i < names.size(); ++i) {
+      const std::vector<std::string> f = SplitText(names[i], ',');
+      if (f.size() < 2) continue;
+      CapLayer layer;
+      layer.texture = QbKey(f[0]);
+      layer.flags = int32_t(std::strtol(f[1].c_str(), nullptr, 10));
+      for (size_t k = 2; k < f.size(); ++k) layer.colors.push_back(QbKey(f[k]));
+      entry.layers.push_back(std::move(layer));
+    }
+    out[QbKey(item.substr(0, gt))].cap.push_back(std::move(entry));
+  }
+  return out;
+}
+
+// A part's struct {desc_id, cap, chosen_materials} as the game's factory presets write it.
+uint32_t PartStruct(uint8_t* base, Arena& arena, uint32_t desc, const PartLook* look) {
+  StructBuilder d(base, arena);
+  d.Add(QbKey("desc_id"), kTypeName, desc);
+  if (look && !look->cap.empty()) {
+    std::vector<uint32_t> entries;
+    for (const CapEntry& c : look->cap) {
+      std::vector<uint32_t> layers;
+      for (const CapLayer& l : c.layers) {
+        StructBuilder ls(base, arena);
+        ls.Add(QbKey("texture"), kTypeName, l.texture);
+        ls.Add(QbKey("flags"), kTypeInteger, uint32_t(l.flags));
+        for (uint32_t color : l.colors) ls.Add(QbKey("color"), kTypeName, color);
+        layers.push_back(ls.address());
+      }
+      StructBuilder e(base, arena);
+      e.Add(QbKey("base_tex"), kTypeName, c.base_tex);
+      e.Add(QbKey("pre_layer"), kTypeArray, MakeStructArray(base, arena, layers, 0));
+      entries.push_back(e.address());
+    }
+    d.Add(QbKey("cap"), kTypeArray, MakeStructArray(base, arena, entries, 0));
+  }
+  if (look && !look->colors.empty()) {
+    StructBuilder m(base, arena);
+    for (const auto& [material, color] : look->colors) m.Add(material, kTypeName, color);
+    d.Add(QbKey("chosen_materials"), kTypeStruct, m.address());
+  }
+  return d.address();
+}
 
 // An appearance's guitar and bass parts (the game's instrument_part_sets.guitar / .bass): what a preset replaces.
 constexpr const char* kGuitarParts[] = {"CAS_Guitar_Body",    "CAS_Guitar_Neck",    "CAS_Guitar_Head",
@@ -478,6 +564,7 @@ std::map<std::string, InstrumentPreset> AddInstruments(uint8_t* base, rex::memor
     StructBuilder s(base, arena);
     s.Add(QbKey("frontend_desc"), kTypeWideString, GuestWideString(base, arena, p.Get("name").empty() ? id : p.Get("name")));
     std::string missing;
+    preset.looks = ParsePartLooks(p.Get("colors"), p.Get("cap"));
     for (const std::string& part : SplitText(p.Get("parts"), ';')) {
       const size_t colon = part.find(':');
       const std::string array_name = colon == std::string::npos ? part : part.substr(0, colon);
@@ -487,9 +574,9 @@ std::map<std::string, InstrumentPreset> AddInstruments(uint8_t* base, rex::memor
         missing = part;
         break;
       }
-      StructBuilder d(base, arena);
-      d.Add(k_desc, kTypeName, QbKey(desc));
-      s.Add(QbKey(array_name), kTypeStruct, d.address());
+      auto look = preset.looks.find(QbKey(array_name));
+      s.Add(QbKey(array_name), kTypeStruct,
+            PartStruct(base, arena, QbKey(desc), look == preset.looks.end() ? nullptr : &look->second));
       preset.parts.emplace_back(QbKey(array_name), QbKey(desc));
     }
     if (id.empty() || preset.parts.empty() || !missing.empty() || arena.failed()) {
@@ -638,9 +725,9 @@ int AddCharacters(uint8_t* base, rex::memory::Memory* memory, const std::vector<
         parts.emplace_back(misc, QbKey("none"));
       }
       for (const auto& [array, desc] : parts) {
-        StructBuilder d(base, arena);
-        d.Add(k_desc, kTypeName, desc);
-        appearance_set.push_back({array, kTypeStruct, d.address()});
+        auto look = it->second.looks.find(array);
+        appearance_set.push_back(
+            {array, kTypeStruct, PartStruct(base, arena, desc, look == it->second.looks.end() ? nullptr : &look->second)});
       }
       instruments += fmt::format(", {} {}", kind, want);
     }
@@ -676,7 +763,7 @@ int AddCharacters(uint8_t* base, rex::memory::Memory* memory, const std::vector<
                         ch.Get("group_name"), ch.Get("variant"), variant});
     new_names.push_back(QbKey(id));
     if (!body_of.empty()) {
-      REXLOG_INFO("[imported characters] '{}': {} with another guitar{}, for a song's band", id, body_of, instruments);
+      REXLOG_INFO("[imported characters] '{}': {} with another instrument{}, for a song's band", id, body_of, instruments);
       continue;
     }
     if (!ch.Get("kit_of").empty()) {   // its skeleton_id is its look's: the alias and the animation are the look's
@@ -798,8 +885,9 @@ constexpr std::pair<const char*, const char*> kGames[] = {
 // "Auto-assign characters to their songs" (ghwor_auto_assign_characters, local_docs/94 section 5): [song] blocks name
 // a song by its title's and artist's localized-string keys (title_key, artist_key, hex; the same in the community's
 // export of the songs as in their game) and its band (guitarist, bassist, drummer, vocalist: character ids), and
-// guitarist_instrument the guitar preset its guitarist plays in it. A guitarist whose song guitar is not his own gets a
-// hidden variant of his look with it (SongVariants: a profile of its own, his full body, in no menu), so the game
+// guitarist_instrument, bassist_instrument and vocalist_instrument the presets they play in it (a singer's a guitar:
+// GH Metallica's James). A member whose song instrument is not his own gets a hidden variant of his look with it
+// (SongVariants: a profile of its own, his full body, in no menu), so the game
 // builds the song's band as any profiles, nothing changed at run time. A game's songs get their band only when its
 // option (imported_band_look_<game>, the launcher's Mods > Characters) is not off, in the look it names (the
 // definitions' look=: the band's own, its alternate or its zombie band). Our scripts' data (imported_band_apply,
@@ -818,6 +906,7 @@ constexpr const char* kPositions[] = {"guitarist", "bassist", "drummer", "vocali
 std::string ChosenLook(const std::string& game) {
   std::string choice = "off";
   if (game == "ghvh") choice = LowerText(REXCVAR_GET(imported_band_look_ghvh));
+  if (game == "ghm") choice = LowerText(REXCVAR_GET(imported_band_look_ghm));
   if (choice == "normal") return "1";
   if (choice == "alternate") return "2";
   if (choice == "zombie") return "zombie";
@@ -945,29 +1034,42 @@ bool SetKitVariants(uint8_t* base, rex::memory::Memory* memory, const std::map<s
   return !arena.failed() && SetGlobal(base, arena, QbKey("imported_kit_variants"), kTypeStruct, s.address());
 }
 
-// The variants the songs need (their guitarist in the song's band), appended to `characters` (before AddCharacters):
+// The variants the songs need (a member of the song's band who plays another instrument in it than his own: the
+// guitarist's guitar, the bassist's bass, a singer's guitar), appended to `characters` (before AddCharacters):
 // (look id, preset) in lower case -> the variant's id.
+struct SongInstrument {
+  size_t position;      // kPositions' index
+  const char* key;      // the [song] line
+  const char* kind;     // the look's line it replaces (guitar or bass)
+};
+constexpr SongInstrument kSongInstruments[] = {{0, "guitarist_instrument", "guitar"},
+                                               {1, "bassist_instrument", "bass"},
+                                               {3, "vocalist_instrument", "guitar"}};
+
 std::map<std::pair<std::string, std::string>, std::string> SongVariants(
     std::vector<Character>& characters, const std::vector<Character>& definitions, const std::vector<Character>& songs,
     const std::map<std::string, InstrumentPreset>& presets) {
   std::map<std::pair<std::string, std::string>, std::string> variants;
   std::vector<Character> add;
   for (const Character& song : songs) {
-    const std::string preset = song.Get("guitarist_instrument");
-    auto p = presets.find(LowerText(preset));
-    if (p == presets.end() || p->second.bass) continue;
     const std::optional<SongBand> band = SongBandOf(song, characters, definitions);
-    const Character* look = band ? (*band)[0] : nullptr;
-    if (!look || LowerText(look->Get("guitar")) == LowerText(preset)) continue;
-    const std::pair<std::string, std::string> key{LowerText(look->Get("id")), LowerText(preset)};
-    if (variants.count(key)) continue;
-    Character v = *look;
-    v.fields["id"] = look->Get("id") + "__" + preset;
-    v.fields["guitar"] = preset;
-    v.fields["body"] = look->Get("id");
-    v.fields.erase("cloth");   // the base look's full body (and cloth) serves
-    variants[key] = v.Get("id");
-    add.push_back(std::move(v));
+    if (!band) continue;
+    for (const SongInstrument& si : kSongInstruments) {
+      const std::string preset = song.Get(si.key);
+      auto p = presets.find(LowerText(preset));
+      if (p == presets.end() || p->second.bass != (si.kind[0] == 'b')) continue;
+      const Character* look = (*band)[si.position];
+      if (!look || LowerText(look->Get(si.kind)) == LowerText(preset)) continue;
+      const std::pair<std::string, std::string> key{LowerText(look->Get("id")), LowerText(preset)};
+      if (variants.count(key)) continue;
+      Character v = *look;
+      v.fields["id"] = look->Get("id") + "__" + preset;
+      v.fields[si.kind] = preset;
+      v.fields["body"] = look->Get("id");
+      v.fields.erase("cloth");   // the base look's full body (and cloth) serves
+      variants[key] = v.Get("id");
+      add.push_back(std::move(v));
+    }
   }
   characters.insert(characters.end(), add.begin(), add.end());
   return variants;
@@ -1005,8 +1107,9 @@ bool SetSongBands(uint8_t* base, rex::memory::Memory* memory, const std::vector<
     for (size_t i = 0; i < band->size(); ++i) {
       const Character* look = (*band)[i];
       std::string id = look ? look->Get("id") : "";
-      if (look && i == 0) {
-        auto v = variants.find({LowerText(id), LowerText(song.Get("guitarist_instrument"))});
+      for (const SongInstrument& si : kSongInstruments) {
+        if (!look || si.position != i) continue;
+        auto v = variants.find({LowerText(id), LowerText(song.Get(si.key))});
         if (v != variants.end() && in_game(v->second)) {
           id = v->second;
           ++with_guitar;
@@ -1027,10 +1130,10 @@ bool SetSongBands(uint8_t* base, rex::memory::Memory* memory, const std::vector<
                   SetGlobal(base, arena, QbKey("imported_band_saved"), kTypeStruct, saved.address()) &&
                   SetGlobal(base, arena, QbKey("imported_auto_assign"), kTypeName, QbKey(mode));
   if (ok && !songs.empty()) {
-    REXLOG_INFO("[imported characters] {} of {} songs with a band of imported characters ({} with their guitarist's "
-                "song guitar, {} variants); GH Van Halen's band {}, for {}",
+    REXLOG_INFO("[imported characters] {} of {} songs with a band of imported characters ({} members with their "
+                "song's instrument, {} variants); GH Van Halen's band {}, GH Metallica's {}, for {}",
                 entries.size(), songs.size(), with_guitar, variants.size(), REXCVAR_GET(imported_band_look_ghvh),
-                mode);
+                REXCVAR_GET(imported_band_look_ghm), mode);
   }
   return ok;
 }
