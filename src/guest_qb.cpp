@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cstdlib>
 #include <span>
 
 namespace guest_qb {
@@ -45,7 +46,20 @@ uint32_t QbKeyAppend(uint32_t crc, std::string_view more) {
   return crc;
 }
 
-uint32_t QbKey(std::string_view name) { return QbKeyAppend(0xFFFFFFFF, name); }
+uint32_t QbKey(std::string_view name) {
+  // "#XXXXXXXX": the key itself (the launcher writes the keys of names it has no text of so)
+  if (name.size() == 9 && name[0] == '#') {
+    uint32_t v = 0;
+    bool hex = true;
+    for (char c : name.substr(1)) {
+      const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+      if (d < 0) hex = false;
+      v = (v << 4) | uint32_t(d & 15);
+    }
+    if (hex) return v;
+  }
+  return QbKeyAppend(0xFFFFFFFF, name);
+}
 
 std::string Trim(std::string s) {
   while (!s.empty() && (s.back() == '\r' || s.back() == ' ' || s.back() == '\t')) s.pop_back();
@@ -262,6 +276,151 @@ uint32_t MakeArray(uint8_t* base, Arena& arena, uint8_t type, const std::vector<
 }
 uint32_t MakeStructArray(uint8_t* base, Arena& arena, const std::vector<uint32_t>& structs, uint32_t empty_word) {
   return MakeArray(base, arena, kTypeStruct, structs, empty_word);
+}
+
+std::vector<uint32_t> ArrayWords(const uint8_t* base, uint32_t array) {
+  std::vector<uint32_t> out;
+  const uint32_t n = L32(base, array + 4);
+  if (base[array + 1] != 1 || n == 0 || n > 0x10000) return out;
+  if (n == 1) return {L32(base, array + 8)};
+  const uint32_t list = L32(base, array + 8);
+  for (uint32_t i = 0; i < n; ++i) out.push_back(L32(base, list + 4 * i));
+  return out;
+}
+
+bool AppendWordsToArray(uint8_t* base, Arena& arena, uint32_t array, uint8_t type, const std::vector<uint32_t>& add) {
+  std::vector<uint32_t> all = ArrayWords(base, array);
+  if (!all.empty() && base[array + 2] != type) return false;
+  all.insert(all.end(), add.begin(), add.end());
+  uint32_t value = all.empty() ? 0 : all[0];
+  if (all.size() > 1) {
+    value = arena.Alloc(4 * uint32_t(all.size()));
+    if (!value) return false;
+    for (size_t i = 0; i < all.size(); ++i) S32(base, value + 4 * uint32_t(i), all[i]);
+  }
+  S32(base, array, 0x00010000 | (uint32_t(type) << 8));
+  S32(base, array + 8, value);
+  S32(base, array + 4, uint32_t(all.size()));
+  return true;
+}
+
+// --- the definitions' value text ------------------------------------------------------------------------------------
+
+namespace {
+
+struct TextParser {
+  uint8_t* base;
+  Arena& arena;
+  std::string_view t;
+  size_t i = 0;
+  bool ok = true;
+
+  char peek() const { return i < t.size() ? t[i] : '\0'; }
+  bool Hex8(uint32_t& v) {
+    if (i + 8 > t.size()) return false;
+    v = 0;
+    for (int k = 0; k < 8; ++k) {
+      const char c = t[i + k];
+      const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+      if (d < 0) return false;
+      v = (v << 4) | uint32_t(d);
+    }
+    i += 8;
+    return true;
+  }
+  // A value: its node type and word (a struct's, an array's, a string's address).
+  bool Value(uint8_t& type, uint32_t& word) {
+    const char c = peek();
+    if (c == '{') {
+      StructBuilder s(base, arena);
+      if (!StructInto(s)) return false;
+      type = kTypeStruct;
+      word = s.address();
+      return word != 0;
+    }
+    if (c == '[') {
+      ++i;
+      std::vector<uint32_t> words;
+      uint8_t et = kTypeInteger;
+      while (peek() != ']') {
+        uint8_t ty = 0;
+        uint32_t w = 0;
+        if (!Value(ty, w)) return false;
+        if (!words.empty() && ty != et) return false;
+        et = ty;
+        words.push_back(w);
+        if (peek() == ',') ++i;
+        else if (peek() != ']') return false;
+      }
+      ++i;
+      type = kTypeArray;
+      word = MakeArray(base, arena, et, words, 0x00010000);
+      return word != 0;
+    }
+    if (c == '"') {
+      const size_t end = t.find('"', i + 1);
+      if (end == std::string_view::npos) return false;
+      type = kTypeString;
+      word = GuestString(base, arena, std::string(t.substr(i + 1, end - i - 1)));
+      i = end + 1;
+      return word != 0;
+    }
+    if (c == '#') {
+      ++i;
+      type = kTypeName;
+      return Hex8(word);
+    }
+    if (t.substr(i, 3) == "qs:") {
+      i += 3;
+      type = kTypeLocalized;
+      return Hex8(word);
+    }
+    if (t.substr(i, 2) == "f:") {
+      i += 2;
+      type = kTypeFloat;
+      return Hex8(word);
+    }
+    const size_t start = i;
+    if (peek() == '-') ++i;
+    while (peek() >= '0' && peek() <= '9') ++i;
+    if (i == start || (i == start + 1 && t[start] == '-')) return false;
+    type = kTypeInteger;
+    word = uint32_t(std::strtol(std::string(t.substr(start, i - start)).c_str(), nullptr, 10));
+    return true;
+  }
+  // {#name=value,value,...}: the components appended to `s`.
+  bool StructInto(StructBuilder& s) {
+    if (peek() != '{') return false;
+    ++i;
+    while (peek() != '}') {
+      uint32_t name = 0;
+      if (peek() == '#' && i + 9 < t.size() && t[i + 9] == '=') {
+        ++i;
+        if (!Hex8(name)) return false;
+        ++i;
+      }
+      uint8_t ty = 0;
+      uint32_t w = 0;
+      if (!Value(ty, w)) return false;
+      s.Add(name, ty, w);
+      if (peek() == ',') ++i;
+      else if (peek() != '}') return false;
+    }
+    ++i;
+    return !arena.failed();
+  }
+};
+
+}  // namespace
+
+bool TextValue(uint8_t* base, Arena& arena, std::string_view text, uint8_t& type, uint32_t& word) {
+  TextParser p{base, arena, text};
+  return p.Value(type, word) && p.i == text.size() && !arena.failed();
+}
+
+bool TextStructInto(uint8_t* base, Arena& arena, std::string_view text, StructBuilder& into) {
+  TextParser p{base, arena, text};
+  return p.StructInto(into) && p.i == text.size();
 }
 
 }  // namespace guest_qb

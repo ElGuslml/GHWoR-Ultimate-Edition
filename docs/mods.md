@@ -504,7 +504,7 @@ order. Which value the game uses:
 A pack on changes the game's data; a player online with others who do not have it may see the game behave
 differently (the section's note says so).
 
-## Imported songs: GH Van Halen's and GH Smash Hits', and Alex Van Halen's kits
+## Imported songs: GH Van Halen's, GH Smash Hits', GH5's and Band Hero's, and Alex Van Halen's kits
 
 Mods > Import's Songs tick converts GH Van Halen's 47 songs from the player's own copy into `imported-songs-ghvh`, with
 their motion capture and clips (the drummer's too), as GH Metallica's. The charts are GH Van Halen's own disc; what it
@@ -524,6 +524,14 @@ band moments, durations and difficulty ratings, and keep their disc's own easy /
 Where the disc's drummer animation layer is incomplete (44 songs; Beast and the Harlot at half speed) it is made again
 from the drum hits. `local_docs/123`.
 
+GH5's 85 songs and Band Hero's 65 come the same way (Mods > Import, their Songs tick; `imported-songs-gh5`,
+`imported-songs-bh`), the songs the official disc imports lack too (GH5's 16: Plug In Baby, All Along The
+Watchtower, ...). Their song paks are already the GH5 / WoR engine's, so only the
+names change, as Activision's imports did: the charts, the scripts, the guests' motion capture and its clips are the
+disc's (the 69 songs the official GH5 import has: the same files apart from its re-encoded animations and later
+translations), and the banks are the disc's audio under the new name's key. Online play takes them as the official
+songs. `local_docs/126`.
+
 Guest artists (Mods > Characters, a row under GH Metallica, GH5 and Band Hero; `imported_guests_ghm`, `_gh5`, `_bh` =
 `"on"`, off by default): in Quickplay+ their songs get their guest in his place, apart from the band's row: Lemmy and
 King Diamond; Johnny Cash, Kurt Cobain, Carlos Santana, Shirley Manson and Matt Bellamy (those who played sing with a
@@ -532,6 +540,16 @@ guitar); No Doubt whole, Taylor Swift and Adam Levine. The rest of the band is t
 (`Band_JohnnyCash`, ...), which turned every clip off outside the career, so those songs go into
 `imported_default_band_songs` while their game's guests are on. With the guests off, the song is as WoR plays it.
 `local_docs/126`.
+
+The GH5 and Band Hero guests play their own guitars and basses (Mods > Import's Instruments tick for GH5 and Band
+Hero): Johnny Cash's acoustic, Carlos Santana's and Shirley Manson's PRS, Matt Bellamy's Manson, Kurt Cobain's guitar,
+Tom Dumont's Schecter, Tony Kanal's bass, Taylor Swift's Taylors and Adam Levine's PRS, as presets in the Rocker
+Creator's lists too. In a guest song the band plays its game's choice (Don't Speak's Tom and Tony, You Belong With
+Me's guitar). The launcher converts the parts WoR lacks from the player's copy (GH5's static models into WoR's
+layout; the bodies' node arrays as they are) and writes each part's whole descriptor in the definitions (`desc=`,
+read by the game into its CAS arrays, `src/guest_qb.cpp`'s `TextValue`); a WoR part a new body uses gets that body
+in its placements (`[instrument_parent]`); two ids WoR uses for other parts are ported with `_BH`. With Instruments
+unticked, the guests play WoR's instruments as before. `local_docs/126`.
 
 ## GH Smash Hits' character, guitars and highways
 

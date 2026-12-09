@@ -212,7 +212,7 @@ void ReadDefinitions(rex::filesystem::IFileSystem* fs, const std::string& archiv
     if (line.front() == '[') {
       const std::string section = line.size() > 2 && line.back() == ']' ? line.substr(1, line.size() - 2) : "";
       in_block = section == "character" || section == "instrument" || section == "instrument_preset" ||
-                 section == "song";
+                 section == "instrument_parent" || section == "global" || section == "song";
       if (in_block) out.push_back({section, {}});
       continue;
     }
@@ -333,6 +333,7 @@ std::vector<std::string> SplitText(const std::string& text, char separator) {
 struct CapLayer {
   uint32_t texture = 0;
   int32_t flags = 0;
+  bool has_flags = true;   // a layer without flags (Band Hero's Taylor bodies: "texture,,color")
   std::vector<uint32_t> colors;
 };
 struct CapEntry {
@@ -376,6 +377,7 @@ std::map<uint32_t, PartLook> ParsePartLooks(const std::string& colors, const std
       if (f.size() < 2) continue;
       CapLayer layer;
       layer.texture = QbKey(f[0]);
+      layer.has_flags = !Trim(f[1]).empty();
       layer.flags = int32_t(std::strtol(f[1].c_str(), nullptr, 10));
       for (size_t k = 2; k < f.size(); ++k) layer.colors.push_back(QbKey(f[k]));
       entry.layers.push_back(std::move(layer));
@@ -396,7 +398,7 @@ uint32_t PartStruct(uint8_t* base, Arena& arena, uint32_t desc, const PartLook* 
       for (const CapLayer& l : c.layers) {
         StructBuilder ls(base, arena);
         ls.Add(QbKey("texture"), kTypeName, l.texture);
-        ls.Add(QbKey("flags"), kTypeInteger, uint32_t(l.flags));
+        if (l.has_flags) ls.Add(QbKey("flags"), kTypeInteger, uint32_t(l.flags));
         for (uint32_t color : l.colors) ls.Add(QbKey("color"), kTypeName, color);
         layers.push_back(ls.address());
       }
@@ -450,12 +452,24 @@ uint32_t MakeNumbers(uint8_t* base, Arena& arena, const std::string& text) {
 
 // The definitions' parts into the game's CAS arrays and their presets into the rocker editor's lists; the presets in
 // the game (their ids in lower case) for AddCharacters.
+// GH5's and Band Hero's parts (local_docs/126 "C") come with their whole descriptor (desc=, the definitions' value
+// text: materials, cap_textures, node_meshes, Inclusion, strings ...), a name (name=, the source game's) and a mesh only
+// when they have one (a bridge or a pickup is drawn by its placements on its body's node array); [global] gives a
+// string struct WoR lacks; [instrument_parent] adds a new body to a part WoR has (to its placement with the same
+// meshes, else a placement of its own).
 std::map<std::string, InstrumentPreset> AddInstruments(uint8_t* base, rex::kernel::ISystemHeap* memory,
                                                        const std::vector<Character>& parts,
-                                                       const std::vector<Character>& presets) {
+                                                       const std::vector<Character>& presets,
+                                                       const std::vector<Character>& parents,
+                                                       const std::vector<Character>& globals) {
   std::map<std::string, InstrumentPreset> out;
   if (parts.empty() && presets.empty()) return out;
-  const uint32_t block_size = 0x10000 + 0x400 * uint32_t(parts.size() + presets.size());
+  size_t text_bytes = 0;
+  for (const auto* list : {&parts, &parents, &globals}) {
+    for (const Character& c : *list) text_bytes += c.Get("desc").size() + c.Get("placement").size() + c.Get("value").size();
+  }
+  const uint32_t block_size = 0x10000 + 0x400 * uint32_t(parts.size() + presets.size() + parents.size()) +
+                              4 * uint32_t(text_bytes);
   const uint32_t block = memory->SystemHeapAlloc(block_size);
   if (!block) return out;
   Arena arena(base, block, block_size);
@@ -473,11 +487,22 @@ std::map<std::string, InstrumentPreset> AddInstruments(uint8_t* base, rex::kerne
     return it->second;
   };
   std::vector<std::pair<uint32_t, std::vector<uint32_t>>> added;   // an array, its new entries
-  int part_count = 0, string_count = 0;
+  int part_count = 0, string_count = 0, global_count = 0, parent_count = 0;
+  for (const Character& g : globals) {
+    const uint32_t key = QbKey(g.Get("name"));
+    uint8_t type = 0;
+    uint32_t value = 0;
+    if (GlobalNode(base, key)) continue;   // the game's own wins
+    if (!TextValue(base, arena, g.Get("value"), type, value) || !SetGlobal(base, arena, key, type, value)) {
+      REXLOG_WARN("[imported instruments] the global '{}' not made", g.Get("name"));
+      continue;
+    }
+    ++global_count;
+  }
   for (const Character& p : parts) {
-    const std::string array_name = p.Get("array"), id = p.Get("id"), mesh = p.Get("mesh");
+    const std::string array_name = p.Get("array"), id = p.Get("id"), mesh = p.Get("mesh"), desc = p.Get("desc");
     const uint32_t array = GlobalArray(base, array_name);
-    if (!array || id.empty() || mesh.empty()) {
+    if (!array || id.empty() || (mesh.empty() && desc.empty())) {
       REXLOG_WARN("[imported instruments] '{}' left out: no array '{}' in the game, or no id or mesh", id, array_name);
       continue;
     }
@@ -488,12 +513,16 @@ std::map<std::string, InstrumentPreset> AddInstruments(uint8_t* base, rex::kerne
     }
     StructBuilder e(base, arena);
     e.Add(k_desc, kTypeName, QbKey(id));
-    std::string text = id;
-    std::replace(text.begin(), text.end(), '_', ' ');
+    std::string text = p.Get("name").empty() ? id : p.Get("name");
+    if (p.Get("name").empty()) std::replace(text.begin(), text.end(), '_', ' ');
     e.Add(QbKey("frontend_desc"), kTypeWideString, GuestWideString(base, arena, text));
-    e.Add(QbKey("mesh"), kTypeName, QbKey(mesh));
+    if (!mesh.empty()) e.Add(QbKey("mesh"), kTypeName, QbKey(mesh));
     e.Add(QbKey("pak_num"), kTypeInteger, 0);
     e.Add(QbKey("random_weight"), kTypeInteger, 0);
+    if (!desc.empty() && !TextStructInto(base, arena, desc, e)) {
+      REXLOG_WARN("[imported instruments] '{}' left out: its desc= does not read", id);
+      continue;
+    }
     if (p.Get("hidden") == "1") e.Add(0, kTypeName, QbKey("hidden"));
     for (const char* key : {"guitar_string_start", "guitar_string_end", "bass_string_start", "bass_string_end"}) {
       const std::string value = p.Get(key);
@@ -541,6 +570,61 @@ std::map<std::string, InstrumentPreset> AddInstruments(uint8_t* base, rex::kerne
       REXLOG_WARN("[imported instruments] {} parts not added: their array is not a list of structs", entries.size());
     }
   }
+  // [instrument_parent]: a part the game has, placed on one of our bodies too.
+  const uint32_t k_node_meshes = QbKey("node_meshes"), k_placements = QbKey("placements"),
+                 k_parents = QbKey("parents"), k_meshes = QbKey("meshes"), k_mesh = QbKey("mesh"),
+                 k_node_set = QbKey("node_set");
+  auto meshes_of = [&](uint32_t placement) {
+    std::vector<uint32_t> out;
+    const uint32_t m = Component(base, placement, k_meshes);
+    if (m && base[m + 2] == kTypeArray) {
+      for (uint32_t s : ArrayStructs(base, L32(base, m + 8))) {
+        const uint32_t c = Component(base, s, k_mesh);
+        out.push_back(c ? L32(base, c + 8) : 0);
+      }
+    }
+    return out;
+  };
+  auto node_set_of = [&](uint32_t placement) {
+    const uint32_t c = Component(base, placement, k_node_set);
+    return c ? L32(base, c + 8) : 0xFFFFFFFFu;
+  };
+  for (const Character& p : parents) {
+    const std::string array_name = p.Get("array"), id = p.Get("id");
+    const uint32_t array = GlobalArray(base, array_name), body = QbKey(p.Get("parent"));
+    uint32_t part = 0;
+    for (uint32_t e : array ? ArrayStructs(base, array) : std::vector<uint32_t>()) {
+      const uint32_t c = Component(base, e, k_desc);
+      if (c && L32(base, c + 8) == QbKey(id)) part = e;
+    }
+    const uint32_t nm = part ? Component(base, part, k_node_meshes) : 0;
+    const uint32_t pl = nm && base[nm + 2] == kTypeStruct ? Component(base, L32(base, nm + 8), k_placements) : 0;
+    StructBuilder wanted(base, arena);
+    if (!pl || base[pl + 2] != kTypeArray || !TextStructInto(base, arena, p.Get("placement"), wanted)) {
+      REXLOG_WARN("[imported instruments] '{}' not placed on '{}': no such part with placements, or its placement= "
+                  "does not read", id, p.Get("parent"));
+      continue;
+    }
+    const uint32_t list = L32(base, pl + 8);
+    bool placed = false;
+    for (uint32_t existing : ArrayStructs(base, list)) {
+      if (node_set_of(existing) != node_set_of(wanted.address()) || meshes_of(existing) != meshes_of(wanted.address())) {
+        continue;
+      }
+      const uint32_t par = Component(base, existing, k_parents);
+      placed = par && base[par + 2] == kTypeArray && AppendWordsToArray(base, arena, L32(base, par + 8), kTypeName, {body});
+      break;
+    }
+    if (!placed) {
+      wanted.Add(k_parents, kTypeArray, MakeArray(base, arena, kTypeName, {body}, 0x00010000));
+      placed = AppendToArray(base, arena, list, {wanted.address()});
+    }
+    if (!placed || arena.failed()) {
+      REXLOG_WARN("[imported instruments] '{}' not placed on '{}'", id, p.Get("parent"));
+      continue;
+    }
+    ++parent_count;
+  }
   std::vector<uint32_t> guitars, basses;
   for (const Character& p : presets) {
     const std::string id = p.Get("id");
@@ -579,9 +663,10 @@ std::map<std::string, InstrumentPreset> AddInstruments(uint8_t* base, rex::kerne
   if (!basses.empty() && (!cab || !AppendToArray(base, arena, cab, basses))) {
     REXLOG_WARN("[imported instruments] cab_factory_presets not found: the basses not in the rocker editor's list");
   }
-  REXLOG_INFO("[imported instruments] {} of {} parts added to the game's CAS arrays ({} string placements), {} guitar "
-              "and {} bass presets",
-              part_count, parts.size(), string_count, guitars.size(), basses.size());
+  REXLOG_INFO("[imported instruments] {} of {} parts added to the game's CAS arrays ({} string placements), {} of {} "
+              "parts of the game placed on our bodies, {} globals, {} guitar and {} bass presets",
+              part_count, parts.size(), string_count, parent_count, parents.size(), global_count, guitars.size(),
+              basses.size());
   return out;
 }
 
@@ -1883,10 +1968,12 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
     return;
   }
   // The instruments and their presets (any pack's), apart from the characters.
-  std::vector<Character> instrument_parts, instrument_presets, songs;
+  std::vector<Character> instrument_parts, instrument_presets, instrument_parents, instrument_globals, songs;
   for (const Character& c : characters) {
     if (c.section == "instrument") instrument_parts.push_back(c);
     if (c.section == "instrument_preset") instrument_presets.push_back(c);
+    if (c.section == "instrument_parent") instrument_parents.push_back(c);
+    if (c.section == "global") instrument_globals.push_back(c);
     if (c.section == "song") songs.push_back(c);
   }
   // The presets the player switched off in the launcher (imported_instruments_off): not added (their parts stay,
@@ -1912,7 +1999,7 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   std::erase_if(characters, [](const Character& c) { return c.section != "character"; });
   const std::vector<Character> definitions = characters;   // before the switched-off ones leave
   const std::map<std::string, InstrumentPreset> presets =
-      AddInstruments(base, memory, instrument_parts, instrument_presets);
+      AddInstruments(base, memory, instrument_parts, instrument_presets, instrument_parents, instrument_globals);
   // The characters the player switched off in the launcher (imported_characters_off): not added at all.
   {
     const std::string off = ghwor::GetSettings().imported_characters_off.Get();

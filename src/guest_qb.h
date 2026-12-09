@@ -109,6 +109,11 @@ bool AppendToArray(uint8_t* base, Arena& arena, uint32_t array, const std::vecto
 uint32_t MakeArray(uint8_t* base, Arena& arena, uint8_t type, const std::vector<uint32_t>& elements,
                    uint32_t empty_word);
 uint32_t MakeStructArray(uint8_t* base, Arena& arena, const std::vector<uint32_t>& structs, uint32_t empty_word);
+// An array's elements (its words: values, or the structs' / strings' addresses); empty for another node.
+std::vector<uint32_t> ArrayWords(const uint8_t* base, uint32_t array);
+// An array of words of `type` made longer (a new list of the old words and the new ones, the header in place); false
+// when it holds another type.
+bool AppendWordsToArray(uint8_t* base, Arena& arena, uint32_t array, uint8_t type, const std::vector<uint32_t>& add);
 
 // A struct of components appended one by one: {name = value, ...} in the arena.
 class StructBuilder {
@@ -145,5 +150,14 @@ class StructBuilder {
   Arena& arena_;
   uint32_t s_, link_;
 };
+
+// The definitions' value text (the launcher's, GHWoRRecomp's local_docs/126 "C") in guest memory:
+//   {#KKKKKKKK=value,value,...}  a struct (a component without "#name=" unnamed)
+//   [value,...]                  an array of one type ([] empty)
+//   123  -45  f:XXXXXXXX  "text"  #KKKKKKKK  qs:KKKKKKKK   an int, a float's bits, a string, a name, a localized key
+// TextValue gives the value's node type and word; TextStructInto appends a struct's components to `into`. False when
+// the text does not follow the form or the arena is full.
+bool TextValue(uint8_t* base, Arena& arena, std::string_view text, uint8_t& type, uint32_t& word);
+bool TextStructInto(uint8_t* base, Arena& arena, std::string_view text, StructBuilder& into);
 
 }  // namespace guest_qb
