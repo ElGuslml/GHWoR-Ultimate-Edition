@@ -527,7 +527,11 @@ from the drum hits. `local_docs/123`.
 Guest artists (Mods > Characters, a row under GH Metallica, GH5 and Band Hero; `imported_guests_ghm`, `_gh5`, `_bh` =
 `"on"`, off by default): in Quickplay+ their songs get their guest in his place, apart from the band's row: Lemmy and
 King Diamond; Johnny Cash, Kurt Cobain, Carlos Santana, Shirley Manson and Matt Bellamy (those who played sing with a
-guitar); No Doubt whole, Taylor Swift and Adam Levine. The rest of the band is the players' own.
+guitar); No Doubt whole, Taylor Swift and Adam Levine. The rest of the band is the players' own. Their songs' clips
+(the guest's own motion capture and its cameras) play then: WoR's song list gives each a band of its own
+(`Band_JohnnyCash`, ...), which turned every clip off outside the career, so those songs go into
+`imported_default_band_songs` while their game's guests are on. With the guests off, the song is as WoR plays it.
+`local_docs/126`.
 
 ## GH Smash Hits' character, guitars and highways
 

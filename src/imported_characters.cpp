@@ -912,6 +912,11 @@ bool GuestsOn(const std::string& game) {
 // game's guests are on: SetSongBands finds them, LoadScripts adds them to imported_vocalist_guitar_songs.
 std::vector<uint32_t> g_guest_singer_guitar;
 
+// The guest songs (a guest block's song=, its WoR name) while their game's guests are on: WoR's props give each a band
+// of its own (dlc551 Band_JohnnyCash, ...), which turns every clip off outside the career, the guest's capture too.
+// LoadScripts adds them to imported_default_band_songs (PatchMomentsBand; local_docs/126 "A").
+std::vector<uint32_t> g_guest_songs;
+
 // A definition by its id (switched off or not); nullptr when none.
 const Character* Definition(const std::vector<Character>& definitions, const std::string& id) {
   if (id.empty()) return nullptr;
@@ -1144,8 +1149,9 @@ bool SetSongBands(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::ve
     }
     const std::optional<SongBand> band = SongBandOf(song, present, definitions);
     if (!band) continue;   // its game's band switched off
-    if (song.Get("guest") == "1" && song.Get("vocalist_guitar") == "1" && !song.Get("song").empty()) {
-      g_guest_singer_guitar.push_back(QbKey(song.Get("song")));
+    if (song.Get("guest") == "1" && !song.Get("song").empty()) {
+      g_guest_songs.push_back(QbKey(song.Get("song")));
+      if (song.Get("vocalist_guitar") == "1") g_guest_singer_guitar.push_back(QbKey(song.Get("song")));
     }
     StructBuilder e(base, arena);
     e.Add(QbKey("title"), kTypeLocalString, title);
@@ -1650,7 +1656,10 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   std::sort(singer_guitar.begin(), singer_guitar.end());
   singer_guitar.erase(std::unique(singer_guitar.begin(), singer_guitar.end()), singer_guitar.end());
   const std::vector<uint32_t> singer_bass = ImportedSongsWithNote("vocalist_bass");
-  const std::vector<uint32_t> default_band = ImportedSongsWithNote("default_band");
+  std::vector<uint32_t> default_band = ImportedSongsWithNote("default_band");
+  default_band.insert(default_band.end(), g_guest_songs.begin(), g_guest_songs.end());
+  std::sort(default_band.begin(), default_band.end());
+  default_band.erase(std::unique(default_band.begin(), default_band.end()), default_band.end());
   const std::vector<uint32_t> drummer_capture = ghwor::GetSettings().imported_song_drummer_mocap.Get()
                                                     ? ImportedSongsWithNote("drummer_capture")
                                                     : std::vector<uint32_t>();
