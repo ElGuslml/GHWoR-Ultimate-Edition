@@ -749,11 +749,13 @@ int AddCharacters(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::ve
     // Large hands and the heels' difference animation as the look's own game has them (the launcher writes them for
     // GH5's and Band Hero's looks: local_docs/95-gh5-bh-characters.md), else the like body's. create_band_member
     // reads large_hands (get_has_large_hands_from_appearance), modelbuilder_set_difference_anim diff_anim ("none" or
-    // GH_Rocker_<diff_anim>). Not lefty: WoR lacks the left-handed strums (GH_Male_GL_*), and such a character was
-    // not drawn.
+    // GH_Rocker_<diff_anim>). lefty: a left-handed look (GH5's Kurt Cobain in his own songs, local_docs/126): WoR's
+    // create_band_member swaps the elbows and plays the GL strums, which WoR lacks but his songs' paks carry
+    // (GH_Male_GL_*); so such a look is song_only, in no menu (elsewhere it was not drawn).
     if (const std::string value = ch.Get("large_hands"); !value.empty()) {
       set.push_back({QbKey("large_hands"), kTypeInteger, uint32_t(std::atoi(value.c_str()))});
     }
+    if (ch.Get("lefty") == "1") set.push_back({QbKey("lefty"), kTypeInteger, 1});
     const std::string heels = ch.Get("diff_anim");
     if (heels == "none") {
       drop.push_back(QbKey("diff_anim"));
@@ -813,14 +815,25 @@ int AddCharacters(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::ve
     const uint32_t appearance = CloneStruct(base, arena, like_appearance, appearance_drop, appearance_set);
     // The instruments the player chose for it in the Rocker Creator (src/imported_edits.cpp; not a song's variant,
     // which no menu lists): its profile's appearance has them, `appearance` stays the one Restablecer gives back.
-    const bool variant = !body_of.empty() || !ch.Get("kit_of").empty();   // in no menu, nothing of the editor's
+    // in no menu, nothing of the editor's: a song's variant, a kit's, a look only its songs play (song_only)
+    const bool variant = !body_of.empty() || !ch.Get("kit_of").empty() || ch.Get("song_only") == "1";
     const uint32_t chosen =
         appearance && !variant ? imported_edits::Appearance(base, memory, id, appearance) : appearance;
     const uint32_t name = GuestWideString(base, arena, ch.Get("name").empty() ? id : ch.Get("name"));
-    const uint32_t profile = CloneStruct(base, arena, like_profile, {QbKey("locked")},
-                                         {{k_name, kTypeName, QbKey(id)},
-                                          {k_fullname, kTypeWideString, name},
-                                          {k_appearance, kTypeStruct, chosen}});
+    std::vector<Override> profile_set = {{k_name, kTypeName, QbKey(id)},
+                                         {k_fullname, kTypeWideString, name},
+                                         {k_appearance, kTypeStruct, chosen}};
+    // The look's own intro, win and lose animations (pick_random_win_lose_anims takes the profile's intro_anims,
+    // Win_Anims, Lose_Anims before the game's): GH5's left-handed Kurt Cobain's (his GH5 profile's G_Lefty_*, and his
+    // own intro from his song paks: WoR's guitarist idle is right-handed, its arms crossed with lefty's elbows;
+    // local_docs/126).
+    for (const auto& [field, key] : {std::pair{"intro_anims", "intro_anims"}, std::pair{"win_anims", "Win_Anims"},
+                                     std::pair{"lose_anims", "Lose_Anims"}}) {
+      std::vector<uint32_t> anims;
+      for (const std::string& a : SplitText(ch.Get(field), ',')) anims.push_back(QbKey(Trim(a)));
+      if (!anims.empty()) profile_set.push_back({QbKey(key), kTypeArray, MakeArray(base, arena, kTypeName, anims, 0x00010000)});
+    }
+    const uint32_t profile = CloneStruct(base, arena, like_profile, {QbKey("locked")}, profile_set);
     if (arena.failed() || (!body && body_of.empty()) || !appearance || !profile) {
       REXLOG_WARN("[imported characters] '{}' left out: no guest memory", id);
       break;
@@ -2011,8 +2024,10 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
       a = b + 1;
     }
     const size_t before = characters.size();
+    // a look only its songs play (look_of=) goes with the look it is of
     std::erase_if(characters, [&](const Character& c) {
-      return std::find(ids.begin(), ids.end(), c.Get("id")) != ids.end();
+      return std::find(ids.begin(), ids.end(), c.Get("id")) != ids.end() ||
+             (!c.Get("look_of").empty() && std::find(ids.begin(), ids.end(), c.Get("look_of")) != ids.end());
     });
     if (characters.size() != before) {
       REXLOG_INFO("[imported characters] {} switched off in the launcher (imported_characters_off)",
