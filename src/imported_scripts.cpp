@@ -428,6 +428,28 @@ void PatchVenueUnlocked(Text& t) {
            "endif");
 }
 
+// --- is_moment_flag_enabled (a clip's VenueFlags in an imported venue) ----------------------------------------------
+// Band_PlayClip drops a clip one of whose VenueFlags the venue does not enable; WoR's zones enable them through a global
+// of their own QB, venue_moment_flags (OutsideNode in seven of them, VenueInteraction, the Final Battle's Ampzilla,
+// in eight), which no other game's zone has. Without it 423 clips of 67 of WoR's songs never played in an
+// imported venue (Bohemian Rhapsody's operatic section and its four faces among them; local_docs/130). An imported
+// venue enables OutsideNode (the band gathered at one member's start node), as WoR's own stages do.
+constexpr std::string_view kMomentFlags = R"qb(// Imported venues (local_docs/130): OutsideNode, as WoR's own stages enable it.
+if GetPakManCurrentName struct{map=zones}
+    FormatText checksumname = imported_zone "%s" s = <pakname>
+    if StructureContains structure = $imported_venue_zones <imported_zone>
+        if ( <flag> = OutsideNode )
+            return struct{true}
+        endif
+        return struct{false}
+    endif
+endif)qb";
+
+void PatchMomentFlag(Text& t) {
+  constexpr std::string_view kExists = "if GlobalExists struct{name=venue_moment_flags,type=array}";
+  t.Insert(Need(t.Find(kExists), kExists), kMomentFlags);
+}
+
 // --- band_lobby_build_select_venue_submenu (the venue menu by game) --------------------------------------------------
 // With imported venues it opens our games level (kVenueScripts); with wor_list (its "GH WoR" element) the game's own
 // list, whose back goes to the games level.
@@ -788,10 +810,10 @@ if NOT StructureContains struct{structure=element,characters}
 endif)qb";
 
 // The imported songs' motion capture cameras (local_docs/107 section 5): a song's clip that is played marks its members
-// and its camera slots as an imported capture's or not (imported_mark_capture_clip, kSongScripts), which
+// as an imported capture's or not (imported_mark_capture_clip, kSongScripts), which
 // imported_camera_request (kVenueScripts) reads in an imported venue. Not a transition's clip (intro_event) nor a
 // venue's (imported_clip).
-constexpr std::string_view kMarkCapture = R"qb(// Imported songs (local_docs/107 section 5): its members and camera slots marked as an imported capture's or not.
+constexpr std::string_view kMarkCapture = R"qb(// Imported songs (local_docs/107 section 5): its members marked as an imported capture's or not.
 if NOT GotParam struct{intro_event}
     if NOT GotParam struct{imported_clip}
         imported_mark_capture_clip element = <element> converted = <imported_capture_clip>
@@ -1383,6 +1405,7 @@ constexpr Patcher kPatchers[] = {
     {"GuitarEvent_SongFailed", PatchRestore},
     {"ui_destroy_gameplay", PatchRestore},
     {"is_venue_unlocked", PatchVenueUnlocked},
+    {"is_moment_flag_enabled", PatchMomentFlag},
     {"band_lobby_build_select_venue_submenu", PatchVenueMenu},
     {"create_crowd_models", PatchCrowdModels},
     {"Transition_SelectTransition", PatchTransitionSelect},
@@ -2646,13 +2669,13 @@ endscript
 
 // A camera request in an imported venue (called by our CameraCuts_SetArrayPrefix with its prefix, type and name;
 // returns them): the venue's own cameras only (local_docs/107).
-//   - imported_venue_own_cameras: the songs' animated cameras (the moments, a member's mocap cameras), made for their
-//     own game's stage, become the venue's shots (its main array's for a moment, the member's close-up or stage shot
-//     at random for a mocap camera). Only the song's own camera notes: during a transition (Transition_Play's
-//     current_playing_transition, none in a song) the game's cameras stay, so the song outro's celebration keeps its
-//     moment camera, animated on each member's start node (Gustavo, local_docs/107). Nor an imported song's motion
-//     capture cameras (imported_camera_is_capture: the moment slots and members a capture clip of the song filled,
-//     GH Van Halen's and GH Metallica's), which go to the venue's own camera of that name (local_docs/107 section 5).
+//   - imported_venue_own_cameras: a member's mocap cameras (the _c01 / _c02 of whatever the member plays), made for
+//     their own game's stage, become the venue's shots (the member's close-up or stage shot at random). Only the
+//     song's own camera notes: during a transition (Transition_Play's current_playing_transition, none in a song) the
+//     game's cameras stay (local_docs/107). Not the moments (a clip's own cameras, Moment01-10, which only a clip
+//     played in this song makes valid: Bohemian Rhapsody's, Kung Fu Fighting's; local_docs/130), nor an imported
+//     song's motion capture cameras (imported_camera_is_capture: the members a capture clip of the song filled, GH Van
+//     Halen's and GH Metallica's), which go to the venue's own camera of that name (local_docs/107 section 5).
 //   - An array the venue lacks becomes its nearest own array and shot (the game took WoR's default_<prefix>);
 //     Cameras_NonStandardCloseups (a member at another instrument) stays WoR's, as in WoR's own venues.
 //   - A name the array lacks: a camera of that type, else the nearest shot.
@@ -2680,6 +2703,9 @@ if ( $imported_venue_own_cameras = 1 )
         imported_song_cameras = 1
     endif
 endif
+if ( <imported_key> = cameras_moments )
+    imported_song_cameras = 0
+endif
 if ( <imported_song_cameras> = 1 )
     if imported_camera_is_capture name = <imported_name>
         imported_song_cameras = 0
@@ -2687,11 +2713,7 @@ if ( <imported_song_cameras> = 1 )
 endif
 if ( <imported_song_cameras> = 1 )
     imported_member = none
-    if ( <imported_key> = cameras_moments )
-        imported_prefix = "cameras"
-        imported_type = none
-        imported_name = none
-    elseif ( ( <imported_name> = Guitarist_Mocap01 ) OR ( <imported_name> = Guitarist_Mocap02 ) )
+    if ( ( <imported_name> = Guitarist_Mocap01 ) OR ( <imported_name> = Guitarist_Mocap02 ) )
         imported_member = guitarist
     elseif ( ( <imported_name> = Singer_Mocap01 ) OR ( <imported_name> = Singer_Mocap02 ) )
         imported_member = singer
@@ -2783,11 +2805,10 @@ endif
 return found = 0 own_type = none
 endscript
 
-// true when a camera request (name) is an imported song's motion capture's (local_docs/107 section 5): a moment camera
-// (Moment01-10) of a slot, or a member's mocap camera (its anim's _c01 / _c02) of a member, that a capture clip of the
-// current song filled (imported_mark_capture_clip, kSongScripts).
+// true when a camera request (name) is an imported song's motion capture's (local_docs/107 section 5): a member's
+// mocap camera (its anim's _c01 / _c02) of a member that a capture clip of the current song filled
+// (imported_mark_capture_clip, kSongScripts). The moments are never replaced (local_docs/130).
 script imported_camera_is_capture
-imported_slot = 10
 imported_member_index = 4
 if ( ( <name> = Guitarist_Mocap01 ) OR ( <name> = Guitarist_Mocap02 ) )
     imported_member_index = 0
@@ -2797,35 +2818,13 @@ elseif ( ( <name> = Singer_Mocap01 ) OR ( <name> = Singer_Mocap02 ) )
     imported_member_index = 2
 elseif ( ( <name> = Drummer_Mocap01 ) OR ( <name> = Drummer_Mocap02 ) )
     imported_member_index = 3
-else
-    imported_i = 1
-    begin
-        if ( <imported_i> < 10 )
-            FormatText checksumname = imported_moment "Moment0%a" a = <imported_i>
-        else
-            FormatText checksumname = imported_moment "Moment%a" a = <imported_i>
-        endif
-        if ( <name> = <imported_moment> )
-            imported_slot = ( <imported_i> - 1 )
-            break
-        endif
-        imported_i = ( <imported_i> + 1 )
-    repeat 10
 endif
-if ( <imported_slot> = 10 )
-    if ( <imported_member_index> = 4 )
-        return struct{false}
-    endif
+if ( <imported_member_index> = 4 )
+    return struct{false}
 endif
 Playlist_GetCurrentSong
 imported_song = <current_song>
 if NOT ( $imported_capture_song = <imported_song> )
-    return struct{false}
-endif
-if ( <imported_slot> < 10 )
-    if ( $imported_capture_slots [ <imported_slot> ] = 1 )
-        return struct{true}
-    endif
     return struct{false}
 endif
 if ( $imported_capture_members [ <imported_member_index> ] = 1 )
@@ -3230,7 +3229,7 @@ return struct{false}
 endscript
 
 // A song's clip that is played (our Band_PlayClip, after its drop checks; local_docs/107 section 5): its members with
-// an animation and its camera slots marked as an imported song's motion capture (capture 1) or not (0). A capture: a
+// an animation marked as an imported song's motion capture (capture 1) or not (0). A capture: a
 // clip in the old format (converted = 1, imported_clip_from_old: our importer's GH Metallica / GH Van Halen songs) or a
 // song whose props name a mocap_anim_pak (GH Van Halen's and GH Metallica's songs with a capture, the community's GH
 // Van Halen export among them; none of WoR's own). The marks are the song's: another song starts them again.
@@ -3242,11 +3241,6 @@ Playlist_GetCurrentSong
 imported_song = <current_song>
 if NOT ( $imported_capture_song = <imported_song> )
     Change imported_capture_song = <imported_song>
-    imported_i = 0
-    begin
-        SetArrayElement ArrayName = imported_capture_slots GlobalArray index = <imported_i> newvalue = 0
-        imported_i = ( <imported_i> + 1 )
-    repeat 10
     imported_i = 0
     begin
         SetArrayElement ArrayName = imported_capture_members GlobalArray index = <imported_i> newvalue = 0
@@ -3281,22 +3275,6 @@ if StructureContains struct{structure=element,characters}
                 endif
                 if ( <member_index> < 4 )
                     SetArrayElement ArrayName = imported_capture_members GlobalArray index = <member_index> newvalue = <capture>
-                endif
-            endif
-            imported_i = ( <imported_i> + 1 )
-        repeat <imported_count>
-    endif
-endif
-if StructureContains struct{structure=element,cameras}
-    GetArraySize ( <element> . cameras )
-    imported_count = <array_size>
-    if ( <imported_count> > 0 )
-        imported_i = 0
-        begin
-            imported_slot = ( <element> . cameras [ <imported_i> ] . slot )
-            if ( <imported_slot> >= 0 )
-                if ( <imported_slot> < 10 )
-                    SetArrayElement ArrayName = imported_capture_slots GlobalArray index = <imported_slot> newvalue = <capture>
                 endif
             endif
             imported_i = ( <imported_i> + 1 )

@@ -1848,14 +1848,12 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
       REXLOG_WARN("[imported songs] imported_round_node_flag not made a valid scriptevent: the round stage's set pieces "
                   "stay as the song starts");
     }
-    // The imported songs' motion capture cameras (local_docs/107 section 5): our Band_PlayClip marks the moment
-    // camera slots (Moment01-10) and the members (guitarist, bassist, vocalist, drummer) a capture clip of the song
-    // fills; imported_camera_request leaves those cameras as the song asks them in an imported venue.
-    const uint32_t capture_slots = MakeArray(base, arena, kTypeInteger, std::vector<uint32_t>(10, 0), 0x00010000);
+    // The imported songs' motion capture cameras (local_docs/107 section 5): our Band_PlayClip marks the members
+    // (guitarist, bassist, vocalist, drummer) a capture clip of the song fills; imported_camera_request leaves their
+    // mocap cameras as the song asks them in an imported venue (the moments it never replaces: local_docs/130).
     const uint32_t capture_members = MakeArray(base, arena, kTypeInteger, std::vector<uint32_t>(4, 0), 0x00010000);
-    if (!capture_slots || !capture_members ||
+    if (!capture_members ||
         !SetGlobal(base, arena, QbKey("imported_capture_song"), kTypeName, QbKey("none")) ||
-        !SetGlobal(base, arena, QbKey("imported_capture_slots"), kTypeArray, capture_slots) ||
         !SetGlobal(base, arena, QbKey("imported_capture_members"), kTypeArray, capture_members)) {
       REXLOG_WARN("[imported songs] imported_capture_* not made: the capture's cameras replaced in imported venues");
     }
@@ -2281,6 +2279,19 @@ void GHWoRImportedDefaultAnimHook(PPCRegister& r4, PPCRegister& r10) {
 // state, +24 the set's key). The picker read it without a check: a set an imported song's .perf names that nobody
 // made crashed the song's start (ghwor_1140). Taken as the picker's own "no loop" (li r3,0, its return), as when the
 // set lacks the stance.
+// [[midasm_hook]] 0x82163240 (hooks/imported_songs.toml; sub_82162F08, Band_PlayClip_New_CFunc, after its bl
+// sub_823B7738 = snprintf(r1 + 240, 20, "_0%d", slot + 1)): a clip camera's slot (r31) names the lock target its anim
+// plays on, moment_cam_lock_target + that suffix (sub_823B4D48 appends it to the key). Slot 9 made "_010", a target
+// nobody creates (create_all_camera_lock_targets makes _01 to _10), so Moment10's camera stayed still at its node:
+// WoR's own clips use slots 0-8 only, GH Metallica's secondary_cameras slot 9 (Seek & Destroy's spin; local_docs/130).
+void GHWoRMomentSlotNameHook(PPCRegister& r1, PPCRegister& r31) {
+  if (r31.u32 < 9 || r31.u32 > 98) return;
+  uint8_t* base = GuestBase();
+  if (!base) return;
+  const std::string suffix = "_" + std::to_string(r31.u32 + 1);
+  std::memcpy(base + r1.u32 + 240, suffix.c_str(), suffix.size() + 1);
+}
+
 bool GHWoRLoopSetMissingHook(PPCRegister& r3, PPCRegister& r29) {
   if (r3.u32 != 0) return false;
   static std::atomic<uint32_t> missing{0};

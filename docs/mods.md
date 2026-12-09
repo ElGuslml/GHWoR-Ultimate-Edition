@@ -208,17 +208,41 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
   - a type the venue names only is taken by its name;
   - the rest goes to the next nearer shot.
   `Cameras_NonStandardCloseups` (a member at another instrument) stays WoR's, as in WoR's own venues.
-- **Only the venue's cameras** (always on): the songs' own animated cameras (each member's mocap cameras and the
-  band moments) were made for their own game's stage. They become the venue's close-up or stage shot of the same
-  member, and the venue's main shots for a moment. This applies only to the song's own camera notes. A transition's
-  cameras stay, for example the celebration after a song: its moment camera is animated on each member's start node.
-  An imported song's motion capture cameras stay too: GH Van Halen's and GH Metallica's songs with their own capture
-  (those whose song list entry names a `mocap_anim_pak`, the community's GH Van Halen export among them) and every
-  clip our importer converts from the old format. When such a clip plays, it marks the members and the moment camera
-  slots it fills (`imported_mark_capture_clip`). Those cameras then go to the venue's own camera of the same name. The
-  drummer's clips of GH Metallica's songs play his own capture cameras on his mocap cameras.
+- **Only the venue's cameras** (always on): each member's mocap cameras (the `_c01` / `_c02` of whatever the member
+  plays) were made for their own game's stage. They become the venue's close-up or stage shot of the same member.
+  This applies only to the song's own camera notes. A transition's cameras stay, for example the celebration after a
+  song. An imported song's motion capture cameras stay too: GH Van Halen's and GH Metallica's songs with their own
+  capture (those whose song list entry names a `mocap_anim_pak`, the community's GH Van Halen export among them) and
+  every clip our importer converts from the old format. When such a clip plays, it marks the members it fills
+  (`imported_mark_capture_clip`). Those cameras then go to the venue's own camera of the same name. The drummer's clips
+  of GH Metallica's songs play his own capture cameras on his mocap cameras.
+- **The band moments' cameras are never replaced** (2026-12-09). A moment camera is a clip's own camera, animated on
+  the members' start nodes, and only a clip played in the song makes it valid. Replacing them took away every song's
+  special shots in an imported venue, for example Kung Fu Fighting's.
 - **Turning it off:** there is no launcher row. `ghwor_imported_venue_own_cameras = false` in `ghwor.toml` brings the
-  songs' animated cameras back. The missing-camera rule has no switch.
+  members' mocap cameras back. The missing-camera rule has no switch.
+
+## Imported venues: the band moments that need room
+
+- **Symptom:** some of WoR's songs lost their special scenes in an imported venue, though they played in WoR's own
+  venues. Bohemian Rhapsody lost its opening (the band's four faces singing) and its operatic section.
+- **Cause:** a clip can name venue flags; `Band_PlayClip` drops it when the venue does not enable one of them
+  (`is_moment_flag_enabled`). WoR's zones enable them in a global of their own, `venue_moment_flags`: `OutsideNode`
+  (the band gathered at one member's start node) in seven zones, `VenueInteraction` (the Final Battle's Ampzilla) in
+  eight. No other game's zone has that global. 423 clips of 67 of WoR's songs name `OutsideNode`.
+- **Fix** (`src/imported_scripts.cpp`, our `is_moment_flag_enabled`): an imported venue enables `OutsideNode`, as
+  WoR's own stages do. `VenueInteraction` stays off.
+- No switch.
+
+## Imported songs: GH Metallica's tenth moment camera
+
+- **Symptom:** in Seek & Destroy (GH Metallica) the camera that follows the bassist's spin stayed still on the floor by
+  the drum riser.
+- **Cause:** a clip's camera plays on a lock target named from its slot: `moment_cam_lock_target` plus `_0` and the
+  slot + 1 (`Band_PlayClip_New_CFunc`). The tenth slot became `_010`, a target that does not exist (they go `_01` to
+  `_10`). WoR's own clips never use the tenth slot; GH Metallica's `secondary_cameras` do.
+- **Fix** (`GHWoRMomentSlotNameHook`, `hooks/imported_songs.toml`): the tenth slot's name is written `_10`.
+- No switch.
 
 ## Imported venues: normal and encore stage
 

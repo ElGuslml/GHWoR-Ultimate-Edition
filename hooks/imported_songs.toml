@@ -9,3 +9,12 @@ address = 0x82165CF8   # mr r28,r3 (after bl sub_8239E1E8: r3 = the anim set's s
 name = "GHWoRLoopSetMissingHook"
 registers = ["r3", "r29"]
 jump_address_on_true = 0x82165CD4   # li r3,0 and the picker's return
+
+# Band_PlayClip_New_CFunc (sub_82162F08) names each clip camera's lock target moment_cam_lock_target + "_0%d" of its
+# slot + 1: slot 9 gave "_010", which nobody creates (the targets are _01 to _10), so a slot-9 camera never moved from
+# its node. WoR's own clips use slots 0-8; GH Metallica's secondary_cameras take slot 9 (Seek & Destroy's spin camera;
+# local_docs/130). The suffix is written "_10" there.
+[[midasm_hook]]
+address = 0x82163240   # lis r4,24215 (after bl sub_823B7738, the snprintf into r1 + 240; r31 = the camera's slot)
+name = "GHWoRMomentSlotNameHook"
+registers = ["r1", "r31"]
