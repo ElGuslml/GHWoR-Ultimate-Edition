@@ -530,7 +530,9 @@ Watchtower, ...). Their song paks are already the GH5 / WoR engine's, so only th
 names change, as Activision's imports did: the charts, the scripts, the guests' motion capture and its clips are the
 disc's (the 69 songs the official GH5 import has: the same files apart from its re-encoded animations and later
 translations), and the banks are the disc's audio under the new name's key. Online play takes them as the official
-songs. `local_docs/126`.
+songs. In three guest songs (Ring Of Fire, Plug In Baby, You Belong With Me) the singer's capture was made on GH5's
+lower, tilted mic stand: the import moves those clips' stand to it, so the strumming hand meets the guitar (the
+arm reached out otherwise). `local_docs/126`.
 
 Guest artists (Mods > Characters, a row under GH Metallica, GH5 and Band Hero; `imported_guests_ghm`, `_gh5`, `_bh` =
 `"on"`, off by default): in Quickplay+ their songs get their guest in his place, apart from the band's row: Lemmy and
