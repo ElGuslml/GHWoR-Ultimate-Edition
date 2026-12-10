@@ -2313,75 +2313,6 @@ repeat <max_players>
 Change imported_kit_saved = { }
 endscript
 
-// A change of GH Metallica's in-the-round stage (a scriptevent of an imported GH Metallica song: its performance's
-// ChangeNodeFlag of ls_perf_round_m1..m8, a mic stand or a set piece the band walks to; local_docs/115): only while the
-// round stage is up (our Progression_SetProgressionNodeFlags), never on a standard stage.
-script imported_round_node_flag
-if NOT ( $imported_round_now = 1 )
-    return
-endif
-ChangeNodeFlag <flag> <value>
-endscript
-
-// A kit note of GH Metallica's (a scriptevent of an imported GH Metallica song: what Lars hits in the capture, its
-// <song>_drums_notes 78-85; local_docs/114) on every drummer's kit.
-script imported_kit_note
-if NOT ( $imported_kit_notes_now = 1 )
-    return
-endif
-if NOT check_for_drummers
-    return
-endif
-i = 0
-begin
-    ( <drummer_ids> [ <i> ] ) : imported_kit_hit note = <note>
-    i = ( <i> + 1 )
-repeat <num_drummers>
-endscript
-
-// On the drummer (hold_drumkit_piece's call): WoR's own hit, but during a drummer's clip in a song with GH Metallica's
-// kit notes the kit follows those (imported_kit_hit) instead.
-script imported_kit_wor_hit
-if ( $imported_kit_notes_now = 1 )
-    GetSingleTag imported_drummer_clip
-    if GotParam imported_drummer_clip
-        if ( <imported_drummer_clip> = 1 )
-            return
-        endif
-    endif
-endif
-hit_drumkit_piece strength = <strength> pieces_hit = <pieces_hit>
-endscript
-
-// On the drummer: a kit note moves its cymbal or hi-hat while the drummer plays a clip (the tag of
-// handle_drummer_moment_anim_blending); outside a clip WoR's own hits (hit_drumkit_piece) move the kit. The notes as
-// GH Metallica's Drumkit_anim_iterator plays them: 78 the hi-hat closed, 79 and 84 open, 80 cymbal 3, 81 cymbal 1,
-// 82 cymbal 2, 85 cymbal 4 (Lars's kit only: on WoR's kit its bone is a tom's).
-script imported_kit_hit
-GetSingleTag imported_drummer_clip
-if NOT GotParam imported_drummer_clip
-    return
-endif
-if NOT ( <imported_drummer_clip> = 1 )
-    return
-endif
-if ( <note> = 78 )
-    anim_command target = db_drum_hh command = degenerateblend_addbranch params = { blendduration = 0.2 tree = $gh_drum_cymbal_3_branch params = { strength = 1.0 anim = GH_Drum_Cymbal_HH_Closed } }
-elseif ( <note> = 79 OR <note> = 84 )
-    anim_command target = db_drum_hh command = degenerateblend_addbranch params = { blendduration = 0.2 tree = $gh_drum_cymbal_3_branch params = { strength = 1.0 anim = GH_Drum_Cymbal_HH_Open } }
-elseif ( <note> = 80 )
-    anim_command target = db_drum_cymbal_3 command = degenerateblend_addbranch params = { blendduration = 0.25 tree = $gh_drum_cymbal_3_branch params = { strength = 1.0 anim = random @1 gh_drum_cymbal_3_1 @1 GH_Drum_Cymbal_3_2 @1 GH_Drum_Cymbal_3_3 endrandom } }
-elseif ( <note> = 81 )
-    anim_command target = db_drum_cymbal_1 command = degenerateblend_addbranch params = { blendduration = 0.25 tree = $gh_drum_cymbal_1_branch params = { strength = 1.0 } }
-elseif ( <note> = 82 )
-    anim_command target = db_drum_cymbal_2 command = degenerateblend_addbranch params = { blendduration = 0.25 tree = $gh_drum_cymbal_2_branch params = { strength = 1.0 } }
-elseif ( <note> = 85 )
-    if ( $imported_kit_cymbal_4_now = 1 AND $imported_kit_cymbal_4_blend = 1 )
-        anim_command target = db_drum_cymbal_4 command = degenerateblend_addbranch params = { blendduration = 0.25 tree = $gh_drum_cymbal_3_branch params = { strength = 1.0 anim = GH_Drum_Cymbal_4 } }
-    endif
-endif
-endscript
-
 // true while the player plays the member imported_band_apply gave it (persistent_band_get_correct_vocals_character
 // leaves it then).
 script imported_band_holds
@@ -2959,6 +2890,77 @@ endscript
 // does); and an old-format clip in WoR's format, its animations in the song pak (the drummer left out: WoR's songs
 // give the drummer no clip, it plays from the drum notes, and GH Van Halen's community export left it out too).
 constexpr std::string_view kSongScripts = R"qb(
+// Here and not with the bands' scripts: hold_drumkit_piece is patched with or without anything imported, and the
+// imported songs' scriptevents need no imported character or venue. A missing one crashed the first drum hit.
+// A change of GH Metallica's in-the-round stage (a scriptevent of an imported GH Metallica song: its performance's
+// ChangeNodeFlag of ls_perf_round_m1..m8, a mic stand or a set piece the band walks to; local_docs/115): only while the
+// round stage is up (our Progression_SetProgressionNodeFlags), never on a standard stage.
+script imported_round_node_flag
+if NOT ( $imported_round_now = 1 )
+    return
+endif
+ChangeNodeFlag <flag> <value>
+endscript
+
+// A kit note of GH Metallica's (a scriptevent of an imported GH Metallica song: what Lars hits in the capture, its
+// <song>_drums_notes 78-85; local_docs/114) on every drummer's kit.
+script imported_kit_note
+if NOT ( $imported_kit_notes_now = 1 )
+    return
+endif
+if NOT check_for_drummers
+    return
+endif
+i = 0
+begin
+    ( <drummer_ids> [ <i> ] ) : imported_kit_hit note = <note>
+    i = ( <i> + 1 )
+repeat <num_drummers>
+endscript
+
+// On the drummer (hold_drumkit_piece's call): WoR's own hit, but during a drummer's clip in a song with GH Metallica's
+// kit notes the kit follows those (imported_kit_hit) instead.
+script imported_kit_wor_hit
+if ( $imported_kit_notes_now = 1 )
+    GetSingleTag imported_drummer_clip
+    if GotParam imported_drummer_clip
+        if ( <imported_drummer_clip> = 1 )
+            return
+        endif
+    endif
+endif
+hit_drumkit_piece strength = <strength> pieces_hit = <pieces_hit>
+endscript
+
+// On the drummer: a kit note moves its cymbal or hi-hat while the drummer plays a clip (the tag of
+// handle_drummer_moment_anim_blending); outside a clip WoR's own hits (hit_drumkit_piece) move the kit. The notes as
+// GH Metallica's Drumkit_anim_iterator plays them: 78 the hi-hat closed, 79 and 84 open, 80 cymbal 3, 81 cymbal 1,
+// 82 cymbal 2, 85 cymbal 4 (Lars's kit only: on WoR's kit its bone is a tom's).
+script imported_kit_hit
+GetSingleTag imported_drummer_clip
+if NOT GotParam imported_drummer_clip
+    return
+endif
+if NOT ( <imported_drummer_clip> = 1 )
+    return
+endif
+if ( <note> = 78 )
+    anim_command target = db_drum_hh command = degenerateblend_addbranch params = { blendduration = 0.2 tree = $gh_drum_cymbal_3_branch params = { strength = 1.0 anim = GH_Drum_Cymbal_HH_Closed } }
+elseif ( <note> = 79 OR <note> = 84 )
+    anim_command target = db_drum_hh command = degenerateblend_addbranch params = { blendduration = 0.2 tree = $gh_drum_cymbal_3_branch params = { strength = 1.0 anim = GH_Drum_Cymbal_HH_Open } }
+elseif ( <note> = 80 )
+    anim_command target = db_drum_cymbal_3 command = degenerateblend_addbranch params = { blendduration = 0.25 tree = $gh_drum_cymbal_3_branch params = { strength = 1.0 anim = random @1 gh_drum_cymbal_3_1 @1 GH_Drum_Cymbal_3_2 @1 GH_Drum_Cymbal_3_3 endrandom } }
+elseif ( <note> = 81 )
+    anim_command target = db_drum_cymbal_1 command = degenerateblend_addbranch params = { blendduration = 0.25 tree = $gh_drum_cymbal_1_branch params = { strength = 1.0 } }
+elseif ( <note> = 82 )
+    anim_command target = db_drum_cymbal_2 command = degenerateblend_addbranch params = { blendduration = 0.25 tree = $gh_drum_cymbal_2_branch params = { strength = 1.0 } }
+elseif ( <note> = 85 )
+    if ( $imported_kit_cymbal_4_now = 1 AND $imported_kit_cymbal_4_blend = 1 )
+        anim_command target = db_drum_cymbal_4 command = degenerateblend_addbranch params = { blendduration = 0.25 tree = $gh_drum_cymbal_3_branch params = { strength = 1.0 anim = GH_Drum_Cymbal_4 } }
+    endif
+endif
+endscript
+
 script imported_resolve_song_folders
 GetArraySize ( $imported_song_manifests )
 manifest_count = <array_size>
