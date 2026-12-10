@@ -78,7 +78,7 @@ using namespace guest_qb;
 // cas_imported, a development pack's (local_docs/87's prototype).
 constexpr const char* kOurArchives[] = {"cas_imported_gh3", "cas_imported_gha", "cas_imported_ghm",
                                         "cas_imported_ghsh", "cas_imported_gh5", "cas_imported_bh",
-                                        "cas_imported_ghvh", "cas_imported"};
+                                        "cas_imported_ghvh", "cas_imported_ghwtde", "cas_imported"};
 constexpr char kCasPieces[] = "pak\\archive\\cas_pieces.pak";
 // The frame the call's stack starts below the live r1 at (as src/star_power_reverb.cpp's GuestCall).
 constexpr uint32_t kCallFrame = 0x80;
@@ -956,6 +956,7 @@ bool SetScriptData(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::v
 constexpr std::pair<const char*, const char*> kGames[] = {
     {"gh3", "GH III"},       {"gha", "GH Aerosmith"}, {"ghm", "GH Metallica"},  {"ghsh", "GH Smash Hits"},
     {"gh5", "GH5"},          {"bh", "Band Hero"},     {"ghvh", "GH Van Halen"},
+    {"ghwtde", "GHWT:DE"},   // custom characters of GH World Tour: Definitive Edition (local_docs/124)
 };
 
 // The menu's data for our scripts (imported_build_rocker_games and the levels after it):
