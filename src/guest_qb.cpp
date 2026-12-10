@@ -111,6 +111,25 @@ uint32_t GlobalNode(const uint8_t* base, uint32_t key) {
 }
 
 // An array global's header (+2 the elements' type, +4 their count, +8 the one element or a pointer to them).
+uint32_t GlobalStruct(const uint8_t* base, std::string_view name) {
+  const uint32_t node = GlobalNode(base, QbKey(name));
+  return node && base[node + 2] == kTypeStruct ? L32(base, node + 12) : 0;
+}
+
+bool AppendComponent(uint8_t* base, Arena& arena, uint32_t s, uint32_t key, uint8_t type, uint32_t value) {
+  uint32_t link = s + 4;
+  for (int guard = 0; L32(base, link) && guard < 100000; ++guard) link = L32(base, link) + 12;
+  if (L32(base, link)) return false;
+  const uint32_t node = arena.Alloc(16);
+  if (!node) return false;
+  S32(base, node, 0x00010000 | (uint32_t(type) << 8));
+  S32(base, node + 4, key);
+  S32(base, node + 8, value);
+  std::atomic_thread_fence(std::memory_order_release);
+  S32(base, link, node);
+  return true;
+}
+
 uint32_t GlobalArray(const uint8_t* base, std::string_view name) {
   const uint32_t node = GlobalNode(base, QbKey(name));
   return node && base[node + 2] == kTypeArray ? L32(base, node + 12) : 0;

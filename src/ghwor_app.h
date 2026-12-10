@@ -3,6 +3,8 @@
 #pragma once
 
 #include <rex/app/title_app.h>
+#include <rex/filesystem/mount.h>
+#include <rex/kernel/title_runtime.h>
 #include <rex/kernel/title_exit.h>
 #include <rex/logging/log_category.h>
 #include <rex/module.h>
@@ -16,6 +18,7 @@
 
 #include "generated/default/ghwor_init.h"
 
+#include "clonehero_songs.h"
 #include "keyboard.h"
 #include "native_x_renderer_ghwor.h"
 #include "options.h"
@@ -108,6 +111,20 @@ class GhworApp : public rex::app::TitleApp {
       online->SetInviteGate([] { return !ghwor::SongShown() && !ghwor::LoadingShown(); });
     }
     return rex::Ok();
+  }
+
+  // Before the title loads: the Clone Hero library's files (src/clonehero_songs.cpp), a tree of ours laid over game:
+  // under the mod packs (title.game_overlays) and the player's overlay folder (title.game_vfs_overlay). The game itself
+  // is title.game_root, as without it.
+  rex::Result<std::shared_ptr<rex::filesystem::IFileSystemProvider>> CreateGameSource() override {
+    std::vector<rex::filesystem::MountSource> overlays;
+    if (std::shared_ptr<rex::filesystem::IFileSystemProvider> library = clonehero_songs::CreateProvider()) {
+      overlays.push_back({{}, std::move(library)});
+    }
+    if (rex::Result<void> set = GetTitleRuntime().SetVFSOverlays(std::move(overlays)); !set) {
+      REXLOG_WARN("[clone hero] the library's files not laid over game: {}", set.error().GetDescription());
+    }
+    return rex::app::TitleApp::CreateGameSource();
   }
 
   // The game ended on its own (the SDK then asks whether to restart it or quit).

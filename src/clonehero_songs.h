@@ -1,0 +1,30 @@
+// ghwor - Clone Hero songs played from the player's own folders (local_docs/132): a "Clone Hero" source in the song
+// list, and the files the game asks for (each song's pak and audio banks) served by a file tree of ours laid over
+// game: (the SDK's IFileSystemProvider), nothing copied into the game's data.
+#pragma once
+
+#include <cstdint>
+#include <memory>
+
+namespace rex::filesystem {
+class IFileSystemProvider;
+}
+namespace rex::kernel {
+class ISystemHeap;
+}
+
+namespace clonehero_songs {
+
+// The library (<app.user_root>\clonehero\library.txt) read and its files' tree made: null when the setting is off or
+// the library has no song. Laid over game: before the title loads (GhworApp::CreateGameSource).
+std::shared_ptr<rex::filesystem::IFileSystemProvider> CreateProvider();
+
+// The library's songs (0 before CreateProvider or without a library).
+uint32_t SongCount();
+
+// The songs added to the game's song list: the "Clone Hero" source in gh_songlist, its list and props, and the props
+// referenced from gh_songlist_props (as the disc's songs, so the game loads them from the disc's paths). From the
+// imported characters' hook at LoadArchive (src/imported_characters.cpp), once. The songs added, or -1.
+int Register(uint8_t* base, rex::kernel::ISystemHeap* memory);
+
+}  // namespace clonehero_songs

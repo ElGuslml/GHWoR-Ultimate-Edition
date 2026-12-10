@@ -171,27 +171,6 @@ void ReadDefinitions(rex::filesystem::IFileSystem* fs, const std::string& game, 
   }
 }
 
-// A component appended to a struct already in memory (its last component's next set once the node is whole).
-bool AppendComponent(uint8_t* base, Arena& arena, uint32_t s, uint32_t key, uint8_t type, uint32_t value) {
-  uint32_t link = s + 4;
-  for (int guard = 0; L32(base, link) && guard < 100000; ++guard) link = L32(base, link) + 12;
-  if (L32(base, link)) return false;
-  const uint32_t node = arena.Alloc(16);
-  if (!node) return false;
-  S32(base, node, 0x00010000 | (uint32_t(type) << 8));
-  S32(base, node + 4, key);
-  S32(base, node + 8, value);
-  std::atomic_thread_fence(std::memory_order_release);
-  S32(base, link, node);
-  return true;
-}
-
-// A struct global's struct (0 when there is none of that name).
-uint32_t GlobalStruct(const uint8_t* base, std::string_view name) {
-  const uint32_t node = GlobalNode(base, QbKey(name));
-  return node && base[node + 2] == kTypeStruct ? L32(base, node + 12) : 0;
-}
-
 // A venue's text: the localized string WoR has for it (title_qs, its key in hex: the game's text in the player's
 // language), else its name (UTF-8), else its zone.
 void AddTitle(uint8_t* base, Arena& arena, StructBuilder& s, uint32_t key, const Venue& v) {

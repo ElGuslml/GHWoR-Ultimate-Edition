@@ -24,6 +24,11 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, cloth_real_time, true,
               "Hair and clothes (cloth) step by the real time since their last step instead of a fixed 1/30 s: "
               "above 60 FPS they moved faster than real time. false = the game's own fixed step");
+  // src/clonehero_songs.cpp
+  REX_SETTING(bool, clonehero_songs, true,
+              "Clone Hero songs from the player's folders (the launcher's library, <user data>\\clonehero\\"
+              "library.txt): a \"Clone Hero\" source in the song list, the songs' files read where they are. "
+              "false = not loaded");
   // src/debug_menu.cpp
   REX_SETTING(bool, debug_menu, false,
               "The game's own debug menu (Neversoft's): an item in the main menu and the pause menu that opens "

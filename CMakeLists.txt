@@ -32,6 +32,10 @@ rexglue_project(ghwor OUTPUT_DIR generated/default)
 # REX_HOOK_RAW symbols). src/main.cpp stays on the executable.
 set(GHWOR_HOST_SOURCES
     src/camera_cuts.cpp
+    src/clonehero_audio.cpp
+    src/clonehero_scores.cpp
+    src/clonehero_songs.cpp
+    thirdparty/stb_vorbis/stb_vorbis.c
     src/cloth_step.cpp
     src/controller_layout.cpp
     src/debug_menu.cpp

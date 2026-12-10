@@ -1,0 +1,28 @@
+# The Clone Hero songs (local_docs/132; src/clonehero_songs.cpp).
+
+# The save's tags (src/clonehero_scores.cpp): sub_822A9938 sets a global tag (r3 the tag table, r4 its key, r5 the
+# params; it finds the key's node, else takes one from the table's fixed free list, sub_822A9878). SetupSongtags makes
+# one for every song at the start and every song's tags are saved: 3,747 songs ran the free list out and the insert
+# wrote through a null node (local_docs/132, P4). A Clone Hero song's tags live in a table of ours: at the start only
+# for a song with scores in our file, its results kept in that file.
+[[midasm_hook]]
+address = 0x822A9944   # mr r29,r4 (after the prologue)
+name = "GHWoRCloneHeroTagHook"
+registers = ["r3", "r4", "r5"]
+jump_address_on_true = 0x822A99AC   # addi r1,r1,128 and the function's return
+
+# A tag table's find (sub_822A96D0, a leaf: r3 the table, r4 the key): a Clone Hero song's key in our table.
+[[midasm_hook]]
+address = 0x822A96D0   # lwz r11,4(r3) (the entry)
+name = "GHWoRCloneHeroTagFindHook"
+registers = ["r3", "r4"]
+
+# SetupSongtags' only call of SetGlobalTags (the start's tags) told apart from the songs' results.
+[[midasm_hook]]
+address = 0x822A8DC8   # bl sub_822A8510 (SetGlobalTags)
+name = "GHWoRCloneHeroSetupTagsEnter"
+registers = ["r3"]
+[[midasm_hook]]
+address = 0x822A8DCC   # mr r4,r29 (after it)
+name = "GHWoRCloneHeroSetupTagsLeave"
+registers = ["r3"]

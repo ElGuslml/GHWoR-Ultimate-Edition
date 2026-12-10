@@ -1,0 +1,54 @@
+// ghwor - a Clone Hero song's audio as the game's song banks, made while the game reads them (local_docs/132).
+//
+// The game's song player opens four banks per song, data\music\<name>_1/_2/_3/_preview.fsb.xen: FSB4 files with one
+// "multichannel sound", the instruments' stereo pairs interleaved (_1 kick, snare, toms, cymbals; _2 guitar,
+// bass / rhythm, vocals; _3 the band, crowd; the preview one pair), encrypted with a key made from the file's name
+// (GH5's scheme, the loader's scheme 0). Ours carry 16-bit PCM decoded from the song's own files (Ogg Vorbis today)
+// at each read: nothing is converted or stored, a bank exists only as what the game reads of it.
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
+
+namespace rex::filesystem {
+class IFileReader;
+}
+
+namespace clonehero_audio {
+
+// A song's audio files by Clone Hero's stem names (song, guitar, bass, rhythm, keys, vocals, vocals_1, vocals_2,
+// drums, drums_1..4, crowd, preview).
+struct SongAudio {
+  std::map<std::string, std::filesystem::path> stems;
+  uint32_t preview_start_ms = 0;
+  // Measured by Measure: the rate of the files (the first one's) and the longest one's length in frames.
+  uint32_t rate = 0;
+  uint64_t frames = 0;
+  // The gain applied to every file, in dB: the library's (gain_db=, the launcher's measure), else Measure's estimate
+  // that brings the song to the game's own level (kTargetLoudnessDb).
+  float gain_db = 0.0f;
+  bool gain_given = false;
+};
+
+// The loudness the game's own songs have before its mix (the median RMS of their loud half-seconds; WoR's previews
+// played back at -28 to -32 dBFS against Clone Hero songs' -14 to -16 with no gain, local_docs/132 "The volume").
+constexpr float kTargetLoudnessDb = -27.0f;
+
+// The banks: 1, 2, 3 and the preview.
+enum class Bank { k1, k2, k3, kPreview };
+
+// The files opened once for their rate and length; false when none opens. A file of another rate than the first is
+// left out (a warning).
+bool Measure(SongAudio& audio);
+
+// A bank's size in bytes, and a reader of it (its name, e.g. "ch_test_1", gives the key).
+uint64_t BankSize(const SongAudio& audio, Bank bank);
+std::unique_ptr<rex::filesystem::IFileReader> OpenBank(const SongAudio& audio, Bank bank, const std::string& name);
+
+// The key of a bank named `name` (GH5's scheme: 32 rounds over the name's characters' QBKeys; local_docs/97).
+std::string BankKey(const std::string& name);
+
+}  // namespace clonehero_audio

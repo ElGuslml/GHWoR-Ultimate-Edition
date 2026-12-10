@@ -49,6 +49,7 @@
 #include <string_view>
 #include <vector>
 
+#include "clonehero_songs.h"
 #include "guest_qb.h"
 #include "imported_edits.h"
 #include "imported_scripts.h"
@@ -1954,6 +1955,10 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
     return;
   }
   rex::filesystem::IFileSystem* fs = FileSystem();
+  // The Clone Hero songs' sources and props (src/clonehero_songs.cpp): the song list is made after this.
+  if (clonehero_songs::Register(base, SystemHeap()) < 0) {
+    REXLOG_WARN("[clone hero] the songs not added to the song list");
+  }
   std::vector<std::string> present;
   if (ghwor::GetSettings().imported_characters.Get()) {
     for (const char* name : kOurArchives) {
