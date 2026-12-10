@@ -82,6 +82,10 @@ class Settings final : public rex::SettingOwner {
               "Sustain drop leniency in milliseconds (0-200 by 5 in the launcher): a sustained note's fret let "
               "go is still held for that long, so letting go a moment early or lifting a fret for an instant "
               "does not drop the sustain; 0 = as on the console");
+  // src/clonehero_notes.cpp
+  REX_SETTING(bool, clonehero_notes, true,
+              "Notes the game's own charts hardly use are hit as in Clone Hero: chords in a tap phrase, and a note "
+              "on a lower fret than a sustain still held; false = as on the console (neither can be hit)");
   // src/highway_images.cpp
   REX_SETTING(std::string, highway_dim, "off",
               "Bright highway pictures darkened toward black, for every picture: \"off\", \"auto\" (only as much "

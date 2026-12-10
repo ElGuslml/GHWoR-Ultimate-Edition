@@ -1,0 +1,124 @@
+// ghwor - notes the game's own charts hardly use, hit as Clone Hero hits them (ghwor_clonehero_notes, on;
+// docs/clone-hero-notes.md, local_docs/132 section 19). sub_82180BA0 is a player's input in each frame.
+//
+// - Chords in a tap phrase. A phrase takes the frets held as their highest one (sub_821802E0, 0x82181520: a tap is hit
+//   with lower frets still held), which no chord ever is, and in a phrase a chord reads nothing else, not even a strum
+//   (0x82181BA8): it could not be hit at all. While the next note is a chord the frets are now taken as they are, and a
+//   strum counts too, as it does on a single tap.
+// - A note under a held one: a sustain held (yellow) while a note on a lower fret (red) comes. A single note is hit by
+//   the highest fret held, the sustain's. A chord already leaves the sustain's frets out through the note's mask (the
+//   chart's accent byte, sub_821857B8: the frets of the other notes of an extended sustain are not in it); now a single
+//   note and a HOPO do too. A note higher than the sustain, all the disc's songs have, reads the same either way.
+
+#include "settings.h"
+
+#include <rex/kernel/title_runtime.h>
+#include <rex/ppc/context.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+
+namespace {
+
+// The game's patterns: green 0x10000, red 0x1000, yellow 0x100, blue 0x10, orange 0x1; no fret held reads as the open
+// note's.
+constexpr uint32_t kAllFrets = 0x11111;
+constexpr uint32_t kOpen = 0x100000;
+
+bool On() {
+  static const bool on = ghwor::GetSettings().clonehero_notes.Get();
+  return on;
+}
+
+const uint8_t* Base() {
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
+}
+
+uint32_t Load32(const uint8_t* base, uint32_t address) {
+  uint32_t v;
+  std::memcpy(&v, base + address, 4);
+  return __builtin_bswap32(v);
+}
+
+struct Note {
+  uint32_t frets = 0;         // sub_821856B8's: the note's own
+  uint32_t mask = kAllFrets;  // sub_821857B8's: the frets that count while it is hit
+  bool masked() const { return mask != kAllFrets; }
+  bool chord() const { return (frets & (frets - 1)) != 0; }
+};
+
+// A note of the chart (an array of the engine's: the count at +4, the elements at +8): element 1-5 its frets' lengths,
+// green to orange, 6 the open note's, 9-13 the accent byte's bits.
+Note ReadNote(const uint8_t* base, uint32_t address) {
+  Note note;
+  if (!address || Load32(base, address + 4) < 14) return note;
+  const uint32_t data = Load32(base, address + 8);
+  if (!data) return note;
+  uint32_t mask = 0;
+  for (uint32_t i = 0; i < 5; ++i) {
+    const uint32_t fret = 0x10000u >> (4 * i);
+    if (int32_t(Load32(base, data + 4 + 4 * i)) > 0) note.frets |= fret;
+    if (int32_t(Load32(base, data + 36 + 4 * i)) > 0) mask |= fret;
+  }
+  if (int32_t(Load32(base, data + 24)) > 0) note.frets |= kOpen;
+  // A guitar's note always has its own frets in its mask; anything else is no mask of this kind.
+  if ((note.frets & kAllFrets & ~mask) == 0) note.mask = mask;
+  return note;
+}
+
+// The frets held, those of the note's extended sustain left out.
+uint32_t Held(uint32_t held, const Note& note) {
+  if (!note.masked()) return held;
+  const uint32_t own = held & (note.mask | kOpen);
+  return own == 0 && held != 0 && note.frets == kOpen ? kOpen : own;
+}
+
+// The note sub_82180BA0 is testing (0x8218191C); the game's input runs on one thread.
+uint32_t g_tested = 0;
+
+}  // namespace
+
+// [[midasm_hook]] 0x82181520 (a tap phrase: r3 = the frets held, r22 = the next note, then `bl sub_821802E0`, the
+// highest fret): true = past the call.
+bool GHWoRTapHeldHook(PPCRegister& r3, PPCRegister& r22) {
+  const uint8_t* base = On() ? Base() : nullptr;
+  if (!base) return false;
+  const Note note = ReadNote(base, r22.u32);
+  r3.u64 = Held(r3.u32, note);
+  return note.chord();
+}
+
+// [[midasm_hook]] 0x821815C0 (a HOPO, the next note a single one: r3 = the frets held, r22 = the note, then `bl
+// sub_821802E0`).
+void GHWoRHopoHeldHook(PPCRegister& r3, PPCRegister& r22) {
+  if (const uint8_t* base = On() ? Base() : nullptr) r3.u64 = Held(r3.u32, ReadNote(base, r22.u32));
+}
+
+// [[midasm_hook]] 0x821815C8 (a HOPO, any: r30 = the frets held or the highest one).
+void GHWoRHopoChordHeldHook(PPCRegister& r30, PPCRegister& r22) {
+  if (const uint8_t* base = On() ? Base() : nullptr) r30.u64 = Held(r30.u32, ReadNote(base, r22.u32));
+}
+
+// [[midasm_hook]] 0x8218191C (a note of the window about to be tested: r29 = the note).
+void GHWoRNoteTestedHook(PPCRegister& r29) { g_tested = r29.u32; }
+
+// [[midasm_hook]] 0x82181974 (a strum on a single note: r3 = the frets strummed, then `bl sub_821802E0`).
+void GHWoRStrumHeldHook(PPCRegister& r3) {
+  if (const uint8_t* base = On() ? Base() : nullptr) r3.u64 = Held(r3.u32, ReadNote(base, g_tested));
+}
+
+// [[midasm_hook]] 0x82181BA8 (a chord tested: r18 = in a tap phrase, r26 = its frets, r29 = the note; the strummed
+// patterns at [r1 + 288], [r1 + 112] of them): true = hit by a strum.
+bool GHWoRTapChordStrumHook(PPCRegister& r1, PPCRegister& r18, PPCRegister& r26, PPCRegister& r29) {
+  if ((r18.u32 & 0xFF) == 0) return false;
+  const uint8_t* base = On() ? Base() : nullptr;
+  if (!base) return false;
+  const Note note = ReadNote(base, r29.u32);
+  const int32_t count = std::min<int32_t>(int32_t(Load32(base, r1.u32 + 112)), 32);
+  for (int32_t i = 0; i < count; ++i) {
+    if (Held(Load32(base, r1.u32 + 288 + 4 * uint32_t(i)), note) == r26.u32) return true;
+  }
+  return false;
+}

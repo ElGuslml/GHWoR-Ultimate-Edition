@@ -33,6 +33,7 @@ rexglue_project(ghwor OUTPUT_DIR generated/default)
 set(GHWOR_HOST_SOURCES
     src/camera_cuts.cpp
     src/clonehero_audio.cpp
+    src/clonehero_notes.cpp
     src/clonehero_scores.cpp
     src/clonehero_songs.cpp
     thirdparty/stb_vorbis/stb_vorbis.c

@@ -334,6 +334,9 @@ constexpr Default kDefaults[] = {
     // Infinite front-end (src/gameplay.cpp): HOPOs and taps fretted before they reach the hit window count as they enter
     // it, as in Clone Hero and YARG; a miss or an overstrum clears it. false = as on the console.
     {"ghwor.infinite_front_end", "false"},
+    // Chords in a tap phrase, and notes on a lower fret than a sustain still held, are hit as in Clone Hero
+    // (src/clonehero_notes.cpp); false = as on the console, where neither can be hit.
+    {"ghwor.clonehero_notes", "true"},
     // Images that replace the game's textures (NativeXRenderer's D176, docs/mods.md): a folder next to the executable, each
     // image named by the texture's hash (16 hexadecimal digits, then anything; .png, .jpg or .jpeg; subfolders too); the
     // note highway's is 38E266C86DB5FC0C. native_x_renderer_texture_log = true logs every texture's hash as it loads.
