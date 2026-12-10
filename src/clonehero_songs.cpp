@@ -7,6 +7,7 @@
 //   title=...  artist=...  year=2019  genre=Modern Rock  duration=283  singer=male
 //   guitar=4  bass=0  drums=0  vocals=0  band=4   the song list's difficulty bars (0 = no part)
 //   file=<game path>|<host path>   a file the game opens, served from the host (data\songs\<id>_song.pak.xen)
+//                                  (a host path without a drive: beside library.txt, charts\<id>_song.pak.xen)
 //   stem=<Clone Hero stem>|<host path>   the song's own audio (song, guitar, bass, drums_1 ...): its banks
 //                                  data\music\<id>_1/_2/_3/_preview.fsb.xen are made from them (src/clonehero_audio.cpp)
 //   preview_start=8000  rate=48000  frames=13590129  gain_db=-16.5   the preview's start (ms), the audio's rate and
@@ -104,7 +105,8 @@ std::vector<Song> ReadLibrary(const std::filesystem::path& path) {
       const size_t bar = value.find('|');
       if (bar == std::string::npos) continue;
       const std::u8string host(value.begin() + bar + 1, value.end());
-      songs.back().files.emplace_back(value.substr(0, bar), std::filesystem::path(host));
+      // A path without a drive is beside the library (the launcher's charts\<id>_song.pak.xen).
+      songs.back().files.emplace_back(value.substr(0, bar), path.parent_path() / std::filesystem::path(host));
     } else if (key == "stem") {
       const size_t bar = value.find('|');
       if (bar == std::string::npos) continue;
