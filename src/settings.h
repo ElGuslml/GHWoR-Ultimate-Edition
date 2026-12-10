@@ -113,6 +113,11 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(std::string, imported_characters_off, "",
               "The imported characters left out of the game (the launcher's Mods > Characters): their ids in "
               "the definitions (GH3_Axel_1, ...), separated by |");
+  REX_SETTING(std::string, imported_character_lists, "",
+              "The player's lists of GHWT:DE custom characters (the launcher's Custom > Characters): each list "
+              "\"name=group,group\", separated by |, in the player's order; each is a group of its own in "
+              "\"Elige un rockero\" and the Rocker Creator, after the games. A character in no list stays under "
+              "GHWT:DE (local_docs/124)");
   REX_SETTING(std::string, imported_guests_bh, "off",
               "Band Hero's guest artists in their songs (Taylor Swift, No Doubt, Adam Levine; the launcher's "
               "Mods > Characters): on or off (local_docs/122)");

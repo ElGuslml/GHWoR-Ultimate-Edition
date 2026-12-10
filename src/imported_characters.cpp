@@ -308,6 +308,38 @@ std::vector<std::string> SplitText(const std::string& text, char separator) {
   return out;
 }
 
+// The player's lists of GHWT:DE characters (imported_character_lists, the launcher's Custom > Characters, Gustavo
+// 2026-12-10): "name=group,group|name=..." in the player's order. A character of one goes in the menu under the list
+// ("ghwtde_list_<n>", its name as the group's text), after the games; one in none stays under GHWT:DE.
+struct CustomLists {
+  std::vector<std::string> names;
+  std::map<std::string, size_t> list_of;   // a character's group -> its list
+};
+const CustomLists& Lists() {
+  static const CustomLists lists = [] {
+    CustomLists out;
+    const std::string text = ghwor::GetSettings().imported_character_lists.Get();
+    for (const std::string& entry : SplitText(text, '|')) {
+      const size_t eq = entry.find('=');
+      const std::string name = Trim(entry.substr(0, eq));
+      if (name.empty()) continue;
+      const size_t index = out.names.size();
+      out.names.push_back(name);
+      if (eq == std::string::npos) continue;
+      for (const std::string& group : SplitText(entry.substr(eq + 1), ',')) {
+        if (!Trim(group).empty()) out.list_of.emplace(Trim(group), index);
+      }
+    }
+    if (!out.names.empty()) {
+      REXLOG_INFO("[imported characters] {} lists of the player's (imported_character_lists), {} characters in them",
+                  out.names.size(), out.list_of.size());
+    }
+    return out;
+  }();
+  return lists;
+}
+std::string ListGame(size_t index) { return "ghwtde_list_" + std::to_string(index); }
+
 // --- the instruments -----------------------------------------------------------------------------------------------
 //
 // GH Van Halen's guitars and basses (local_docs/94): each is a set of part models, rigid on Bone_Guitar_Body, in the
@@ -841,9 +873,12 @@ int AddCharacters(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::ve
     if (body) new_bodies.push_back(body);
     new_profiles.push_back(profile);
     if (!variant) imported_edits::Track(base, id, appearance, profile);
-    menu_out.push_back({QbKey(id), ch.Get("name").empty() ? id : ch.Get("name"),
-                        ch.Get("game").empty() ? "other" : ch.Get("game"), ch.Get("group").empty() ? id : ch.Get("group"),
-                        ch.Get("group_name"), ch.Get("variant"), variant});
+    std::string menu_game = ch.Get("game").empty() ? "other" : ch.Get("game");
+    if (menu_game == "ghwtde") {
+      if (auto it = Lists().list_of.find(ch.Get("group")); it != Lists().list_of.end()) menu_game = ListGame(it->second);
+    }
+    menu_out.push_back({QbKey(id), ch.Get("name").empty() ? id : ch.Get("name"), menu_game,
+                        ch.Get("group").empty() ? id : ch.Get("group"), ch.Get("group_name"), ch.Get("variant"), variant});
     new_names.push_back(QbKey(id));
     if (!body_of.empty()) {
       REXLOG_INFO("[imported characters] '{}': {} with another instrument{}, for a song's band", id, body_of, instruments);
@@ -952,7 +987,7 @@ bool SetScriptData(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::v
 }
 
 // "Elige un rockero" by game (Gustavo's design, local_docs/87): the games in release order, GH WoR first (the game's
-// own list), only games with imported characters.
+// own list), only games with imported characters; then the player's lists of GHWT:DE characters (Lists).
 constexpr std::pair<const char*, const char*> kGames[] = {
     {"gh3", "GH III"},       {"gha", "GH Aerosmith"}, {"ghm", "GH Metallica"},  {"ghsh", "GH Smash Hits"},
     {"gh5", "GH5"},          {"bh", "Band Hero"},     {"ghvh", "GH Van Halen"},
@@ -1314,6 +1349,14 @@ bool SetRockerMenu(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::v
       }
     }
   }
+  for (size_t l = 0; l < Lists().names.size(); ++l) {
+    for (const MenuEntry& e : entries) {
+      if (e.game == ListGame(l)) {
+        games.push_back(e.game);
+        break;
+      }
+    }
+  }
   for (const MenuEntry& e : entries) {
     if (std::find(games.begin(), games.end(), e.game) == games.end()) games.push_back(e.game);
   }
@@ -1352,6 +1395,9 @@ bool SetRockerMenu(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::v
     std::string text = game;
     for (const auto& [id, name] : kGames) {
       if (game == id) text = name;
+    }
+    for (size_t l = 0; l < Lists().names.size(); ++l) {
+      if (game == ListGame(l)) text = Lists().names[l];
     }
     // Pages of kRockerPageSize characters for a game with more (an empty array otherwise): one menu level of a few
     // hundred elements runs out of the UI's element pools (local_docs/112: the Rocker Creator crashed with 188). A
