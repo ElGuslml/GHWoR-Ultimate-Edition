@@ -33,9 +33,12 @@ struct SongAudio {
   bool gain_given = false;
 };
 
-// The loudness the game's own songs have before its mix (the median RMS of their loud half-seconds; WoR's previews
-// played back at -28 to -32 dBFS against Clone Hero songs' -14 to -16 with no gain, local_docs/132 "The volume").
-constexpr float kTargetLoudnessDb = -27.0f;
+// The loudness (the median RMS of the loud half-seconds) at which a file plays as loud as the game's own songs in
+// play: measured in songs, five of WoR's at -20.6 to -21.5 LUFS from the PC's output against Clone Hero's at -29.7 and
+// -30.0 with -27 here (local_docs/132, section 16).
+constexpr float kTargetLoudnessDb = -18.0f;
+// The game plays the song list's previews quieter than its songs: what the preview bank takes off a song's gain.
+constexpr float kPreviewTrimDb = -9.0f;
 
 // The banks: 1, 2, 3 and the preview.
 enum class Bank { k1, k2, k3, kPreview };

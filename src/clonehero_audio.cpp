@@ -162,7 +162,7 @@ class BankReader final : public fs::IFileReader {
         key_(BankKey(name)),
         channels_(Channels(bank)),
         frames_(Frames(audio, bank)),
-        gain_(std::pow(10.0f, audio.gain_db / 20.0f)),
+        gain_(std::pow(10.0f, (audio.gain_db + (bank == Bank::kPreview ? kPreviewTrimDb : 0.0f)) / 20.0f)),
         offset_(bank == Bank::kPreview ? PreviewStart(audio) : 0) {
     for (const auto& names : Pairs(bank)) {
       std::filesystem::path file;
