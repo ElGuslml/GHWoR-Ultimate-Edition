@@ -171,6 +171,18 @@ when you press PLAY.
     the same file, the one whose folder comes later by name wins. Delete (or X) removes a mod and all its
     files, once you confirm. Open folder shows the Mods folder (in the game's user data folder). Online, a
     mod may not work with players who do not have it.
+- Custom (what the community made):
+  - Characters: the custom characters of Guitar Hero World Tour: Definitive Edition. Choose... the folder
+    that holds your mods (unpacked: each a folder with its character.ini, at any depth), then Import. Each
+    row shows the mod's author and version and whether it is in the game; the preview at the right draws the
+    chosen one in 3D (it turns by itself; drag it with the mouse). Lists: the button with the "+" on a row (or X)
+    moves a character to a list of your own or makes a new one; A on a list's name renames, moves or deletes
+    it. Subfolders holding two or more characters become lists when you import. In the game each list is a
+    group of "Choose a rocker" and the Rocker Creator; characters in no list are under GHWT:DE. A mod that
+    cannot be converted shows "Not compatible" and why. Their hair and clothes do not move, and characters
+    with very different proportions may animate oddly. Online, players without the character see a random
+    rocker.
+  - Songs: Clone Hero's songs, not made yet.
 - Settings:
   - Display: the monitor, fullscreen, borderless or window, the resolution, the image format (fill a screen
     wider than 16:9, where the stage is seen wider while the note highway, the HUD and the menus stay 16:9
