@@ -18,7 +18,17 @@ IDR_FONT_BOLD RCDATA "fonts/SourceSans3-Bold.ttf"
 IDR_FONT_DISPLAY_MEDIUM RCDATA "fonts/Oswald-Medium.ttf"
 IDR_FONT_DISPLAY_SEMIBOLD RCDATA "fonts/Oswald-SemiBold.ttf"
 IDR_FONT_DISPLAY_BOLD RCDATA "fonts/Oswald-Bold.ttf"
+IDR_FONT_UI_REGULAR RCDATA "fonts/Manrope-Regular.ttf"
+IDR_FONT_UI_MEDIUM RCDATA "fonts/Manrope-Medium.ttf"
+IDR_FONT_UI_SEMIBOLD RCDATA "fonts/Manrope-SemiBold.ttf"
+IDR_FONT_UI_BOLD RCDATA "fonts/Manrope-Bold.ttf"
+IDR_FONT_UI_EXTRABOLD RCDATA "fonts/Manrope-ExtraBold.ttf"
+IDR_FONT_MONO RCDATA "fonts/JetBrainsMono-Regular.ttf"
+IDR_FONT_MONO_MEDIUM RCDATA "fonts/JetBrainsMono-Medium.ttf"
+IDR_FONT_MONO_BOLD RCDATA "fonts/JetBrainsMono-Bold.ttf"
+IDR_FONT_TITLE RCDATA "fonts/Unbounded-ExtraBold.ttf"
 IDR_ART_BACKGROUND RCDATA "art/background.svg"
+IDR_ART_PICTURE RCDATA "art/background.jpg"
 #endif
 
 VS_VERSION_INFO VERSIONINFO

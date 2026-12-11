@@ -8,7 +8,7 @@
 
 namespace ui::col {
 
-inline constexpr ImU32 kBackground = Hex(0x0E0E10);
+inline constexpr ImU32 kBackground = Hex(0x060202);
 inline constexpr ImU32 kCard = Hex(0x17171A);
 inline constexpr ImU32 kCardRaised = Hex(0x1D1D21);
 inline constexpr ImU32 kChip = Hex(0x222227);
@@ -18,14 +18,14 @@ inline constexpr ImU32 kTrack = Hex(0x2A2A30);
 inline constexpr ImU32 kOutline = Hex(0x2E2E35);
 inline constexpr ImU32 kDashed = Hex(0x3A3A42);
 inline constexpr ImU32 kGlyph = Hex(0x1D1D21);
-inline constexpr ImU32 kText = Hex(0xEDEDEF);
+inline constexpr ImU32 kText = Hex(0xF4EEE8);
 inline constexpr ImU32 kTextSoft = Hex(0xC9C9D0);
 inline constexpr ImU32 kTextMuted = Hex(0xA9A9B2);
 inline constexpr ImU32 kLabel = Hex(0x93939C);
 inline constexpr ImU32 kTextDim = Hex(0x80808A);
-inline constexpr ImU32 kAccent = Hex(0xFF6A1A);
+inline constexpr ImU32 kAccent = Hex(0xF26B3A);
 inline constexpr ImU32 kAccentLight = Hex(0xFFA066);
-inline constexpr ImU32 kOnAccent = Hex(0x2A0A00);
+inline constexpr ImU32 kOnAccent = Hex(0x1A0703);
 inline constexpr ImU32 kGlyphOnAccent = kOnAccent;  // a button's disc inside an accent button (RecompLauncher 3.2)
 inline constexpr ImU32 kAccentTint = Hex(0x301B11);     // the accent at 0.14 over kBackground
 inline constexpr ImU32 kDonate = Hex(0xEF5B4C);
@@ -72,6 +72,14 @@ inline constexpr ImU32 kOnGlyphY = Hex(0x2A2205);
 // turns exactly #0D0B0C black (GH5Recomp's local_docs/11-launcher-design.md).
 inline constexpr ImU32 kGhostFill = Hex(0x0A0A0D, 179);
 inline constexpr ImU32 kGhostBorder = Hex(0xFFFFFF, 46);     // its border (0.18)
+
+// GXNova's screens (Gustavo's redesign, local_docs/gxnova_launcher_design): the panels over the background, dark with the
+// game's own tint.
+inline constexpr ImU32 kGlass = Hex(0x0E0605, 158);          // the header's pills (0.62)
+inline constexpr ImU32 kGlassCard = Hex(0x100706, 204);      // the cards (0.8)
+inline constexpr ImU32 kGlassDark = Hex(0x060202, 102);      // an outlined button (0.4)
+inline constexpr ImU32 kVeil = Hex(0x060202, 184);           // under a dialog (0.72)
+inline constexpr ImU32 kAvatar = Hex(0x1C0E0B);
 
 // Every corner's radius is the mockup's times this (ui.cpp): 1, the launcher's own corners.
 inline constexpr float kRoundness = 1.0f;
