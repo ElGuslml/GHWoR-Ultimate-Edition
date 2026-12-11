@@ -1373,7 +1373,7 @@ void PatchMoodOverride(Text& t) {
 }
 
 // guitar_support_init_players: at each song's start, the drummers' lanes again. UseFourLaneHighway (reset) takes the
-// kit's, and four for a song of the player's own whose drums have four (src/drums.cpp reads imported_song_four_lanes).
+// kit's, and four for a song of the player's own whose drums have four (imported_set_drum_lanes).
 // The game asks it when a player joins or takes the drums, before the song is known.
 void PatchInitPlayers(Text& t) {
   constexpr std::string_view kSong = "get_current_songs_struct";
@@ -1384,12 +1384,14 @@ void PatchInitPlayers(Text& t) {
            "if StructureContains structure = $clonehero_four_lane_songs <current_song>\n"
            "    four_lanes = 1\n"
            "endif\n"
-           "Change imported_song_four_lanes = <four_lanes>");
-  constexpr std::string_view kPlayer = "guitar_init_lefty_highway player = <player>";
-  t.Insert(Need(t.Find(kPlayer), kPlayer),
-           "if PlayerInfoEquals <player> part = drum\n"
-           "    UseFourLaneHighway player = <player> reset\n"
-           "endif");
+           "imported_set_drum_lanes four_lanes = <four_lanes>");
+}
+
+// create_main_menu_elements: no song's lanes there (the studio's drums are the kit's).
+void PatchMainMenu(Text& t) {
+  constexpr std::string_view kInvite = "if NOT ( $invite_controller = -1 )";
+  t.Insert(Need(t.Find(kInvite), kInvite), "// The player's own songs (local_docs/138): the kit's own lanes again.\n"
+                                           "imported_set_drum_lanes struct{four_lanes=0}");
 }
 
 struct Patcher {
@@ -1446,6 +1448,7 @@ constexpr Patcher kPatchers[] = {
     {"Default_Kit_anims", PatchDefaultKitAnims, true},
     {"Downloads_EnumContent", PatchDownloadsEnum, true},
     {"guitar_support_init_players", PatchInitPlayers, true},
+    {"create_main_menu_elements", PatchMainMenu, true},
     {"create_visualizer", PatchCreateVisualizer},
     {"create_jumbotron", PatchCreateJumbotron},
     {"jumbotron_camera_startcallback", PatchJumbotronCallback},
@@ -2868,6 +2871,46 @@ endscript
 
 // Online play's (loaded with or without anything imported).
 constexpr std::string_view kOnlineScripts = R"qb(
+// The lanes of the song about to start, 1 for four (src/drums.cpp reads it), and every drummer's highway asked again at
+// once: Party Play drops a drummer whose highway is not the kit's in any frame (freeplay_controller_pulling_observer).
+script imported_set_drum_lanes
+RequireParams struct{[n:four_lanes],all}
+Change imported_song_four_lanes = <four_lanes>
+GetNumPlayersInGame
+if ( <num_players> > 0 )
+    GetFirstPlayer
+    begin
+        if PlayerInfoEquals <player> part = drum
+            GetPlayerInfo <player> four_lane_highway out = lanes_before
+            UseFourLaneHighway player = <player> reset
+            GetPlayerInfo <player> four_lane_highway out = lanes_now
+            if NOT ( <lanes_before> = <lanes_now> )
+                imported_remake_highway player = <player>
+            endif
+        endif
+        GetNextPlayer player = <player>
+    repeat <num_players>
+endif
+endscript
+
+// Party Play keeps the highways from a song to the next: a drummer's made again for the new song's lanes, as the game
+// makes it when a player changes instrument (freeplay_switch_player_normal_to_normal).
+script imported_remake_highway
+RequireParams struct{[n:player],all}
+if NOT ( $game_mode = freeplay )
+    return
+endif
+FormatText checksumname = name "highway_containerp%p" p = <player>
+if NOT ScreenElementExists id = <name>
+    return
+endif
+FormatText checksumname = widget_context "player%i_hud" i = <player>
+DetachHudWidget context = <widget_context>
+DestroyScreenElement id = <name>
+destroy_highway_hud player = <player>
+setup_highway player = <player> skip_highway_move = true
+endscript
+
 // true when this machine has the CAS part <imported_desc> of <part>. GetActualCASOptionStruct (no_resolve: no alias
 // followed) merges the part's struct into our params: a part this machine lacks is GHWoRCasLookupMissHook's stand-in,
 // of another desc_id (or nothing, with the imported characters off).

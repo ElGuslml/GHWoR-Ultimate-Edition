@@ -141,6 +141,11 @@ address = 0x8217F6F4   # mr r3,r31 (sub_8217F6C8: the player's part is the drums
 name = "GHWoRFourLaneSongHook"
 jump_address_on_true = 0x8217F748
 [[midasm_hook]]
+address = 0x8217F4D0   # bl sub_8217F410 (isRBDrum: r3 = the controller's port)
+name = "GHWoRRockBandKitHook"
+registers = ["r3"]
+jump_address_on_true = 0x8217F4D4
+[[midasm_hook]]
 address = 0x8216D744   # lis r10,2 (the end of sub_8216D480: the pads in r30's six words, r27 four lanes)
 name = "GHWoRFourLanePadsHook"
 registers = ["r27", "r30"]

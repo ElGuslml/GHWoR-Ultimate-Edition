@@ -21,7 +21,9 @@
 // on the four-lane highway whatever the kit: sub_8217F6C8, the one place that says so for a player, says yes while
 // imported_song_four_lanes is 1 (our guitar_support_init_players sets it at each song's start and asks again). A
 // five-lane kit's orange pad, a lane that highway lacks, then plays the green, as the game does with a five-lane song's
-// orange notes there. Off: ghwor_song_drum_lanes = false.
+// orange notes there. While it is 1, isRBDrum takes any kit as a Rock Band kit: the game's scripts compare it with the
+// drummer's highway to see that the kit is another one now (Party Play drops the drummer, the others ask to restart the
+// song). Off: ghwor_song_drum_lanes = false.
 
 #include "guest_qb.h"
 #include "settings.h"
@@ -83,15 +85,31 @@ void GHWoRDrumKitLanesHook(PPCRegister& type, PPCRegister& port) {
   }
 }
 
-// [[midasm_hook]] 0x8217F6F4 (sub_8217F6C8, whether a player has the four-lane highway; past the test that they play the
-// drums): true = yes.
-bool GHWoRFourLaneSongHook() {
-  if (!ghwor::GetSettings().song_drum_lanes.Get()) return false;
-  const uint8_t* base = GuestBase();
-  if (!base) return false;
+namespace {
+
+// The song being played has four lanes (imported_song_four_lanes).
+bool FourLaneSong(const uint8_t* base) {
+  if (!base || !ghwor::GetSettings().song_drum_lanes.Get()) return false;
   static const uint32_t key = guest_qb::QbKey("imported_song_four_lanes");
   const uint32_t node = guest_qb::GlobalNode(base, key);
   return node && Load32(base, node + 12) == 1;
+}
+
+}  // namespace
+
+// [[midasm_hook]] 0x8217F6F4 (sub_8217F6C8, whether a player has the four-lane highway; past the test that they play the
+// drums): true = yes.
+bool GHWoRFourLaneSongHook() { return FourLaneSong(GuestBase()); }
+
+// [[midasm_hook]] 0x8217F4D0 (sub_8217F490, isRBDrum: r3 = the controller's port, then `bl sub_8217F410`, whether its
+// kit is of type 11): true = past the call, with r3 the answer.
+bool GHWoRRockBandKitHook(PPCRegister& r3) {
+  const uint8_t* base = GuestBase();
+  if (!r3.u32 || !FourLaneSong(base)) return false;
+  const uint32_t port = Load32(base, r3.u32 + 28);
+  if (!port || Load32(base, port + kPortType) != kTypeFiveLanes) return false;
+  r3.u64 = 1;
+  return true;
 }
 
 // [[midasm_hook]] 0x8216D744 (the end of sub_8216D480, a drummer's pads in this frame: r30 = six words, green, red,
