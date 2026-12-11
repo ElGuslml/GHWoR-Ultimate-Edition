@@ -12,6 +12,7 @@
 
 #include "clonehero_audio.h"
 
+#include "audio_file.h"  // RecompLauncher's
 #include "guest_qb.h"
 
 #include <rex/filesystem/file_system_error.h>
@@ -27,9 +28,6 @@
 #include <mutex>
 #include <span>
 #include <vector>
-
-#define STB_VORBIS_HEADER_ONLY
-#include "../thirdparty/stb_vorbis/stb_vorbis.c"
 
 namespace clonehero_audio {
 namespace {
@@ -113,106 +111,64 @@ uint8_t Reverse(uint8_t b) {
   return uint8_t((b & 0xAA) >> 1 | (b & 0x55) << 1);
 }
 
-// One stereo pair's file, decoded in order (a seek only when the game reads elsewhere).
-class PairSource {
+// An audio file read at frames: in order, a seek only when the game reads elsewhere.
+class Source {
  public:
-  explicit PairSource(const std::filesystem::path& path) : v_(OpenVorbis(path)) {}
-  PairSource(const PairSource&) = delete;
-  ~PairSource() {
-    if (v_) stb_vorbis_close(v_);
-  }
-  // Frames [first, first + count) as interleaved stereo (zeros past the file's end or without a file).
-  void Read(uint64_t first, uint32_t count, int16_t* out) {
-    std::fill(out, out + 2 * count, int16_t(0));
-    if (!v_) return;
+  explicit Source(const FileSpan& span) : file_(launcher::AudioFile::Open(span)) {}
+  int channels() const { return file_ ? file_->channels() : 0; }
+  // Frames [first, first + count) in two channels, or in all of them; zeros past the file's end or without a file.
+  void ReadStereo(uint64_t first, uint32_t count, float* out) { Read(first, count, out, 2, true); }
+  void ReadAll(uint64_t first, uint32_t count, float* out) { Read(first, count, out, size_t(channels()), false); }
+
+ private:
+  void Read(uint64_t first, uint32_t count, float* out, size_t channels, bool stereo) {
+    std::fill(out, out + channels * count, 0.0f);
+    if (!file_) return;
     if (first != pos_) {
-      if (!stb_vorbis_seek(v_, unsigned(first))) {
+      if (!file_->Seek(first)) {
         pos_ = ~0ull;
         return;
       }
       pos_ = first;
     }
-    uint32_t done = 0;
-    while (done < count) {
-      const int got = stb_vorbis_get_samples_short_interleaved(v_, 2, out + 2 * done, int(2 * (count - done)));
-      if (got <= 0) break;
-      done += uint32_t(got);
-    }
-    pos_ += done;
+    pos_ += stereo ? file_->ReadStereo(out, count) : file_->Read(out, count);
   }
 
- private:
-  stb_vorbis* v_;
+  std::unique_ptr<launcher::AudioFile> file_;
   uint64_t pos_ = 0;
 };
 
-// A package's audio, every channel decoded in order into a bank's pairs.
+// A package's audio, every channel decoded into a bank's pairs.
 class MixSource {
  public:
   // `pairs`: each pair's channels.
   MixSource(const PackageAudio& audio, std::vector<std::vector<MixChannel>> pairs)
-      : v_(OpenVorbis(audio.path, audio.parts)), pairs_(std::move(pairs)) {
-    if (!v_) return;
-    channels_ = stb_vorbis_get_info(v_).channels;
-    data_.resize(size_t(channels_) * kChunk);
-    for (int c = 0; c < channels_; ++c) planes_.push_back(data_.data() + size_t(c) * kChunk);
+      : source_({audio.path, audio.parts, {}}), pairs_(std::move(pairs)) {
     for (std::vector<MixChannel>& pair : pairs_) {
-      std::erase_if(pair, [&](const MixChannel& m) { return m.channel < 0 || m.channel >= channels_; });
+      std::erase_if(pair, [&](const MixChannel& m) { return m.channel < 0 || m.channel >= source_.channels(); });
     }
   }
-  MixSource(const MixSource&) = delete;
-  ~MixSource() {
-    if (v_) stb_vorbis_close(v_);
-  }
-  // Frames [first, first + count): the pairs one after another in each, times `gain`, 16 bits little-endian. `out`
-  // holds zeros.
-  void Read(uint64_t first, uint32_t count, float gain, uint8_t* out) {
-    if (!v_) return;
-    if (first != pos_) {
-      if (!stb_vorbis_seek(v_, unsigned(first))) {
-        pos_ = ~0ull;
-        return;
-      }
-      pos_ = first;
-    }
-    const size_t stride = pairs_.size() * 2;
-    for (uint32_t done = 0; done < count;) {
-      const int got = stb_vorbis_get_samples_float(v_, channels_, planes_.data(), int(std::min<uint32_t>(kChunk, count - done)));
-      if (got <= 0) break;
-      for (size_t p = 0; p < pairs_.size(); ++p) {
-        if (pairs_[p].empty()) continue;
-        sides_[0].assign(size_t(got), 0.0f);
-        sides_[1].assign(size_t(got), 0.0f);
-        for (const MixChannel& m : pairs_[p]) {
-          const float* in = planes_[size_t(m.channel)];
-          const float left = m.left * gain * 32768.0f, right = m.right * gain * 32768.0f;
-          for (int i = 0; i < got; ++i) {
-            sides_[0][size_t(i)] += in[i] * left;
-            sides_[1][size_t(i)] += in[i] * right;
-          }
-        }
-        for (size_t side = 0; side < 2; ++side) {
-          uint8_t* to = out + ((done * stride) + p * 2 + side) * 2;
-          for (int i = 0; i < got; ++i, to += stride * 2) {
-            const uint16_t v = uint16_t(int16_t(std::lround(std::clamp(sides_[side][size_t(i)], -32768.0f, 32767.0f))));
-            to[0] = uint8_t(v);
-            to[1] = uint8_t(v >> 8);
-          }
+  // Frames [first, first + count): the pairs one after another in each. `out` holds zeros.
+  void Read(uint64_t first, uint32_t count, float* out) {
+    const size_t channels = size_t(source_.channels()), stride = pairs_.size() * 2;
+    data_.resize(channels * count);
+    source_.ReadAll(first, count, data_.data());
+    for (size_t p = 0; p < pairs_.size(); ++p) {
+      for (const MixChannel& m : pairs_[p]) {
+        const float* in = data_.data() + m.channel;
+        float* to = out + p * 2;
+        for (uint32_t f = 0; f < count; ++f, in += channels, to += stride) {
+          to[0] += *in * m.left;
+          to[1] += *in * m.right;
         }
       }
-      done += uint32_t(got);
-      pos_ += uint32_t(got);
     }
   }
 
  private:
-  static constexpr uint32_t kChunk = 4096;
-  stb_vorbis* v_;
+  Source source_;
   std::vector<std::vector<MixChannel>> pairs_;
-  int channels_ = 0;
-  uint64_t pos_ = 0;
-  std::vector<float> data_, sides_[2];
-  std::vector<float*> planes_;
+  std::vector<float> data_;
 };
 
 class BankReader final : public fs::IFileReader {
@@ -239,15 +195,15 @@ class BankReader final : public fs::IFileReader {
       return;
     }
     for (const auto& names : Pairs(bank)) {
-      std::filesystem::path file;
+      std::unique_ptr<Source> file;
       for (const char* n : names) {
         const auto it = audio.stems.find(n);
         if (it != audio.stems.end()) {
-          file = it->second;
+          file = std::make_unique<Source>(it->second);
           break;
         }
       }
-      pairs_.push_back(file.empty() ? nullptr : std::make_unique<PairSource>(file));
+      pairs_.push_back(std::move(file));
     }
   }
 
@@ -290,24 +246,26 @@ class BankReader final : public fs::IFileReader {
 
   // Frames [frame, frame + count) of every pair into frames_bytes_, interleaved, little-endian.
   void Decode(uint64_t frame, uint32_t count) {
-    frames_bytes_.assign(size_t(count) * channels_ * 2, 0);
+    samples_.assign(size_t(count) * channels_, 0.0f);
     if (mix_) {
-      mix_->Read(offset_ + frame, count, gain_, frames_bytes_.data());
-      return;
-    }
-    pair_.resize(size_t(count) * 2);
-    for (size_t p = 0; p < pairs_.size(); ++p) {
-      if (!pairs_[p]) continue;
-      pairs_[p]->Read(offset_ + frame, count, pair_.data());
-      for (uint32_t f = 0; f < count; ++f) {
-        for (uint32_t c = 0; c < 2; ++c) {
-          const float s = std::clamp(float(pair_[size_t(f) * 2 + c]) * gain_, -32768.0f, 32767.0f);
-          const uint16_t v = uint16_t(int16_t(std::lround(s)));
-          uint8_t* out = &frames_bytes_[(size_t(f) * channels_ + p * 2 + c) * 2];
-          out[0] = uint8_t(v);
-          out[1] = uint8_t(v >> 8);
+      mix_->Read(offset_ + frame, count, samples_.data());
+    } else {
+      pair_.resize(size_t(count) * 2);
+      for (size_t p = 0; p < pairs_.size(); ++p) {
+        if (!pairs_[p]) continue;
+        pairs_[p]->ReadStereo(offset_ + frame, count, pair_.data());
+        for (uint32_t f = 0; f < count; ++f) {
+          samples_[size_t(f) * channels_ + p * 2] = pair_[size_t(f) * 2];
+          samples_[size_t(f) * channels_ + p * 2 + 1] = pair_[size_t(f) * 2 + 1];
         }
       }
+    }
+    frames_bytes_.resize(samples_.size() * 2);
+    for (size_t i = 0; i < samples_.size(); ++i) {
+      const float s = std::clamp(samples_[i] * gain_ * 32768.0f, -32768.0f, 32767.0f);
+      const uint16_t v = uint16_t(int16_t(std::lround(s)));
+      frames_bytes_[i * 2] = uint8_t(v);
+      frames_bytes_[i * 2 + 1] = uint8_t(v >> 8);
     }
   }
 
@@ -317,10 +275,10 @@ class BankReader final : public fs::IFileReader {
   uint64_t frames_;
   float gain_;
   uint64_t offset_;  // the preview's first frame in the song
-  std::vector<std::unique_ptr<PairSource>> pairs_;
+  std::vector<std::unique_ptr<Source>> pairs_;
   std::unique_ptr<MixSource> mix_;  // a package's audio, instead of pairs_
   std::vector<uint8_t> frames_bytes_;
-  std::vector<int16_t> pair_;
+  std::vector<float> samples_, pair_;
   std::mutex mutex_;
 };
 
@@ -357,14 +315,14 @@ float Loudness(const SongAudio& audio) {
   const uint32_t window = audio.rate / 2;
   if (audio.frames < uint64_t(window) * 2) return kTargetLoudnessDb;
   std::vector<std::vector<float>> mix(kWindows, std::vector<float>(size_t(window) * 2, 0.0f));
-  std::vector<int16_t> pcm(size_t(window) * 2);
-  for (const auto& [name, path] : audio.stems) {
+  std::vector<float> pcm(size_t(window) * 2);
+  for (const auto& [name, span] : audio.stems) {
     if (name == "preview") continue;
-    PairSource source(path);
+    Source source(span);
     for (int w = 0; w < kWindows; ++w) {
       const uint64_t first = (audio.frames - window) * uint64_t(w + 1) / (kWindows + 1);
-      source.Read(first, window, pcm.data());
-      for (size_t i = 0; i < pcm.size(); ++i) mix[size_t(w)][i] += float(pcm[i]) / 32768.0f;
+      source.ReadStereo(first, window, pcm.data());
+      for (size_t i = 0; i < pcm.size(); ++i) mix[size_t(w)][i] += pcm[i];
     }
   }
   std::vector<float> rms;
@@ -401,6 +359,12 @@ std::vector<FilePart> ParseParts(const std::string& text) {
   return out;
 }
 
+std::vector<uint8_t> ParseMask(const std::string& text) {
+  std::vector<uint8_t> out;
+  for (size_t i = 0; i + 1 < text.size(); i += 2) out.push_back(uint8_t(std::strtoul(text.substr(i, 2).c_str(), nullptr, 16)));
+  return out;
+}
+
 std::vector<MixChannel> ParseMix(const std::string& text) {
   std::vector<MixChannel> out;
   for (const char* p = text.c_str(); *p;) {
@@ -418,19 +382,17 @@ bool Measure(SongAudio& audio) {
   audio.rate = 0;
   audio.frames = 0;
   for (auto it = audio.stems.begin(); it != audio.stems.end();) {
-    stb_vorbis* v = OpenVorbis(it->second);
-    if (!v) {
-      REXLOG_WARN("[clone hero] {} not read (Ogg Vorbis only for now): left out", it->second.string());
+    const std::unique_ptr<launcher::AudioFile> file = launcher::AudioFile::Open(it->second);
+    if (!file) {
+      REXLOG_WARN("[clone hero] {} not read: left out", it->second.path.string());
       it = audio.stems.erase(it);
       continue;
     }
-    const stb_vorbis_info info = stb_vorbis_get_info(v);
-    const uint64_t frames = stb_vorbis_stream_length_in_samples(v);
-    stb_vorbis_close(v);
-    if (!audio.rate) audio.rate = info.sample_rate;
-    if (info.sample_rate != audio.rate) {
-      REXLOG_WARN("[clone hero] {} is {} Hz, the song's other files {} Hz: left out", it->second.string(),
-                  info.sample_rate, audio.rate);
+    const uint64_t frames = file->Frames();
+    if (!audio.rate) audio.rate = file->rate();
+    if (file->rate() != audio.rate) {
+      REXLOG_WARN("[clone hero] {} is {} Hz, the song's other files {} Hz: left out", it->second.path.string(),
+                  file->rate(), audio.rate);
       it = audio.stems.erase(it);
       continue;
     }

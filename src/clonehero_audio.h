@@ -3,7 +3,7 @@
 // The game's song player opens four banks per song, data\music\<name>_1/_2/_3/_preview.fsb.xen: FSB4 files with one
 // "multichannel sound", the instruments' stereo pairs interleaved (_1 kick, snare, toms, cymbals; _2 guitar,
 // bass / rhythm, vocals; _3 the band, crowd; the preview one pair), encrypted with a key made from the file's name
-// (GH5's scheme, the loader's scheme 0). Ours carry 16-bit PCM decoded from the song's own files (Ogg Vorbis today)
+// (GH5's scheme, the loader's scheme 0). Ours carry 16-bit PCM decoded from the song's own files (RecompLauncher's audio_file.h: Ogg Vorbis, Opus, MP3 or WAV)
 // at each read: nothing is converted or stored, a bank exists only as what the game reads of it.
 #pragma once
 
@@ -14,13 +14,16 @@
 #include <string>
 #include <vector>
 
-#include "vorbis_file.h"
+#include "span_file.h"  // RecompLauncher's
 
 namespace rex::filesystem {
 class IFileReader;
 }
 
 namespace clonehero_audio {
+
+using launcher::FilePart;
+using launcher::FileSpan;
 
 // What a channel of a Rock Band song's audio adds to the two sides of the pair it plays in.
 struct MixChannel {
@@ -40,7 +43,7 @@ struct PackageAudio {
 // A song's audio files by Clone Hero's stem names (song, guitar, bass, rhythm, keys, vocals, vocals_1, vocals_2,
 // drums, drums_1..4, crowd, preview).
 struct SongAudio {
-  std::map<std::string, std::filesystem::path> stems;
+  std::map<std::string, FileSpan> stems;
   PackageAudio package;  // a Rock Band song's, instead of them (no path: none)
   bool empty() const { return stems.empty() && package.path.empty(); }
   uint32_t preview_start_ms = 0;
@@ -65,6 +68,8 @@ enum class Bank { k1, k2, k3, kPreview };
 
 // A library's lines: "<offset>+<size>,..." and "<channel>:<left>:<right>,...".
 std::vector<FilePart> ParseParts(const std::string& text);
+// "<hex bytes>".
+std::vector<uint8_t> ParseMask(const std::string& text);
 std::vector<MixChannel> ParseMix(const std::string& text);
 
 // The files opened once for their rate and length; false when none opens. A file of another rate than the first is

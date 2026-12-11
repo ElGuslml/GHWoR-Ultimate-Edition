@@ -8,7 +8,7 @@ package are read too, laid out as in it: `songs\songs.dta`, and `songs\<name>\<n
 **How.** As Clone Hero's songs: only the notes are converted.
 - The launcher (`rockband_import.cpp`) reads a package's `songs\songs.dta`, converts each song's `.mid`, and writes in
   `clonehero\library.txt` where the song's audio is inside the package and which of its channels each instrument plays.
-- The game (`src/clonehero_audio.cpp`, `src/vorbis_file.cpp`) decodes the audio from inside the package while it
+- The game (`src/clonehero_audio.cpp`, the launcher's `audio_file.h`) decodes the audio from inside the package while it
   plays: the Ogg Vorbis of a `.mogg` with up to 16 channels, mixed into the game's own places (guitar, bass, vocals,
   drums, the rest, the crowd) with the package's volumes and sides.
 

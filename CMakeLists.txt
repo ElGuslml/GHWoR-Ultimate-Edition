@@ -77,7 +77,6 @@ set(GHWOR_HOST_SOURCES
     src/thread_waits.cpp
     src/timer.cpp
     src/widescreen.cpp
-    src/vorbis_file.cpp
 )
 add_library(ghwor_common OBJECT ${GHWOR_HOST_SOURCES})
 rexglue_setup_host_library(ghwor_common)
@@ -131,6 +130,9 @@ if(WIN32)
     # The game reads which of the launchers' profiles it runs with (src/startup.cpp, ConfigureProfile).
     recomp_launcher_add_profiles(ghwor_common SDK_DIR "${REXSDK_DIR}")
     target_compile_definitions(ghwor_common PRIVATE GHWOR_WITH_PROFILES=1)
+    # The audio files of the player's own songs (src/clonehero_audio.cpp; the launcher's audio_file.h).
+    recomp_launcher_audio()
+    target_link_libraries(ghwor_common PRIVATE recomp_launcher_audio)
 endif()
 
 # Windows resources: file properties (res/version.h) and the icon, res/icon.ico, when it exists. The

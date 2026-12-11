@@ -32,6 +32,7 @@ the symptom, the cause, the fix and how to turn the fix off, so that you can che
 | [Guitar Hero World Tour's Star Power sound](star-power-reverb.md) | Played, off by default: Star Power puts the player's instrument through World Tour's echo, reverb and high pass, and the echo sounded right in songs (2026-11-15). Two settings in `ghwor.toml` raise it |
 | [Uneven frame times after a hitch](uneven-frames-after-a-hitch.md) | Fixed in NativeXRenderer (D172), a player's test to come: with V-Sync and the record thread, a frame left waiting for the display after a hitch is taken away by not showing one frame |
 | [Clone Hero's notes the game could not hit](clone-hero-notes.md) | Chords in a tap phrase, a note on a lower fret than a held sustain, and puffs of smoke for open notes: fixed and played |
+| [The player's own songs: the files read](own-songs-files.md) | Clone Hero's folders and `.sng` files, with their audio in Ogg Vorbis, Opus, MP3 or WAV |
 | [Rock Band's songs](rock-band-songs.md) | The launcher's Custom > Songs also reads Rock Band's Xbox 360 packages: how their notes and audio reach the game |
 | [Drums in the player's own songs](song-drums.md) | Clone Hero's and Rock Band's drum charts played; a four-lane song on four lanes with any kit |
 | [The player's own songs and online play](own-songs-online.md) | Clone Hero's and Rock Band's songs not offered while someone else is in the game |

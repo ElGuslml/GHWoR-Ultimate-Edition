@@ -10,6 +10,7 @@
 //                                  (a host path without a drive: beside library.txt, charts\<id>_song.pak.xen)
 //   stem=<Clone Hero stem>|<host path>   the song's own audio (song, guitar, bass, drums_1 ...): its banks
 //                                  data\music\<id>_1/_2/_3/_preview.fsb.xen are made from them (src/clonehero_audio.cpp)
+//   stem_part=<stem>|<offset>+<size>,...|<hex>   that audio is a part of the file (a .sng), its bytes masked
 //   preview_start=8000  rate=48000  frames=13590129  gain_db=-16.5   the preview's start (ms), the audio's rate and
 //                                  length and its gain: given, the files are not opened at the start
 //   drum_lanes=4            the drums' lanes: on four the highway has four whatever the kit (src/drums.cpp)
@@ -119,7 +120,13 @@ std::vector<Song> ReadLibrary(const std::filesystem::path& path) {
       const size_t bar = value.find('|');
       if (bar == std::string::npos) continue;
       const std::u8string host(value.begin() + bar + 1, value.end());
-      songs.back().audio.stems[value.substr(0, bar)] = std::filesystem::path(host);
+      songs.back().audio.stems[value.substr(0, bar)].path = std::filesystem::path(host);
+    } else if (key == "stem_part") {
+      const size_t bar = value.find('|'), bar2 = bar == std::string::npos ? bar : value.find('|', bar + 1);
+      if (bar2 == std::string::npos) continue;
+      clonehero_audio::FileSpan& span = songs.back().audio.stems[value.substr(0, bar)];
+      span.parts = clonehero_audio::ParseParts(value.substr(bar + 1, bar2 - bar - 1));
+      span.mask = clonehero_audio::ParseMask(value.substr(bar2 + 1));
     } else if (key == "package") {
       songs.back().audio.package.path = std::filesystem::path(std::u8string(value.begin(), value.end()));
     } else if (key == "package_size") {
