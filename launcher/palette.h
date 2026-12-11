@@ -77,6 +77,7 @@ inline constexpr ImU32 kGhostBorder = Hex(0xFFFFFF, 46);     // its border (0.18
 // game's own tint.
 inline constexpr ImU32 kGlass = Hex(0x0E0605, 158);          // the header's pills (0.62)
 inline constexpr ImU32 kGlassCard = Hex(0x100706, 204);      // the cards (0.8)
+inline constexpr ImU32 kGlassPanel = Hex(0x100706, 209);     // the panels over the blurred background (0.82)
 inline constexpr ImU32 kGlassDark = Hex(0x060202, 102);      // an outlined button (0.4)
 inline constexpr ImU32 kVeil = Hex(0x060202, 184);           // under a dialog (0.72)
 inline constexpr ImU32 kAvatar = Hex(0x1C0E0B);
