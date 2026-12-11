@@ -9,6 +9,8 @@
 1 ICON "icon.ico"
 #endif
 
+// In the launcher itself (gxnova.dll), not in the small program that opens it.
+#ifndef GXNOVA_HOST
 IDR_FONT_REGULAR RCDATA "fonts/SourceSans3-Regular.ttf"
 IDR_FONT_MEDIUM RCDATA "fonts/SourceSans3-Medium.ttf"
 IDR_FONT_SEMIBOLD RCDATA "fonts/SourceSans3-SemiBold.ttf"
@@ -17,6 +19,7 @@ IDR_FONT_DISPLAY_MEDIUM RCDATA "fonts/Oswald-Medium.ttf"
 IDR_FONT_DISPLAY_SEMIBOLD RCDATA "fonts/Oswald-SemiBold.ttf"
 IDR_FONT_DISPLAY_BOLD RCDATA "fonts/Oswald-Bold.ttf"
 IDR_ART_BACKGROUND RCDATA "art/background.svg"
+#endif
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION RECOMP_LAUNCHER_VERSION

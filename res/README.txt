@@ -38,7 +38,8 @@ INSTALLATION
    folder, so that assets\default.xex exists (extract-xiso, https://github.com/XboxDev/extract-xiso/releases,
    gets them out of an ISO).
 
-3. Choose your options and press PLAY. Next time you can start GHWoRRecomp.exe directly: it uses the
+3. Choose your options and press PLAY. GHWoRRecomp.exe and "GH Warriors of Rock Launcher.exe" both open the
+   launcher. A shortcut to GHWoRRecomp.exe with --gxnova_play after it starts the game at once, with the
    options you saved.
 
 4. Calibrate: in the game's options, run the audio and video calibration once, so that the notes match what
@@ -273,9 +274,8 @@ In the main menu, press B (the red fret): the game asks whether to quit. A (the 
 
 STEAM BIG PICTURE
 
-Add GHWoRRecomp.exe as a non-Steam game: it starts straight into the game with the options saved by
-GH Warriors of Rock Launcher. You can also add "GH Warriors of Rock Launcher.exe" to change options with a
-controller.
+Add GHWoRRecomp.exe as a non-Steam game: it opens the launcher, which you can use with a controller. To start
+straight into the game with the options you saved, put --gxnova_play in its launch options.
 
 
 FILES

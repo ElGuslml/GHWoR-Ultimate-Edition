@@ -108,9 +108,9 @@ native_x_renderer_copy_runtime(ghwor)
 # executable gets a descriptive name.
 set_target_properties(ghwor PROPERTIES OUTPUT_NAME "GHWoRRecomp")
 
-# GH Warriors of Rock Launcher: the options, the first run from the player's ISO, the achievements and the updates, in a separate
-# executable so that GHWoRRecomp.exe starts right away (for example from Steam Big Picture); "Play" starts the game, and the
-# launcher comes back when it closes. It writes ghwor_options.toml next to GHWoRRecomp.exe. The launcher's code is the
+# GH Warriors of Rock Launcher: the options, the first run from the player's ISO, the achievements and the updates. It is
+# gxnova.dll, which GHWoRRecomp.exe opens (GHWOR_LAUNCHER_IN_GAME) and "GH Warriors of Rock Launcher.exe" too, for the
+# shortcuts and the updates of who had it apart; "Play" starts the game, and the launcher comes back when it closes. It writes ghwor_options.toml next to GHWoRRecomp.exe. The launcher's code is the
 # RecompLauncher submodule (recomp_launcher/, the same in every game); the game's own names, files and options are
 # launcher/game.h and launcher/game.cpp, its colors launcher/palette.h, its art launcher/art/, its resources
 # res/launcher.rc. RECOMP_LAUNCHER_DIR points elsewhere to try a working copy of it.
@@ -118,8 +118,15 @@ set(RECOMP_LAUNCHER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/recomp_launcher" CACHE PATH
 if(NOT EXISTS "${RECOMP_LAUNCHER_DIR}/RecompLauncher.cmake")
     message(FATAL_ERROR "The RecompLauncher submodule (${RECOMP_LAUNCHER_DIR}) is missing: git submodule update --init")
 endif()
+# The launcher inside GHWoRRecomp.exe too: the program opens it, and Play starts the game (--gxnova_play starts the game
+# at once; src/main.cpp, the launcher's gxnova.h). OFF: GHWoRRecomp.exe is the game alone.
+option(GHWOR_LAUNCHER_IN_GAME "GHWoRRecomp.exe opens the launcher" ON)
 if(WIN32)
     include("${RECOMP_LAUNCHER_DIR}/RecompLauncher.cmake")
+    set(GHWOR_IN_GAME "")
+    if(GHWOR_LAUNCHER_IN_GAME)
+        set(GHWOR_IN_GAME IN_GAME ghwor)
+    endif()
     recomp_launcher_add(ghwor_launcher
         OUTPUT_NAME "GH Warriors of Rock Launcher"
         GAME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/launcher"
@@ -127,7 +134,8 @@ if(WIN32)
         SDK_DIR "${REXSDK_DIR}"
         INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/res"
         DEFAULT_GAME_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/assets"
-        MODULES guitar_hero)
+        MODULES guitar_hero
+        ${GHWOR_IN_GAME})
     # The game reads which of the launchers' profiles it runs with (src/startup.cpp, ConfigureProfile).
     recomp_launcher_add_profiles(ghwor_common SDK_DIR "${REXSDK_DIR}")
     target_compile_definitions(ghwor_common PRIVATE GHWOR_WITH_PROFILES=1)
@@ -143,6 +151,7 @@ if(WIN32)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/res/icon.ico")
         target_compile_definitions(ghwor PRIVATE RECOMP_HAS_ICON)
         target_compile_definitions(ghwor_launcher PRIVATE RECOMP_HAS_ICON)
+        target_compile_definitions(ghwor_launcher_dll PRIVATE RECOMP_HAS_ICON)
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
             "${CMAKE_CURRENT_SOURCE_DIR}/res/icon.ico")
     endif()

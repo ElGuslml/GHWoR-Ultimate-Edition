@@ -37,8 +37,8 @@ cmake --build --preset win-amd64-release
 ## Running
 
 ```powershell
-.\out\build\win-amd64-release\"GH Warriors of Rock Launcher.exe"   # choose the options, then Play
-.\out\build\win-amd64-release\GHWoRRecomp.exe                       # or start the game directly with the saved options
+.\out\build\win-amd64-release\GHWoRRecomp.exe                  # the launcher: choose the options, then Play
+.\out\build\win-amd64-release\GHWoRRecomp.exe --gxnova_play    # or start the game directly with the saved options
 ```
 
 - Game files are found in `assets\` next to `GHWoRRecomp.exe`, otherwise in the repository's `assets\`.
@@ -83,7 +83,11 @@ GH Warriors of Rock Launcher is [RecompLauncher](https://github.com/ElGuslml/Rec
 submodule: the launcher of every one of these recompilations, SDL3 + Dear ImGui) with this game's profile in
 `launcher/`: `launcher/game.h` (names, the disc, the look, the options), `launcher/game.cpp` (the game's own texts),
 `launcher/palette.h` (its colors) and `launcher/art/`, and its resources in `res/launcher.rc`.
-`installer/ghwor.iss` is its Inno Setup installer. The icon is `res/icon.svg` and `res/icon_small.svg`;
+It is built as `gxnova.dll`, which `GHWoRRecomp.exe` opens before anything else (`src/main.cpp`; the launcher's
+`gxnova.h`), and Play starts the same program again with `--gxnova_play`. `-DGHWOR_LAUNCHER_IN_GAME=OFF` leaves the
+game alone in `GHWoRRecomp.exe`. `GH Warriors of Rock Launcher.exe`, a small program, opens the same launcher: the
+shortcuts of players from before use it, and the launchers up to 1.2.0 refuse an update without it, so every release
+ships it. `installer/ghwor.iss` is its Inno Setup installer. The icon is `res/icon.svg` and `res/icon_small.svg`;
 `res/make_icon.mjs` builds `res/icon.ico` from them, and `installer/make_images.ps1` the installer's images.
 
 ## How the SDK is modified
