@@ -56,6 +56,7 @@
 #include <map>
 #include <mutex>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace clonehero_songs {
@@ -86,6 +87,7 @@ struct Song {
 
 std::mutex g_mutex;
 std::vector<Song> g_songs;  // the library read by CreateProvider, used by Register
+std::unordered_set<uint32_t> g_keys;  // their keys (Register)
 
 std::filesystem::path LibraryPath() {
   return ghwor::SettingValue<std::filesystem::path>("app.user_root", {}) / "clonehero" / "library.txt";
@@ -381,6 +383,11 @@ uint32_t SongCount() {
   return uint32_t(g_songs.size());
 }
 
+bool IsOwnSong(uint32_t key) {
+  std::lock_guard lock(g_mutex);
+  return g_keys.contains(key);
+}
+
 std::vector<uint32_t> FourLaneSongs() {
   std::lock_guard lock(g_mutex);
   std::vector<uint32_t> keys;
@@ -441,7 +448,10 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
     REXLOG_INFO("[clone hero] {} songs in the song list's \"{}\" source", list.size(), kind.name);
   }
   std::map<uint32_t, std::string> ids;
-  for (const Song& song : g_songs) ids[QbKey(song.id)] = song.id;
+  for (const Song& song : g_songs) {
+    ids[QbKey(song.id)] = song.id;
+    g_keys.insert(QbKey(song.id));
+  }
   clonehero_scores::Init(base, memory, ids);
   return int(g_songs.size());
 }

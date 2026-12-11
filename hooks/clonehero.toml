@@ -17,6 +17,13 @@ address = 0x822A96D0   # lwz r11,4(r3) (the entry)
 name = "GHWoRCloneHeroTagFindHook"
 registers = ["r3", "r4"]
 
+# Never online with others (src/clonehero_online.cpp): issongavailable, the script the song lists, the random songs and
+# the saved setlists ask, compiled (its checksum A589C925 in the table at 0x8281E164).
+[[midasm_hook]]
+address = 0x82295E40   # cmplwi cr6,r11,0 (sub_82295D60: r11 = the song is in gh_songlist_props; its key at r24)
+name = "GHWoRCloneHeroAvailableHook"
+registers = ["r11", "r24"]
+
 # SetupSongtags' only call of SetGlobalTags (the start's tags) told apart from the songs' results.
 [[midasm_hook]]
 address = 0x822A8DC8   # bl sub_822A8510 (SetGlobalTags)

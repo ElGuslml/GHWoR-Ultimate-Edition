@@ -34,6 +34,7 @@ the symptom, the cause, the fix and how to turn the fix off, so that you can che
 | [Clone Hero's notes the game could not hit](clone-hero-notes.md) | Chords in a tap phrase, a note on a lower fret than a held sustain, and puffs of smoke for open notes: fixed and played |
 | [Rock Band's songs](rock-band-songs.md) | The launcher's Custom > Songs also reads Rock Band's Xbox 360 packages: how their notes and audio reach the game |
 | [Drums in the player's own songs](song-drums.md) | Clone Hero's and Rock Band's drum charts played; a four-lane song on four lanes with any kit |
+| [The player's own songs and online play](own-songs-online.md) | Clone Hero's and Rock Band's songs not offered while someone else is in the game |
 | [The Mods tab: the note highway, its pictures, the crowd, two sounds and mod packs](mods.md) | The highway and the crowd played: its scale with one player, its length (notes seen earlier at the same speed, the console's perspective continued) and perspective (the notes at the console's speed with it: checked with the bot), a dark style, the crowd hidden. The whammy's sound off and the instrument's volume on a miss (0-100 %): played. The highway's pictures (a gallery, one or a random one at each song, bright ones darkened; NativeXRenderer's D177), a see-through highway, and custom textures from a folder (D176): built, a test to come. The launcher's Mods tab (3.30.0) with a preview from the game's own textures |
 
 Building the project, its configuration and how the SDK is changed: [`development.md`](development.md).

@@ -23,6 +23,9 @@ std::shared_ptr<rex::filesystem::IFileSystemProvider> CreateProvider();
 // The library's songs (0 before CreateProvider or without a library).
 uint32_t SongCount();
 
+// Whether a song's key is one of the library's.
+bool IsOwnSong(uint32_t key);
+
 // The keys of the library's songs whose drums have four lanes.
 std::vector<uint32_t> FourLaneSongs();
 
