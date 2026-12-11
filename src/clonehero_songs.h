@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace rex::filesystem {
 class IFileSystemProvider;
@@ -21,6 +22,9 @@ std::shared_ptr<rex::filesystem::IFileSystemProvider> CreateProvider();
 
 // The library's songs (0 before CreateProvider or without a library).
 uint32_t SongCount();
+
+// The keys of the library's songs whose drums have four lanes.
+std::vector<uint32_t> FourLaneSongs();
 
 // The songs added to the game's song list: the "Clone Hero" source in gh_songlist, its list and props, and the props
 // referenced from gh_songlist_props (as the disc's songs, so the game loads them from the disc's paths). From the

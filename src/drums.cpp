@@ -1,4 +1,4 @@
-// ghwor - a drum kit on five lanes unless the launcher marks it four-lane.
+// ghwor - a drum kit on five lanes unless the launcher marks it four-lane, and a four-lane song on four.
 //
 // The game tells a Guitar Hero kit from a Rock Band kit by itself. sub_823CF718 (a port's capabilities) makes a drum kit
 // (XInput subtype 8) the game's type 11 and remembers bit 0 of its capability flags as 128 at +120 of the port.
@@ -16,7 +16,14 @@
 // and any other drum kit becomes type 10 at its first read, for good (the reads counter at 300).
 //
 // Off (ghwor_drum_kit_five_lanes = false): the game's own test.
+//
+// A song of the player's own whose drums have four lanes (every Rock Band song, most of Clone Hero's; local_docs/138) is
+// on the four-lane highway whatever the kit: sub_8217F6C8, the one place that says so for a player, says yes while
+// imported_song_four_lanes is 1 (our guitar_support_init_players sets it at each song's start and asks again). A
+// five-lane kit's orange pad, a lane that highway lacks, then plays the green, as the game does with a five-lane song's
+// orange notes there. Off: ghwor_song_drum_lanes = false.
 
+#include "guest_qb.h"
 #include "settings.h"
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
@@ -74,4 +81,25 @@ void GHWoRDrumKitLanesHook(PPCRegister& type, PPCRegister& port) {
   if (user < 32 && !(logged.fetch_or(1u << user) & (1u << user))) {
     REXLOG_INFO("[drums] slot {}: a drum kit on five lanes (not marked four-lane; ghwor_drum_kit_five_lanes)", user);
   }
+}
+
+// [[midasm_hook]] 0x8217F6F4 (sub_8217F6C8, whether a player has the four-lane highway; past the test that they play the
+// drums): true = yes.
+bool GHWoRFourLaneSongHook() {
+  if (!ghwor::GetSettings().song_drum_lanes.Get()) return false;
+  const uint8_t* base = GuestBase();
+  if (!base) return false;
+  static const uint32_t key = guest_qb::QbKey("imported_song_four_lanes");
+  const uint32_t node = guest_qb::GlobalNode(base, key);
+  return node && Load32(base, node + 12) == 1;
+}
+
+// [[midasm_hook]] 0x8216D744 (the end of sub_8216D480, a drummer's pads in this frame: r30 = six words, green, red,
+// yellow, blue, orange and the kick; r27 = the player is on four lanes).
+void GHWoRFourLanePadsHook(PPCRegister& r27, PPCRegister& r30) {
+  if ((r27.u32 & 0xFF) == 0 || !ghwor::GetSettings().song_drum_lanes.Get()) return;
+  uint8_t* base = GuestBase();
+  if (!base || !Load32(base, r30.u32 + 16)) return;
+  Store32(base, r30.u32 + 16, 0);
+  Store32(base, r30.u32, 1);
 }

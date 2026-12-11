@@ -134,6 +134,16 @@ registers = ["r3"]
 address = 0x823CFEB8   # cmpwi cr6,r11,11 (sub_823CF980, the port's state: r11 = the port's type, r30 = the port)
 name = "GHWoRDrumKitLanesHook"
 registers = ["r11", "r30"]
+# A four-lane song of the player's own on the four-lane highway whatever the kit; a five-lane kit's orange pad plays the
+# green there.
+[[midasm_hook]]
+address = 0x8217F6F4   # mr r3,r31 (sub_8217F6C8: the player's part is the drums)
+name = "GHWoRFourLaneSongHook"
+jump_address_on_true = 0x8217F748
+[[midasm_hook]]
+address = 0x8216D744   # lis r10,2 (the end of sub_8216D480: the pads in r30's six words, r27 four lanes)
+name = "GHWoRFourLanePadsHook"
+registers = ["r27", "r30"]
 
 # Ultrawide (src/widescreen.cpp), with ghwor_ultrawide: the projection of every 16:9 view is widened (Hor+: the 3D views
 # see more at the sides; their aspect ratio is the view's size, not the SetScreen aspect), and the screen elements'

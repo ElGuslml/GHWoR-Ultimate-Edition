@@ -38,6 +38,10 @@ class Settings final : public rex::SettingOwner {
               "A drum kit plays on five lanes (Guitar Hero's) unless the launcher marks it four-lane "
               "(gamepad_device_subtypes \"8:1\"); false = the game's own test, five lanes only for a kit that "
               "holds the left stick's click (a Guitar Hero kit's sign), four for every other");
+  REX_SETTING(bool, song_drum_lanes, true,
+              "A song of the player's own whose drums have four lanes (Rock Band's, most of Clone Hero's) is played "
+              "on the four-lane highway with any kit, a five-lane kit's orange pad as the green; false = on the "
+              "kit's own lanes");
   // src/fence_stamps.cpp
   REX_SETTING(bool, draw_stamps_unwatched, true,
               "The frame a render object was last drawn in, and the fence D3D writes into a texture's header when "

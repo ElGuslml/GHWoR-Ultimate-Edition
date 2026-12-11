@@ -1,7 +1,7 @@
 # Rock Band's songs
 
 **What it does.** The launcher's Custom > Songs also reads Rock Band's Xbox 360 packages (LIVE, PIRS or CON files) in
-the folders chosen there. Their songs are in Quickplay+ under "Rock Band", guitar and bass. The same files out of a
+the folders chosen there. Their songs are in Quickplay+ under "Rock Band", guitar, bass and drums. The same files out of a
 package are read too, laid out as in it: `songs\songs.dta`, and `songs\<name>\<name>.mid` and `.mogg` (or the plain
 `.ogg`) beside it, or all in one folder.
 

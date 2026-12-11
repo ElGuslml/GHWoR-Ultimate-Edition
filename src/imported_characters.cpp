@@ -1820,6 +1820,8 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   need += 20 + 8 + 16 * uint32_t(default_band.size());              // imported_default_band_songs
   need += 20 + 8 + 16 * uint32_t(drummer_capture.size()) + 20;    // imported_drummer_capture_songs, imported_kit_saved
   need += 20 + (20 + 12 + 4 * 10) + (20 + 12 + 4 * 4);          // imported_capture_song, _slots, _members
+  const std::vector<uint32_t> four_lanes = clonehero_songs::FourLaneSongs();
+  need += 20 + 8 + 16 * uint32_t(four_lanes.size()) + 20;  // clonehero_four_lane_songs, imported_song_four_lanes
   const std::vector<LoopNode> loop_sets = ImportedLoopSets();
   for (const LoopNode& n : loop_sets) need += 20 + 16 + 12 + 4 * uint32_t(n.anims.size());  // a global, a component, a header
   for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
@@ -1904,6 +1906,15 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
         !SetGlobal(base, arena, QbKey("imported_capture_song"), kTypeName, QbKey("none")) ||
         !SetGlobal(base, arena, QbKey("imported_capture_members"), kTypeArray, capture_members)) {
       REXLOG_WARN("[imported songs] imported_capture_* not made: the capture's cameras replaced in imported venues");
+    }
+    // The player's own songs whose drums have four lanes (PatchInitPlayers; src/drums.cpp).
+    StructBuilder lane_songs(base, arena);
+    for (uint32_t song : four_lanes) lane_songs.Add(song, kTypeInteger, 1);
+    if (!SetGlobal(base, arena, QbKey("clonehero_four_lane_songs"), kTypeStruct, lane_songs.address()) ||
+        !SetGlobal(base, arena, QbKey("imported_song_four_lanes"), kTypeInteger, 0)) {
+      REXLOG_WARN("[clone hero] clonehero_four_lane_songs not made: four-lane songs on the kit's lanes");
+    } else if (!four_lanes.empty()) {
+      REXLOG_INFO("[clone hero] {} songs whose drums have four lanes", four_lanes.size());
     }
     int sets = 0;
     for (size_t c : loop_sets[0].children) {

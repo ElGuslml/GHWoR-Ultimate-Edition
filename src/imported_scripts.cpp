@@ -1372,6 +1372,26 @@ void PatchMoodOverride(Text& t) {
            "endif");
 }
 
+// guitar_support_init_players: at each song's start, the drummers' lanes again. UseFourLaneHighway (reset) takes the
+// kit's, and four for a song of the player's own whose drums have four (src/drums.cpp reads imported_song_four_lanes).
+// The game asks it when a player joins or takes the drums, before the song is known.
+void PatchInitPlayers(Text& t) {
+  constexpr std::string_view kSong = "get_current_songs_struct";
+  t.Insert(Need(t.Find(kSong), kSong),
+           "// The player's own songs (local_docs/138): whether this one's drums have four lanes.\n"
+           "Playlist_GetCurrentSong\n"
+           "four_lanes = 0\n"
+           "if StructureContains structure = $clonehero_four_lane_songs <current_song>\n"
+           "    four_lanes = 1\n"
+           "endif\n"
+           "Change imported_song_four_lanes = <four_lanes>");
+  constexpr std::string_view kPlayer = "guitar_init_lefty_highway player = <player>";
+  t.Insert(Need(t.Find(kPlayer), kPlayer),
+           "if PlayerInfoEquals <player> part = drum\n"
+           "    UseFourLaneHighway player = <player> reset\n"
+           "endif");
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -1425,6 +1445,7 @@ constexpr Patcher kPatchers[] = {
     {"hold_drumkit_piece", PatchHoldDrumkitPiece, true},
     {"Default_Kit_anims", PatchDefaultKitAnims, true},
     {"Downloads_EnumContent", PatchDownloadsEnum, true},
+    {"guitar_support_init_players", PatchInitPlayers, true},
     {"create_visualizer", PatchCreateVisualizer},
     {"create_jumbotron", PatchCreateJumbotron},
     {"jumbotron_camera_startcallback", PatchJumbotronCallback},

@@ -337,6 +337,8 @@ constexpr Default kDefaults[] = {
     // Chords in a tap phrase, and notes on a lower fret than a sustain still held, are hit as in Clone Hero
     // (src/clonehero_notes.cpp); false = as on the console, where neither can be hit.
     {"ghwor.clonehero_notes", "true"},
+    // A song of the player's own with four drum lanes on the four-lane highway with any kit (src/drums.cpp).
+    {"ghwor.song_drum_lanes", "true"},
     // Images that replace the game's textures (NativeXRenderer's D176, docs/mods.md): a folder next to the executable, each
     // image named by the texture's hash (16 hexadecimal digits, then anything; .png, .jpg or .jpeg; subfolders too); the
     // note highway's is 38E266C86DB5FC0C. native_x_renderer_texture_log = true logs every texture's hash as it loads.

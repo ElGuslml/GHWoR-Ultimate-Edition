@@ -12,6 +12,8 @@
 //                                  data\music\<id>_1/_2/_3/_preview.fsb.xen are made from them (src/clonehero_audio.cpp)
 //   preview_start=8000  rate=48000  frames=13590129  gain_db=-16.5   the preview's start (ms), the audio's rate and
 //                                  length and its gain: given, the files are not opened at the start
+//   drum_lanes=4            the drums' lanes: on four the highway has four whatever the kit (src/drums.cpp)
+//   double_kick=1           the drums have the second pedal's notes
 //   source=rockband         a song of a Rock Band package (local_docs/137): in the list's "Rock Band" source, its
 //                           banks made from the one Ogg Vorbis inside the package:
 //   package=<host path>  package_size=<bytes>  extents=<offset>+<size>,...   the package and where the Ogg is in it
@@ -301,7 +303,7 @@ uint32_t SongProps(uint8_t* base, Arena& arena, const Song& song, uint32_t chall
     s.Add(QbKey(std::string(part) + "_difficulty_rating"), kTypeInteger, uint32_t(song.GetInt(part, 0)));
   }
   s.Add(QbKey("artist_text"), kTypeGlobalReference, QbKey("artist_text_by"));
-  s.Add(QbKey("double_kick"), kTypeInteger, 0);
+  s.Add(QbKey("double_kick"), kTypeInteger, uint32_t(song.GetInt("double_kick", 0)));
   s.Add(QbKey("flags"), kTypeInteger, 0);
   s.Add(QbKey("leaderboard"), kTypeInteger, 0);
   s.Add(QbKey("original_artist"), kTypeInteger, 1);
@@ -377,6 +379,15 @@ std::shared_ptr<rex::filesystem::IFileSystemProvider> CreateProvider() {
 uint32_t SongCount() {
   std::lock_guard lock(g_mutex);
   return uint32_t(g_songs.size());
+}
+
+std::vector<uint32_t> FourLaneSongs() {
+  std::lock_guard lock(g_mutex);
+  std::vector<uint32_t> keys;
+  for (const Song& song : g_songs) {
+    if (song.GetInt("drum_lanes", 0) == 4) keys.push_back(QbKey(song.id));
+  }
+  return keys;
 }
 
 int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
