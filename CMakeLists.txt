@@ -126,7 +126,8 @@ if(WIN32)
         RC "${CMAKE_CURRENT_SOURCE_DIR}/res/launcher.rc"
         SDK_DIR "${REXSDK_DIR}"
         INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/res"
-        DEFAULT_GAME_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/assets")
+        DEFAULT_GAME_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+        MODULES guitar_hero)
     # The game reads which of the launchers' profiles it runs with (src/startup.cpp, ConfigureProfile).
     recomp_launcher_add_profiles(ghwor_common SDK_DIR "${REXSDK_DIR}")
     target_compile_definitions(ghwor_common PRIVATE GHWOR_WITH_PROFILES=1)
