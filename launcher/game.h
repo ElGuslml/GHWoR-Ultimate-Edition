@@ -214,11 +214,10 @@ inline constexpr std::array<Language, 5> kLanguages{{
 //   fretted early count as they enter the hit window, as in Clone Hero and YARG.
 // - Mods > Stage: the imported venues' (GH5's, Band Hero's) encore animation at their first song, on as in their own
 //   game's career (src/imported_venues.cpp, local_docs/95); off, their stage as after the encore from the start.
-// - Effects: the motion blur (src/screen_fx.cpp, local_docs/105), on as on the console, after the vignette; its length
-//   is a row with several values below.
-inline constexpr std::array<Toggle, 22> kToggles{{
+// - Effects: the depth of field and the motion blur have no switch since GXNova (Gustavo, 2026-12-11): their
+//   strength rows below, at 0 % off (src/screen_fx.cpp, local_docs/105).
+inline constexpr std::array<Toggle, 20> kToggles{{
     {"ghwor_fx_bloom", true, ToggleGroup::kScreenEffects},
-    {"ghwor_fx_depth_of_field", true, ToggleGroup::kScreenEffects},
     {"ghwor_fx_color", true, ToggleGroup::kScreenEffects},
     {"ghwor_fx_grain", true, ToggleGroup::kScreenEffects, "ghwor_fx_color"},
     {"ghwor_fx_vignette", true, ToggleGroup::kScreenEffects},
@@ -238,7 +237,6 @@ inline constexpr std::array<Toggle, 22> kToggles{{
     {"ghwor_fx_open_note", true, ToggleGroup::kModsNoteEffects},
     {"ghwor_infinite_front_end", false, ToggleGroup::kModsGameplay},
     {"ghwor_imported_encore_intro", true, ToggleGroup::kModsStage},
-    {"ghwor_fx_motion_blur", true, ToggleGroup::kScreenEffects},
 }};
 
 // Rows of the game's own with several values (game_types.h's Choice, launcher 3.29): Mods > Highway, the note
@@ -259,11 +257,13 @@ inline constexpr const char* kMissVolumes[] = {"0", "10", "20", "30", "40", "50"
 // (Gustavo's steps; src/gameplay.cpp).
 inline constexpr const char* kSustainLeniencies[] = {
     "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100", "105", "110", "115", "120", "125", "130", "135", "140", "145", "150", "155", "160", "165", "170", "175", "180", "185", "190", "195", "200"};
-// Effects, under their switches (src/screen_fx.cpp, local_docs/105): the depth of field's strength, the blurred copy's
-// share at most (100 % the console's; Rock Band 2's steps), and the motion blur's length, both of its multipliers
-// (100 % the game's; above 60 FPS its streaks are shorter than the console's, hence up to 200 %).
-inline constexpr const char* kDofStrengths[] = {"25", "50", "75", "100"};
-inline constexpr const char* kMotionBlurStrengths[] = {"25", "50", "75", "100", "150", "200"};
+// Effects (src/screen_fx.cpp, local_docs/105): the depth of field's strength, the blurred copy's share at most (100 %
+// the console's; Rock Band 2's steps), and the motion blur's length, both of its multipliers (100 % the game's; above
+// 60 FPS its streaks are shorter than the console's, hence up to 200 %). GXNova (Gustavo, 2026-12-11): 0 % is the
+// effect off, in place of their switches (ghwor_fx_depth_of_field / ghwor_fx_motion_blur false in an older file reads
+// as 0 %).
+inline constexpr const char* kDofStrengths[] = {"0", "25", "50", "75", "100"};
+inline constexpr const char* kMotionBlurStrengths[] = {"0", "25", "50", "75", "100", "150", "200"};
 inline constexpr std::array<Choice, 9> kChoices{{
     {"ghwor_highway_scale", kHighwayScales, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_length", kHighwayLengths, "100", ToggleGroup::kModsHighway, " %"},
@@ -272,9 +272,9 @@ inline constexpr std::array<Choice, 9> kChoices{{
     {"ghwor_highway_opacity", kHighwayOpacities, "100", ToggleGroup::kModsHighwayLook, " %"},
     {"ghwor_miss_volume", kMissVolumes, "0", ToggleGroup::kModsSound, " %", false, "ghwor_miss_lower"},
     {"ghwor_sustain_leniency_ms", kSustainLeniencies, "0", ToggleGroup::kModsGameplay, " ms"},
-    {"ghwor_fx_depth_of_field_strength", kDofStrengths, "100", ToggleGroup::kScreenEffects, " %", false,
+    {"ghwor_fx_depth_of_field_strength", kDofStrengths, "100", ToggleGroup::kScreenEffects, " %", false, nullptr,
      "ghwor_fx_depth_of_field"},
-    {"ghwor_fx_motion_blur_strength", kMotionBlurStrengths, "100", ToggleGroup::kScreenEffects, " %", false,
+    {"ghwor_fx_motion_blur_strength", kMotionBlurStrengths, "100", ToggleGroup::kScreenEffects, " %", false, nullptr,
      "ghwor_fx_motion_blur"},
 }};
 

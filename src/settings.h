@@ -301,8 +301,8 @@ class Settings final : public rex::SettingOwner {
               "Screen effects: the depth of field, the background blurred in some camera shots and behind the "
               "menus and the pause menu; false = off");
   REX_SETTING(i32, fx_depth_of_field_strength, 100,
-              "Screen effects: the depth of field's strength in percent (25, 50, 75 or 100 in the launcher): "
-              "how much of the blurred copy is mixed into what is out of focus; 100 = as on the console");
+              "Screen effects: the depth of field's strength in percent (0, 25, 50, 75 or 100 in the launcher): "
+              "how much of the blurred copy is mixed into what is out of focus; 100 = as on the console, 0 = off");
   REX_SETTING(bool, fx_depth_of_field_ultrawide, true,
               "Screen effects, on a screen wider than 16:9: the depth of field's blur as wide across as down, as "
               "on the console (its horizontal pass narrowed by the factor the 3D views are widened by); false = "
@@ -314,8 +314,8 @@ class Settings final : public rex::SettingOwner {
               "Screen effects: the motion blur, the 3D scene smeared along the camera's and the band's moves "
               "(not at camera cuts); false = off");
   REX_SETTING(i32, fx_motion_blur_strength, 100,
-              "Screen effects: the motion blur's length in percent (25 to 200 in the launcher): the game's "
-              "camera and object multipliers scaled; 100 = the game's own");
+              "Screen effects: the motion blur's length in percent (0 to 200 in the launcher): the game's "
+              "camera and object multipliers scaled; 100 = the game's own, 0 = off");
   REX_SETTING(bool, fx_vignette, true,
               "Screen effects: the vignette, the corners darkened where a venue or a moment turns it on; "
               "false = off");

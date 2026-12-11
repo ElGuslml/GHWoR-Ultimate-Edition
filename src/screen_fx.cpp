@@ -45,7 +45,7 @@
 // on a screen wider than 16:9 the 3D views are widened (src/widescreen.cpp) into the same 16:9 image, so the blur's
 // taps, a fixed share of that image across, covered the widening factor more of the scene across than down (1.34 times
 // at 3440x1440, as in Rock Band 2): GHWoRDofBlurWidthHook divides the horizontal pass's step by the factor
-// (ghwor_fx_depth_of_field_ultrawide).
+// (ghwor_fx_depth_of_field_ultrawide). A strength of 0 % turns the effect off, as ghwor_fx_depth_of_field = false.
 //
 // The motion blur (MotionBlur, type key motionblur; on in Default_TOD_Manager and the band lobby's, so in the venues
 // and the menus' 3D scenes: cameramotion 1, skinmotionblur currentpos, samples 9, spacing 5, both multipliers 1.25; the
@@ -58,8 +58,9 @@
 // objectmotionblurmultiplier, +68 cameramotionblurmultiplier, +72 the frames, +76 skinmotionblur. Off
 // (ghwor_fx_motion_blur): its bit out of the flags, and its passes take their camera cut's way (+72 read as 0: no
 // copy of the movement drawn, the previous frame's matrices still kept). ghwor_fx_motion_blur_strength scales both
-// multipliers, each sample's step along the movement. The movement is the camera's and the band's since the last
-// frame the effect ran, so above 60 FPS its streaks are shorter than the console's (read from the code, not measured).
+// multipliers, each sample's step along the movement (0 % is the effect off). The movement is the camera's and the
+// band's since the last frame the effect ran, so above 60 FPS its streaks are shorter than the console's (read from
+// the code, not measured).
 
 #include "settings.h"
 #include <rex/ppc/hook.h>
@@ -97,9 +98,14 @@ bool NativeAmbientOcclusion() {
 
 uint32_t EffectsOff() {
   uint32_t off = 0;
-  off |= ghwor::GetSettings().fx_motion_blur.Get() ? 0 : kMotionBlur;
+  // A strength of 0 % is the effect off (GXNova's Effects: the strength rows replace the two switches).
+  off |= ghwor::GetSettings().fx_motion_blur.Get() && ghwor::GetSettings().fx_motion_blur_strength.Get() > 0
+             ? 0
+             : kMotionBlur;
   off |= ghwor::GetSettings().fx_bloom.Get() ? 0 : kBloom;
-  off |= ghwor::GetSettings().fx_depth_of_field.Get() ? 0 : kDepthOfField;
+  off |= ghwor::GetSettings().fx_depth_of_field.Get() && ghwor::GetSettings().fx_depth_of_field_strength.Get() > 0
+             ? 0
+             : kDepthOfField;
   off |= ghwor::GetSettings().fx_grain.Get() ? 0 : kGrain;
   off |= ghwor::GetSettings().fx_color.Get() ? 0 : kColor;
   off |= ghwor::GetSettings().fx_vignette.Get() ? 0 : kVignette;
@@ -201,7 +207,7 @@ class SavedWords {
   size_t count_ = 0;
 };
 
-// The depth of field's strength (25-100 % in the launcher; at most 100: the game's strengths are 0-1, the share of the
+// The depth of field's strength (0-100 % in the launcher, 0 = off through EffectsOff; at most 100: the game's strengths are 0-1, the share of the
 // blurred copy).
 double DofStrength() {
   const int32_t percent = std::clamp(ghwor::GetSettings().fx_depth_of_field_strength.Get(), 0, 100);
@@ -271,15 +277,16 @@ void GHWoRDofBlurWidthHook(PPCRegister& f0) {
 // strength other than 100 %: both multipliers scaled for the call.
 REX_HOOK_RAW(sub_8263F230) {
   const uint32_t blur = ctx.r3.u32;
-  const bool on = ghwor::GetSettings().fx_motion_blur.Get();
   const int32_t percent = std::clamp(ghwor::GetSettings().fx_motion_blur_strength.Get(), 0, 400);
+  const bool on = ghwor::GetSettings().fx_motion_blur.Get() && percent > 0;
   static std::atomic<int32_t> logged{-1};
   const int32_t state = on ? percent : -2;
   if (logged.exchange(state) != state) {
     if (on) {
       REXLOG_INFO("[screen fx] motion blur at {} % of its length (ghwor_fx_motion_blur_strength)", percent);
     } else {
-      REXLOG_INFO("[screen fx] motion blur off: its passes skipped as at a camera cut (ghwor_fx_motion_blur)");
+      REXLOG_INFO("[screen fx] motion blur off: its passes skipped as at a camera cut (ghwor_fx_motion_blur or a "
+                  "strength of 0 %)");
     }
   }
   if (on && percent == 100) {

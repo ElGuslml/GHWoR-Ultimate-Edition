@@ -195,7 +195,9 @@ blur was 1.34 times wider across than down at 3440x1440 (its taps a fixed share 
 view, as in Rock Band 2): its horizontal pass is narrowed by the widening factor
 (`ghwor_fx_depth_of_field_ultrawide = false` for the game's own). Each change is made to the effect's copy for the render
 thread for one call, never to the scripts' values. The depth of field's own passes still run with its switch off, their
-result unused. Settings -> Effects: the Motion blur switch and the two strength rows under the switches.
+result unused. Settings -> Effects: the Motion blur switch and the two strength rows under the switches. Since GXNova
+(2026-12-11) the two switches are gone from the launcher: each strength row starts at 0 %, which turns its effect off
+(the game reads `ghwor_fx_*_strength = 0` as the switch off; an options file with a switch false reads as 0 %).
 
 ## Singing with a PC microphone
 
