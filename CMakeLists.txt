@@ -36,7 +36,6 @@ set(GHWOR_HOST_SOURCES
     src/clonehero_notes.cpp
     src/clonehero_scores.cpp
     src/clonehero_songs.cpp
-    thirdparty/stb_vorbis/stb_vorbis.c
     src/cloth_step.cpp
     src/controller_layout.cpp
     src/debug_menu.cpp
@@ -77,6 +76,7 @@ set(GHWOR_HOST_SOURCES
     src/thread_waits.cpp
     src/timer.cpp
     src/widescreen.cpp
+    src/vorbis_file.cpp
 )
 add_library(ghwor_common OBJECT ${GHWOR_HOST_SOURCES})
 rexglue_setup_host_library(ghwor_common)

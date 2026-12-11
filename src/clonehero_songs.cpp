@@ -12,6 +12,10 @@
 //                                  data\music\<id>_1/_2/_3/_preview.fsb.xen are made from them (src/clonehero_audio.cpp)
 //   preview_start=8000  rate=48000  frames=13590129  gain_db=-16.5   the preview's start (ms), the audio's rate and
 //                                  length and its gain: given, the files are not opened at the start
+//   source=rockband         a song of a Rock Band package (local_docs/137): in the list's "Rock Band" source, its
+//                           banks made from the one Ogg Vorbis inside the package:
+//   package=<host path>  package_size=<bytes>  extents=<offset>+<size>,...   the package and where the Ogg is in it
+//   mix=<stem>|<channel>:<left>:<right>,...    the Ogg's channels that play in each stem's place
 // Nothing is copied into the game's data: the files are a read-only tree of ours (rex::filesystem::IFileSystemProvider)
 // laid over game: before the title loads, so the game finds them where it finds its own disc songs'. A disc song's pak
 // is data\compressed\songs\<name>_song.pak.xen (CHNK-compressed, listed in the disc's compress.toc); a song the toc
@@ -112,6 +116,16 @@ std::vector<Song> ReadLibrary(const std::filesystem::path& path) {
       if (bar == std::string::npos) continue;
       const std::u8string host(value.begin() + bar + 1, value.end());
       songs.back().audio.stems[value.substr(0, bar)] = std::filesystem::path(host);
+    } else if (key == "package") {
+      songs.back().audio.package.path = std::filesystem::path(std::u8string(value.begin(), value.end()));
+    } else if (key == "package_size") {
+      songs.back().audio.package.size = uint64_t(std::atoll(value.c_str()));
+    } else if (key == "extents") {
+      songs.back().audio.package.parts = clonehero_audio::ParseParts(value);
+    } else if (key == "mix") {
+      const size_t bar = value.find('|');
+      if (bar == std::string::npos) continue;
+      songs.back().audio.package.mixes[value.substr(0, bar)] = clonehero_audio::ParseMix(value.substr(bar + 1));
     } else if (key == "rate") {
       songs.back().audio.rate = uint32_t(std::atoi(value.c_str()));
     } else if (key == "frames") {
@@ -318,10 +332,22 @@ std::shared_ptr<rex::filesystem::IFileSystemProvider> CreateProvider() {
     return nullptr;
   }
   g_songs = ReadLibrary(path);
+  // A Rock Band song whose package is gone or is another one now: left out until the launcher scans again.
+  std::erase_if(g_songs, [](const Song& song) {
+    const clonehero_audio::PackageAudio& package = song.audio.package;
+    if (package.path.empty()) return false;
+    std::error_code error;
+    const uint64_t size = std::filesystem::file_size(package.path, error);
+    if (!error && size == package.size && !package.parts.empty()) return false;
+    const std::u8string name = package.path.u8string();
+    REXLOG_WARN("[clone hero] {}: its package {} {}: left out", song.id, std::string(name.begin(), name.end()),
+                error ? "is not there" : "has changed");
+    return true;
+  });
   auto provider = std::make_shared<LibraryProvider>();
   for (Song& song : g_songs) {
     for (const auto& [game_path, host] : song.files) provider->AddFile(game_path, host);
-    if (song.audio.stems.empty()) continue;
+    if (song.audio.empty()) continue;
     // The launcher's index gives the rate, the length and the gain: the files are not opened at the start.
     const bool known = song.audio.rate && song.audio.frames && song.audio.gain_given;
     if (!known && !clonehero_audio::Measure(song.audio)) {
@@ -336,7 +362,9 @@ std::shared_ptr<rex::filesystem::IFileSystemProvider> CreateProvider() {
       provider->AddMade("data\\music\\" + name + ".fsb.xen", clonehero_audio::BankSize(song.audio, b),
                         [audio = song.audio, b, name]() { return clonehero_audio::OpenBank(audio, b, name); });
     }
-    REXLOG_INFO("[clone hero] {}: {} audio files, {} Hz, {:.1f} s, gain {:+.1f} dB{}", song.id, song.audio.stems.size(),
+    REXLOG_INFO("[clone hero] {}: {}, {} Hz, {:.1f} s, gain {:+.1f} dB{}", song.id,
+                song.audio.package.path.empty() ? std::to_string(song.audio.stems.size()) + " audio files"
+                                                : "a Rock Band package's audio",
                 song.audio.rate, double(song.audio.frames) / song.audio.rate, song.audio.gain_db,
                 song.audio.gain_given ? " (the library's)" : " (measured)");
   }
@@ -371,29 +399,39 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
     const uint32_t c = like_struct ? Component(base, like_struct, QbKey("challenge_props")) : 0;
     challenges = c && base[c + 2] == kTypeStruct ? L32(base, c + 8) : 0;
   }
-  StructBuilder props(base, arena);
-  std::vector<uint32_t> list;
-  for (const Song& song : g_songs) {
-    props.Add(QbKey(song.id), kTypeStruct, SongProps(base, arena, song, challenges));
-    list.push_back(QbKey(song.id));
-  }
-  StructBuilder source(base, arena);
-  source.Add(QbKey("list"), kTypeName, QbKey("clonehero_songlist"));
-  source.Add(QbKey("props"), kTypeName, QbKey("clonehero_songlist_props"));
-  source.Add(QbKey("frontend_desc"), kTypeWideString, GuestWideString(base, arena, "Clone Hero"));
-  source.Add(QbKey("crc"), kTypeName, QbKey("clonehero"));
-  if (arena.failed() ||
-      !SetGlobal(base, arena, QbKey("clonehero_songlist"), kTypeArray, MakeArray(base, arena, kTypeName, list, 0)) ||
-      !SetGlobal(base, arena, QbKey("clonehero_songlist_props"), kTypeStruct, props.address()) ||
-      !AppendToArray(base, arena, gh_songlist, {source.address()}) ||
-      !AppendComponent(base, arena, gh_songlist_props, 0, kTypeGlobalReference, QbKey("clonehero_songlist_props"))) {
-    REXLOG_WARN("[clone hero] the songs' data not made (the arena of {} bytes is full?): no song added", size);
-    return -1;
+  // The sources: Clone Hero's songs and Rock Band's, each when it has any.
+  struct Source {
+    const char *key, *name, *list, *props;  // the library's source=, the list's heading, our globals
+  };
+  static constexpr Source kSources[] = {{"", "Clone Hero", "clonehero_songlist", "clonehero_songlist_props"},
+                                        {"rockband", "Rock Band", "rockband_songlist", "rockband_songlist_props"}};
+  for (const Source& kind : kSources) {
+    StructBuilder props(base, arena);
+    std::vector<uint32_t> list;
+    for (const Song& song : g_songs) {
+      if (song.Get("source") != kind.key) continue;
+      props.Add(QbKey(song.id), kTypeStruct, SongProps(base, arena, song, challenges));
+      list.push_back(QbKey(song.id));
+    }
+    if (list.empty()) continue;
+    StructBuilder source(base, arena);
+    source.Add(QbKey("list"), kTypeName, QbKey(kind.list));
+    source.Add(QbKey("props"), kTypeName, QbKey(kind.props));
+    source.Add(QbKey("frontend_desc"), kTypeWideString, GuestWideString(base, arena, kind.name));
+    source.Add(QbKey("crc"), kTypeName, QbKey(*kind.key ? kind.key : "clonehero"));
+    if (arena.failed() ||
+        !SetGlobal(base, arena, QbKey(kind.list), kTypeArray, MakeArray(base, arena, kTypeName, list, 0)) ||
+        !SetGlobal(base, arena, QbKey(kind.props), kTypeStruct, props.address()) ||
+        !AppendToArray(base, arena, gh_songlist, {source.address()}) ||
+        !AppendComponent(base, arena, gh_songlist_props, 0, kTypeGlobalReference, QbKey(kind.props))) {
+      REXLOG_WARN("[clone hero] the songs' data not made (the arena of {} bytes is full?): no song added", size);
+      return -1;
+    }
+    REXLOG_INFO("[clone hero] {} songs in the song list's \"{}\" source", list.size(), kind.name);
   }
   std::map<uint32_t, std::string> ids;
   for (const Song& song : g_songs) ids[QbKey(song.id)] = song.id;
   clonehero_scores::Init(base, memory, ids);
-  REXLOG_INFO("[clone hero] {} songs in the song list's \"Clone Hero\" source", g_songs.size());
   return int(g_songs.size());
 }
 

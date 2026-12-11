@@ -75,7 +75,8 @@ updates. It also contains:
 
 - **stb_vorbis** (`thirdparty/stb_vorbis/stb_vorbis.c`, v1.25, compiled into `GHWoRRecomp.exe`):
   https://github.com/nothings/stb, Sean Barrett and contributors, public domain (The Unlicense) or MIT License, at the
-  user's choice (its notice is at the end of the file). It decodes Clone Hero songs' Ogg Vorbis audio while they play.
+  user's choice (its notice is at the end of the file). It decodes Clone Hero and Rock Band songs' Ogg Vorbis audio
+  while they play.
 
 ## ReXGlue SDK
 

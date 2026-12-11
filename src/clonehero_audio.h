@@ -12,6 +12,9 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
+
+#include "vorbis_file.h"
 
 namespace rex::filesystem {
 class IFileReader;
@@ -19,10 +22,27 @@ class IFileReader;
 
 namespace clonehero_audio {
 
+// What a channel of a Rock Band song's audio adds to the two sides of the pair it plays in.
+struct MixChannel {
+  int channel = 0;
+  float left = 0, right = 0;
+};
+
+// A Rock Band song's audio (local_docs/137): one Ogg Vorbis with every instrument's channels, inside the player's
+// package, and the channels of each stem.
+struct PackageAudio {
+  std::filesystem::path path;
+  uint64_t size = 0;  // the package's when the launcher read it
+  std::vector<FilePart> parts;
+  std::map<std::string, std::vector<MixChannel>> mixes;
+};
+
 // A song's audio files by Clone Hero's stem names (song, guitar, bass, rhythm, keys, vocals, vocals_1, vocals_2,
 // drums, drums_1..4, crowd, preview).
 struct SongAudio {
   std::map<std::string, std::filesystem::path> stems;
+  PackageAudio package;  // a Rock Band song's, instead of them (no path: none)
+  bool empty() const { return stems.empty() && package.path.empty(); }
   uint32_t preview_start_ms = 0;
   // Measured by Measure: the rate of the files (the first one's) and the longest one's length in frames.
   uint32_t rate = 0;
@@ -42,6 +62,10 @@ constexpr float kPreviewTrimDb = -9.0f;
 
 // The banks: 1, 2, 3 and the preview.
 enum class Bank { k1, k2, k3, kPreview };
+
+// A library's lines: "<offset>+<size>,..." and "<channel>:<left>:<right>,...".
+std::vector<FilePart> ParseParts(const std::string& text);
+std::vector<MixChannel> ParseMix(const std::string& text);
 
 // The files opened once for their rate and length; false when none opens. A file of another rate than the first is
 // left out (a warning).
