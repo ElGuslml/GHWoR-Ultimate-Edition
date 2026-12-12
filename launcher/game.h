@@ -236,7 +236,7 @@ inline constexpr std::array<Toggle, 20> kToggles{{
     {"ghwor_fx_sustain", true, ToggleGroup::kModsNoteEffects},
     {"ghwor_fx_open_note", true, ToggleGroup::kModsNoteEffects},
     {"ghwor_infinite_front_end", false, ToggleGroup::kModsGameplay},
-    {"ghwor_imported_encore_intro", true, ToggleGroup::kModsStage},
+    {"ghwor_imported_encore_intro", true, ToggleGroup::kImportedVenues},
 }};
 
 // Rows of the game's own with several values (game_types.h's Choice, launcher 3.29): Mods > Highway, the note
