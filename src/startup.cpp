@@ -179,6 +179,11 @@ constexpr Default kDefaults[] = {
     // whammy bar on the right stick's key. The menus keep the keys as they are. "guitar": an Xbox 360 guitar's, as before
     // (the arrows strum).
     {"hid.keyboard_guitar_layout", "gh3"},
+    // Buttons and keys for songs apart from the menus' for every controller and the keyboard playing guitar or drums
+    // (GXNova's Controls, Gustavo 2026-12-11): a song plays on them, the menus on the menus' own. "strum" in the two
+    // layouts above (the launcher's Auto strum off) plays a guitar strummed from them as an Xbox 360 guitar, without
+    // Guitar Hero III's controller code; a whammy bar on a button swings while held, so the game counts it moving.
+    {"hid.song_binds_every_instrument", "true"},
     // A PS3 Guitar Hero guitar (a CRKD guitar on its P3 setting too): yellow and blue, swapped on that protocol, put right,
     // and its whammy bar, which rests at the middle of its axis, at rest there.
     {"hid.sdl.guitar_ps3_protocol", "true"},

@@ -88,3 +88,25 @@ page, or `keyboard_guitar_layout = "guitar"`: the arrows strum again, as before.
 port 0: a controller (or the keyboard) on Guitar Hero III's layout" at the song's start, notes hit by fret keys alone
 (the multiplier at x2), 0 errors. Gustavo played a song with the keyboard on it (2026-11-24): "todo perfecto", 0
 errors (RecompLauncher 3.33.0).
+
+## In a song and in the menus apart (GXNova, 2026-12-11)
+
+Every controller and the keyboard that play guitar or drums now have buttons (keys) for songs apart from the menus'
+(`hid.song_binds_every_instrument = true` in `src/startup.cpp`; GH Warriors of Rock Launcher's Controls page, In a
+song / In the menus). A real guitar or drum kit keeps its own list; a controller that sings keeps the menus' layout.
+
+- **Auto strum** (the play style's place): on, Guitar Hero III's layout above (the game's own controller code, a fret
+  pressed plays); off, `gamepad_guitar_layout` / `keyboard_guitar_layout = "strum"`: the song's buttons play an Xbox
+  360 guitar's controls, strummed with **Strum up** and **Strum down** (by default A, B, Y, X and LB with the D-pad's
+  up and down: a guitar through an adapter plays like this). The game's hooks act only with it on.
+- **Drums**: a controller or the keyboard playing drums has its pads, kick and Star Power for songs
+  (`hid.sdl.gamepad_drum_song_binds`, `hid.keybind_drum_*`).
+- **Whammy bar on a button or key**: it swings between 55 and 100 % while held, so the game counts it moving on a
+  sustain (held still it only bent the note). A controller's bar and tilt may also be an axis calibrated in the
+  launcher (a guitar through an adapter, a DualSense's accelerometer); the tilt may be a button.
+- The keyboard's song keys are `hid.keybind_song_*` (`keybind_song_only = true`, written by the launcher).
+
+**Off:** `song_binds_every_instrument = false` (only Guitar Hero III's layout has buttons for songs, as before).
+**Checked** (2026-12-11, the keyboard and a virtual Xbox 360 controller in Quickplay+): Guitar Hero III's layout with
+the menus' keys; strummed with keys of its own (G green, H yellow; D, the menus' A, no longer a fret); a controller
+strummed (A green, Y yellow, LB orange, LT nothing). Not checked: drums, the whammy's swing by ear, a whole song.
