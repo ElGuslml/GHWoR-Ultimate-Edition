@@ -275,6 +275,20 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
   `Progression_SetProgressionNodeFlags` sets them; a Metallica song is one whose artist is "Metallica". The stage in
   the round (cables and eight mic stands for six songs) stays off until a song brings GH Metallica's own capture of it.
 
+## DLC > Import: switching off a song, a venue's encore stage or a highway (GXNova)
+
+- **What:** a game's page in the launcher's DLC > Import switches off each imported song, each imported venue's encore
+  stage and each imported highway picture; its card switches off everything the game brought.
+- **How:** the launcher writes three lists, read when the game starts.
+  - `imported_songs_off` (song names: `dlc451|dlc468`): `src/imported_characters.cpp` makes the global
+    `imported_songs_off`, and our `is_song_downloaded` (`src/imported_scripts.cpp`) answers "not downloaded" for them,
+    so the song list, the setlists and online play leave them out. The files stay in the DLC folder.
+  - `imported_venue_encores_off` (venue ids): `src/imported_venues.cpp` lists such a venue once, on its normal stage
+    (no "(Encore)" entry).
+  - `ghwor_highway_hidden` (picture names): `src/highway_images.cpp` leaves them out of a random choice; a hidden picture
+    chosen gives the game's own highway. The launcher's gallery leaves them out too.
+- **Turn it off:** switch the item on again, or empty the line in `ghwor_options.toml`.
+
 ## Imported venues: the zone heap
 
 - **Symptom:** a venue whose zone file was larger than WoR's own largest (GH Metallica's The Ice Cave with WoR's crowd

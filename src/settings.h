@@ -96,6 +96,9 @@ class Settings final : public rex::SettingOwner {
               "as a picture is bright) or a brightness in percent (90-40)");
   REX_SETTING(std::string, highway_favorites, "",
               "The favorite highway pictures, file names separated by |");
+  REX_SETTING(std::string, highway_hidden, "",
+              "Highway pictures switched off in the launcher (DLC > Import, a game's highways): file names "
+              "separated by |, left out of a random choice; chosen, the game's own highway instead");
   REX_SETTING(std::string, highway_folder, "",
               "The folder of the note highway's pictures (the launcher's gallery): PNG, JPEG, BMP or TGA, any "
               "size (stretched over the highway). Empty: none");
@@ -196,6 +199,12 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(std::string, imported_venues_off, "",
               "The imported venues left out of the game (the launcher's switches): their ids in the "
               "definitions (load_z_vegas, ...), separated by |");
+  REX_SETTING(std::string, imported_venue_encores_off, "",
+              "Imported venues whose encore stage the launcher switched off: their ids separated by |. Each is "
+              "listed once in the venue menu, played on its normal stage (no \"(Encore)\" entry)");
+  REX_SETTING(std::string, imported_songs_off, "",
+              "Imported songs switched off in the launcher (DLC > Import, a game's songs): their names "
+              "(dlc451, ...) separated by |. The song list leaves them out (is_song_downloaded says no)");
   REX_SETTING(i32, zone_heap_extra_mb, 4,
               "MiB added to heap_zones (31.88 MiB, the heap the venue's zone pak is loaded into) when the game "
               "creates it, taken from its other memory (the bottom-up heap): room for an imported venue larger "

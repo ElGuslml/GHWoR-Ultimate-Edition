@@ -121,7 +121,17 @@ void Configure() {
     REXLOG_WARN("[mods] the highway's pictures: no folder {}", folder);
     return;
   }
+  // The pictures switched off in the launcher (DLC > Import, a game's highways): never chosen at random, and the
+  // game's own highway when one is the picture chosen.
+  const std::vector<std::string> hidden = Split(ghwor::GetSettings().highway_hidden.Get(), '|');
+  auto is_hidden = [&](const std::string& name) {
+    return std::any_of(hidden.begin(), hidden.end(), [&](const std::string& h) { return Lower(h) == Lower(name); });
+  };
   if (image != kRandom) {
+    if (is_hidden(image)) {
+      REXLOG_INFO("[mods] the highway's picture {} is switched off in the launcher: the game's own", image);
+      return;
+    }
     if (!std::filesystem::is_regular_file(state.folder / std::filesystem::u8path(image), error)) {
       REXLOG_WARN("[mods] the highway's picture {} is not in {}", image, folder);
       return;
@@ -137,7 +147,8 @@ void Configure() {
     if (entry.is_regular_file(error) &&
         (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".tga")) {
       const std::u8string name = entry.path().filename().u8string();
-      all.emplace_back(reinterpret_cast<const char*>(name.data()), name.size());
+      std::string utf8(reinterpret_cast<const char*>(name.data()), name.size());
+      if (!is_hidden(utf8)) all.push_back(std::move(utf8));
     }
   }
   std::sort(all.begin(), all.end());

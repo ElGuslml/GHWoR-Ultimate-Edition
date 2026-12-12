@@ -1818,6 +1818,18 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   if (const uint32_t valid = GlobalArray(base, "g_valid_script_events")) need += 4 * (L32(base, valid + 4) + 1);
   need += 20 + 8 + 16 * uint32_t(singer_guitar.size()) + 20 + 20;  // imported_vocalist_guitar_*, imported_drummer_mocap
   need += 20 + 8 + 16 * uint32_t(default_band.size());              // imported_default_band_songs
+  // The imported songs the launcher switched off (is_song_downloaded, src/imported_scripts.cpp).
+  std::vector<uint32_t> songs_off;
+  {
+    const std::string off = ghwor::GetSettings().imported_songs_off.Get();
+    for (size_t a = 0; a <= off.size();) {
+      size_t b = off.find('|', a);
+      if (b == std::string::npos) b = off.size();
+      if (b > a) songs_off.push_back(QbKey(off.substr(a, b - a)));
+      a = b + 1;
+    }
+  }
+  need += 20 + 8 + 16 * uint32_t(songs_off.size());  // imported_songs_off
   need += 20 + 8 + 16 * uint32_t(drummer_capture.size()) + 20;    // imported_drummer_capture_songs, imported_kit_saved
   need += 20 + (20 + 12 + 4 * 10) + (20 + 12 + 4 * 4);          // imported_capture_song, _slots, _members
   const std::vector<uint32_t> four_lanes = clonehero_songs::FourLaneSongs();
@@ -1852,6 +1864,13 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
     } else if (!singer_guitar.empty()) {
       REXLOG_INFO("[imported songs] {} songs whose singer plays a guitar (GH5's vocals_and_guitar), {} of them a bass",
                   singer_guitar.size(), singer_bass.size());
+    }
+    StructBuilder off_songs(base, arena);
+    for (uint32_t song : songs_off) off_songs.Add(song, kTypeInteger, 1);
+    if (!SetGlobal(base, arena, QbKey("imported_songs_off"), kTypeStruct, off_songs.address())) {
+      REXLOG_WARN("[imported songs] imported_songs_off not made");
+    } else if (!songs_off.empty()) {
+      REXLOG_INFO("[imported songs] {} imported songs switched off in the launcher", songs_off.size());
     }
     // The songs whose clips play whatever band WoR's props give them (PatchMomentsBand, local_docs/118).
     StructBuilder band_songs(base, arena);

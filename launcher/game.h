@@ -287,6 +287,7 @@ inline constexpr HighwayGallery kHighwayGallery{
     "ghwor_highway_dim",        "ghwor_highway_image_dims",  L"Highways",
     "ghwor_highway_scale",      "ghwor_highway_length",      "ghwor_highway_perspective", "ghwor_highway_opacity",
     "ghwor_highway_style",      "dark",                      "ghwor_highway_keep_speed",
+    "ghwor_highway_hidden",
 };
 inline constexpr HighwayAssets kHighwayAssets{
     L"data/compressed/ZONES/z_in_game.pak.xen",

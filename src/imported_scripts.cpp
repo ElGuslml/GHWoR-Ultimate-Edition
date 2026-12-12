@@ -864,6 +864,19 @@ void PatchDownloadsEnum(Text& t) {
            "imported_resolve_song_folders");
 }
 
+// --- is_song_downloaded (the imported songs switched off) -------------------------------------------------------------
+// The launcher switches an imported song off (DLC > Import, a game's songs; imported_songs_off): the song list, the
+// setlists and online play take it as not downloaded, as a package that is not there.
+void PatchSongDownloaded(Text& t) {
+  constexpr std::string_view kDisabled = "if ( $disable_downloaded_songs = 0 )";
+  const size_t i = Need(t.Find(kDisabled), kDisabled);
+  t.Insert(i,
+           "// Imported songs switched off in the launcher (imported_songs_off, src/imported_characters.cpp).\n"
+           "if StructureContains structure = $imported_songs_off <song_checksum>\n"
+           "    return struct{download=1,patched=0,false}\n"
+           "endif");
+}
+
 // --- create_visualizer (the imported venues' screens) ----------------------------------------------------------------
 // The venue's visualizer (an audio-driven preset drawn into the zone's texture tex\zones\Z_visualizer\OG_visualizer.dds,
 // on its screens) is made only for the zones of venues_requiring_visualizer, which names WoR's: a venue of another game
@@ -1447,6 +1460,7 @@ constexpr Patcher kPatchers[] = {
     {"hold_drumkit_piece", PatchHoldDrumkitPiece, true},
     {"Default_Kit_anims", PatchDefaultKitAnims, true},
     {"Downloads_EnumContent", PatchDownloadsEnum, true},
+    {"is_song_downloaded", PatchSongDownloaded, true},
     {"guitar_support_init_players", PatchInitPlayers, true},
     {"create_main_menu_elements", PatchMainMenu, true},
     {"create_visualizer", PatchCreateVisualizer},

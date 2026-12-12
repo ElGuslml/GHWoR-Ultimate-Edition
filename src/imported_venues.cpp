@@ -195,9 +195,9 @@ float Brightness(const std::string& game) {
   return float(std::clamp(percent, 80, 200)) / 100.0f;
 }
 
-std::vector<std::string> SwitchedOff() {
+// A launcher list of ids separated by |.
+std::vector<std::string> IdList(const std::string& off) {
   std::vector<std::string> ids;
-  const std::string off = ghwor::GetSettings().imported_venues_off.Get();
   for (size_t a = 0; a <= off.size();) {
     size_t b = off.find('|', a);
     if (b == std::string::npos) b = off.size();
@@ -206,6 +206,7 @@ std::vector<std::string> SwitchedOff() {
   }
   return ids;
 }
+std::vector<std::string> SwitchedOff() { return IdList(ghwor::GetSettings().imported_venues_off.Get()); }
 
 }  // namespace
 
@@ -235,6 +236,9 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
     venues.clear();
   }
   const std::vector<std::string> off = SwitchedOff();
+  // The venues whose encore stage the launcher switched off (DLC > Import, a game's venues): listed once, played on
+  // their normal stage.
+  const std::vector<std::string> encores_off = IdList(ghwor::GetSettings().imported_venue_encores_off.Get());
   // The venues added, by game in kGames' order, each game's in the definitions' order.
   std::map<std::string, std::vector<const Venue*>> by_game;
   StructBuilder ids(base, arena);
@@ -307,7 +311,7 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
     ids.Add(QbKey(id), kTypeInteger, 1);
     // Its encore stage: a second entry loading the same zone (Load_Venue keeps a zone already loaded, so going from
     // one to the other loads nothing; the encore's progress flags are set at every song).
-    if (v.Get("encore") != "0") {
+    if (v.Get("encore") != "0" && std::find(encores_off.begin(), encores_off.end(), id) == encores_off.end()) {
       const std::string encore_id = id + "_encore";
       StructBuilder encore_entry(base, arena);
       encore_entry.Add(QbKey("zone"), kTypeName, QbKey(zone));
