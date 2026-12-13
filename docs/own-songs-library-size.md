@@ -37,4 +37,9 @@ two). An index past every song is taken modulo their count (`GHWoRSongIndexHook`
 for a song under 1 s, no crash in five starts. The launcher says when a library passes 25,000 songs that the game
 takes longer to start and to open its list.
 
+**Disk.** Each song's pak (its chart, cameras, lights and the singer's mouth) is written compressed by the launcher
+(`clonehero\charts\<id>_song.pak.z`) and inflated by the game when it opens it (`src/clonehero_songs.cpp`): about
+half the bytes, ~25 GB at 100,000 songs instead of ~50. The audio is never copied. Paks written before stay as they
+are and are read as before.
+
 **Turning it off.** With `ghwor.clonehero_songs = false` none of these songs are loaded.

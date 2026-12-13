@@ -8,6 +8,8 @@
 //   guitar=4  bass=0  drums=0  vocals=0  band=4   the song list's difficulty bars (0 = no part)
 //   file=<game path>|<host path>   a file the game opens, served from the host (data\songs\<id>_song.pak.xen)
 //                                  (a host path without a drive: beside library.txt, charts\<id>_song.pak.xen)
+//   file=<game path>|<host path>|<size>   the same, compressed (charts\<id>_song.pak.z: "GXZ1", the size, raw
+//                                  deflate), inflated when the game opens it; <size> the file the game sees
 //   stem=<Clone Hero stem>|<host path>   the song's own audio (song, guitar, bass, drums_1 ...): its banks
 //                                  data\music\<id>_1/_2/_3/_preview.fsb.xen are made from them (src/clonehero_audio.cpp)
 //   stem_part=<stem>|<offset>+<size>,...|<hex>   that audio is a part of the file (a .sng), its bytes masked
@@ -61,6 +63,8 @@
 #include <atomic>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -70,6 +74,17 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+
+// stb_image's zlib decoder, for the paks the launcher compresses (its PNG path, which brings it; static: this file's
+// own copy).
+#define STB_IMAGE_STATIC
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_NO_STDIO
+#define STBI_NO_LINEAR
+#define STBI_NO_HDR
+#define STBI_NO_FAILURE_STRINGS
+#include "../thirdparty/rexglue-sdk/thirdparty/stb/stb_image.h"
 
 namespace clonehero_songs {
 namespace {
@@ -85,7 +100,12 @@ constexpr const char* kChallengeSong = "again";
 struct Song {
   std::string id;
   std::map<std::string, std::string> fields;
-  std::vector<std::pair<std::string, std::filesystem::path>> files;  // game path, host path
+  struct File {
+    std::string game_path;
+    std::filesystem::path host;
+    uint64_t packed_size = 0;  // compressed on the host: the size the game sees (0: as it is)
+  };
+  std::vector<File> files;
   clonehero_audio::SongAudio audio;  // the song's own audio files (stem=<name>|<path>), its banks made from them
   std::string Get(const std::string& key) const {
     const auto it = fields.find(key);
@@ -131,9 +151,12 @@ std::vector<Song> ReadLibrary(const std::filesystem::path& path) {
     if (key == "file") {
       const size_t bar = value.find('|');
       if (bar == std::string::npos) continue;
-      const std::u8string host(value.begin() + bar + 1, value.end());
-      // A path without a drive is beside the library (the launcher's charts\<id>_song.pak.xen).
-      songs.back().files.emplace_back(value.substr(0, bar), path.parent_path() / std::filesystem::path(host));
+      const size_t size_bar = value.find('|', bar + 1);
+      const std::u8string host(value.begin() + bar + 1, size_bar == std::string::npos ? value.end() : value.begin() + size_bar);
+      // A path without a drive is beside the library (the launcher's charts\<id>_song.pak.z or .xen).
+      Song::File file{value.substr(0, bar), path.parent_path() / std::filesystem::path(host)};
+      if (size_bar != std::string::npos) file.packed_size = std::strtoull(value.c_str() + size_bar + 1, nullptr, 10);
+      songs.back().files.push_back(std::move(file));
     } else if (key == "stem") {
       const size_t bar = value.find('|');
       if (bar == std::string::npos) continue;
@@ -210,6 +233,19 @@ class LibraryProvider final : public fs::IFileSystemProvider {
     }
     ++files_;
   }
+  // A file compressed by the launcher (`host`: "GXZ1", the size, raw deflate), `size` bytes once inflated: inflated
+  // whole at each opening (a song's pak, ~500 KB: a few ms). Not opened here: 100,000 songs start without a look at
+  // their files; one gone is told when the game opens it.
+  void AddPacked(const std::string& game_path, const std::filesystem::path& host, uint64_t size) {
+    AddMade(game_path, size, [host, size, game_path]() -> std::unique_ptr<fs::IFileReader> {
+      std::vector<uint8_t> raw = Inflated(host, size);
+      if (raw.empty()) {
+        REXLOG_WARN("[clone hero] {} could not be read from {}", game_path, host.string());
+        return nullptr;
+      }
+      return std::make_unique<MemoryReader>(std::move(raw));
+    });
+  }
   // A file made by `open` at each opening, `size` bytes.
   void AddMade(const std::string& game_path, uint64_t size, std::function<std::unique_ptr<fs::IFileReader>()> open) {
     for (size_t start = 0; start < game_path.size();) {
@@ -276,6 +312,37 @@ class LibraryProvider final : public fs::IFileSystemProvider {
     bool directory = false;
     uint64_t size = 0;
     std::function<std::unique_ptr<fs::IFileReader>()> open;
+  };
+
+  // The bytes of a file compressed by the launcher, or none when it is not one of `size` bytes.
+  static std::vector<uint8_t> Inflated(const std::filesystem::path& host, uint64_t size) {
+    std::ifstream in(host, std::ios::binary);
+    std::vector<char> packed((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (packed.size() < 8 || std::memcmp(packed.data(), "GXZ1", 4) != 0 || size > 0x7FFFFFFF) return {};
+    uint32_t stored = 0;
+    for (int i = 0; i < 4; ++i) stored |= uint32_t(uint8_t(packed[4 + i])) << (8 * i);
+    if (stored != size) return {};
+    std::vector<uint8_t> raw(size);
+    const int got = stbi_zlib_decode_noheader_buffer(reinterpret_cast<char*>(raw.data()), int(size), packed.data() + 8,
+                                                     int(packed.size() - 8));
+    if (got != int(size)) return {};
+    return raw;
+  }
+
+  // Bytes in memory read at offsets.
+  class MemoryReader final : public fs::IFileReader {
+   public:
+    explicit MemoryReader(std::vector<uint8_t> data) : data_(std::move(data)) {}
+    uint64_t GetSize() const override { return data_.size(); }
+    rex::Result<size_t> Read(std::span<uint8_t> buffer, uint64_t offset) override {
+      if (offset >= data_.size()) return size_t(0);
+      const size_t n = std::min<size_t>(buffer.size(), data_.size() - size_t(offset));
+      std::memcpy(buffer.data(), data_.data() + offset, n);
+      return n;
+    }
+
+   private:
+    std::vector<uint8_t> data_;
   };
 
   // A host file read at offsets, from any thread.
@@ -375,7 +442,10 @@ std::shared_ptr<rex::filesystem::IFileSystemProvider> CreateProvider() {
   });
   auto provider = std::make_shared<LibraryProvider>();
   for (Song& song : g_songs) {
-    for (const auto& [game_path, host] : song.files) provider->AddFile(game_path, host);
+    for (const Song::File& file : song.files) {
+      if (file.packed_size) provider->AddPacked(file.game_path, file.host, file.packed_size);
+      else provider->AddFile(file.game_path, file.host);
+    }
     if (song.audio.empty()) continue;
     // The launcher's index gives the rate, the length and the gain: the files are not opened at the start.
     const bool known = song.audio.rate && song.audio.frames && song.audio.gain_given;
