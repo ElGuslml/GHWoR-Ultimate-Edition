@@ -1865,14 +1865,18 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   for (const LoopNode& n : loop_sets) need += 20 + 16 + 12 + 4 * uint32_t(n.anims.size());  // a global, a component, a header
   for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
   for (const qb::Script& s : scripts) need += 12 + ((uint32_t(s.body.size()) + 3) & ~3u) + 20;
-  need += 2 * 20;  // ghwor_jump_source, ghwor_jump_page
+  need += 6 * 20 + 16;  // ghwor_jump_source, _page, _from, _to, _depth, _stack
   need += 4 * 20 + 8 + 12 * 16 + 2048;  // the search's globals and texts (SongSearchTexts)
   const uint32_t block = memory->SystemHeapAlloc(need);
   if (!block) return 0;
   Arena arena(base, block, need);
   // The song list's jump menu, its level (src/song_lists.cpp; our ghwor_song_lists_menu): -1 the sources.
   if (!SetGlobal(base, arena, QbKey("ghwor_jump_source"), kTypeInteger, uint32_t(-1)) ||
-      !SetGlobal(base, arena, QbKey("ghwor_jump_page"), kTypeInteger, uint32_t(-1))) {
+      !SetGlobal(base, arena, QbKey("ghwor_jump_page"), kTypeInteger, uint32_t(-1)) ||
+      !SetGlobal(base, arena, QbKey("ghwor_jump_from"), kTypeInteger, uint32_t(-1)) ||
+      !SetGlobal(base, arena, QbKey("ghwor_jump_to"), kTypeInteger, uint32_t(-1)) ||
+      !SetGlobal(base, arena, QbKey("ghwor_jump_depth"), kTypeInteger, 0) ||
+      !SetGlobal(base, arena, QbKey("ghwor_jump_stack"), kTypeArray, MakeArray(base, arena, kTypeStruct, {}, 0x00010000))) {
     REXLOG_WARN("[song lists] the jump menu's globals not made");
   }
   // The song list's search (src/song_search.cpp; our ghwor_song_search_*): its state and its texts in the game's

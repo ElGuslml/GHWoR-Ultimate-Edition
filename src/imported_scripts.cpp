@@ -1495,7 +1495,9 @@ void PatchScrollUp(Text& t) { PassHeaders(t, "decrementmastervectorindex"); }
 // The panel closed: the jump menu opens at its first level next time.
 void PatchOptionsDestroy(Text& t) {
   constexpr std::string_view kDestroy = "DestroyScreenElement struct{id=songlist_options}";
-  t.Insert(Need(t.Find(kDestroy), kDestroy) + 1, "Change ghwor_jump_source = -1\nChange ghwor_jump_page = -1");
+  t.Insert(Need(t.Find(kDestroy), kDestroy) + 1,
+           "Change ghwor_jump_source = -1\nChange ghwor_jump_page = -1\nChange ghwor_jump_from = -1\n"
+           "Change ghwor_jump_to = -1\nChange ghwor_jump_depth = 0\nChange ghwor_jump_stack = [ ]");
 }
 
 struct Patcher {
@@ -3070,8 +3072,8 @@ endscript
 // give the drummer no clip, it plays from the drum notes, and GH Van Halen's community export left it out too).
 // The jump menu sorted by source (local_docs/150): the items from $g_songlist_headers.source (src/song_lists.cpp's
 // rows among them, imported_list). $ghwor_jump_source -1: the sources, a source followed by lists opening them;
-// else that header's lists, in pages of 50 when there are more ($ghwor_jump_page -1: the pages, each named by its
-// first and last lists; else that page's).
+// else that header's lists: up to 50 all of them; more, by their folders ($ghwor_jump_from / _to / _depth the node,
+// $ghwor_jump_stack the levels before it for B; a level of more than 50 folders in pages, $ghwor_jump_page).
 constexpr std::string_view kSongListScripts = R"qb(
 script ghwor_song_lists_menu
 RequireParams struct{[n:header_array],all}
@@ -3113,48 +3115,146 @@ source_struct = ( <header_array> [ <source> ] )
 FormatText textname = title qs'F1A849D1' s = ( <source_struct> . header_text )
 songlist_options : SE_SetProps songlist_options_text_text = <title>
 if ( <count> <= 50 )
+    i = <first>
+    begin
+        AddArrayElement array = <array> element = ( <header_array> [ <i> ] )
+        i = ( <i> + 1 )
+    repeat <count>
+    return ghwor_array = <array>
+endif
+// More than 50: the lists by their folders. The node [from, to) of the header array at depth: its lists grouped by
+// their folder at depth + 1 (ghwor_l<depth + 1>); a node of a single folder is entered at once.
+from = ( $ghwor_jump_from )
+to = ( $ghwor_jump_to )
+depth = ( $ghwor_jump_depth )
+if ( <from> < 0 )
     from = <first>
-    n = <count>
-elseif ( $ghwor_jump_page >= 0 )
-    from = ( <first> + ( $ghwor_jump_page * 50 ) )
-    n = ( <count> - ( $ghwor_jump_page * 50 ) )
+    to = ( <first> + <count> )
+    depth = 0
+endif
+begin
+    ghwor_song_lists_groups header_array = <header_array> from = <from> to = <to> depth = <depth>
+    GetArraySize <groups>
+    if ( <array_size> = 1 )
+        g = ( <groups> [ 0 ] )
+        if ( ( <g> . leaf ) = 1 )
+            break
+        endif
+        from = ( <g> . from )
+        to = ( <g> . to )
+        depth = ( <depth> + 1 )
+    else
+        break
+    endif
+repeat 4
+GetArraySize <groups>
+num_groups = <array_size>
+page = ( $ghwor_jump_page )
+if ( <num_groups> > 50 )
+    if ( <page> < 0 )
+        p = 0
+        left = <num_groups>
+        begin
+            if ( <left> <= 0 )
+                break
+            endif
+            n = <left>
+            if ( <n> > 50 )
+                n = 50
+            endif
+            a = ( <p> * 50 )
+            b = ( <a> + <n> - 1 )
+            FormatText textname = text ( ( $ghwor_song_search_texts ) . range ) a = ( ( <groups> [ <a> ] ) . name ) b = ( ( <groups> [ <b> ] ) . name )
+            AddArrayElement array = <array> element = { header = 1 header_text = <text> ghwor_choose = ghwor_song_lists_enter ghwor_params = { from = <from> to = <to> depth = <depth> page = <p> } }
+            p = ( <p> + 1 )
+            left = ( <left> - 50 )
+        repeat
+        return ghwor_array = <array>
+    endif
+    g0 = ( <page> * 50 )
+    n = ( <num_groups> - <g0> )
     if ( <n> > 50 )
         n = 50
     endif
 else
-    page = 0
-    left = <count>
-    begin
-        if ( <left> <= 0 )
-            break
-        endif
-        n = <left>
-        if ( <n> > 50 )
-            n = 50
-        endif
-        a = ( <first> + ( <page> * 50 ) )
-        b = ( <a> + <n> - 1 )
-        FormatText textname = text ( ( $ghwor_song_search_texts ) . range ) a = ( ( <header_array> [ <a> ] ) . header_text_override ) b = ( ( <header_array> [ <b> ] ) . header_text_override )
-        AddArrayElement array = <array> element = { header = 1 header_text = <text> ghwor_choose = ghwor_song_lists_open ghwor_params = { ghwor_source = <source> ghwor_page = <page> } }
-        page = ( <page> + 1 )
-        left = ( <left> - 50 )
-    repeat
-    return ghwor_array = <array>
+    g0 = 0
+    n = <num_groups>
 endif
-i = <from>
+i = <g0>
 begin
-    AddArrayElement array = <array> element = ( <header_array> [ <i> ] )
+    g = ( <groups> [ <i> ] )
+    if ( ( <g> . leaf ) = 1 )
+        h = ( <header_array> [ ( <g> . from ) ] )
+        AddArrayElement array = <array> element = { <h> header_text_override = ( <g> . name ) }
+    else
+        AddArrayElement array = <array> element = { header = 1 header_text = ( <g> . name ) ghwor_choose = ghwor_song_lists_enter ghwor_params = { from = ( <g> . from ) to = ( <g> . to ) depth = ( <depth> + 1 ) } }
+    endif
     i = ( <i> + 1 )
 repeat <n>
 return ghwor_array = <array>
+endscript
+
+// The headers [from, to) grouped by their folder at depth + 1, in their order: {name from to leaf}, leaf = 1 for a
+// single list with no folder below (chosen, it jumps).
+script ghwor_song_lists_groups
+RequireParams struct{[n:header_array,from,to,depth],all}
+FormatText checksumname = key "ghwor_l%d" d = ( <depth> + 1 )
+FormatText checksumname = deeper "ghwor_l%d" d = ( <depth> + 2 )
+groups = [ ]
+gfrom = -1
+i = <from>
+num = ( <to> - <from> )
+begin
+    h = ( <header_array> [ <i> ] )
+    lname = ( <h> . <key> )
+    if ( <gfrom> >= 0 )
+        if NOT ( <lname> = <gname> )
+            AddArrayElement array = <groups> element = { name = <gname> from = <gfrom> to = <i> leaf = <gleaf> }
+            groups = <array>
+            gfrom = -1
+        endif
+    endif
+    if ( <gfrom> < 0 )
+        gfrom = <i>
+        gname = <lname>
+        gleaf = 1
+    endif
+    if FastStructureContains structure = <h> name = <deeper>
+        gleaf = 0
+    endif
+    i = ( <i> + 1 )
+repeat <num>
+if ( <gfrom> >= 0 )
+    AddArrayElement array = <groups> element = { name = <gname> from = <gfrom> to = <to> leaf = <gleaf> }
+    groups = <array>
+endif
+return groups = <groups>
 endscript
 
 // A source's lists (or a page of them): the same panel made again, B one level up.
 script ghwor_song_lists_open
 RequireParams struct{[n:ghwor_source],all}
 Change ghwor_jump_source = <ghwor_source>
-if GotParam struct{ghwor_page}
-    Change ghwor_jump_page = <ghwor_page>
+Change ghwor_jump_page = -1
+Change ghwor_jump_from = -1
+Change ghwor_jump_to = -1
+Change ghwor_jump_depth = 0
+Change ghwor_jump_stack = [ ]
+songlist_options_go_to_menu type = #584CF9E9
+songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back ghwor_song_lists_up } ] replace_handlers
+endscript
+
+// A folder of lists (or a page of folders): the panel made again, the level before kept for B.
+script ghwor_song_lists_enter
+RequireParams struct{[n:from,to,depth],all}
+stack = ( $ghwor_jump_stack )
+AddArrayElement array = <stack> element = { from = ( $ghwor_jump_from ) to = ( $ghwor_jump_to ) depth = ( $ghwor_jump_depth ) page = ( $ghwor_jump_page ) }
+Change ghwor_jump_stack = <array>
+Change ghwor_jump_from = <from>
+Change ghwor_jump_to = <to>
+Change ghwor_jump_depth = <depth>
+if GotParam struct{page}
+    Change ghwor_jump_page = <page>
 else
     Change ghwor_jump_page = -1
 endif
@@ -3287,9 +3387,27 @@ generic_event_back struct{data={no_pivot}}
 endscript
 
 script ghwor_song_lists_up
-if ( $ghwor_jump_page >= 0 )
-    Change ghwor_jump_page = -1
+stack = ( $ghwor_jump_stack )
+GetArraySize <stack>
+size = <array_size>
+if ( <size> > 0 )
+    last = ( <stack> [ ( <size> - 1 ) ] )
+    kept = [ ]
+    if ( <size> > 1 )
+        i = 0
+        begin
+            AddArrayElement array = <kept> element = ( <stack> [ <i> ] )
+            kept = <array>
+            i = ( <i> + 1 )
+        repeat ( <size> - 1 )
+    endif
+    Change ghwor_jump_stack = <kept>
+    Change ghwor_jump_from = ( <last> . from )
+    Change ghwor_jump_to = ( <last> . to )
+    Change ghwor_jump_depth = ( <last> . depth )
+    Change ghwor_jump_page = ( <last> . page )
 else
+    Change ghwor_jump_page = -1
     Change ghwor_jump_source = -1
 endif
 songlist_options_go_to_menu type = #584CF9E9 use_back_index = 1

@@ -69,8 +69,24 @@ struct List {
   uint32_t marker = 0;  // "<source>\x01<index>", UTF-16 big-endian in guest memory
   uint32_t name = 0;    // "<name>"
   uint32_t title = 0;   // "<source> / <name>"
+  std::vector<uint32_t> levels;  // its folders from the chosen one down (ghwor_l1 ...; kLevels at most)
   std::u16string marker_text;
 };
+
+// The jump menu's tree (more than 50 lists in a source): each list's header carries its folders, ghwor_l1 (the chosen
+// folder) to ghwor_l4; a folder's own songs' list has "Sin lista" as its last; folders deeper than 4 are joined into
+// the 4th ("a / b").
+constexpr size_t kLevels = 4;
+const uint32_t kLevelKeys[kLevels] = {QbKey("ghwor_l1"), QbKey("ghwor_l2"), QbKey("ghwor_l3"), QbKey("ghwor_l4")};
+
+// A name as the game's fonts can draw it: they have no square or curly brackets ("[AH2]" drew as "¦AH2¦").
+std::string Shown(std::string s) {
+  for (char& c : s) {
+    if (c == '[' || c == '{') c = '(';
+    else if (c == ']' || c == '}') c = ')';
+  }
+  return s;
+}
 
 struct State {
   std::vector<List> lists;                        // in their order, a source's together
@@ -187,6 +203,7 @@ void Build(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<st
     int source;
     std::vector<std::string> path;
     std::string name;
+    std::vector<std::string> levels;
   };
   std::vector<Named> named;
   for (size_t src = 0; src < sources.size(); ++src) {
@@ -200,7 +217,7 @@ void Build(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<st
       const bool loose = std::any_of(order.begin(), order.end(), [&](const std::vector<std::string>& other) {
         return other.size() > path.size() && std::equal(path.begin(), path.end(), other.begin());
       });
-      std::string name = path.empty() ? unsorted : path.back();
+      std::string name = Shown(path.empty() ? unsorted : path.back());
       if (loose) name += separator + unsorted;
       names.push_back(name);
       ++count[name];
@@ -209,7 +226,18 @@ void Build(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<st
       std::string name = names[i];
       if (count[name] > 1) name += " (" + std::to_string(++seen[name]) + ")";
       paths[src][order[i]] = int(named.size());
-      named.push_back({int(src), order[i], name});
+      std::vector<std::string> levels;
+      for (const std::string& f : order[i]) levels.push_back(Shown(f));
+      const bool loose = std::any_of(order.begin(), order.end(), [&](const std::vector<std::string>& other) {
+        return other.size() > order[i].size() && std::equal(order[i].begin(), order[i].end(), other.begin());
+      });
+      if (loose || levels.empty()) levels.push_back(unsorted);
+      while (levels.size() > kLevels) {
+        levels[kLevels - 1] += separator + levels[kLevels];
+        levels.erase(levels.begin() + kLevels);
+      }
+      for (const std::string& l : levels) bytes += uint32_t(2 * l.size() + 8);
+      named.push_back({int(src), order[i], name, std::move(levels)});
       bytes += uint32_t(2 * (name.size() + sources[src].size() + 8) * 2);
     }
   }
@@ -220,6 +248,7 @@ void Build(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<st
     return;
   }
   Arena arena(base, block, size);
+  std::map<std::string, uint32_t> level_texts;  // a folder's name once
   for (size_t i = 0; i < named.size(); ++i) {
     List list;
     list.source = named[i].source;
@@ -230,7 +259,13 @@ void Build(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<st
     list.marker_text = Utf16(marker);
     list.name = GuestWideString(base, arena, named[i].name);
     list.title = GuestWideString(base, arena, sources[size_t(list.source)] + separator + named[i].name);
-    if (!list.marker || !list.name || !list.title) {
+    for (const std::string& level : named[i].levels) {
+      auto [it, fresh] = level_texts.emplace(level, 0u);
+      if (fresh) it->second = GuestWideString(base, arena, level);
+      list.levels.push_back(it->second);
+    }
+    if (!list.marker || !list.name || !list.title ||
+        std::find(list.levels.begin(), list.levels.end(), 0u) != list.levels.end()) {
       REXLOG_WARN("[song lists] the lists' texts not made: the sources as the game makes them");
       return;
     }
@@ -307,21 +342,23 @@ void GHWoRSongListHeadersSongHook(PPCRegister& r1, PPCRegister& r25) {
 
 // [[midasm_hook]] at 0x82115F68 (before the new header is pushed; every path), jump_address_on_true = 0x82115F5C (the
 // game's own call that adds the override: AddString(r28, key r27, text r5), then back here): r28 = the header struct.
-// A list's header gets header_text_override = its name, then imported_list = its title (r27 changed for that call,
-// then given back its key).
+// A list's header gets header_text_override = its name, imported_list = its title, then ghwor_l1 ... its folders (r27
+// changed for those calls, then given back its key).
 bool GHWoRSongListHeadersMadeHook(PPCRegister& r5, PPCRegister& r27, PPCRegister& r28) {
   const int list = t_walk.pending;
   const State* s = Ready();
-  if (list < 0 || !r28.u32 || !s || t_walk.added >= 2) {
+  const size_t texts = s && list >= 0 ? 2 + s->lists[size_t(list)].levels.size() : 0;
+  if (list < 0 || !r28.u32 || !s || size_t(t_walk.added) >= texts) {
     if (t_walk.added) r27.u64 = kHeaderTextOverride;
     t_walk.pending = -1;
     t_walk.added = 0;
     return false;
   }
   const List& l = s->lists[size_t(list)];
-  r27.u64 = t_walk.added == 0 ? kHeaderTextOverride : kImportedList;
-  r5.u64 = t_walk.added == 0 ? l.name : l.title;
-  ++t_walk.added;
+  const int step = t_walk.added++;
+  if (step == 0) r27.u64 = kHeaderTextOverride, r5.u64 = l.name;
+  else if (step == 1) r27.u64 = kImportedList, r5.u64 = l.title;
+  else r27.u64 = kLevelKeys[step - 2], r5.u64 = l.levels[size_t(step - 2)];
   return true;
 }
 

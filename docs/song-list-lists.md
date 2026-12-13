@@ -3,8 +3,10 @@
 **What.** Sorted by source, the songs of the player's own sources (Clone Hero, Rock Band) are under a red row for each
 list: the folder that holds them, named by its last folder ("Tier 01 - Djent Hero Returns!"; a folder's own songs
 beside its folders' lists, "<folder> / Sin lista"; two of one name "(1)", "(2)"). The bar at the top says
-"Clone Hero / <list>". In Y's menu (jump) Clone Hero and Rock Band open their lists, in pages of 50 when there are more
-(each named by its first and last list); B goes one level up. Other sorts are as the game has them.
+"Clone Hero / <list>". In Y's menu (jump) Clone Hero and Rock Band open their lists; with more than 50, the menu follows
+the folders as the launcher shows them (the chosen folders, a single one entered at once; a folder with lists below
+opens them, a folder that is a list jumps), pages of 50 only for a level that has more; B goes one level up. The game's
+fonts have no square or curly brackets: "[AH2]" shows as "(AH2)". Other sorts are as the game has them.
 
 **How.** `src/song_lists.cpp`, `hooks/song_lists.toml`, and script changes in `src/imported_scripts.cpp`
 (`songlist_update_sticky_header`, `songlist_options_create_menu_options`, `ui_destroy_songlist_options`, our
