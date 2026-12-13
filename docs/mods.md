@@ -13,6 +13,7 @@ Every option is off by default, which means the game is as on the console, and e
 | Row | cvar (`ghwor_options.toml`) | Values |
 |---|---|---|
 | Highway scale | `ghwor_highway_scale` | 40-120 % in steps of 5; 100 = the console's |
+| Highway width | `ghwor_highway_width` | 50-120 % in steps of 5; 100 = the console's |
 | Highway length | `ghwor_highway_length` | 100, 125, 150 or 170 %; 100 = the console's |
 | Highway perspective | `ghwor_highway_perspective` | 25-150 % in steps of 25; 100 = the console's |
 | Highway style | `ghwor_highway_style` | `"original"`, `"dark"` |
@@ -55,6 +56,19 @@ highways' scaling, the highway's geometry, and a cheat.
 - **Small sizes:** a note takes the same time over a shorter highway, so it looks slower (0.4 of the console's speed
   on screen at 40 %); the game's Hyperspeed makes up for part of it. The meters shrink with the highway.
 - **Not yet checked in the game** (2026-12-13): the effects at the scale, the bottom anchor, and two to four players.
+
+## Highway width
+
+- **What it does:** the highway is narrower or wider at the same height. The gems, buttons (and how far they rise on a
+  long note), sustains, strings and the strike line's effects shrink or grow evenly with the lanes, so nothing is
+  squashed. The rails keep their thickness and move with the edges; the rock meter and the Star Power meter keep their
+  size.
+- **Who it affects:** every player. It multiplies the scale's sizes of what sits in the lanes: `highway_top_width`
+  (the bottom follows), the gem, button, sustain and string scales, the rails' length (their slope changes), the
+  effects and the sparks' definitions.
+- **Why:** the uniform scale leaves the strike line wider than the game's own multiplayer scaling did at the same
+  percentage (at 50 %: half the width, against a third).
+- **Not yet checked in the game** (2026-12-13).
 
 ## Highway length and perspective
 

@@ -240,7 +240,7 @@ inline constexpr std::array<Toggle, 20> kToggles{{
 }};
 
 // Rows of the game's own with several values (game_types.h's Choice, launcher 3.29): Mods > Highway, the note
-// highway's size with one player (40-120 % by 5, Gustavo's steps), its length in time (the console's highway continued
+// highway's size (40-120 % by 5, Gustavo's steps), its width at the same height (50-120 % by 5), its length in time (the console's highway continued
 // in its own perspective, the notes seen earlier at the same speed: 100, 125, 150, 170 %), its perspective (25-150 % of
 // the console's compression by 25: flatter or steeper) and its look (the original, or the community's black highway),
 // each a change of the game's script data when it starts (src/mods.cpp, docs/mods.md). Mods > Sound: how much of the
@@ -248,6 +248,8 @@ inline constexpr std::array<Toggle, 20> kToggles{{
 // names are game.cpp's (GameTexts::choices, choice_help, choice_values).
 inline constexpr const char* kHighwayScales[] = {"40",  "45",  "50",  "55",  "60",  "65",  "70",  "75",  "80",
                                                  "85",  "90",  "95",  "100", "105", "110", "115", "120"};
+inline constexpr const char* kHighwayWidths[] = {"50", "55",  "60",  "65",  "70",  "75",  "80", "85",
+                                                 "90", "95", "100", "105", "110", "115", "120"};
 inline constexpr const char* kHighwayLengths[] = {"100", "125", "150", "170"};
 inline constexpr const char* kHighwayPerspectives[] = {"25", "50", "75", "100", "125", "150"};
 inline constexpr const char* kHighwayStyles[] = {"original", "dark"};
@@ -264,8 +266,9 @@ inline constexpr const char* kSustainLeniencies[] = {
 // as 0 %).
 inline constexpr const char* kDofStrengths[] = {"0", "25", "50", "75", "100"};
 inline constexpr const char* kMotionBlurStrengths[] = {"0", "25", "50", "75", "100", "150", "200"};
-inline constexpr std::array<Choice, 9> kChoices{{
+inline constexpr std::array<Choice, 10> kChoices{{
     {"ghwor_highway_scale", kHighwayScales, "100", ToggleGroup::kModsHighway, " %"},
+    {"ghwor_highway_width", kHighwayWidths, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_length", kHighwayLengths, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_perspective", kHighwayPerspectives, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_style", kHighwayStyles, "original", ToggleGroup::kModsHighwayLook, "", true},
@@ -288,6 +291,7 @@ inline constexpr HighwayGallery kHighwayGallery{
     "ghwor_highway_scale",      "ghwor_highway_length",      "ghwor_highway_perspective", "ghwor_highway_opacity",
     "ghwor_highway_style",      "dark",                      "ghwor_highway_keep_speed",
     "ghwor_highway_hidden",
+    "ghwor_highway_width",
 };
 inline constexpr HighwayAssets kHighwayAssets{
     L"data/compressed/ZONES/z_in_game.pak.xen",

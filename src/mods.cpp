@@ -13,6 +13,11 @@
 //   local_docs/113 item 13). Scaling the highway's container would not do either: the board takes its rows' heights
 //   from the position table, not from the element's scale. The strike line's effects have sizes of their own: the hit
 //   and sustain sparks' particle definitions here, the sprites and the scripts' particles in src/highway_effects.cpp.
+// - Highway width (every player): the lanes narrower or wider at the same height, on top of the scale. highway_top_width
+//   takes it (the bottom follows), and with it everything that sits in the lanes, evenly, so nothing is squashed: the
+//   gems, the buttons (and how far they rise), the sustains, the strings' thickness, the strike line's effects. The
+//   rails keep their thickness and only move with the edges (their length follows the side lines' new slope); the rock
+//   meter and the Star Power meter keep their size.
 // - The highway's projection (highway_guitar1, guitar_tweaks.qb: every highway outside the jam room). It is drawn in 2D:
 //   from its far end at y = 305 to the strike line at 655 of the game's 720 (highway_height 350), 160 wide at the top
 //   and 512 at the bottom (highway_top_width x (1 + widthoffsetfactor 2.2)). generate_pos_table's GeneratePosTable
@@ -88,6 +93,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -179,37 +185,49 @@ Shape Make(double p, double k) {
   return out;
 }
 
-// The whole highway times s (every player's), after the length's and the perspective's changes.
-void ScaleHighway(double s) {
+// The highway times s (all of it) and times w more (what sits in the lanes), after the length's and the perspective's
+// changes. `shape` is the highway those leave (the console's without them).
+void ResizeHighway(double s, double w, const Shape& shape) {
+  const double lanes = s * w;
+  // The rails lie along the side lines: their length with the side's (as for the perspective, below).
+  const auto side = [&](double width) {
+    return std::hypot(shape.height, width * (kBottomWidth - shape.top_width) / 2.0);
+  };
+  const double rails = s * side(w) / side(1.0);
   // highway_guitar1's sizes in pixels and its sprites' scales (the console's in local_docs/46 and 47).
-  for (const char* field :
-       {"highway_height", "highway_top_width", "highway_fade", "gem_start_scale[*]", "fretbar_start_scale[0]",
-        "fretbar_start_scale[1]", "whammy_top_width", "whammy_top_width_open_note", "drum_fill_scale_x",
-        "sidebar_x_scale", "sidebar_y_scale", "starpower_fx_scale", "nowbar_scale_x", "nowbar_scale_y",
-        "string_scale_x", "string_scale_y", "prepass_border_top", "prepass_border_bottom", "prepass_border_x",
-        "rockmeter_pos[0]", "rockmeter_pos[1]", "rockmeter_scale", "ns_meter_pos[0]", "ns_meter_pos[1]",
-        "ns_meter_scale"}) {
-    script::Scale(std::string("highway_guitar1.") + field, s);
-  }
+  const auto scale = [](std::initializer_list<const char*> fields, double factor) {
+    for (const char* field : fields) {
+      script::Scale(std::string("highway_guitar1.") + field, factor);
+    }
+  };
+  scale({"highway_height", "highway_fade", "fretbar_start_scale[1]", "sidebar_x_scale", "string_scale_y",
+         "prepass_border_top", "prepass_border_bottom", "prepass_border_x", "rockmeter_pos[0]", "rockmeter_pos[1]",
+         "rockmeter_scale", "ns_meter_pos[0]", "ns_meter_pos[1]", "ns_meter_scale"},
+        s);
+  scale({"highway_top_width", "gem_start_scale[*]", "fretbar_start_scale[0]", "whammy_top_width",
+         "whammy_top_width_open_note", "drum_fill_scale_x", "starpower_fx_scale", "nowbar_scale_x", "nowbar_scale_y",
+         "string_scale_x"},
+        lanes);
+  scale({"sidebar_y_scale"}, rails);
   // The buttons' necks: the neck's height is neck_lip_add / neck_sprite_size (16 / 16) and its foot neck_lip_base (5)
   // above the strike line, integers in the game.
-  script::ScaleAsFloat("neck_lip_add", s);
-  script::ScaleAsFloat("neck_lip_base", s);
+  script::ScaleAsFloat("neck_lip_add", lanes);
+  script::ScaleAsFloat("neck_lip_base", lanes);
   // The strike line, toward the bottom of the screen, and its glow, at (0, 650) in the buttons' container: 5 px above.
   script::Set("highway_guitar1.highway_playline", HighwayPlayline());
-  script::Set("nowbar_glow_pos[1]", HighwayPlayline() - (kPlayline - 650.0) * s);
+  script::Set("nowbar_glow_pos[1]", HighwayPlayline() - (kPlayline - 650.0) * lanes);
   // How far a fret's button rises while its note is held (20 px), and where a drum's sustain tail starts (-32 px).
-  script::Scale("button_up_pixels", s);
+  script::Scale("button_up_pixels", lanes);
   script::Scale("whammy_bottom_tweak", s);
   // The strike line's sparks (NoteFX and WhammyFXOn emit into systems made from these): their sizes and speeds in
   // pixels, and the sustain sparks' place above their sprite.
-  script::Scale("button_fx_offset", s);
+  script::Scale("button_fx_offset", lanes);
   for (const char* params : {"hit_particle_params", "star_hit_particle_params", "drum_accent1_hit_particle_params",
                              "drum_accent2_hit_particle_params", "drum_accent3_hit_particle_params",
                              "whammy_particle_params"}) {
     for (const char* field : {"start_scale[0]", "start_scale[1]", "end_scale[0]", "end_scale[1]", "emit_start_radius",
                               "emit_radius", "velocity", "friction[0]", "friction[1]"}) {
-      script::Scale(std::string(params) + "." + field, s);
+      script::Scale(std::string(params) + "." + field, lanes);
     }
   }
 }
@@ -217,6 +235,8 @@ void ScaleHighway(double s) {
 }  // namespace
 
 double HighwayScale() { return std::clamp(ghwor::GetSettings().highway_scale.Get(), 40, 150) / 100.0; }
+
+double HighwayWidth() { return std::clamp(ghwor::GetSettings().highway_width.Get(), 50, 150) / 100.0; }
 
 double HighwayPlayline() { return std::round(kScreenBottom - (kScreenBottom - kPlayline) * HighwayScale()); }
 
@@ -227,6 +247,10 @@ void Configure() {
     const int32_t scale = std::clamp(ghwor::GetSettings().highway_scale.Get(), 40, 150);
     if (scale != 100) {
       summary += " highway scale " + std::to_string(scale) + " %";
+    }
+    const int32_t width = std::clamp(ghwor::GetSettings().highway_width.Get(), 50, 150);
+    if (width != 100) {
+      summary += " highway width " + std::to_string(width) + " %";
     }
 
     const int32_t perspective = std::clamp(ghwor::GetSettings().highway_perspective.Get(), 10, 200);
@@ -308,9 +332,9 @@ void Configure() {
                   highway.one_player.e);
     }
 
-    // After the length's and the perspective's values are set: the scale multiplies them.
-    if (scale != 100) {
-      ScaleHighway(scale / 100.0);
+    // After the length's and the perspective's values are set: the scale and the width multiply them.
+    if (scale != 100 || width != 100) {
+      ResizeHighway(scale / 100.0, width / 100.0, Make(perspective / 100.0, length / 100.0));
     }
 
     const std::string style = ghwor::GetSettings().highway_style.Get();

@@ -251,6 +251,10 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(i32, highway_scale, 100,
               "The note highway's size, every player's, in percent (40-120 in the launcher; all of it in proportion, "
               "toward the screen's bottom); 100 = as on the console");
+  REX_SETTING(i32, highway_width, 100,
+              "The note highway's width, every player's, in percent (50-120 in the launcher): the lanes narrower or "
+              "wider at the same height, the gems, buttons, sustains, strings and strike line effects with them; 100 = "
+              "as on the console");
   REX_SETTING(std::string, highway_style, "original",
               "The note highway's look: original, or dark (the community's black highway)");
   REX_SETTING(bool, miss_lower, true,

@@ -14,6 +14,8 @@ void Configure();
 // picture shrinks or grows toward the middle of the screen's bottom edge, the console's strike line being at 655.
 double HighwayScale();
 double HighwayPlayline();
+// Its width (ghwor_highway_width, 1 = the console's), on top of the scale: the lanes and what sits in them.
+double HighwayWidth();
 
 // src/highway_effects.cpp: the sizes of the strike line's effects at the highway's scale, in the params struct of a
 // particle system the scripts create (src/note_effects.cpp's hook at Create2DParticleSystem) and of a hit's burst

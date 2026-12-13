@@ -12,6 +12,8 @@
 // - A hit's burst (NoteFX): its flash sprite's scale, and its two offsets below the strike line. Its sparks, and the
 //   sustain's, come from particle definitions src/mods.cpp scales.
 // - A sustain's flash (sub_8219F3A0, scale 1 in the code).
+// The width (ghwor_highway_width) sizes, evenly, what sits in the lanes too: what is on the strike line, and across the
+// highway only sideways. The rails' effects take the scale alone, as the rails keep their thickness.
 
 #include "settings.h"
 #include <rex/logging/log_category.h>
@@ -64,11 +66,24 @@ constexpr float kConsolePlayline = 655.0f;
 // NoteFX puts its sparks this far above the particle_pos it is given (the constant at 0x82003640).
 constexpr float kBurstRise = 20.0f;
 
-// What an effect's element gets: its sizes, and its place when the script gives it as a height of the screen.
+// Where an effect's element is, which says what sizes it.
 enum class Kind {
-  kSprite,      // placed by the highway's size or relative to its parent: sizes only
-  kScreenPlace  // at a fixed height of the console's screen: sizes, and moved with the strike line
+  kRail,        // along a rail: the scale
+  kLane,        // on the strike line or a lane: the scale and the width
+  kAcross,      // a beam up the middle: sideways the scale and the width, lengthways the scale
+  kScreenPlace  // as kLane, at a fixed height of the console's screen: moved with the strike line
 };
+
+// The highway's scale, and the lanes' (the scale and the width).
+struct Factors {
+  float all;
+  float lanes;
+  bool console() const { return all == 1.0f && lanes == 1.0f; }
+};
+Factors HighwayFactors() {
+  const double s = ghwor::mods::HighwayScale();
+  return {float(s), float(s * ghwor::mods::HighwayWidth())};
+}
 
 void AddNames(std::unordered_map<uint32_t, Kind>& t, std::initializer_list<const char*> names, Kind kind) {
   for (int p = 1; p <= 4; ++p) {
@@ -87,15 +102,18 @@ const std::unordered_map<uint32_t, Kind>& Sprites() {
              {"sidebar_left_spglowp#", "sidebar_left2_spglowp#", "sidebar_left_bmglowp#", "sidebar_left_bmglowp#_indy",
               "sidebar_left_rvglowp#", "pandora_left_rpfire01p#", "sidebar_right_spglowp#", "sidebar_right2_spglowp#",
               "sidebar_right_bmglowp#", "sidebar_right_bmglowp#_indy", "sidebar_right_rvglowp#",
-              "pandora_right_rpfire01p#", "sidebar_center_sprushp#", "sidebar_center_bmrushp#",
-              "sidebar_center_bmglowp#", "sidebar_center_bmrushp#_indy", "sidebar_center_bmglowp#_indy",
-              "sidebar_center_rvrushp#", "hit_accent#"},
-             Kind::kSprite);
+              "pandora_right_rpfire01p#"},
+             Kind::kRail);
+    AddNames(t,
+             {"sidebar_center_sprushp#", "sidebar_center_bmrushp#", "sidebar_center_bmglowp#",
+              "sidebar_center_bmrushp#_indy", "sidebar_center_bmglowp#_indy", "sidebar_center_rvrushp#"},
+             Kind::kAcross);
+    AddNames(t, {"hit_accent#"}, Kind::kLane);
     // A star phrase's bolts ("big_boltp%p%e": the container, its children inherit) and explosions, one a fret.
     for (int fret = 0; fret < 6; ++fret) {
       const std::string e = std::to_string(fret);
       const std::string bolt = "big_boltp#" + e, hit = "big_bolt_hitp#" + e;
-      AddNames(t, {bolt.c_str(), hit.c_str()}, Kind::kSprite);
+      AddNames(t, {bolt.c_str(), hit.c_str()}, Kind::kLane);
     }
     AddNames(t, {"center_bmp#", "open_note_sustain_fx_cont_p#"}, Kind::kScreenPlace);
     return t;
@@ -108,15 +126,14 @@ const std::unordered_map<uint32_t, Kind>& Sprites() {
 const std::unordered_map<uint32_t, Kind>& ParticleParents() {
   static const std::unordered_map<uint32_t, Kind> parents = [] {
     std::unordered_map<uint32_t, Kind> t;
-    AddNames(t,
-             {"highway_containerp#", "nowbar_container_p#", "fretbar_containerp#", "sidebar_container_leftp#",
-              "sidebar_container_rightp#", "open_note_sustain_fx_cont_p#"},
+    AddNames(t, {"highway_containerp#", "nowbar_container_p#", "fretbar_containerp#", "open_note_sustain_fx_cont_p#"},
              Kind::kScreenPlace);
+    AddNames(t, {"sidebar_center_sprushp#", "sidebar_center_bmrushp#"}, Kind::kAcross);
     AddNames(t,
-             {"sidebar_center_sprushp#", "sidebar_center_bmrushp#", "sidebar_left_star01p#", "sidebar_left_star02p#",
+             {"sidebar_container_leftp#", "sidebar_container_rightp#", "sidebar_left_star01p#", "sidebar_left_star02p#",
               "sidebar_left_star03p#", "sidebar_right_star01p#", "sidebar_right_star02p#", "sidebar_right_star03p#",
               "sidebar_right_star04p#", "pandora_left_rpfire01p#", "pandora_right_rpfire01p#"},
-             Kind::kSprite);
+             Kind::kRail);
     return t;
   }();
   return parents;
@@ -170,10 +187,11 @@ uint32_t Vector2(uint8_t* base, uint32_t component) {
   return Plausible(v) ? v + 4 : 0;
 }
 
-void Note(uint32_t id, float s) {
+void Note(uint32_t id, const Factors& f) {
   static std::atomic<bool> logged{false};
   if (!logged.exchange(true)) {
-    REXLOG_INFO("[mods] the highway's effects (first {:08X}) at the highway's scale {:.0f} %", id, s * 100.0f);
+    REXLOG_INFO("[mods] the highway's effects (first {:08X}) at the highway's scale {:.0f} %, the lanes' {:.0f} %", id,
+                f.all * 100.0f, f.lanes * 100.0f);
   }
 }
 
@@ -215,8 +233,11 @@ void MoveScreenPlace(uint8_t* base, uint32_t params, float s) {
 }
 
 // The props of one of the effect's elements: its scale, its relative move, its place on the screen.
-void Correct(uint8_t* base, uint32_t props, Kind kind, float s, uint32_t id) {
-  ScaleVector(base, props, kScale, s, s);
+void Correct(uint8_t* base, uint32_t props, Kind kind, const Factors& f, uint32_t id) {
+  const float x = kind == Kind::kRail ? f.all : f.lanes;
+  const float y = kind == Kind::kRail || kind == Kind::kAcross ? f.all : f.lanes;
+  const float s = f.all;
+  ScaleVector(base, props, kScale, x, y);
   if (kind == Kind::kScreenPlace) {
     MoveScreenPlace(base, props, s);
   } else if (uint32_t pos = Find(base, props, kPos); pos && base[pos + 2] == kTypeStruct) {
@@ -233,40 +254,40 @@ void Correct(uint8_t* base, uint32_t props, Kind kind, float s, uint32_t id) {
       }
     }
   }
-  Note(id, s);
+  Note(id, f);
 }
 
 }  // namespace
 
 // [[midasm_hook]] 0x823C6BF0 (the entry of sub_823C6BF0, CreateScreenElement: r3 = its params).
 void GHWoRHighwayEffectCreateHook(PPCRegister& r3) {
-  const float s = float(ghwor::mods::HighwayScale());
-  if (s == 1.0f) return;
+  const Factors f = HighwayFactors();
+  if (f.console()) return;
   uint8_t* base = Base();
   if (!base || !Plausible(r3.u32)) return;
   const uint32_t id_component = Find(base, r3.u32, kId);
   if (!id_component || base[id_component + 2] != kTypeName) return;
   const uint32_t id = Load32(base, id_component + 8);
   auto it = Sprites().find(id);
-  if (it != Sprites().end()) Correct(base, r3.u32, it->second, s, id);
+  if (it != Sprites().end()) Correct(base, r3.u32, it->second, f, id);
 }
 
 // [[midasm_hook]] 0x823D4DA4 (sub_823D4B38, a screen element's member functions: SE_SetProps, before its SetProperties
 // call; r31 = the element, r29 = the params).
 void GHWoRHighwayEffectPropsHook(PPCRegister& r31, PPCRegister& r29) {
-  const float s = float(ghwor::mods::HighwayScale());
-  if (s == 1.0f) return;
+  const Factors f = HighwayFactors();
+  if (f.console()) return;
   uint8_t* base = Base();
   if (!base || !Plausible(r31.u32) || !Plausible(r29.u32)) return;
   const uint32_t id = Load32(base, r31.u32 + kElementId);
   auto it = Sprites().find(id);
-  if (it != Sprites().end()) Correct(base, r29.u32, it->second, s, id);
+  if (it != Sprites().end()) Correct(base, r29.u32, it->second, f, id);
 }
 
 // [[midasm_hook]] 0x8219F524 (sub_8219F3A0, a sustain's flash on the strike line: bl sub_823D41C8 with f1, f2 = its
 // scale, 1.0 in the code).
 void GHWoRSustainFlashScaleHook(PPCRegister& f1, PPCRegister& f2) {
-  const double s = ghwor::mods::HighwayScale();
+  const double s = HighwayFactors().lanes;
   f1.f64 *= s;
   f2.f64 *= s;
 }
@@ -274,33 +295,36 @@ void GHWoRSustainFlashScaleHook(PPCRegister& f1, PPCRegister& f2) {
 namespace ghwor::mods {
 
 void ScaleHighwayParticles(uint8_t* base, uint32_t params) {
-  const float s = float(HighwayScale());
-  if (s == 1.0f || !base || !Plausible(params)) return;
+  const Factors f = HighwayFactors();
+  if (f.console() || !base || !Plausible(params)) return;
   auto parent = ParticleParents().find(NameOf(base, params, kParent));
   if (parent == ParticleParents().end()) return;
   // The open note's and the kick's waves take their width from the position table already (x_scale in their scripts).
   const uint32_t material = NameOf(base, params, kMaterial);
   const bool wave = material == QbKey("mat_particle_kickhit_ring01") || material == QbKey("mat_particle_kickhit_4l") ||
                     material == QbKey("mat_particle_kickhit_5l");
+  const float s = parent->second == Kind::kRail ? f.all : f.lanes;
   ScaleVector(base, params, kStartScale, wave ? 1.0f : s, s);
   ScaleVector(base, params, kEndScale, wave ? 1.0f : s, s);
   ScaleVector(base, params, kFriction, s, s);
   ScaleNumber(base, params, kVelocity, s);
   ScaleNumber(base, params, kEmitRadius, s);
   ScaleNumber(base, params, kEmitStartRadius, s);
-  if (parent->second == Kind::kSprite) {
-    ScaleVector(base, params, kPos, s, s);
+  if (parent->second == Kind::kScreenPlace) {
+    MoveScreenPlace(base, params, f.all);
   } else {
-    MoveScreenPlace(base, params, s);
+    // A place relative to the effect's sprite: up a beam it is a length, not a width.
+    ScaleVector(base, params, kPos, s, parent->second == Kind::kAcross ? f.all : s);
   }
-  Note(parent->first, s);
+  Note(parent->first, f);
 }
 
 // NoteFX's params: scale (the flash sprite's, 3.0), pos (the sprite, 25 below the fret's button) and particle_pos (30
 // below that; the sparks start kBurstRise above it). Both x come from the buttons, already at the scale.
 void ScaleHitBurst(uint8_t* base, uint32_t params) {
-  const float s = float(HighwayScale());
-  if (s == 1.0f || !base || !Plausible(params)) return;
+  const Factors f = HighwayFactors();
+  if (f.console() || !base || !Plausible(params)) return;
+  const float s = f.lanes;
   const float playline = float(HighwayPlayline());
   ScaleVector(base, params, kScale, s, s);
   if (uint32_t v = Vector2(base, Find(base, params, kPos))) {
