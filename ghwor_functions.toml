@@ -530,6 +530,6 @@ address = 0x823D4DA4   # lwz r11,0(r31) (sub_823D4B38, SE_SetProps: before this-
 name = "GHWoRHighwayEffectPropsHook"
 registers = ["r31", "r29"]
 [[midasm_hook]]
-address = 0x823C6708   # mflr r12 (entry of sub_823C6708, DestroyScreenElement: r3 = its params)
-name = "GHWoRHighwayEffectDestroyHook"
-registers = ["r3"]
+address = 0x8219F524   # bl sub_823D41C8 (sub_8219F3A0, a sustain's flash: f1, f2 = its scale)
+name = "GHWoRSustainFlashScaleHook"
+registers = ["f1", "f2"]

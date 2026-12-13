@@ -59,7 +59,7 @@ const GameTexts& GameTextsFor(uint32_t language) {
           "The venues imported from GH5 and Band Hero play their encore stage's animation, with its sound, at their first song, as in their own game's career: the stage changes in front of you before the song starts. Off, the stage is already as after the encore from the first song and the song starts with the usual short intro; the encore's sound is not played.",
       },
       .choices = {
-          "Highway scale", "The note highway's size when you play alone.",
+          "Highway scale", "The note highway's size.",
           "Highway length", "Notes seen earlier, from further away.",
           "Highway perspective", "How tilted the highway looks: flatter or steeper.",
           "Highway style", "The look of the highway behind the notes.",
@@ -70,7 +70,7 @@ const GameTexts& GameTextsFor(uint32_t language) {
           "Motion blur strength", "How long its streaks are; 0 % turns it off.",
       },
       .choice_help = {
-          "Makes the note highway smaller or larger when you play alone, anchored at the strike line: the gems, the sidebars, the rock meter and the Star Power meter with it. The smaller it is, the more of the stage shows around it and the slower the notes look: they take the same time over a shorter highway. 100 % is the console's size; with two or more players the game's own sizes stay.",
+          "Makes the note highway smaller or larger, all of it in proportion, toward the bottom of the screen: the gems, the sidebars, the rock meter and the Star Power meter with it. The smaller it is, the more of the stage shows around it and the slower the notes look: they take the same time over a shorter highway. It applies to every player; with two or more, the game's own shrinking comes on top. 100 % is the console's size.",
           "Shows each note that much earlier, as in Clone Hero: the console's highway continues beyond its far end in its own perspective, so it gets a little taller and the extra notes come from further away, while every note still reaches the strike line at the same speed. On Expert a note normally shows 1.5 s before you play it; at 150 %, 2.25 s. The timing to hit the notes does not change. It applies to every player. With a flatter perspective the longer part takes more of the screen. 100 % is the console's highway.",
           "The highway's perspective, as if the camera looked from higher (below 100 %: the far end wider and its notes larger, more of the highway easy to read) or lower (above 100 %: the far end narrower and more compressed). The notes take the same time to cross the highway, so below 100 % they move slower near the strike line (about a fifth slower at 75 %) and above 100 % faster: the switch under it keeps the console's speed, or the game's Hyperspeed makes up for it. The length above continues the same perspective. 100 % is the console's.",
           "Dark is the community's black highway: the highway's picture turned black, so the gems, the sustains and the lines stand out against it.",
@@ -141,7 +141,7 @@ const GameTexts& GameTextsFor(uint32_t language) {
           "Die aus GH5 und Band Hero importierten Auftrittsorte spielen beim ersten Song die Animation ihrer Zugabe-Bühne mit ihrem Sound, wie in der Karriere ihres Spiels: Die Bühne verwandelt sich vor dir, bevor der Song beginnt. Aus: Die Bühne ist schon ab dem ersten Song wie nach der Zugabe, und der Song beginnt mit dem üblichen kurzen Intro; der Sound der Zugabe wird nicht gespielt.",
       },
       .choices = {
-          "Notenbahn-Größe", "Die Größe der Notenbahn, wenn du allein spielst.",
+          "Notenbahn-Größe", "Die Größe der Notenbahn.",
           "Notenbahn-Länge", "Noten früher sehen, von weiter her.",
           "Notenbahn-Perspektive", "Wie geneigt die Bahn wirkt: flacher oder steiler.",
           "Notenbahn-Stil", "Das Aussehen der Bahn hinter den Noten.",
@@ -152,7 +152,7 @@ const GameTexts& GameTextsFor(uint32_t language) {
           "Stärke der Bewegungsunschärfe", "Wie lang ihre Schlieren sind; 0 % schaltet sie aus.",
       },
       .choice_help = {
-          "Macht die Notenbahn kleiner oder größer, wenn du allein spielst, verankert an der Schlaglinie: Noten, Seitenleisten, Rock-Meter und Star-Power-Anzeige mit ihr. Je kleiner sie ist, desto mehr ist von der Bühne zu sehen und desto langsamer wirken die Noten: Sie brauchen für eine kürzere Bahn dieselbe Zeit. 100 % ist die Größe der Konsole; mit zwei oder mehr Spielern bleiben die Größen des Spiels.",
+          "Macht die Notenbahn kleiner oder größer, alles im gleichen Verhältnis, zum unteren Bildschirmrand hin: Noten, Seitenleisten, Rock-Meter und Star-Power-Anzeige mit ihr. Je kleiner sie ist, desto mehr ist von der Bühne zu sehen und desto langsamer wirken die Noten: Sie brauchen für eine kürzere Bahn dieselbe Zeit. Gilt für alle Spieler; bei zwei oder mehr kommt die Verkleinerung des Spiels hinzu. 100 % ist die Größe der Konsole.",
           "Zeigt jede Note entsprechend früher, wie in Clone Hero: Die Notenbahn der Konsole setzt sich über ihr fernes Ende hinaus in ihrer eigenen Perspektive fort, wird dadurch etwas höher, und die zusätzlichen Noten kommen von weiter her, während jede Note die Schlaglinie mit derselben Geschwindigkeit erreicht. Auf Experte erscheint eine Note normalerweise 1,5 s, bevor du sie spielst; bei 150 % 2,25 s. Das Timing zum Treffen der Noten ändert sich nicht. Gilt für alle Spieler. Mit einer flacheren Perspektive nimmt der längere Teil mehr vom Bildschirm ein. 100 % ist die Notenbahn der Konsole.",
           "Die Perspektive der Notenbahn, als blicke die Kamera von höher (unter 100 %: das ferne Ende breiter, seine Noten größer, mehr von der Bahn gut lesbar) oder von tiefer (über 100 %: das ferne Ende schmaler und gestauchter). Die Noten brauchen gleich lang über die Bahn, daher bewegen sie sich unter 100 % nahe der Schlaglinie langsamer (bei 75 % etwa ein Fünftel) und über 100 % schneller: Der Schalter darunter behält das Tempo der Konsole, oder Hyperspeed im Spiel gleicht das aus. Die Länge oben setzt dieselbe Perspektive fort. 100 % ist die der Konsole.",
           "Dunkel ist die schwarze Notenbahn der Community: Das Bild der Bahn wird schwarz, sodass Noten, gehaltene Noten und Linien hervorstechen.",
@@ -223,7 +223,7 @@ const GameTexts& GameTextsFor(uint32_t language) {
           "Les salles importées de GH5 et de Band Hero jouent l'animation de leur scène de rappel, avec son son, à la première chanson, comme dans la carrière de leur jeu : la scène se transforme devant vous avant le début de la chanson. Désactivé, la scène est déjà telle qu'après le rappel dès la première chanson et la chanson commence par l'intro courte habituelle ; le son du rappel n'est pas joué.",
       },
       .choices = {
-          "Taille de la piste", "La taille de la piste de notes quand vous jouez seul.",
+          "Taille de la piste", "La taille de la piste de notes.",
           "Longueur de la piste", "Les notes vues plus tôt, venant de plus loin.",
           "Perspective de la piste", "L'inclinaison de la piste : plus plate ou plus raide.",
           "Style de la piste", "L'aspect de la piste derrière les notes.",
@@ -234,7 +234,7 @@ const GameTexts& GameTextsFor(uint32_t language) {
           "Intensité du flou de mouvement", "La longueur de ses traînées ; 0 % le désactive.",
       },
       .choice_help = {
-          "Réduit ou agrandit la piste de notes quand vous jouez seul, ancrée à la ligne de frappe : les notes, les bords, le rock-mètre et la jauge de Star Power avec elle. Plus elle est petite, plus on voit la scène autour et plus les notes paraissent lentes : elles mettent le même temps sur une piste plus courte. 100 % est la taille de la console ; à deux joueurs ou plus, les tailles du jeu restent.",
+          "Réduit ou agrandit la piste de notes, le tout dans les mêmes proportions, vers le bas de l'écran : les notes, les bords, le rock-mètre et la jauge de Star Power avec elle. Plus elle est petite, plus on voit la scène autour et plus les notes paraissent lentes : elles mettent le même temps sur une piste plus courte. Elle s'applique à tous les joueurs ; à deux ou plus, la réduction du jeu s'y ajoute. 100 % est la taille de la console.",
           "Montre chaque note d'autant plus tôt, comme dans Clone Hero : la piste de la console se prolonge au-delà de son bout lointain dans sa propre perspective, elle devient donc un peu plus haute et les notes en plus viennent de plus loin, tandis que chaque note arrive à la ligne de frappe à la même vitesse. En Expert, une note apparaît normalement 1,5 s avant que vous la jouiez ; à 150 %, 2,25 s. Le timing pour toucher les notes ne change pas. S'applique à tous les joueurs. Avec une perspective plus plate, la partie en plus prend davantage d'écran. 100 % est la piste de la console.",
           "La perspective de la piste, comme si la caméra regardait de plus haut (sous 100 % : le bout lointain plus large et ses notes plus grandes, plus de piste facile à lire) ou de plus bas (au-dessus de 100 % : le bout lointain plus étroit et plus tassé). Les notes mettent le même temps à parcourir la piste : sous 100 % elles avancent donc plus lentement près de la ligne de frappe (environ un cinquième de moins à 75 %), et plus vite au-dessus de 100 % ; l'interrupteur dessous garde la vitesse de la console, ou l'Hyperspeed du jeu le compense. La longueur ci-dessus prolonge la même perspective. 100 % est celle de la console.",
           "Sombre est la piste noire de la communauté : l'image de la piste devient noire, pour que les notes, les notes tenues et les lignes ressortent.",
@@ -306,7 +306,7 @@ const GameTexts& GameTextsFor(uint32_t language) {
           "Las salas importadas de GH5 y Band Hero reproducen la animación de su escenario de encore, con su sonido, en la primera canción, como en la carrera de su juego: el escenario cambia frente a ti antes de que empiece la canción. Desactivada, el escenario ya está como después del encore desde la primera canción y la canción empieza con la intro corta de siempre; el sonido del encore no se reproduce.",
       },
       .choices = {
-          "Escala del highway", "El tamaño del highway de notas cuando tocas solo.",
+          "Escala del highway", "El tamaño del highway de notas.",
           "Largo del highway", "Las notas se ven antes, desde más lejos.",
           "Perspectiva del highway", "Qué tan inclinado se ve el highway: más plano o más empinado.",
           "Estilo del highway", "El aspecto del highway detrás de las notas.",
@@ -317,7 +317,7 @@ const GameTexts& GameTextsFor(uint32_t language) {
           "Intensidad del desenfoque de movimiento", "Qué tan largas son sus estelas; 0 % lo desactiva.",
       },
       .choice_help = {
-          "Hace el highway de notas más pequeño o más grande cuando tocas solo, anclado en la línea de golpe: las notas, los bordes, el medidor de rock y el de Star Power con él. Cuanto más pequeño, más se ve del escenario alrededor y más lentas parecen las notas: tardan lo mismo en un highway más corto. 100 % es el tamaño de la consola; con dos o más jugadores se quedan los tamaños del juego.",
+          "Hace el highway de notas más pequeño o más grande, todo en la misma proporción, hacia el borde inferior de la pantalla: las notas, los bordes, el medidor de rock y el de Star Power con él. Cuanto más pequeño, más se ve del escenario alrededor y más lentas parecen las notas: tardan lo mismo en un highway más corto. Aplica a todos los jugadores; con dos o más se suma la reducción propia del juego. 100 % es el tamaño de la consola.",
           "Muestra cada nota así de antes, como en Clone Hero: el highway de la consola continúa más allá de su extremo lejano en su propia perspectiva, así que se hace un poco más alto y las notas de más vienen desde más lejos, mientras cada nota llega a la línea de golpe a la misma velocidad. En Experto una nota aparece normalmente 1,5 s antes de tocarla; al 150 %, 2,25 s. El momento para acertar las notas no cambia. Vale para todos los jugadores. Con una perspectiva más plana, la parte de más ocupa más pantalla. 100 % es el highway de la consola.",
           "La perspectiva del highway, como si la cámara mirara desde más arriba (bajo 100 %: el extremo lejano más ancho y sus notas más grandes, se lee más del highway) o desde más abajo (sobre 100 %: el extremo lejano más angosto y más comprimido). Las notas tardan lo mismo en recorrer el highway, así que bajo 100 % se mueven más lento cerca de la línea de golpe (cerca de una quinta parte menos al 75 %) y sobre 100 % más rápido: el interruptor de abajo mantiene la velocidad de la consola, o el Hyperspeed del juego lo compensa. El largo de arriba continúa la misma perspectiva. 100 % es la de la consola.",
           "Oscuro es el highway negro de la comunidad: la imagen del highway se vuelve negra, así las notas, las notas largas y las líneas resaltan.",
@@ -388,7 +388,7 @@ const GameTexts& GameTextsFor(uint32_t language) {
           "I locali importati da GH5 e Band Hero riproducono l'animazione del palco del bis, con il suo suono, alla prima canzone, come nella carriera del loro gioco: il palco si trasforma davanti a te prima che inizi la canzone. Disattivata, il palco è già come dopo il bis dalla prima canzone e la canzone inizia con la solita intro breve; il suono del bis non viene riprodotto.",
       },
       .choices = {
-          "Dimensione della pista", "La dimensione della pista delle note quando suoni da solo.",
+          "Dimensione della pista", "La dimensione della pista delle note.",
           "Lunghezza della pista", "Le note viste prima, da più lontano.",
           "Prospettiva della pista", "Quanto è inclinata la pista: più piatta o più ripida.",
           "Stile della pista", "L'aspetto della pista dietro le note.",
@@ -399,7 +399,7 @@ const GameTexts& GameTextsFor(uint32_t language) {
           "Intensità della sfocatura di movimento", "Quanto sono lunghe le sue scie; 0 % la disattiva.",
       },
       .choice_help = {
-          "Rende la pista delle note più piccola o più grande quando suoni da solo, ancorata alla linea di battuta: le note, i bordi, il rock meter e l'indicatore di Star Power con essa. Più è piccola, più si vede il palco intorno e più le note sembrano lente: impiegano lo stesso tempo su una pista più corta. 100 % è la dimensione della console; con due o più giocatori restano le dimensioni del gioco.",
+          "Rende la pista delle note più piccola o più grande, tutto nelle stesse proporzioni, verso il bordo inferiore dello schermo: le note, i bordi, il rock meter e l'indicatore di Star Power con essa. Più è piccola, più si vede il palco intorno e più le note sembrano lente: impiegano lo stesso tempo su una pista più corta. Vale per tutti i giocatori; con due o più si aggiunge la riduzione del gioco. 100 % è la dimensione della console.",
           "Mostra ogni nota altrettanto prima, come in Clone Hero: la pista della console prosegue oltre la sua estremità lontana nella sua stessa prospettiva, quindi diventa un po' più alta e le note in più arrivano da più lontano, mentre ogni nota arriva alla linea di battuta alla stessa velocità. In Esperto una nota appare normalmente 1,5 s prima di suonarla; al 150 %, 2,25 s. Il tempo per colpire le note non cambia. Vale per tutti i giocatori. Con una prospettiva più piatta la parte in più occupa più schermo. 100 % è la pista della console.",
           "La prospettiva della pista, come se la telecamera guardasse da più in alto (sotto il 100 %: l'estremità lontana più larga e le sue note più grandi, si legge più pista) o da più in basso (sopra il 100 %: l'estremità lontana più stretta e più compressa). Le note impiegano lo stesso tempo a percorrere la pista, quindi sotto il 100 % si muovono più lente vicino alla linea di battuta (circa un quinto in meno al 75 %) e sopra il 100 % più veloci: l'interruttore sotto mantiene la velocità della console, oppure l'Hyperspeed del gioco lo compensa. La lunghezza sopra prosegue la stessa prospettiva. 100 % è quella della console.",
           "Scuro è la pista nera della community: l'immagine della pista diventa nera, così le note, le note lunghe e le linee risaltano.",

@@ -249,8 +249,8 @@ class Settings final : public rex::SettingOwner {
               "The note highway's perspective, in percent of the console's (25-150 in the launcher): below 100 "
               "flatter, as seen from higher, above 100 steeper; 100 = as on the console");
   REX_SETTING(i32, highway_scale, 100,
-              "The note highway's size with one player, in percent (40-120 in the launcher; it shrinks and grows "
-              "from the strike line); 100 = as on the console");
+              "The note highway's size, every player's, in percent (40-120 in the launcher; all of it in proportion, "
+              "toward the screen's bottom); 100 = as on the console");
   REX_SETTING(std::string, highway_style, "original",
               "The note highway's look: original, or dark (the community's black highway)");
   REX_SETTING(bool, miss_lower, true,

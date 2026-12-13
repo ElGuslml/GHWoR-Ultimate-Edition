@@ -118,9 +118,9 @@ when you press PLAY.
     Favorites. Dim bright pictures (Off by default): darkens every picture toward black so that the notes
     stand out (Automatic: as much as each one is bright). The preview at the right draws the highway with
     the game's own textures, read from your game files: an approximation of the game's look.
-    Highway scale (100 % by default): the note highway smaller or larger when you play alone, 40 to
-    120 %, from the strike line, with its gems and meters (the smaller it is, the slower the notes
-    look). Highway length (100 % by default): each
+    Highway scale (100 % by default): the note highway smaller or larger, 40 to 120 %, all of it in
+    proportion, toward the bottom of the screen, with its gems and meters (the smaller it is, the slower the notes
+    look); every player gets it. Highway length (100 % by default): each
     note shown that much earlier (125, 150 or 170 %), as in Clone Hero: the highway continues beyond its
     far end in its own perspective, and the notes reach the strike line at the same speed; the timing to
     hit them does not change; every player gets it; if it does not fit the screen it is shortened.

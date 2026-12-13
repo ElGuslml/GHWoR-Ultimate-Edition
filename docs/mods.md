@@ -36,21 +36,25 @@ highways' scaling, the highway's geometry, and a cheat.
 
 ## Highway scale
 
-- **What it does:** with one player, the highway is smaller or larger. It shrinks or grows from the strike line, and
-  the gems, sidebars, rock meter and Star Power meter scale with it.
-- **How:** it sets the first row of the game's `highway_scale_chart`. That table is what the game uses to shrink the
-  highways for two to four players, so the same code applies the new size.
-- **The highway's effects** (Star Power, band moments, revival, the Quest characters' flaming rails): the game's
-  scripts make them as plain sprites at the highway's full size, in the rails' containers, which the scale moves and
-  turns without scaling, at an angle computed with the full height. So they were drawn at the 100 % size and leaned
-  off the rails (the console's two to four player highways do the same). `src/highway_effects.cpp` scales those
-  sprites when they are made (`CreateScreenElement`) and animated (`SE_SetProps`), and turns the rail ones by the
-  angle's error (3.8 degrees at 85 %). This happens only while one highway is on screen, the one-player row being the
-  scale's. Checked in Star Power at 85 % (the debug menu's Star Power "Always", a bot): the glows on the rails.
-- **Limit:** at 115-120 % the highway's right edge reaches the Star Power bar in the bottom right corner.
+- **What it does:** the whole highway is smaller or larger, all of it in proportion. It shrinks or grows toward the
+  middle of the screen's bottom edge (the strike line moves down as it shrinks), and the gems, sustains, sidebars, rock
+  meter, Star Power meter, the strike line's effects and how far a held button rises scale with it.
+- **Who it affects:** every player. With two to four players the game's own shrinking comes on top.
+- **How:** it multiplies the highway's sizes in `highway_guitar1` (height, top width, gem, sustain, beat line, sidebar,
+  button, string and meter scales, fade and depth mask borders) and the three globals in pixels beside it
+  (`neck_lip_add`, `neck_lip_base`, `nowbar_glow_pos`). The game builds the position table, and from it everything
+  else, out of those values.
+- **Why the bottom edge:** with the strike line kept at its height, a small highway showed more of its wide part below
+  the line than the console does: it looked steeper than the chosen perspective, and higher up.
+- **The effects** have sizes of their own, scaled one by one: the sprites and particle systems the scripts make (Star
+  Power, band moments, revival, the Quest characters' flaming rails, the open note's wave: `src/highway_effects.cpp`),
+  a hit's burst (`NoteFX`), a sustain's flash, and the sparks' particle definitions.
+- **Why not the game's multiplayer scaling:** the first version changed the one-player row of `highway_scale_chart`. That
+  cuts the far end off and narrows the highway again: at 40 % the strike line was 24 % of its width and the gems were
+  stretched.
 - **Small sizes:** a note takes the same time over a shorter highway, so it looks slower (0.4 of the console's speed
-  on screen at 40 %); the game's Hyperspeed makes up for part of it. The meters shrink with the highway. Below 80 %
-  not yet checked in the game (2026-12-05).
+  on screen at 40 %); the game's Hyperspeed makes up for part of it. The meters shrink with the highway.
+- **Not yet checked in the game** (2026-12-13): the effects at the scale, the bottom anchor, and two to four players.
 
 ## Highway length and perspective
 

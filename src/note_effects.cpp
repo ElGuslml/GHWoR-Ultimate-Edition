@@ -17,6 +17,7 @@
 //   (sub_822B78E0) is asked for nothing then: it answers 0, as it does when its 44 systems are all in use (the scripts
 //   already live with that), and fastdestroy2dparticlesystem finds no system of that id.
 
+#include "mods.h"
 #include "settings.h"
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
@@ -114,16 +115,19 @@ std::atomic<bool> g_open_logged{false};
 
 }  // namespace
 
-// [[midasm_hook]] 0x821E64A4 (NoteFX, sub_821E63A8: `star` read into r28), jump_address_on_true = 0x821E6A08 (its end,
-// returning 1): the burst not emitted.
-bool GHWoRNoteFxHook(PPCRegister& r28) {
-  if (r28.u32 != 0) {
-    if (StarPowerBurst()) return false;
-    LogOnce(g_star_logged, "Star Power's burst on a hit (ghwor_fx_star_power_burst)");
-    return true;
+// [[midasm_hook]] 0x821E64A4 (NoteFX, sub_821E63A8: `star` read into r28, r31 = its params), jump_address_on_true =
+// 0x821E6A08 (its end, returning 1): the burst not emitted. Emitted, at the highway's scale.
+bool GHWoRNoteFxHook(PPCRegister& r28, PPCRegister& r31) {
+  const bool shown = r28.u32 != 0 ? StarPowerBurst() : HitBurst();
+  if (shown) {
+    ghwor::mods::ScaleHitBurst(Base(), r31.u32);
+    return false;
   }
-  if (HitBurst()) return false;
-  LogOnce(g_burst_logged, "the burst on a hit (ghwor_fx_hit_burst)");
+  if (r28.u32 != 0) {
+    LogOnce(g_star_logged, "Star Power's burst on a hit (ghwor_fx_star_power_burst)");
+  } else {
+    LogOnce(g_burst_logged, "the burst on a hit (ghwor_fx_hit_burst)");
+  }
   return true;
 }
 
@@ -140,6 +144,8 @@ void GHWoRWhammyFxHook(PPCRegister& r1) {
 // [[midasm_hook]] 0x822B78E0 (the entry of sub_822B78E0, Create2DParticleSystem; r3 = its params), return_on_true: the
 // open note's and the kick's wave, and the bass's open sustain, not made (r3 = 0, as with no system free).
 bool GHWoRParticleSystemHook(PPCRegister& r3) {
+  // The highway's particle systems at its scale (src/highway_effects.cpp), hidden or not.
+  ghwor::mods::ScaleHighwayParticles(Base(), r3.u32);
   if (OpenNote() && Sustain()) return false;
   const uint8_t* base = Base();
   if (!base) return false;

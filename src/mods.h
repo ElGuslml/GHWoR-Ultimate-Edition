@@ -2,21 +2,23 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace ghwor::mods {
 
 // The mods' changes of the game's script data, from their cvars (src/script_globals.h); once, before the script
 // interpreter's hooks first run (src/debug_menu.cpp).
 void Configure();
 
-// The one-player highway as the game draws it with the mods (after Configure): its scale (ghwor_highway_scale, 1 = the
-// console's), its height and top width (highway_guitar1's, those of the length and perspective), its bottom width
-// (512). src/highway_effects.cpp places the Star Power and band moment effects by them.
-struct Highway {
-  double scale = 1.0;
-  double height = 350.0;
-  double top_width = 160.0;
-  double bottom_width = 512.0;
-};
-const Highway& OnePlayerHighway();
+// The highway's scale (ghwor_highway_scale, 1 = the console's) and the strike line's y with it (of 720): the whole
+// picture shrinks or grows toward the middle of the screen's bottom edge, the console's strike line being at 655.
+double HighwayScale();
+double HighwayPlayline();
+
+// src/highway_effects.cpp: the sizes of the strike line's effects at the highway's scale, in the params struct of a
+// particle system the scripts create (src/note_effects.cpp's hook at Create2DParticleSystem) and of a hit's burst
+// (NoteFX).
+void ScaleHighwayParticles(uint8_t* base, uint32_t params);
+void ScaleHitBurst(uint8_t* base, uint32_t params);
 
 }  // namespace ghwor::mods

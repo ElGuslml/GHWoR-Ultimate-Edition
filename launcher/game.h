@@ -301,8 +301,10 @@ inline constexpr HighwayAssets kHighwayAssets{
     0x15517A60,  // Button_Grey_Gradient01 (a gem's colored body)
     0xA8561777,  // Button_grey_Cap01 (a gem's cap)
     0x8A1231A7,  // WhammyBAR_Grey_wide (a sustain)
-    // guitar_tweaks.qb's highway_guitar1 and highway_scale_chart's first row (src/mods.cpp).
+    // guitar_tweaks.qb's highway_guitar1 (src/mods.cpp).
     655.0f, 350.0f, 160.0f, 512.0f, 1.00108, 1.00125, 1024, 1.5f, 50.0f, 1.5f,
+    nullptr, 0, nullptr, nullptr, 1.0f,
+    720.0f,  // the scale keeps the screen's bottom still (src/mods.cpp)
 };
 
 // --- Downloadable content ---

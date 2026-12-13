@@ -18,6 +18,8 @@ uint32_t QbKey(std::string_view name);
 // loaded at the start and kept), so the change reaches the scripts the interpreter runs and the compiled ones alike.
 void Set(std::string path, double value);
 void Scale(std::string path, double factor);
+// An integer global (not a path inside one) scaled and made a float, so that no value is lost to rounding.
+void ScaleAsFloat(std::string global, double factor);
 
 // A global read as `value` by the script named `script` only ("$name" in that script); the global keeps its value.
 // Only before the interpreter's hooks first run (src/mods.cpp's Configure): the reads are looked up without a lock.

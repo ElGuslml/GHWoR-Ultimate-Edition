@@ -99,6 +99,13 @@ uint8_t Load8(uint32_t address) {
   return base && Readable(address, 1) ? base[address] : 0;
 }
 
+void Store8(uint32_t address, uint8_t value) {
+  uint8_t* base = Base();
+  if (base && Readable(address, 1)) {
+    base[address] = value;
+  }
+}
+
 struct Step {
   enum Kind { kField, kIndex, kEveryStruct, kEveryElement } kind;
   uint32_t key = 0;
@@ -110,6 +117,7 @@ struct Change {
   uint32_t root = 0;
   std::vector<Step> steps;
   bool scale = false;
+  bool as_float = false;  // a top-level integer made a float
   double value = 0.0;
   bool applied = false;
 };
@@ -167,10 +175,11 @@ bool Parse(const std::string& path, Change& change) {
   return true;
 }
 
-void Add(std::string path, double value, bool scale) {
+void Add(std::string path, double value, bool scale, bool as_float = false) {
   Change change;
   change.path = std::move(path);
   change.scale = scale;
+  change.as_float = as_float;
   change.value = value;
   if (!Parse(change.path, change)) {
     REXLOG_ERROR("[script globals] '{}': not a path", change.path);
@@ -280,6 +289,14 @@ void ApplyChanges() {
       continue;
     }
     change.applied = true;
+    if (change.as_float && change.steps.empty() && Load8(node + 2) == kTypeInteger) {
+      const int32_t before = int32_t(Load32(node + 12));
+      const float after = float(before * change.value);
+      Store8(node + 2, kTypeFloat);
+      Store32(node + 12, FloatBits(after));
+      REXLOG_INFO("[script globals] {}: {} -> {} (a float now)", change.path, before, after);
+      continue;
+    }
     int count = 0;
     Walk(Load8(node + 2), node + 12, change.steps, 0, change.path, [&](uint32_t slot, uint8_t type) {
       if (type == kTypeFloat) {
@@ -321,6 +338,8 @@ uint32_t QbKey(std::string_view name) {
 void Set(std::string path, double value) { Add(std::move(path), value, false); }
 
 void Scale(std::string path, double factor) { Add(std::move(path), factor, true); }
+
+void ScaleAsFloat(std::string global, double factor) { Add(std::move(global), factor, true, true); }
 
 void ReadAs(std::string_view script, std::string_view global, int32_t value) {
   std::lock_guard lock(g_mutex);
