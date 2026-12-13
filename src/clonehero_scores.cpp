@@ -10,6 +10,8 @@
 // A Clone Hero song's tags live in a table of ours instead (the same layout, in guest memory, never saved by the game):
 //   - finding or setting a Clone Hero key swaps r3 for our table, so the game's own code reads and writes them there
 //     (the song list's stars, the results' best scores, the challenges) as it does its own songs';
+//   - the packed values live in our system-heap blocks. The game still packs and unpacks them with its own schema,
+//     but the fixed PackedStruct pool is available for the game's own tags;
 //   - at the start (SetupSongtags, the only native call of SetGlobalTags: a flag set around it, 0x822A8DC8) every song
 //     gets its tag in our table, with scores.txt's record of it laid over the defaults the game passes; every song
 //     needs one: the end of a song reads its tags for the achievements (FetchAchievementData, sub_824B2238), and a
@@ -48,6 +50,12 @@ using namespace guest_qb;
 constexpr uint32_t kBuckets = 4096;
 constexpr uint32_t kSpareNodes = 256;  // a margin; every song's tag is made at the start
 constexpr uint32_t kCloneBlock = 256 * 1024;
+constexpr uint32_t kPackedBlock = 256 * 1024;
+
+struct PackedBlock {
+  uint32_t start;
+  Arena arena;
+};
 
 struct Field {
   uint8_t type = 0;
@@ -62,7 +70,10 @@ std::string g_others;                             // the blocks of songs not in 
 std::atomic<uint32_t> g_table{0};                 // our table in guest memory, 0 until Init
 rex::kernel::ISystemHeap* g_memory = nullptr;
 std::vector<Arena> g_clones;                      // the structs made for SetupSongtags
+std::vector<PackedBlock> g_packed;
+std::unordered_map<uint32_t, std::vector<uint32_t>> g_packed_free;  // aligned item size -> reusable slots
 thread_local bool t_in_setup = false;
+thread_local uint32_t t_own_set_frame = 0;
 
 std::filesystem::path ScoresPath() {
   return ghwor::SettingValue<std::filesystem::path>("app.user_root", {}) / "clonehero" / "scores.txt";
@@ -153,6 +164,29 @@ uint32_t WithRecord(uint8_t* base, uint32_t params, const Record& record) {
   return 0;
 }
 
+uint32_t PackedSlotSize(const uint8_t* base, uint32_t pool) {
+  // The native pool gives its item size at +96. Preserve 16-byte alignment for the guest's packed data.
+  return (L32(base, pool + 96) + 15) & ~15u;
+}
+
+uint32_t AllocatePacked(uint8_t* base, uint32_t size) {
+  if (!size || size > kPackedBlock || !g_memory) return 0;
+  auto& free = g_packed_free[size];
+  if (!free.empty()) {
+    const uint32_t address = free.back();
+    free.pop_back();
+    std::memset(base + address, 0, size);
+    return address;
+  }
+  if (!g_packed.empty()) {
+    if (const uint32_t address = g_packed.back().arena.Alloc(size)) return address;
+  }
+  const uint32_t block = g_memory->SystemHeapAlloc(kPackedBlock);
+  if (!block) return 0;
+  g_packed.push_back({block, Arena(base, block, kPackedBlock)});
+  return g_packed.back().arena.Alloc(size);
+}
+
 }  // namespace
 
 bool Init(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::map<uint32_t, std::string>& songs) {
@@ -208,7 +242,8 @@ void GHWoRCloneHeroTagFindHook(PPCRegister& r3, PPCRegister& r4) {
 // [[midasm_hook]] 0x822A9944 (hooks/clonehero.toml; sub_822A9938 sets a global tag, after its prologue): r3 = the
 // table, r4 = the key, r5 = the params. A Clone Hero song's tags go to our table: at the start with its record laid over
 // the defaults; a song's results are added to its record and the file written.
-bool GHWoRCloneHeroTagHook(PPCRegister& r3, PPCRegister& r4, PPCRegister& r5) {
+bool GHWoRCloneHeroTagHook(PPCRegister& r3, PPCRegister& r4, PPCRegister& r5, PPCRegister& r1) {
+  t_own_set_frame = 0;
   const uint32_t table = g_table.load(std::memory_order_acquire);
   if (!table) return false;
   std::lock_guard lock(g_mutex);
@@ -231,11 +266,58 @@ bool GHWoRCloneHeroTagHook(PPCRegister& r3, PPCRegister& r4, PPCRegister& r5) {
     }
     S32(base, table + 8, more);
   }
+  t_own_set_frame = r1.u32;
   r3.u32 = table;
   if (t_in_setup) return false;
   Record& record = g_records[r4.u32];
   Capture(base, r5.u32, record);
   Write();
   REXLOG_INFO("[clone hero] {}: its scores kept ({} fields)", g_ids[r4.u32], record.size());
+  return false;
+}
+
+// At the packed tag's allocation call in sub_822B1F48. Follow the guest frames back to this song's SetGlobalTag.
+// A new tag calls through sub_822B0EC0. The existing-tag path can allocate through sub_822B1000 and sub_822B0F50.
+bool GHWoRCloneHeroPackedAlloc(PPCRegister& pool_or_address, PPCRegister& r1) {
+  if (!t_own_set_frame) return false;
+  auto* base = GuestBase();
+  if (!base) return false;
+  const uint32_t caller = L32(base, r1.u32);
+  if (!caller) return false;
+  const uint32_t return_address = L32(base, caller - 8);
+  uint32_t set_frame = L32(base, caller);
+  uint32_t set_return = 0x822A99AC;
+  if (return_address == 0x822B0F84) {
+    if (!set_frame) return false;
+    set_frame = L32(base, set_frame);
+    set_return = 0x822A998C;
+  } else if (return_address != 0x822B0F40) {
+    return false;
+  }
+  if (set_frame != t_own_set_frame || L32(base, set_frame - 8) != set_return) return false;
+
+  const std::lock_guard lock(g_mutex);
+  const uint32_t size = PackedSlotSize(base, pool_or_address.u32);
+  const uint32_t address = AllocatePacked(base, size);
+  if (!address) {
+    REXLOG_WARN("[clone hero] could not allocate {} bytes for a packed song tag", size);
+    return false;
+  }
+  pool_or_address.u32 = address;
+  return true;
+}
+
+// The native destructor would put this pointer back into its fixed pool. Return our slots to the matching size
+// class in our own arena instead. Other PackedStruct values still use the native destructor.
+bool GHWoRCloneHeroPackedFree(PPCRegister& schema, PPCRegister& address) {
+  const std::lock_guard lock(g_mutex);
+  for (const PackedBlock& block : g_packed) {
+    if (address.u32 >= block.start && address.u32 - block.start < kPackedBlock) {
+      const auto* base = GuestBase();
+      const uint32_t size = PackedSlotSize(base, L32(base, schema.u32 + 20));
+      g_packed_free[size].push_back(address.u32);
+      return true;
+    }
+  }
   return false;
 }

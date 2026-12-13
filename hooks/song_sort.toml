@@ -17,3 +17,16 @@ registers = ["r3"]
 address = 0x82113AF8   # cmpwi cr6,r3,0 (sub_82113960, the jump to the next letter: the same test)
 name = "GHWoRSongSortTheHook"
 registers = ["r3"]
+
+# The jump to the next letter and the letter headers: a title or artist starting with an accented letter or an inverted
+# mark moved the letter entry past the list's end and crashed sorting by title or artist (src/song_sort.cpp,
+# local_docs/149): the song's letter folded as the sort folds it, and held to the last entry.
+[[midasm_hook]]
+address = 0x82113B18   # clrlwi r11,r27,16 (sub_82113960, after the song's letter is read into r9; then subf. r31,r11,r9)
+name = "GHWoRSongLetterHook"
+registers = ["r9", "r26", "r27", "r28"]
+
+[[midasm_hook]]
+address = 0x82114E5C   # clrlwi r11,r21,16 (sub_82114C78, the headers: the song's letter in r9, the entry r17 of r19)
+name = "GHWoRSongLetterHook"
+registers = ["r9", "r17", "r21", "r19"]

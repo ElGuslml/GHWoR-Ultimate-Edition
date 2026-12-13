@@ -121,6 +121,24 @@ The audio of the player's own songs is decoded, in the launcher and in `GHWoRRec
   > NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
   > SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+## Optional drummer AI for custom songs
+
+- **Spleeter 4-stem drum weights**, Copyright (c) 2019-present, Deezer SA. The pretrained weights are MIT under the
+  [Spleeter paper](https://doi.org/10.21105/joss.02154). [MIT text](licenses/drum-ai/spleeter/Deezer-MIT.txt).
+- **Spleeter 4stems ONNX conversion**, Copyright 2026 Brendan Fitzpatrick, with work derived from
+  sherpa-onnx (Xiaomi Corporation). Apache-2.0. [Converter source](https://github.com/madewith-bestpractice/spleeter-4stems-onnx),
+  [LICENSE](licenses/drum-ai/spleeter/LICENSE), and [NOTICE](licenses/drum-ai/spleeter/NOTICE).
+- **ONNX Runtime with DirectML 1.24.4**, Copyright (c) Microsoft Corporation, MIT.
+  [NuGet package](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime.DirectML/1.24.4),
+  [LICENSE](licenses/drum-ai/onnxruntime/LICENSE), and [ThirdPartyNotices](licenses/drum-ai/onnxruntime/ThirdPartyNotices.txt).
+- **DirectML 1.15.4**, Copyright (c) Microsoft Corporation. The DLL ships under the Microsoft DirectML software terms.
+  [NuGet package](https://www.nuget.org/packages/Microsoft.AI.DirectML/1.15.4),
+  [LICENSE.txt](licenses/drum-ai/directml/LICENSE.txt), [LICENSE-CODE.txt](licenses/drum-ai/directml/LICENSE-CODE.txt),
+  and [ThirdPartyNotices](licenses/drum-ai/directml/ThirdPartyNotices.txt).
+
+The linked notices accompany the AI-enabled distribution. The ONNX Runtime headers also carry a
+[copy of the MIT license](recomp_launcher/thirdparty/onnxruntime/LICENSE) in the launcher source.
+
 ## ReXGlue SDK
 
 - **ReXGlue SDK**: https://github.com/rexglue/rexglue-sdk, BSD 3-Clause, Copyright (c) 2026 Tom Clay.

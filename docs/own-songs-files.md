@@ -12,3 +12,7 @@ song plays, inside a `.sng` too. Both use the same reader, the launcher's `audio
 and dr_libs. A file's format is told by its contents, not by its name.
 
 **Not read.** A damaged file, or audio in another format: listed under "Can't be used" with the reason.
+
+Drummer generation keeps the separated audio in memory and saves only hit times. Any future separated audio must
+live under the launcher's user data, outside every song folder, with basenames absent from the game's and importer's
+stem lists. The game plays the full song mix unless the player chose to generate the complete set of stems.

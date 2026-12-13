@@ -32,6 +32,14 @@
 // (the bank's key made from its file name; local_docs/97).
 //
 // ghwor.clonehero_songs = false: nothing is added (the game as it ships).
+//
+// The game finds a struct's component by walking every component (a $global reference without a name is walked too):
+// sub_82395C20 (a value by key, the last match), sub_82395A60 (the scripts' "struct.key", the last match), sub_823956F8
+// (whether it holds a key, the first match) and sub_82395820 (the unnamed components only). gh_songlist_props refers to
+// our props structs, so each lookup of a song walked all our songs: the start (SetupSongtags) and the song list's
+// opening were quadratic (10,000 songs: 11 s more at the start, ~3.8 s to open the list; local_docs/149). For our props
+// structs the four are answered from maps (GHWoRCloneHeroProps*Hook), with what the walk would give: they hold only
+// named struct components.
 
 #include "clonehero_songs.h"
 
@@ -44,10 +52,12 @@
 #include <rex/filesystem/file_system_error.h>
 #include <rex/filesystem/file_system_provider.h>
 #include <rex/kernel/heap.h>
+#include <rex/kernel/thread_state.h>
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <cstdio>
@@ -57,6 +67,7 @@
 #include <map>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -89,6 +100,13 @@ struct Song {
 std::mutex g_mutex;
 std::vector<Song> g_songs;  // the library read by CreateProvider, used by Register
 std::unordered_set<uint32_t> g_keys;  // their keys (Register)
+
+// Our props structs (clonehero_songlist_props, rockband_songlist_props) and their songs' components by key, made once by
+// Register and only read afterwards.
+constexpr int kPropsStructs = 2;
+std::array<std::atomic<uint32_t>, kPropsStructs> g_props{};
+std::array<std::unordered_map<uint32_t, uint32_t>, kPropsStructs> g_props_index;  // the last component of a key
+std::array<std::unordered_map<uint32_t, uint32_t>, kPropsStructs> g_props_first;  // the first
 
 std::filesystem::path LibraryPath() {
   return ghwor::SettingValue<std::filesystem::path>("app.user_root", {}) / "clonehero" / "library.txt";
@@ -430,7 +448,8 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
   };
   static constexpr Source kSources[] = {{"", "Clone Hero", "clonehero_songlist", "clonehero_songlist_props"},
                                         {"rockband", "Rock Band", "rockband_songlist", "rockband_songlist_props"}};
-  for (const Source& kind : kSources) {
+  for (size_t k = 0; k < std::size(kSources); ++k) {
+    const Source& kind = kSources[k];
     StructBuilder props(base, arena);
     std::vector<uint32_t> list;
     for (const Song& song : g_songs) {
@@ -452,6 +471,17 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
       REXLOG_WARN("[clone hero] the songs' data not made (the arena of {} bytes is full?): no song added", size);
       return -1;
     }
+    // Its components by key, the last of a key kept as the walk keeps it (a struct: +4 its first component; a
+    // component: +4 its key, +12 the next).
+    auto& index = g_props_index[k];
+    auto& first = g_props_first[k];
+    index.clear();
+    first.clear();
+    for (uint32_t c = L32(base, props.address() + 4); c; c = L32(base, c + 12)) {
+      index[L32(base, c + 4)] = c;
+      first.emplace(L32(base, c + 4), c);
+    }
+    g_props[k].store(props.address(), std::memory_order_release);
     REXLOG_INFO("[clone hero] {} songs in the song list's \"{}\" source", list.size(), kind.name);
   }
   std::map<uint32_t, std::string> ids;
@@ -464,3 +494,173 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
 }
 
 }  // namespace clonehero_songs
+
+using namespace clonehero_songs;
+
+// [[midasm_hook]] 0x82395C20 (hooks/clonehero.toml; the entry of sub_82395C20, a struct's component by key: r3 the struct,
+// r4 the key, r5 the type wanted, r6 where the value goes; it returns whether one was found). Our props structs hold
+// only struct components (type 10), so the walk finds a key's value only when type 10 is wanted, and never converts it.
+namespace {
+// Which of our props structs `s` is, or -1.
+int OurProps(uint32_t s) {
+  for (int k = 0; s && k < kPropsStructs; ++k) {
+    if (g_props[k].load(std::memory_order_acquire) == s) return k;
+  }
+  return -1;
+}
+
+uint32_t Find(const std::unordered_map<uint32_t, uint32_t>& map, uint32_t key) {
+  const auto it = map.find(key);
+  return it == map.end() ? 0 : it->second;
+}
+}  // namespace
+
+bool GHWoRCloneHeroPropsLookupHook(PPCRegister& r3, PPCRegister& r4, PPCRegister& r5, PPCRegister& r6) {
+  const int k = OurProps(r3.u32);
+  if (k < 0) return false;
+  uint8_t* base = GuestBase();
+  if (!base) return false;
+  const auto& index = g_props_index[size_t(k)];
+  const auto it = index.find(r4.u32);
+  uint32_t found = 0;
+  if (it != index.end() && r5.u32 == kTypeStruct && base[it->second + 2] == kTypeStruct) {
+    S32(base, r6.u32, L32(base, it->second + 8));
+    found = 1;
+  }
+  r3.u64 = found;
+  return true;
+}
+
+// [[midasm_hook]] 0x82395A60 (the entry of sub_82395A60, the scripts' "struct.key": r3 the struct, r4 the key; it
+// returns the last component of the key, or 0).
+bool GHWoRCloneHeroPropsFindHook(PPCRegister& r3, PPCRegister& r4) {
+  const int k = OurProps(r3.u32);
+  if (k < 0) return false;
+  r3.u64 = Find(g_props_index[size_t(k)], r4.u32);
+  return true;
+}
+
+// [[midasm_hook]] 0x823956F8 (the entry of sub_823956F8, whether a struct holds a key: r3 the struct, r4 the key; it
+// returns the first component named so, or 0).
+bool GHWoRCloneHeroPropsHasHook(PPCRegister& r3, PPCRegister& r4) {
+  const int k = OurProps(r3.u32);
+  if (k < 0) return false;
+  r3.u64 = Find(g_props_first[size_t(k)], r4.u32);
+  return true;
+}
+
+// [[midasm_hook]] 0x82395820 (the entry of sub_82395820, a key among a struct's unnamed components): ours has none.
+bool GHWoRCloneHeroPropsUnnamedHook(PPCRegister& r3) {
+  if (OurProps(r3.u32) < 0) return false;
+  r3.u64 = 0;
+  return true;
+}
+
+// [[midasm_hook]] 0x82537254 (sub_825371B8, a pool of the engine made from its table, at its bl sub_823D0570: r4 its item
+// size, r5 its count, r6 its name, r8 its memory, 0: the constructor takes count x size bytes of the bottom-up heap).
+// The song list builds ~25 script components and ~1.2 structs a song while it is open (local_docs/149); past the pools'
+// 80,000 and 60,000 they came from the bottom-up heap, which walks a sorted list at each free (leaving a list of 10,000
+// songs took 1.5 s) and has ~70 MiB free (a list of ~50,000 songs would not fit). Both pools grow with the player's own
+// songs (30 and 3 a song) and take their memory from the guest's unused virtual memory (the 0x40000000 heap, as
+// src/game_memory.cpp's heaps), outside the game's block: 100,000 songs ~50 MB there. Without that memory they grow
+// for up to 10,000 songs in the game's block, as before.
+void GHWoRScriptPoolSizeHook(PPCRegister& r4, PPCRegister& r5, PPCRegister& r6, PPCRegister& r8) {
+  constexpr uint32_t kComponentPoolName = 0x8201ED30;  // "Script::CComponent" in the image
+  constexpr uint32_t kStructPoolName = 0x8201E954;     // "Script::CStruct"
+  const uint32_t per_song = r6.u32 == kComponentPoolName ? 30 : r6.u32 == kStructPoolName ? 3 : 0;
+  const uint32_t songs = SongCount();
+  if (!per_song || !songs || r8.u32) return;
+  const uint64_t count = uint64_t(r5.u32) + uint64_t(per_song) * songs;
+  const uint64_t bytes = count * r4.u32;
+  uint32_t address = 0;
+  rex::kernel::ThreadState* thread = rex::kernel::ThreadState::Get();
+  rex::kernel::GuestAddressSpace* space = thread ? thread->GetAddressSpace() : nullptr;
+  auto* heap = space ? space->LookupHeap(0x40000000) : nullptr;
+  const uint32_t rounded = uint32_t((bytes + 0xFFFF) & ~uint64_t(0xFFFF));
+  if (heap && bytes < 0x20000000 &&
+      heap->Alloc(rounded, 0x10000, rex::kernel::kMemoryAllocationReserve | rex::kernel::kMemoryAllocationCommit,
+                  rex::kernel::kMemoryProtectRead | rex::kernel::kMemoryProtectWrite, false, &address)) {
+    REXLOG_INFO("[clone hero] pool {}: {} instead of {} ({} songs of the player's own), {:.1f} MB of virtual memory at "
+                "{:08X}", r6.u32 == kComponentPoolName ? "Script::CComponent" : "Script::CStruct", count, r5.u32, songs,
+                rounded / 1e6, address);
+    r5.u64 = count;
+    r8.u64 = address;
+    return;
+  }
+  const uint32_t in_block = r5.u32 + per_song * std::min<uint32_t>(songs, 10000);
+  REXLOG_WARN("[clone hero] pool {}: no {} bytes of virtual memory; {} instead of {} in the game's block", r6.u32, rounded,
+              in_block, r5.u32);
+  r5.u64 = in_block;
+}
+
+namespace {
+// The songs of the sources in an array global of sources (gh_songlist's: each a struct whose "list" names an array
+// global of song keys), as sub_821E2438 counts them; a source without its list counts none.
+uint32_t SourceSongs(const uint8_t* base, uint32_t sources_key) {
+  const uint32_t node = GlobalNode(base, sources_key);
+  if (!node || base[node + 2] != kTypeArray) return 0;
+  uint32_t total = 0;
+  for (const uint32_t source : ArrayStructs(base, L32(base, node + 12))) {
+    const uint32_t list = Component(base, source, QbKey("list"));
+    const uint32_t songs = list ? GlobalNode(base, L32(base, list + 8)) : 0;
+    if (songs && base[songs + 2] == kTypeArray) total += L32(base, L32(base, songs + 12) + 4);
+  }
+  return total;
+}
+}  // namespace
+
+// [[midasm_hook]] 0x821E2684 (sub_821E2638, the scripts' song by index, before its bl sub_821E2438: r4 the index).
+// sub_821E2438 walks gh_songlist's sources and then those of the global 0x034DD44C for the index-th song. A script
+// asks it once at each start for a song picked at random, and with a library past ~65,000 songs the index it computes
+// can come out negative (as unsigned, past every list: 4294965403 in a run with 100,000 songs), and the walk read a
+// missing list (a crash at the start about one time in two; local_docs/149). An index past every song is taken modulo
+// their count, so it still names one.
+void GHWoRSongIndexHook(PPCRegister& r4) {
+  const uint8_t* base = GuestBase();
+  if (!base) return;
+  const uint32_t total = SourceSongs(base, QbKey("gh_songlist")) + SourceSongs(base, 0x034DD44C);
+  if (!total || r4.u32 < total) return;
+  REXLOG_INFO("[clone hero] a song by index {} of {} songs: {} taken", r4.u32, total, r4.u32 % total);
+  r4.u64 = r4.u32 % total;
+}
+
+namespace {
+// The small pools' extra elements a 1,000 songs of the player's own, by item size (4, 8, ..., 128 bytes). Measured with
+// 100,000 songs and the song list open (local_docs/149): about 0.46 a song of 12 bytes, 0.98 of 16, 1.05 of 20 and of
+// 24, 0.9 of 40 and of 44, a few of the rest; an allocation goes to the next pool when its own is full, so a size
+// a little short spills into the next. About 20 % above what was seen.
+constexpr uint32_t kSmallPoolPer1000[32] = {0, 100, 600, 1200, 1300, 1300, 600, 200, 100, 1200, 1200, 200, 200, 200, 0, 200,
+                                            0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+}  // namespace
+
+// [[midasm_hook]] 0x823927F8 (sub_823926D8, the engine's small pools of 4 to 128 bytes: r28 their 32 counts, from the
+// scripts' array, before the region's size is summed). Each count grows with the player's own songs.
+void GHWoRSmallPoolCountsHook(PPCRegister& r28) {
+  const uint32_t songs = SongCount();
+  uint8_t* base = GuestBase();
+  if (!songs || !base) return;
+  for (uint32_t i = 0; i < 32; ++i) {
+    const uint32_t count = L32(base, r28.u32 + 4 * i);
+    if (count) S32(base, r28.u32 + 4 * i, count + uint32_t(uint64_t(kSmallPoolPer1000[i]) * songs / 1000));
+  }
+}
+
+// [[midasm_hook]] 0x823928F8 (sub_823926D8, the bl sub_82392380 that takes the small pools' region, r4 its size, from
+// the bottom-up heap): with songs of the player's own, the region is taken from the guest's unused virtual memory
+// instead, contiguous as the pools' lookup wants (sub_82391338: the region's bounds, then a binary search).
+bool GHWoRSmallPoolRegionHook(PPCRegister& r3, PPCRegister& r4) {
+  if (!SongCount()) return false;
+  rex::kernel::ThreadState* thread = rex::kernel::ThreadState::Get();
+  rex::kernel::GuestAddressSpace* space = thread ? thread->GetAddressSpace() : nullptr;
+  auto* heap = space ? space->LookupHeap(0x40000000) : nullptr;
+  const uint32_t rounded = (r4.u32 + 0xFFFF) & ~0xFFFFu;
+  uint32_t address = 0;
+  if (!heap || !heap->Alloc(rounded, 0x10000, rex::kernel::kMemoryAllocationReserve | rex::kernel::kMemoryAllocationCommit,
+                            rex::kernel::kMemoryProtectRead | rex::kernel::kMemoryProtectWrite, false, &address)) {
+    REXLOG_WARN("[clone hero] the small pools: no {} bytes of virtual memory; in the game's block", rounded);
+    return false;
+  }
+  REXLOG_INFO("[clone hero] the small pools: {:.1f} MB of virtual memory at {:08X}", rounded / 1e6, address);
+  r3.u64 = address;
+  return true;
+}
