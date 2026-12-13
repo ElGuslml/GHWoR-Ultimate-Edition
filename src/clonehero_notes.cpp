@@ -8,7 +8,8 @@
 // - A note under a held one: a sustain held (yellow) while a note on a lower fret (red) comes. A single note is hit by
 //   the highest fret held, the sustain's. A chord already leaves the sustain's frets out through the note's mask (the
 //   chart's accent byte, sub_821857B8: the frets of the other notes of an extended sustain are not in it); now a single
-//   note and a HOPO do too. A note higher than the sustain, all the disc's songs have, reads the same either way.
+//   note and a HOPO do too. A note higher than the sustain, all the disc's songs have, reads the same either way. The
+//   mask is that of the note to be hit next: see LastHit below.
 
 #include "settings.h"
 
@@ -16,6 +17,7 @@
 #include <rex/ppc/context.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 
@@ -78,27 +80,64 @@ uint32_t Held(uint32_t held, const Note& note) {
 // The note sub_82180BA0 is testing (0x8218191C); the game's input runs on one thread.
 uint32_t g_tested = 0;
 
+// Each player's last note hit and the chart's next one. The note the game looks at before testing any (r22) is the
+// oldest one still in the hit window, so one already hit until the window leaves it: its mask drops the frets of the
+// notes of its passage that come after it, and a third note rolled onto two held ones waited for the window to pass.
+struct LastHit {
+  uint32_t player = 0;
+  uint32_t note = 0;
+  uint32_t next = 0;
+};
+std::array<LastHit, 8> g_hits;
+size_t g_oldest = 0;
+
+LastHit& HitFor(uint32_t player) {
+  for (LastHit& hit : g_hits) {
+    if (hit.player == player || !hit.player) {
+      hit.player = player;
+      return hit;
+    }
+  }
+  LastHit& hit = g_hits[g_oldest++ % g_hits.size()];
+  hit = LastHit{player};
+  return hit;
+}
+
+// The note to be hit next: the game's r22, or the one after it when that one is hit.
+Note NextNote(const uint8_t* base, uint32_t player, uint32_t head) {
+  const LastHit& hit = HitFor(player);
+  return ReadNote(base, head == hit.note && hit.next ? hit.next : head);
+}
+
 }  // namespace
 
-// [[midasm_hook]] 0x82181520 (a tap phrase: r3 = the frets held, r22 = the next note, then `bl sub_821802E0`, the
-// highest fret): true = past the call.
-bool GHWoRTapHeldHook(PPCRegister& r3, PPCRegister& r22) {
+// [[midasm_hook]] 0x82181520 (a tap phrase: r3 = the frets held, r22 = the oldest note in the window, r27 = the player,
+// then `bl sub_821802E0`, the highest fret): true = past the call.
+bool GHWoRTapHeldHook(PPCRegister& r3, PPCRegister& r22, PPCRegister& r27) {
   const uint8_t* base = On() ? Base() : nullptr;
   if (!base) return false;
-  const Note note = ReadNote(base, r22.u32);
+  const Note note = NextNote(base, r27.u32, r22.u32);
   r3.u64 = Held(r3.u32, note);
   return note.chord();
 }
 
-// [[midasm_hook]] 0x821815C0 (a HOPO, the next note a single one: r3 = the frets held, r22 = the note, then `bl
-// sub_821802E0`).
-void GHWoRHopoHeldHook(PPCRegister& r3, PPCRegister& r22) {
-  if (const uint8_t* base = On() ? Base() : nullptr) r3.u64 = Held(r3.u32, ReadNote(base, r22.u32));
+// [[midasm_hook]] 0x821815C0 (a HOPO, that note a single one: r3 = the frets held, r22 = the note, r27 = the player,
+// then `bl sub_821802E0`).
+void GHWoRHopoHeldHook(PPCRegister& r3, PPCRegister& r22, PPCRegister& r27) {
+  if (const uint8_t* base = On() ? Base() : nullptr) r3.u64 = Held(r3.u32, NextNote(base, r27.u32, r22.u32));
 }
 
 // [[midasm_hook]] 0x821815C8 (a HOPO, any: r30 = the frets held or the highest one).
-void GHWoRHopoChordHeldHook(PPCRegister& r30, PPCRegister& r22) {
-  if (const uint8_t* base = On() ? Base() : nullptr) r30.u64 = Held(r30.u32, ReadNote(base, r22.u32));
+void GHWoRHopoChordHeldHook(PPCRegister& r30, PPCRegister& r22, PPCRegister& r27) {
+  if (const uint8_t* base = On() ? Base() : nullptr) r30.u64 = Held(r30.u32, NextNote(base, r27.u32, r22.u32));
+}
+
+// [[midasm_hook]] 0x82181AD0 (a note hit, the game has just read the chart's next one: r3 = it, r27 = the player).
+void GHWoRNoteHitHook(PPCRegister& r3, PPCRegister& r27) {
+  if (!On()) return;
+  LastHit& hit = HitFor(r27.u32);
+  hit.note = g_tested;
+  hit.next = r3.u32;
 }
 
 // [[midasm_hook]] 0x8218191C (a note of the window about to be tested: r29 = the note).

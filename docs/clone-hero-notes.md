@@ -16,6 +16,10 @@ held, the sustain's.
 
 Every song plays by it; in the game's own nothing changes but those few notes.
 
+**A note rolled onto held ones came late.** With green, red and yellow 70 ms apart and all three sustained, yellow
+counted only after red had left the hit window (and was lost without the infinite front-end). The frets left out were
+taken from the oldest note in the window, red, already hit. They are now taken from the note to be hit next.
+
 **Off.** `ghwor_clonehero_notes = false`.
 
 **The puffs of smoke on the highway** were open notes inside a tap phrase: the game's picture for an open tap is its

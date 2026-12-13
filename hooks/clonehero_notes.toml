@@ -1,18 +1,22 @@
 # Chords in a tap phrase, and a note under a held one (src/clonehero_notes.cpp, docs/clone-hero-notes.md): all in
 # sub_82180BA0, a player's input in each frame.
 [[midasm_hook]]
-address = 0x82181520   # bl sub_821802E0 (a tap phrase: the highest of the frets held in r3; the next note in r22)
+address = 0x82181520   # bl sub_821802E0 (a tap phrase: the frets held in r3, the oldest note in the window in r22)
 name = "GHWoRTapHeldHook"
-registers = ["r3", "r22"]
+registers = ["r3", "r22", "r27"]
 jump_address_on_true = 0x82181524
 [[midasm_hook]]
-address = 0x821815C0   # bl sub_821802E0 (a HOPO on a single note: the frets held in r3, the next note in r22)
+address = 0x821815C0   # bl sub_821802E0 (a HOPO on a single note: the frets held in r3, that note in r22)
 name = "GHWoRHopoHeldHook"
-registers = ["r3", "r22"]
+registers = ["r3", "r22", "r27"]
 [[midasm_hook]]
-address = 0x821815C8   # cmpwi cr6,r30,0 (a HOPO: the candidate's frets in r30, the next note in r22)
+address = 0x821815C8   # cmpwi cr6,r30,0 (a HOPO: the candidate's frets in r30, that note in r22)
 name = "GHWoRHopoChordHeldHook"
-registers = ["r30", "r22"]
+registers = ["r30", "r22", "r27"]
+[[midasm_hook]]
+address = 0x82181AD0   # lwz r10,4(r3) (a note hit: r3 = the chart's next note, just read by the game)
+name = "GHWoRNoteHitHook"
+registers = ["r3", "r27"]
 [[midasm_hook]]
 address = 0x8218191C   # mr r4,r29 (a note of the window about to be tested)
 name = "GHWoRNoteTestedHook"
