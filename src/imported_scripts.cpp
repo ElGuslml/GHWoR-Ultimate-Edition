@@ -5,6 +5,8 @@
 
 #include "imported_scripts.h"
 
+#include "lyrics.h"
+
 #include <algorithm>
 #include <optional>
 
@@ -1500,12 +1502,23 @@ void PatchOptionsDestroy(Text& t) {
            "Change ghwor_jump_to = -1\nChange ghwor_jump_depth = 0\nChange ghwor_jump_stack = [ ]");
 }
 
+// --- backup_vocals_create_highway: the lyrics on screen (src/lyrics.cpp) ----------------------------------------------
+// Their size chosen: the display scaled and placed again, before anything is put in it.
+void PatchLyricsSize(Text& t) {
+  const std::string line = ghwor::lyrics::SizeLine();
+  if (line.empty()) return;
+  constexpr std::string_view kAlias =
+      "<backup_vocals_highway_id> : Desc_ResolveAlias name = alias_note_scale param = lyrics_container";
+  t.Insert(Need(t.Find(kAlias), kAlias), line);
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
   bool always = false;  // online play's: patched with or without anything imported
 };
 constexpr Patcher kPatchers[] = {
+    {"backup_vocals_create_highway", PatchLyricsSize, true},
     {"net_songlist_continue_msg", PatchNetSongVenue, true},
     {"net_set_randomized_playlist", PatchNetPlaylistVenue, true},
     {"start_song_got_net_appearance", PatchNetAppearance, true},

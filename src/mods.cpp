@@ -99,6 +99,7 @@
 #include <vector>
 
 #include "highway_images.h"
+#include "lyrics.h"
 #include "script_globals.h"
 
 
@@ -389,6 +390,7 @@ void Configure() {
       REXLOG_INFO("[speakers] the Dolby Digital timing (-30 ms) whatever the speakers (ghwor_dolby_timing)");
     }
     highway::Configure();  // the highway's picture (src/highway_images.cpp)
+    lyrics::Configure();   // the lyrics on screen while playing (src/lyrics.cpp)
   });
 }
 

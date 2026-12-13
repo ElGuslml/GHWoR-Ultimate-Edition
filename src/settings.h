@@ -90,6 +90,12 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, clonehero_notes, true,
               "Notes the game's own charts hardly use are hit as in Clone Hero: chords in a tap phrase, and a note "
               "on a lower fret than a sustain still held; false = as on the console (neither can be hit)");
+  // src/lyrics.cpp
+  REX_SETTING(bool, show_lyrics, false,
+              "The song's lyrics on screen while playing an instrument, with no singer in the band and at most "
+              "three players (the game's own lyrics-only highway, never switched on in its release)");
+  REX_SETTING(i32, lyrics_size, 100,
+              "The lyrics' size on screen (ghwor_show_lyrics) in percent of the game's own: 50, 75, 100 or 125");
   // src/highway_images.cpp
   REX_SETTING(std::string, highway_dim, "off",
               "Bright highway pictures darkened toward black, for every picture: \"off\", \"auto\" (only as much "

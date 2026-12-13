@@ -216,7 +216,7 @@ inline constexpr std::array<Language, 5> kLanguages{{
 //   game's career (src/imported_venues.cpp, local_docs/95); off, their stage as after the encore from the start.
 // - Effects: the depth of field and the motion blur have no switch since GXNova (Gustavo, 2026-12-11): their
 //   strength rows below, at 0 % off (src/screen_fx.cpp, local_docs/105).
-inline constexpr std::array<Toggle, 20> kToggles{{
+inline constexpr std::array<Toggle, 21> kToggles{{
     {"ghwor_fx_bloom", true, ToggleGroup::kScreenEffects},
     {"ghwor_fx_color", true, ToggleGroup::kScreenEffects},
     {"ghwor_fx_grain", true, ToggleGroup::kScreenEffects, "ghwor_fx_color"},
@@ -237,6 +237,7 @@ inline constexpr std::array<Toggle, 20> kToggles{{
     {"ghwor_fx_open_note", true, ToggleGroup::kModsNoteEffects},
     {"ghwor_infinite_front_end", false, ToggleGroup::kModsGameplay},
     {"ghwor_imported_encore_intro", true, ToggleGroup::kImportedVenues},
+    {"ghwor_show_lyrics", false, ToggleGroup::kModsGameplay},
 }};
 
 // Rows of the game's own with several values (game_types.h's Choice, launcher 3.29): Mods > Highway, the note
@@ -259,6 +260,9 @@ inline constexpr const char* kMissVolumes[] = {"0", "10", "20", "30", "40", "50"
 // (Gustavo's steps; src/gameplay.cpp).
 inline constexpr const char* kSustainLeniencies[] = {
     "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100", "105", "110", "115", "120", "125", "130", "135", "140", "145", "150", "155", "160", "165", "170", "175", "180", "185", "190", "195", "200"};
+// Customize > Gameplay, under Lyrics on screen: their size, percent of the game's own (src/lyrics.cpp); named
+// (game.cpp's choice_values).
+inline constexpr const char* kLyricsSizes[] = {"50", "75", "100", "125"};
 // Effects (src/screen_fx.cpp, local_docs/105): the depth of field's strength, the blurred copy's share at most (100 %
 // the console's; Rock Band 2's steps), and the motion blur's length, both of its multipliers (100 % the game's; above
 // 60 FPS its streaks are shorter than the console's, hence up to 200 %). GXNova (Gustavo, 2026-12-11): 0 % is the
@@ -266,7 +270,7 @@ inline constexpr const char* kSustainLeniencies[] = {
 // as 0 %).
 inline constexpr const char* kDofStrengths[] = {"0", "25", "50", "75", "100"};
 inline constexpr const char* kMotionBlurStrengths[] = {"0", "25", "50", "75", "100", "150", "200"};
-inline constexpr std::array<Choice, 10> kChoices{{
+inline constexpr std::array<Choice, 11> kChoices{{
     {"ghwor_highway_scale", kHighwayScales, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_width", kHighwayWidths, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_length", kHighwayLengths, "100", ToggleGroup::kModsHighway, " %"},
@@ -274,6 +278,7 @@ inline constexpr std::array<Choice, 10> kChoices{{
     {"ghwor_highway_style", kHighwayStyles, "original", ToggleGroup::kModsHighwayLook, "", true},
     {"ghwor_highway_opacity", kHighwayOpacities, "100", ToggleGroup::kModsHighwayLook, " %"},
     {"ghwor_miss_volume", kMissVolumes, "0", ToggleGroup::kModsSound, " %", false, "ghwor_miss_lower"},
+    {"ghwor_lyrics_size", kLyricsSizes, "100", ToggleGroup::kModsGameplay, " %", false, "ghwor_show_lyrics"},
     {"ghwor_sustain_leniency_ms", kSustainLeniencies, "0", ToggleGroup::kModsGameplay, " ms"},
     {"ghwor_fx_depth_of_field_strength", kDofStrengths, "100", ToggleGroup::kScreenEffects, " %", false, nullptr,
      "ghwor_fx_depth_of_field"},
@@ -473,7 +478,7 @@ struct GameTexts {
   // or missing: the value and the row's suffix).
   std::array<const char*, kChoices.size() * 2> choices{};
   std::array<const char*, kChoices.size()> choice_help{};
-  std::array<std::array<const char*, 2>, kChoices.size()> choice_values{};
+  std::array<std::array<const char*, 4>, kChoices.size()> choice_values{};
   // The first run's last screen (the game installed), in the game's spirit; null: the launcher's own.
   const char* done_title = nullptr;
   const char* done_text = nullptr;

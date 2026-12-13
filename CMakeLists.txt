@@ -55,6 +55,7 @@ set(GHWOR_HOST_SOURCES
     src/intro.cpp
     src/keyboard.cpp
     src/lighting_job.cpp
+    src/lyrics.cpp
     src/matchmaking.cpp
     src/missing_textures.cpp
     src/mods.cpp

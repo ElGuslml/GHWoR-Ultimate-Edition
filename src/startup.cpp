@@ -340,6 +340,10 @@ constexpr Default kDefaults[] = {
     // Infinite front-end (src/gameplay.cpp): HOPOs and taps fretted before they reach the hit window count as they enter
     // it, as in Clone Hero and YARG; a miss or an overstrum clears it. false = as on the console.
     {"ghwor.infinite_front_end", "false"},
+    // The song's lyrics on screen while playing an instrument (src/lyrics.cpp, docs/lyrics.md): the game's own
+    // lyrics-only highway, which it never switches on. false = as on the console.
+    {"ghwor.show_lyrics", "false"},
+    {"ghwor.lyrics_size", "100"},
     // Chords in a tap phrase, and notes on a lower fret than a sustain still held, are hit as in Clone Hero
     // (src/clonehero_notes.cpp); false = as on the console, where neither can be hit.
     {"ghwor.clonehero_notes", "true"},
