@@ -1765,6 +1765,33 @@ bool AddValidScriptEvent(uint8_t* base, Arena& arena, std::string_view name) {
 
 // Our scripts into the game's globals: the count put in; `loaded` gets their keys. Without anything imported
 // (`with_imports` false) only online play's (imported_scripts.h), which read none of our data.
+// The song list's search's texts (local_docs/150), in the game's language (kernel.user_language: 3 German, 4 French,
+// 5 Spanish, 6 Italian, else English).
+std::vector<std::pair<const char*, const char*>> SongSearchTexts() {
+  switch (ghwor::SettingValue<uint32_t>("kernel.user_language", 1)) {
+    case 3:
+      return {{"title", "SUCHEN NACH"}, {"song", "Song"}, {"artist", "K\xC3\xBCnstler"}, {"album", "Album"},
+              {"charter", "Charter"}, {"genre", "Genre"}, {"search", "SUCHEN"}, {"clear", "SUCHE L\xC3\x96SCHEN"},
+              {"no_results", "KEINE TREFFER"}, {"range", "%a - %b"}};
+    case 4:
+      return {{"title", "RECHERCHER PAR"}, {"song", "Chanson"}, {"artist", "Artiste"}, {"album", "Album"},
+              {"charter", "Charter"}, {"genre", "Genre"}, {"search", "RECHERCHER"},
+              {"clear", "EFFACER LA RECHERCHE"}, {"no_results", "AUCUN R\xC3\x89SULTAT"}, {"range", "%a - %b"}};
+    case 5:
+      return {{"title", "BUSCAR POR"}, {"song", "Canci\xC3\xB3n"}, {"artist", "Artista"}, {"album", "\xC3\x81lbum"},
+              {"charter", "Charter"}, {"genre", "G\xC3\xA9nero"}, {"search", "BUSCAR"},
+              {"clear", "QUITAR B\xC3\x9ASQUEDA"}, {"no_results", "SIN RESULTADOS"}, {"range", "%a - %b"}};
+    case 6:
+      return {{"title", "CERCA PER"}, {"song", "Brano"}, {"artist", "Artista"}, {"album", "Album"},
+              {"charter", "Charter"}, {"genre", "Genere"}, {"search", "CERCA"}, {"clear", "ANNULLA RICERCA"},
+              {"no_results", "NESSUN RISULTATO"}, {"range", "%a - %b"}};
+    default:
+      return {{"title", "SEARCH BY"}, {"song", "Song"}, {"artist", "Artist"}, {"album", "Album"},
+              {"charter", "Charter"}, {"genre", "Genre"}, {"search", "SEARCH"}, {"clear", "CLEAR SEARCH"},
+              {"no_results", "NO RESULTS"}, {"range", "%a - %b"}};
+  }
+}
+
 int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISystemHeap* memory,
                 std::vector<uint32_t>& loaded, bool with_imports = true) {
   std::vector<qb::Script> scripts;
@@ -1838,9 +1865,31 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   for (const LoopNode& n : loop_sets) need += 20 + 16 + 12 + 4 * uint32_t(n.anims.size());  // a global, a component, a header
   for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
   for (const qb::Script& s : scripts) need += 12 + ((uint32_t(s.body.size()) + 3) & ~3u) + 20;
+  need += 2 * 20;  // ghwor_jump_source, ghwor_jump_page
+  need += 4 * 20 + 8 + 12 * 16 + 2048;  // the search's globals and texts (SongSearchTexts)
   const uint32_t block = memory->SystemHeapAlloc(need);
   if (!block) return 0;
   Arena arena(base, block, need);
+  // The song list's jump menu, its level (src/song_lists.cpp; our ghwor_song_lists_menu): -1 the sources.
+  if (!SetGlobal(base, arena, QbKey("ghwor_jump_source"), kTypeInteger, uint32_t(-1)) ||
+      !SetGlobal(base, arena, QbKey("ghwor_jump_page"), kTypeInteger, uint32_t(-1))) {
+    REXLOG_WARN("[song lists] the jump menu's globals not made");
+  }
+  // The song list's search (src/song_search.cpp; our ghwor_song_search_*): its state and its texts in the game's
+  // language.
+  {
+    StructBuilder texts(base, arena);
+    for (const auto& [key, text] : SongSearchTexts()) {
+      texts.Add(QbKey(key), kTypeWideString, GuestWideString(base, arena, text));
+    }
+    if (arena.failed() || !SetGlobal(base, arena, QbKey("ghwor_song_search_texts"), kTypeStruct, texts.address()) ||
+        !SetGlobal(base, arena, QbKey("ghwor_song_search_text"), kTypeWideString, GuestWideString(base, arena, "")) ||
+        !SetGlobal(base, arena, QbKey("ghwor_song_search_field"), kTypeName, QbKey("title")) ||
+        !SetGlobal(base, arena, QbKey("ghwor_song_search_on"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_song_search_count"), kTypeInteger, 0)) {
+      REXLOG_WARN("[song search] the search's globals not made");
+    }
+  }
   {
     std::vector<uint32_t> strings;
     for (const std::string& m : manifests) strings.push_back(GuestString(base, arena, m));

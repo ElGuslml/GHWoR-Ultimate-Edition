@@ -26,6 +26,7 @@
 // GH5's local_docs/23-gh-metallica-1.0-port.md, this repository's local_docs/17-gh-metallica-1.0-port.md.
 
 #include "settings.h"
+#include "song_search.h"
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 #include <rex/kernel/title_runtime.h>
@@ -155,6 +156,10 @@ void GHWoRScriptEvalLeaveHook() {
 // read of any global they change, and their reads as another value made (src/script_globals.cpp); after those changes
 // only the reads need the hook.
 bool GHWoRGlobalResolveHook(PPCRegister& r3) {
+  // The song list's search (src/song_search.cpp): $ghwor_song_search_count, whatever else is on.
+  if (uint8_t* base = GuestBase(); base && r3.u32 && song_search::OnResolve(base, r3.u32)) {
+    return true;
+  }
   const bool active = Active();
   if (!active && !ghwor::script::Pending()) {
     return false;

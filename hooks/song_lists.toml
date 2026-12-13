@@ -1,0 +1,72 @@
+# The song list sorted by source: the player's own songs under a row for each list (src/song_lists.cpp,
+# local_docs/150). ghwor.song_lists = false leaves every hook doing nothing.
+
+# The sort's compare: two of our songs of one source, in their lists' order.
+[[midasm_hook]]
+address = 0x820F9900   # mflr r12 (the entry of sub_820F9900)
+name = "GHWoRSongListSortHook"
+registers = ["r3", "r4", "r5", "r6"]
+return_on_true = true
+
+# The header list (sub_82115DE0): a header for each list, the source's own first.
+[[midasm_hook]]
+address = 0x82115E58   # li r21,0 (before the walk)
+name = "GHWoRSongListHeadersStartHook"
+registers = ["r1"]
+
+[[midasm_hook]]
+address = 0x82115E74   # lwz r11,124(r1) (the walk's loop head)
+name = "GHWoRSongListHeadersLoopHook"
+registers = ["r25", "r26"]
+
+[[midasm_hook]]
+address = 0x82115EA8   # mr r3,r24 (after the song's text is read into [r1+80])
+name = "GHWoRSongListHeadersSongHook"
+registers = ["r1", "r25"]
+
+[[midasm_hook]]
+address = 0x82115F68   # lwz r11,184(r22) (the new header, before it is pushed)
+name = "GHWoRSongListHeadersMadeHook"
+registers = ["r5", "r27", "r28"]
+jump_address_on_true = 0x82115F5C   # mr r4,r27 (the game's call that adds header_text_override, then back here)
+
+# The page's rows (sub_82115460): our song's text read as its list's, the source's row put before the list's.
+[[midasm_hook]]
+address = 0x82115584   # cmplwi cr6,r17,0 (after the song's text is read into [r1+84])
+name = "GHWoRSongListRowSongHook"
+registers = ["r1", "r21", "r24"]
+
+[[midasm_hook]]
+address = 0x8211560C   # cmpwi cr6,r3,0 (the next header's text compared with the song's)
+name = "GHWoRSongListRowHeaderHook"
+registers = ["r1", "r3", "r18", "r19"]
+
+# The jump (sub_820F9D30): a list's row's text lands on its first song.
+[[midasm_hook]]
+address = 0x820F9E04   # cmpwi cr6,r3,0 (after sub_820F97D8 compared the song's text with the seek text)
+name = "GHWoRSongListSeekHook"
+registers = ["r3", "r29", "r31"]
+
+# The page's room: 128 rows instead of 32 (a header row is put in without a look at the room; a page of short lists has
+# a row for each list).
+[[midasm_hook]]
+address = 0x821146A4   # cmplwi cr6,r11,32 (sub_821145C0: the room made again when under 32 entries)
+name = "GHWoRSongListPageRoomCheckHook"
+registers = ["r11"]
+
+[[midasm_hook]]
+address = 0x821146C0   # bl 0x82392380 (r4 = 128, the room's bytes)
+name = "GHWoRSongListPageRoomSizeHook"
+registers = ["r4"]
+
+[[midasm_hook]]
+address = 0x82114720   # stw r10,12(r31) (r10 = the room's end)
+name = "GHWoRSongListPageRoomEndHook"
+registers = ["r10", "r29"]
+
+# The header vector's room: the page size (~16) plus the lists and a margin (a header is pushed past the room without
+# making more).
+[[midasm_hook]]
+address = 0x82114820   # cmplw cr6,r11,r10 (sub_82114738: r10 = the entries wanted)
+name = "GHWoRSongListHeaderRoomHook"
+registers = ["r10"]

@@ -1407,6 +1407,97 @@ void PatchMainMenu(Text& t) {
                                            "imported_set_drum_lanes struct{four_lanes=0}");
 }
 
+// --- The song list's lists (src/song_lists.cpp, local_docs/150) ----------------------------------------------------
+// The sticky bar shows a list's row as "<source> / <list>" (its imported_list), without the sort's name after it (the
+// bar has no room for both).
+void PatchStickyHeader(Text& t) {
+  constexpr std::string_view kFormat = "FormatText textname = header_text";
+  t.Insert(Need(t.Find(kFormat, 0, true), kFormat) + 1,
+           "if StructureContains struct{structure=header_struct,imported_list}\n"
+           "header_text = ( <header_struct> . imported_list )\n"
+           "endif");
+}
+
+// The jump menu sorted by source: our ghwor_song_lists_menu gives the items (level 1 without the lists' rows, a source
+// with lists opening them; level 2 / 3 a source's lists), and an item may name its own choose script.
+void PatchJumpMenu(Text& t) {
+  constexpr std::string_view kJump = "elseif ( <type> = #584CF9E9 )";
+  const size_t jump = Need(t.Find(kJump), kJump);
+  constexpr std::string_view kArray = "<header_array> = ( ( $g_songlist_headers ) . <header_type> )";
+  const size_t array = Need(t.Find(kArray, jump), kArray);
+  t.Insert(array + 1,
+           "if ( <header_type> = source )\n"
+           "ghwor_song_lists_menu header_array = <header_array>\n"
+           "header_array = <ghwor_array>\n"
+           "endif");
+  constexpr std::string_view kQuit = "dont_force_quit = 1";
+  const size_t quit = Need(t.Find(kQuit, array), kQuit);
+  constexpr std::string_view kClose = "}";
+  const size_t close = Need(t.Find(kClose, quit), kClose);
+  t.Insert(close + 1,
+           "if StructureContains structure = <curr_header_struct> ghwor_choose\n"
+           "params = { <params> pad_choose_script = ( <curr_header_struct> . ghwor_choose ) "
+           "pad_choose_params = ( <curr_header_struct> . ghwor_params ) }\n"
+           "endif");
+}
+
+// --- The song list's search (src/song_search.cpp, local_docs/150) --------------------------------------------------
+// Blue: its helper and its handler, in Quickplay+ (our ghwor_song_search_helper), added with the list's own.
+void PatchSongListHelpers(Text& t) {
+  const size_t end = t.Find("endscript").value_or(t.size());
+  t.Insert(end, "ghwor_song_search_helper mode = <mode>");
+}
+
+// The search panel (type ghwor_search) gets the options panel's back handler.
+void PatchOptionsSetup(Text& t) {
+  constexpr std::string_view kTypes =
+      "if ( ( <type> = main ) OR ( <type> = sort ) OR ( <type> = #584CF9E9 ) OR ( <type> = music_store ) )";
+  const size_t i = Need(t.Find(kTypes), kTypes);
+  t[i] = "if ( ( <type> = main ) OR ( <type> = sort ) OR ( <type> = #584CF9E9 ) OR ( <type> = music_store ) OR "
+         "( <type> = ghwor_search ) )";
+}
+
+// The search panel's items: ours.
+void PatchSearchPanel(Text& t) {
+  constexpr std::string_view kFirst =
+      "if ( ( <type> = main ) OR ( <type> = playlist ) OR ( <type> = display ) OR ( <type> = music_store ) )";
+  t.Insert(Need(t.Find(kFirst), kFirst), "if ( <type> = ghwor_search )\nghwor_song_search_panel\nreturn\nendif");
+}
+
+// A new song list (its first opening, and after each song): no search (our ghwor_song_search_reset; the component
+// exists by then).
+void PatchSongListCreate(Text& t) {
+  constexpr std::string_view kMoreInfo = "Change g_songlist_show_more_info = <show_more_info>";
+  t.Insert(Need(t.Find(kMoreInfo), kMoreInfo), "ghwor_song_search_reset");
+}
+
+void PatchOptionsMenu(Text& t) {
+  PatchSearchPanel(t);
+  PatchJumpMenu(t);
+}
+
+// Scrolling past a header moves the list's index over one header (isitemanheader, then the master vector's index on
+// by one), while the menu's focus passes every row that cannot be focused: past a source's row and its first list's row
+// (two headers together) the index stayed on the list's row, and choosing the song chose that header ("this song
+// requires the free update", issongselectable failing). Every header together is passed now (4 at most).
+void PassHeaders(Text& t, std::string_view step) {
+  const std::string line = "songlist_component : membfunc_songlist_uistack_" + std::string(step);
+  const size_t i = Need(t.Find(line), line);
+  constexpr std::string_view kIf = "if songlist_component : membfunc_songlist_uistack_isitemanheader";
+  if (i == 0 || !t.Is(i - 1, kIf) || !t.Is(i + 1, "endif")) throw Missing{std::string(kIf)};
+  t[i - 1] = "begin";
+  t[i] = std::string(kIf) + "\n" + line + "\nelse\nbreak\nendif";
+  t[i + 1] = "repeat 4";
+}
+void PatchScrollDown(Text& t) { PassHeaders(t, "incrementmastervectorindex"); }
+void PatchScrollUp(Text& t) { PassHeaders(t, "decrementmastervectorindex"); }
+
+// The panel closed: the jump menu opens at its first level next time.
+void PatchOptionsDestroy(Text& t) {
+  constexpr std::string_view kDestroy = "DestroyScreenElement struct{id=songlist_options}";
+  t.Insert(Need(t.Find(kDestroy), kDestroy) + 1, "Change ghwor_jump_source = -1\nChange ghwor_jump_page = -1");
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -1474,6 +1565,16 @@ constexpr Patcher kPatchers[] = {
     {"lightshow_remove_mood_override_reason", PatchMoodOverride},
     {"CameraCuts_SetArrayPrefix", PatchCameraPrefix},
     {"CameraCuts_StartCallback", PatchCameraStart},
+    // The song list's lists (local_docs/150): with or without anything imported.
+    {"songlist_update_sticky_header", PatchStickyHeader, true},
+    {"songlist_options_create_menu_options", PatchOptionsMenu, true},
+    {"ui_destroy_songlist_options", PatchOptionsDestroy, true},
+    {"songlist_scroll_down", PatchScrollDown, true},
+    {"songlist_scroll_up", PatchScrollUp, true},
+    // The song list's search (local_docs/150).
+    {"songlist_create_default_user_control_helpers", PatchSongListHelpers, true},
+    {"songlist_options_setup_menu", PatchOptionsSetup, true},
+    {"songlist_create", PatchSongListCreate, true},
 };
 
 // "Elige un rockero" by game (local_docs/87 "The rocker menu by game"): the games (GH WoR first, its list the game's
@@ -2967,6 +3068,237 @@ endscript
 // manifests' names, src/imported_characters.cpp makes it; loaded and resolved as Downloads_EnumContent's own loop
 // does); and an old-format clip in WoR's format, its animations in the song pak (the drummer left out: WoR's songs
 // give the drummer no clip, it plays from the drum notes, and GH Van Halen's community export left it out too).
+// The jump menu sorted by source (local_docs/150): the items from $g_songlist_headers.source (src/song_lists.cpp's
+// rows among them, imported_list). $ghwor_jump_source -1: the sources, a source followed by lists opening them;
+// else that header's lists, in pages of 50 when there are more ($ghwor_jump_page -1: the pages, each named by its
+// first and last lists; else that page's).
+constexpr std::string_view kSongListScripts = R"qb(
+script ghwor_song_lists_menu
+RequireParams struct{[n:header_array],all}
+GetArraySize <header_array>
+num = <array_size>
+array = [ ]
+if ( $ghwor_jump_source < 0 )
+    i = 0
+    begin
+        h = ( <header_array> [ <i> ] )
+        if NOT StructureContains structure = <h> imported_list
+            next = ( <i> + 1 )
+            if ( <next> < <num> )
+                if StructureContains structure = ( <header_array> [ <next> ] ) imported_list
+                    h = { <h> ghwor_choose = ghwor_song_lists_open ghwor_params = { ghwor_source = <i> } }
+                endif
+            endif
+            AddArrayElement array = <array> element = <h>
+        endif
+        i = ( <i> + 1 )
+    repeat <num>
+    return ghwor_array = <array>
+endif
+source = ( $ghwor_jump_source )
+first = ( <source> + 1 )
+count = 0
+i = <first>
+begin
+    if ( <i> >= <num> )
+        break
+    endif
+    if NOT StructureContains structure = ( <header_array> [ <i> ] ) imported_list
+        break
+    endif
+    count = ( <count> + 1 )
+    i = ( <i> + 1 )
+repeat
+source_struct = ( <header_array> [ <source> ] )
+FormatText textname = title qs'F1A849D1' s = ( <source_struct> . header_text )
+songlist_options : SE_SetProps songlist_options_text_text = <title>
+if ( <count> <= 50 )
+    from = <first>
+    n = <count>
+elseif ( $ghwor_jump_page >= 0 )
+    from = ( <first> + ( $ghwor_jump_page * 50 ) )
+    n = ( <count> - ( $ghwor_jump_page * 50 ) )
+    if ( <n> > 50 )
+        n = 50
+    endif
+else
+    page = 0
+    left = <count>
+    begin
+        if ( <left> <= 0 )
+            break
+        endif
+        n = <left>
+        if ( <n> > 50 )
+            n = 50
+        endif
+        a = ( <first> + ( <page> * 50 ) )
+        b = ( <a> + <n> - 1 )
+        FormatText textname = text ( ( $ghwor_song_search_texts ) . range ) a = ( ( <header_array> [ <a> ] ) . header_text_override ) b = ( ( <header_array> [ <b> ] ) . header_text_override )
+        AddArrayElement array = <array> element = { header = 1 header_text = <text> ghwor_choose = ghwor_song_lists_open ghwor_params = { ghwor_source = <source> ghwor_page = <page> } }
+        page = ( <page> + 1 )
+        left = ( <left> - 50 )
+    repeat
+    return ghwor_array = <array>
+endif
+i = <from>
+begin
+    AddArrayElement array = <array> element = ( <header_array> [ <i> ] )
+    i = ( <i> + 1 )
+repeat <n>
+return ghwor_array = <array>
+endscript
+
+// A source's lists (or a page of them): the same panel made again, B one level up.
+script ghwor_song_lists_open
+RequireParams struct{[n:ghwor_source],all}
+Change ghwor_jump_source = <ghwor_source>
+if GotParam struct{ghwor_page}
+    Change ghwor_jump_page = <ghwor_page>
+else
+    Change ghwor_jump_page = -1
+endif
+songlist_options_go_to_menu type = #584CF9E9
+songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back ghwor_song_lists_up } ] replace_handlers
+endscript
+
+// The song list's search (local_docs/150; src/song_search.cpp): blue in Quickplay+ opens the panel of fields, a field
+// the keyboard; the text typed filters the list (a condition of ours in its filterspec) when a song matches. Blue with
+// a search on takes it out. Its texts: $ghwor_song_search_texts, in the game's language.
+script ghwor_song_search_helper
+if NOT GotParam struct{mode}
+    return
+endif
+if NOT ( ( <mode> = play_song ) OR ( <mode> = playlist ) )
+    return
+endif
+gamemode_gettype
+if NOT ( <type> = quickplay )
+    return
+endif
+texts = ( $ghwor_song_search_texts )
+if ( $ghwor_song_search_on = 1 )
+    add_user_control_helper text = ( <texts> . clear ) button = blue z = 100000
+else
+    add_user_control_helper text = ( <texts> . search ) button = blue z = 100000
+endif
+if ScreenElementExists struct{id=current_menu}
+    current_menu : SE_SetProps event_handlers = [ { pad_option ghwor_song_search_button } ] replace_handlers
+endif
+endscript
+
+script ghwor_song_search_button
+ghwor_song_search_strip
+if ( ( $ghwor_song_search_on = 1 ) OR ( <found> = 1 ) )
+    ghwor_song_search_clear
+else
+    songlist_go_to_options type = ghwor_search
+endif
+endscript
+
+// The list's filterspec without our condition (found = 1 when it had it).
+script ghwor_song_search_strip
+kept = [ ]
+found = 0
+if ScreenElementExists struct{id=songlist_component}
+    songlist_component : membfunc_songlist_uistack_getfilterspec
+    if GotParam struct{filterspec}
+        GetArraySize <filterspec>
+        n = <array_size>
+        if ( <n> > 0 )
+            i = 0
+            begin
+                f = ( <filterspec> [ <i> ] )
+                if ( ( <f> . key ) = ghwor_song_search )
+                    found = 1
+                else
+                    AddArrayElement array = <kept> element = <f>
+                    kept = <array>
+                endif
+                i = ( <i> + 1 )
+            repeat <n>
+        endif
+    endif
+endif
+return kept = <kept> found = <found>
+endscript
+
+// A new song list (its first opening, and after a song): no search. The list's component keeps its filterspec
+// between them (with GH Tracks shown, songlist_create sets none), so our condition is taken out of it.
+script ghwor_song_search_reset
+ghwor_song_search_strip
+if ( <found> = 1 )
+    songlist_change_filterspec filterspec = <kept>
+endif
+Change ghwor_song_search_on = 0
+endscript
+
+script ghwor_song_search_clear
+ghwor_song_search_strip
+songlist_change_filterspec filterspec = <kept>
+Change ghwor_song_search_on = 0
+UI_SFX struct{menustate=setlist,uitype=back}
+songlist_refresh_menus struct{no_pivot=1}
+endscript
+
+script ghwor_song_search_panel
+texts = ( $ghwor_song_search_texts )
+songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . title )
+songlist_options_add_item { text = ( <texts> . song ) text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_unfocus_rgba ) pad_choose_script = ghwor_song_search_keyboard pad_choose_params = { field = title name = ( <texts> . song ) } }
+songlist_options_add_item { text = ( <texts> . artist ) text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_unfocus_rgba ) pad_choose_script = ghwor_song_search_keyboard pad_choose_params = { field = artist name = ( <texts> . artist ) } }
+songlist_options_add_item { text = ( <texts> . album ) text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_unfocus_rgba ) pad_choose_script = ghwor_song_search_keyboard pad_choose_params = { field = album name = ( <texts> . album ) } }
+songlist_options_add_item { text = ( <texts> . charter ) text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_unfocus_rgba ) pad_choose_script = ghwor_song_search_keyboard pad_choose_params = { field = charter name = ( <texts> . charter ) } }
+songlist_options_add_item { text = ( <texts> . genre ) text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_unfocus_rgba ) pad_choose_script = ghwor_song_search_keyboard pad_choose_params = { field = genre name = ( <texts> . genre ) } }
+generic_scrollbar_wgt_set_resolution id = songlist_options_scrollbar_wgt num_elements = 5
+endscript
+
+script ghwor_song_search_keyboard
+RequireParams struct{[n:field,name],all}
+SpawnScriptNow os_keyboard_spawned_script params = {
+    controller = ( $g_gbm_exclusive_device )
+    max_length = 40
+    dialog_text = <name>
+    accept_script = ghwor_song_search_accept
+    accept_params = { field = <field> }
+    cancel_script = nullscript
+    os_kb_flags = { xenon_highlight_text }
+    valid_characters = [ ]
+}
+endscript
+
+script ghwor_song_search_accept
+RequireParams struct{[n:text,field],all}
+Change ghwor_song_search_field = <field>
+Change ghwor_song_search_text = <text>
+if ( $ghwor_song_search_count = 0 )
+    songlist_options : SE_SetProps songlist_options_text_text = ( ( $ghwor_song_search_texts ) . no_results )
+    return
+endif
+songlist_component : membfunc_songlist_uistack_getfilterspec
+if NOT GotParam struct{filterspec}
+    filterspec = [ ]
+endif
+AddArrayElement array = <filterspec> element = { key = ghwor_song_search union_list = [ 1 ] comparator = equal }
+songlist_change_filterspec filterspec = <array>
+Change ghwor_song_search_on = 1
+Change struct{g_songlist_refresh_menus=1}
+Change struct{g_songlist_requires_unblock=1}
+generic_event_back struct{data={no_pivot}}
+endscript
+
+script ghwor_song_lists_up
+if ( $ghwor_jump_page >= 0 )
+    Change ghwor_jump_page = -1
+else
+    Change ghwor_jump_source = -1
+endif
+songlist_options_go_to_menu type = #584CF9E9 use_back_index = 1
+if ( $ghwor_jump_source >= 0 )
+    songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back ghwor_song_lists_up } ] replace_handlers
+endif
+endscript
+)qb";
+
 constexpr std::string_view kSongScripts = R"qb(
 // Here and not with the bands' scripts: hold_drumkit_piece is patched with or without anything imported, and the
 // imported songs' scriptevents need no imported character or venue. A missing one crashed the first drum hit.
@@ -3420,6 +3752,7 @@ bool Patch(std::string_view name, std::span<const uint8_t> body, qb::Script& out
 bool CompileOwn(std::vector<qb::Script>& out, std::string* error, bool with_imports) {
   if (!qb::CompileFile(kOnlineScripts, out, error)) return false;
   if (!qb::CompileFile(kSongScripts, out, error)) return false;
+  if (!qb::CompileFile(kSongListScripts, out, error)) return false;
   if (!with_imports) return true;
   return qb::CompileFile(kOwnScripts, out, error) && qb::CompileFile(kBandScripts, out, error) &&
          qb::CompileFile(kVenueScripts, out, error);

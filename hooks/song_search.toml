@@ -1,0 +1,13 @@
+# The song list's search (src/song_search.cpp, local_docs/150): a condition of ours in the list's filterspec, answered
+# from the search the scripts set instead of the game's value-by-value test.
+
+[[midasm_hook]]
+address = 0x823EB128   # mflr r12 (the entry of sub_823EB128, a song tested against a filter)
+name = "GHWoRSongSearchSourceHook"
+registers = ["r3"]
+
+[[midasm_hook]]
+address = 0x823EB18C   # mr r3,r18 (a condition's key about to be looked up in the song)
+name = "GHWoRSongSearchTestHook"
+registers = ["r11", "r18", "r26"]
+jump_address_on_true = 0x823EB2C0   # li r27,1 (the condition met)

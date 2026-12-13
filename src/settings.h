@@ -333,6 +333,11 @@ class Settings final : public rex::SettingOwner {
               "The song's clock advanced by the time between the vertical blanks themselves: it no longer gains "
               "on the music with V-Sync off (a blank counted twice when frames run faster than the blanks) nor "
               "at a hitch longer than 10 blanks. false = the game's own sums of the last blanks' intervals");
+  // src/song_lists.cpp
+  REX_SETTING(bool, song_lists, true,
+              "The song list sorted by source: the player's own songs (Clone Hero, Rock Band) under a row for each "
+              "list, the folder that holds them, and the jump menu's Clone Hero / Rock Band open their lists. "
+              "false = one row a source, as the game has it");
   // src/song_sort.cpp
   REX_SETTING(bool, songlist_ignore_the, false,
               "The song list sorts titles and artists without a leading \"The\", as on the console. false = "

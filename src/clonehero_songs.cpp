@@ -50,6 +50,8 @@
 
 #include "guest_qb.h"
 #include "settings.h"
+#include "song_lists.h"
+#include "song_search.h"
 
 #include <rex/filesystem/file_system_error.h>
 #include <rex/filesystem/file_system_provider.h>
@@ -386,6 +388,9 @@ uint32_t SongProps(uint8_t* base, Arena& arena, const Song& song, uint32_t chall
   StructBuilder s(base, arena);
   s.Add(QbKey("allowed_in_quickplay"), kTypeInteger, 1);
   s.Add(QbKey("artist"), kTypeWideString, GuestWideString(base, arena, song.Get("artist")));
+  if (!song.Get("album").empty()) {  // the list's details and its search (src/song_search.cpp)
+    s.Add(QbKey("album_title"), kTypeWideString, GuestWideString(base, arena, song.Get("album")));
+  }
   s.Add(QbKey("checksum"), kTypeName, QbKey(song.id));
   s.Add(QbKey("duration"), kTypeInteger, uint32_t(song.GetInt("duration", 0)));
   s.Add(QbKey("genre"), kTypeName, QbKey(song.Get("genre").empty() ? "Modern Rock" : song.Get("genre")));
@@ -553,6 +558,29 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
     }
     g_props[k].store(props.address(), std::memory_order_release);
     REXLOG_INFO("[clone hero] {} songs in the song list's \"{}\" source", list.size(), kind.name);
+  }
+  // The lists inside the sources (src/song_lists.cpp): each song's list= line, by its source.
+  {
+    std::vector<std::string> names;
+    for (const Source& kind : kSources) names.push_back(kind.name);
+    std::vector<song_lists::Song> places;
+    places.reserve(g_songs.size());
+    for (const Song& song : g_songs) {
+      song_lists::Song place;
+      place.checksum = QbKey(song.id);
+      place.source = song.Get("source") == "rockband" ? 1 : 0;
+      const std::string list = song.Get("list");
+      for (size_t a = 0; a <= list.size() && !list.empty();) {
+        const size_t b = std::min(list.find('|', a), list.size());
+        place.path.push_back(list.substr(a, b - a));
+        a = b + 1;
+      }
+      places.push_back(std::move(place));
+    }
+    song_lists::Build(base, memory, names, places);
+    std::unordered_map<uint32_t, std::string> charters;
+    for (const Song& song : g_songs) charters.emplace(QbKey(song.id), song.Get("charter"));
+    song_search::SetCharters(std::move(charters));
   }
   std::map<uint32_t, std::string> ids;
   for (const Song& song : g_songs) {
