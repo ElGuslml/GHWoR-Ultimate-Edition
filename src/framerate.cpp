@@ -17,6 +17,7 @@
 //
 // The waits of src/thread_waits.cpp follow the vblank's rate (VblankPeriod).
 
+#include "ingame_menu.h"
 #include "framerate.h"
 #include "keyboard.h"
 
@@ -134,6 +135,7 @@ void GHWoRMainFrameHook() {
   last = now;
   // NativeXRenderer's summary line counts a song's frames apart (its D181): a player's log then measures the play.
   native_x_renderer::SetMainActivity(ghwor::PlayingSong());
+  ghwor::ingame_menu::OnMainFrame();
 }
 
 // The frames of a song by the vertical blanks each took, for the log: at a fixed rate a frame that misses its blank waits

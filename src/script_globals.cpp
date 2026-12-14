@@ -25,6 +25,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <vector>
@@ -54,11 +55,40 @@ uint8_t* Base() {
   return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
+// The readable guest ranges found while a series of changes is applied (CacheScope): every load and store asks
+// Readable, and a VirtualQuery each made the in-game menu's ~200 values take some 770 ms (the globals' hash chains and
+// the structs' components walked through it, 2026-12-14). Within one series the pages a walk reads stay committed.
+struct ReadableRange {
+  uint32_t lo = 0, hi = 0;
+};
+thread_local std::vector<ReadableRange>* t_readable = nullptr;
+
+class CacheScope {
+ public:
+  CacheScope() : outer_(t_readable) {
+    if (!outer_) t_readable = &ranges_;
+  }
+  ~CacheScope() {
+    if (!outer_) t_readable = nullptr;
+  }
+  CacheScope(const CacheScope&) = delete;
+  CacheScope& operator=(const CacheScope&) = delete;
+
+ private:
+  std::vector<ReadableRange>* outer_;
+  std::vector<ReadableRange> ranges_;
+};
+
 // Whether the host has the guest's bytes there (a pointer followed from the game's data, checked before it is read).
 bool Readable(uint32_t address, uint32_t size) {
   uint8_t* base = Base();
   if (!base || address < 0x10000 || address + size < address) {
     return false;
+  }
+  if (t_readable) {
+    for (const ReadableRange& r : *t_readable) {
+      if (address >= r.lo && address + size <= r.hi) return true;
+    }
   }
 #ifdef _WIN32
   uint8_t* p = base + address;
@@ -68,6 +98,11 @@ bool Readable(uint32_t address, uint32_t size) {
     if (!VirtualQuery(p, &info, sizeof(info)) || info.State != MEM_COMMIT || !info.Protect ||
         (info.Protect & (PAGE_NOACCESS | PAGE_GUARD))) {
       return false;
+    }
+    if (t_readable && t_readable->size() < 256 && static_cast<uint8_t*>(info.BaseAddress) >= base) {
+      const uint64_t lo = uint64_t(static_cast<uint8_t*>(info.BaseAddress) - base);
+      const uint64_t hi = std::min<uint64_t>(lo + info.RegionSize, 0x100000000ull);
+      if (lo < hi) t_readable->push_back({uint32_t(lo), uint32_t(hi == 0x100000000ull ? 0xFFFFFFFFu : hi)});
     }
     p = static_cast<uint8_t*>(info.BaseAddress) + info.RegionSize;
   }
@@ -120,10 +155,24 @@ struct Change {
   bool as_float = false;  // a top-level integer made a float
   double value = 0.0;
   bool applied = false;
+  std::string group;            // a group ReplaceGroup can take back and set again ("" none)
+  std::vector<uint32_t> slots;  // the values it wrote (their first value kept in g_originals)
+};
+
+// A value's state before any change wrote it: its bits, and for a top-level integer made a float, its node's type.
+struct Original {
+  uint32_t bits = 0;
+  uint32_t type_address = 0;  // 0: the type left alone
+  uint8_t type = 0;
 };
 
 std::mutex g_mutex;
 std::vector<Change> g_changes;
+std::map<uint32_t, Original> g_originals;  // slot -> its console value
+// The group the changes being added belong to (BeginGroup .. EndGroup, or ReplaceGroup), and while ReplaceGroup
+// runs its function the changes it adds (added under ReplaceGroup's lock).
+std::string g_group;
+thread_local std::vector<Change>* t_collect = nullptr;
 std::map<uint64_t, int32_t> g_reads;  // (script << 32 | global) -> the value read
 std::atomic<bool> g_pending{false};
 std::atomic<bool> g_has_reads{false};
@@ -185,9 +234,25 @@ void Add(std::string path, double value, bool scale, bool as_float = false) {
     REXLOG_ERROR("[script globals] '{}': not a path", change.path);
     return;
   }
+  change.group = g_group;
+  if (t_collect) {
+    t_collect->push_back(std::move(change));
+    return;
+  }
   std::lock_guard lock(g_mutex);
   g_changes.push_back(std::move(change));
   g_pending = true;
+}
+
+void Remember(uint32_t slot, uint32_t type_address) {
+  if (g_originals.count(slot)) return;
+  Original o;
+  o.bits = Load32(slot);
+  if (type_address) {
+    o.type_address = type_address;
+    o.type = Load8(type_address);
+  }
+  g_originals[slot] = o;
 }
 
 // The global's node, through the globals that name another.
@@ -279,7 +344,11 @@ uint32_t FloatBits(float f) {
   return bits;
 }
 
+// The values' log lines: off while ReplaceGroup applies (the in-game menu: some 200 lines a change, each slow).
+bool g_quiet = false;
+
 void ApplyChanges() {
+  CacheScope cache;
   for (Change& change : g_changes) {
     if (change.applied) {
       continue;
@@ -290,26 +359,32 @@ void ApplyChanges() {
     }
     change.applied = true;
     if (change.as_float && change.steps.empty() && Load8(node + 2) == kTypeInteger) {
+      Remember(node + 12, node + 2);
+      change.slots.push_back(node + 12);
       const int32_t before = int32_t(Load32(node + 12));
       const float after = float(before * change.value);
       Store8(node + 2, kTypeFloat);
       Store32(node + 12, FloatBits(after));
-      REXLOG_INFO("[script globals] {}: {} -> {} (a float now)", change.path, before, after);
+      if (!g_quiet) REXLOG_INFO("[script globals] {}: {} -> {} (a float now)", change.path, before, after);
       continue;
     }
     int count = 0;
     Walk(Load8(node + 2), node + 12, change.steps, 0, change.path, [&](uint32_t slot, uint8_t type) {
+      if (type == kTypeFloat || type == kTypeInteger) {
+        Remember(slot, 0);
+        change.slots.push_back(slot);
+      }
       if (type == kTypeFloat) {
         float before = AsFloat(Load32(slot));
         float after = float(change.scale ? before * change.value : change.value);
         Store32(slot, FloatBits(after));
-        REXLOG_INFO("[script globals] {}: {} -> {}", change.path, before, after);
+        if (!g_quiet) REXLOG_INFO("[script globals] {}: {} -> {}", change.path, before, after);
         ++count;
       } else if (type == kTypeInteger) {
         int32_t before = int32_t(Load32(slot));
         int32_t after = int32_t(std::lround(change.scale ? before * change.value : change.value));
         Store32(slot, uint32_t(after));
-        REXLOG_INFO("[script globals] {}: {} -> {}", change.path, before, after);
+        if (!g_quiet) REXLOG_INFO("[script globals] {}: {} -> {}", change.path, before, after);
         ++count;
       } else {
         REXLOG_ERROR("[script globals] {}: a type {}, left as it is", change.path, type);
@@ -350,6 +425,40 @@ void ReadAs(std::string_view script, std::string_view global, int32_t value) {
 void TrackReaders() { g_track_readers = true; }
 
 uint32_t LastReader() { return t_last_reader; }
+
+void BeginGroup(std::string_view group) { g_group = group; }
+
+void EndGroup() { g_group.clear(); }
+
+bool ReplaceGroup(std::string_view group, const std::function<void()>& add) {
+  std::lock_guard lock(g_mutex);
+  CacheScope cache;
+  if (!FindNode(QbKey("highway_guitar1"))) {
+    return false;  // the scripts' globals not loaded yet
+  }
+  // The group's values back to the console's, in the reverse of their writing; then the group's changes made again.
+  for (auto c = g_changes.rbegin(); c != g_changes.rend(); ++c) {
+    if (c->group != group) continue;
+    for (auto s = c->slots.rbegin(); s != c->slots.rend(); ++s) {
+      const auto o = g_originals.find(*s);
+      if (o == g_originals.end()) continue;
+      Store32(*s, o->second.bits);
+      if (o->second.type_address) Store8(o->second.type_address, o->second.type);
+    }
+  }
+  std::erase_if(g_changes, [&](const Change& c) { return c.group == group; });
+  std::vector<Change> added;
+  g_group = group;
+  t_collect = &added;
+  add();
+  t_collect = nullptr;
+  g_group.clear();
+  for (Change& c : added) g_changes.push_back(std::move(c));
+  g_quiet = true;
+  ApplyChanges();
+  g_quiet = false;
+  return true;
+}
 
 bool Pending() { return g_pending.load(std::memory_order_relaxed); }
 

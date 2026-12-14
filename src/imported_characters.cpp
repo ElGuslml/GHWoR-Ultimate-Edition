@@ -1866,6 +1866,7 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
   for (const qb::Script& s : scripts) need += 12 + ((uint32_t(s.body.size()) + 3) & ~3u) + 20;
   need += 6 * 20 + 16;  // ghwor_jump_source, _page, _from, _to, _depth, _stack
+  need += 7 * 20;       // ghwor_menu_hide, _action, _paused, _lyrics_x, _y, _scale, ghwor_lyrics_highway_id
   need += 4 * 20 + 8 + 12 * 16 + 2048;  // the search's globals and texts (SongSearchTexts)
   const uint32_t block = memory->SystemHeapAlloc(need);
   if (!block) return 0;
@@ -1878,6 +1879,17 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
       !SetGlobal(base, arena, QbKey("ghwor_jump_depth"), kTypeInteger, 0) ||
       !SetGlobal(base, arena, QbKey("ghwor_jump_stack"), kTypeArray, MakeArray(base, arena, kTypeStruct, {}, 0x00010000))) {
     REXLOG_WARN("[song lists] the jump menu's globals not made");
+  }
+  // The in-game menu (src/ingame_menu.cpp): its panel open over the pause, an action asked of our
+  // ghwor_menu_pause_watch, the pause showing, the lyrics' size to apply and the lyrics highway's id.
+  if (!SetGlobal(base, arena, QbKey("ghwor_menu_hide"), kTypeInteger, 0) ||
+      !SetGlobal(base, arena, QbKey("ghwor_menu_action"), kTypeInteger, 0) ||
+      !SetGlobal(base, arena, QbKey("ghwor_menu_paused"), kTypeInteger, 0) ||
+      !SetGlobal(base, arena, QbKey("ghwor_menu_lyrics_x"), kTypeFloat, 0) ||
+      !SetGlobal(base, arena, QbKey("ghwor_menu_lyrics_y"), kTypeFloat, 0) ||
+      !SetGlobal(base, arena, QbKey("ghwor_menu_lyrics_scale"), kTypeFloat, 0x3F800000) ||
+      !SetGlobal(base, arena, QbKey("ghwor_lyrics_highway_id"), kTypeName, QbKey("none"))) {
+    REXLOG_WARN("[ingame menu] ghwor_menu_hide not made: the pause stays shown under the panel");
   }
   // The song list's search (src/song_search.cpp; our ghwor_song_search_*): its state and its texts in the game's
   // language.

@@ -20,7 +20,7 @@ includes = ["hooks/song_sync.toml", "hooks/perf_measure.toml", "hooks/lighting_j
             "hooks/cloth_step.toml", "hooks/imported_venues.toml", "hooks/screen_fx.toml",
             "hooks/imported_songs.toml", "hooks/game_memory.toml", "hooks/song_sort.toml", "hooks/song_lists.toml", "hooks/song_search.toml",
             "hooks/clonehero.toml", "hooks/clonehero_notes.toml",
-            "hooks/lyrics.toml", "hooks/hit_engine.toml"]
+            "hooks/lyrics.toml", "hooks/hit_engine.toml", "hooks/ingame_menu.toml"]
 
 # Codegen: the registers no call passes on are local variables of each function, not fields of the PPCContext, so
 # the compiler keeps them in host registers and the __savegprlr/__restgprlr helpers are elided, as in GH5, GH Van

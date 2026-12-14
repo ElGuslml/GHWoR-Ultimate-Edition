@@ -16,6 +16,8 @@
 //   stem_part=<stem>|<offset>+<size>,...|<hex>   that audio is a part of the file (a .sng), its bytes masked
 //   preview_start=8000  rate=48000  frames=13590129  gain_db=-16.5   the preview's start (ms), the audio's rate and
 //                                  length and its gain: given, the files are not opened at the start
+//   limit=12x0,3x14,...     the peak limiter's envelope (RecompLauncher's loudness.h): its reduction in tenths of a dB
+//                           per 10 ms step, as runs; applied to every bank as it is read (local_docs/155)
 //   drum_lanes=4            the drums' lanes: on four the highway has four whatever the kit (src/drums.cpp)
 //   double_kick=1           the drums have the second pedal's notes
 //   source=rockband         a song of a Rock Band package (local_docs/137): in the list's "Rock Band" source, its
@@ -47,6 +49,7 @@
 #include "clonehero_songs.h"
 
 #include "clonehero_audio.h"
+#include "loudness.h"  // RecompLauncher's
 #include "clonehero_scores.h"
 
 #include "guest_qb.h"
@@ -188,6 +191,8 @@ std::vector<Song> ReadLibrary(const std::filesystem::path& path) {
     } else if (key == "gain_db") {
       songs.back().audio.gain_db = float(std::atof(value.c_str()));
       songs.back().audio.gain_given = true;
+    } else if (key == "limit") {
+      songs.back().audio.limit = launcher::loudness::EnvelopeFromText(value);
     } else if (key == "preview_start") {
       songs.back().audio.preview_start_ms = uint32_t(std::atoi(value.c_str()));
     } else if (key == "id") {

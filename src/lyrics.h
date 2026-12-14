@@ -12,5 +12,7 @@ void Configure();
 // The line our patch of backup_vocals_create_highway adds for the size chosen (ghwor_lyrics_size): the display scaled
 // and placed again. Empty at 100 %.
 std::string SizeLine();
+// The lyrics highway's position and scale for a size in percent (the in-game menu's live change).
+void SizeProps(int size, double& x, double& y, double& scale);
 
 }  // namespace ghwor::lyrics

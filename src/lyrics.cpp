@@ -54,6 +54,12 @@ void Configure() {
   REXLOG_INFO("[lyrics] the lyrics on screen while playing (ghwor_show_lyrics), size {} %", Size());
 }
 
+void SizeProps(int size, double& x, double& y, double& scale) {
+  scale = std::clamp(size, 50, 125) / 100.0;
+  x = kCenterX * (1 - scale);
+  y = kOffsetY + kTextTop * (1 - scale);
+}
+
 std::string SizeLine() {
   const int size = Size();
   if (size == 100) {

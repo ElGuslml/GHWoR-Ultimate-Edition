@@ -67,6 +67,9 @@ struct State {
   bool active = false;
 };
 
+// The in-game menu makes the highways again in a song: that is no new song (HoldSong).
+std::atomic<bool> g_hold_song{false};
+
 State& TheState() {
   static State state;
   return state;
@@ -173,13 +176,32 @@ void Configure() {
                                          BrightnessOf(state, state.next));
 }
 
+void Reconfigure() {
+  {
+    State& state = TheState();
+    std::lock_guard lock(state.mutex);
+    if (state.active) native_x_renderer::ReplaceTexture(kHighwayTexture, {}, 1.0f);
+    state.folder.clear();
+    state.pool.clear();
+    state.dims.clear();
+    state.global_dim.clear();
+    state.random = false;
+    state.current.clear();
+    state.next.clear();
+    state.active = false;
+  }
+  Configure();
+}
+
+void HoldSong(bool hold) { g_hold_song = hold; }
+
 }  // namespace ghwor::highway
 
 // [[midasm_hook]] 0x82182EA8 (the entry of sub_82182EA8, GeneratePosTable: a highway made, at a song's start and once
 // at the boot): a random picture changes at each song, the next one preloaded.
 void GHWoRHighwaySongHook() {
   State& state = TheState();
-  if (!state.random) return;
+  if (!state.random || g_hold_song) return;
   std::lock_guard lock(state.mutex);
   const auto now = std::chrono::steady_clock::now();
   const bool new_song = now - state.last_song > std::chrono::seconds(3);

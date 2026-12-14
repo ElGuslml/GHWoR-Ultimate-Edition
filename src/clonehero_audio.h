@@ -51,15 +51,13 @@ struct SongAudio {
   uint32_t rate = 0;
   uint64_t frames = 0;
   // The gain applied to every file, in dB: the library's (gain_db=, the launcher's measure), else Measure's estimate
-  // that brings the song to the game's own level (kTargetLoudnessDb).
+  // that brings the song to the game's own level (RecompLauncher's loudness.h, kTargetLufs).
   float gain_db = 0.0f;
   bool gain_given = false;
+  // The peak limiter's envelope (the library's limit= line, RecompLauncher's loudness.h): empty, none.
+  std::vector<uint8_t> limit;
 };
 
-// The loudness (the median RMS of the loud half-seconds) at which a file plays as loud as the game's own songs in
-// play: measured in songs, five of WoR's at -20.6 to -21.5 LUFS from the PC's output against Clone Hero's at -29.7 and
-// -30.0 with -27 here (local_docs/132, section 16).
-constexpr float kTargetLoudnessDb = -18.0f;
 // The game plays the song list's previews quieter than its songs: what the preview bank takes off a song's gain.
 constexpr float kPreviewTrimDb = -9.0f;
 

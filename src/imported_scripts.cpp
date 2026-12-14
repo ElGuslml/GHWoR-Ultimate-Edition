@@ -1506,11 +1506,18 @@ void PatchOptionsDestroy(Text& t) {
 // Their size chosen: the display scaled and placed again, before anything is put in it.
 void PatchLyricsSize(Text& t) {
   const std::string line = ghwor::lyrics::SizeLine();
-  if (line.empty()) return;
   constexpr std::string_view kAlias =
       "<backup_vocals_highway_id> : Desc_ResolveAlias name = alias_note_scale param = lyrics_container";
-  t.Insert(Need(t.Find(kAlias), kAlias), line);
+  const size_t at = Need(t.Find(kAlias), kAlias);
+  // Its id kept for the in-game menu (ghwor_menu_pause_watch's action 2: the size changed in a song).
+  t.Insert(at, "Change ghwor_lyrics_highway_id = <backup_vocals_highway_id>");
+  if (!line.empty()) t.Insert(at, line);
 }
+
+// The in-game menu (src/ingame_menu.cpp, local_docs/155): the pause starts our watcher, which hides the pause's
+// elements while the panel is open.
+void PatchPauseMenu(Text& t) { t.Insert(1, "SpawnScriptNow ghwor_menu_pause_watch"); }
+
 
 struct Patcher {
   std::string_view name;
@@ -1519,6 +1526,7 @@ struct Patcher {
 };
 constexpr Patcher kPatchers[] = {
     {"backup_vocals_create_highway", PatchLyricsSize, true},
+    {"ui_create_pausemenu", PatchPauseMenu, true},
     {"net_songlist_continue_msg", PatchNetSongVenue, true},
     {"net_set_randomized_playlist", PatchNetPlaylistVenue, true},
     {"start_song_got_net_appearance", PatchNetAppearance, true},
@@ -3000,6 +3008,335 @@ endscript
 )qb";
 
 // Online play's (loaded with or without anything imported).
+constexpr std::string_view kMenuScripts = R"qb(
+// The in-game menu (src/ingame_menu.cpp, local_docs/155). Spawned by the pause (ui_create_pausemenu): while the pause
+// shows, its menu, its black curtain and the buttons' helpers are hidden when the C++ sets $ghwor_menu_hide to 1 (the
+// panel opened) and shown again at 0, so the frozen highway is seen behind the panel. Runs while the game is paused.
+script ghwor_menu_pause_watch
+SetSpawnInstanceLimits struct{max=1,management=ignore_spawn_request}
+setscriptcannotpause
+<hidden> = 0
+<seen> = 0
+<waited> = 0
+begin
+    if ScreenElementExists struct{id=pause_menu_desc_id}
+        <seen> = 1
+        Change ghwor_menu_paused = 1
+        if NOT ( $ghwor_menu_hide = <hidden> )
+            <hidden> = ( $ghwor_menu_hide )
+            if ( <hidden> = 1 )
+                <alpha> = 0.0
+                <curtain> = 0.0
+            else
+                <alpha> = 1.0
+                <curtain> = ( $g_pause_curtain_max_alpha )
+            endif
+            pause_menu_desc_id : SE_SetProps alpha = <alpha>
+            if ScreenElementExists struct{id=pause_curtain}
+                pause_curtain : SE_SetProps alpha = <curtain>
+            endif
+            if ScreenElementExists struct{id=user_control_container}
+                user_control_container : SE_SetProps alpha = <alpha>
+            endif
+        endif
+    else
+        if ( <seen> = 1 )
+            Change ghwor_menu_paused = 0
+            break
+        endif
+        <waited> = ( <waited> + 1 )
+        if ( <waited> > 300 )
+            break
+        endif
+    endif
+    // An action the panel asks for (src/ingame_menu.cpp): 1 the highways reshaped with the values changed, 2
+    // the lyrics' size, 3 the highways' color only.
+    if NOT ( $ghwor_menu_action = 0 )
+        <action> = ( $ghwor_menu_action )
+        Change ghwor_menu_action = 0
+        if ( <action> = 1 )
+            ghwor_menu_reshape_highways
+        endif
+        if ( <action> = 3 )
+            // The look only (style, opacity): each highway's color set again from highway_normal (Star Power's
+            // while it is on), as GuitarEvent_StarPowerOff and highway_pulse_black do.
+            <color_player> = 1
+            begin
+                FormatText checksumname = highway_sprite "Highway_2Dp%p" p = <color_player> AddToStringLookup = true
+                if ScreenElementExists id = <highway_sprite>
+                    if PlayerInfoEquals <color_player> star_power_used = 1
+                        SetScreenElementProps id = <highway_sprite> rgba = ( $highway_starpower )
+                    else
+                        SetScreenElementProps id = <highway_sprite> rgba = ( $highway_normal )
+                    endif
+                endif
+                <color_player> = ( <color_player> + 1 )
+            repeat 4
+        endif
+        if ( <action> = 2 )
+            // The lyrics' size (src/lyrics.cpp's SizeProps, written by the C++).
+            <lyrics_id> = ( $ghwor_lyrics_highway_id )
+            if ScreenElementExists id = <lyrics_id>
+                <lyrics_pos> = ( ( (1.0,0.0) * $ghwor_menu_lyrics_x ) + ( (0.0,1.0) * $ghwor_menu_lyrics_y ) )
+                <lyrics_id> : SE_SetProps pos = <lyrics_pos> scale = ( $ghwor_menu_lyrics_scale )
+            endif
+        endif
+    endif
+    wait struct{1,frame}
+repeat
+endscript
+
+// Every player's highway reshaped in place from the globals as they are now (highway_guitar1, the projection, the
+// times), nothing destroyed: the HUD's widgets, the gems on the highway and the meters stay as they are. The game's own
+// pieces for it: generate_pos_table (the shape's table, the buttons' data, the fade, the C's rows), init_morph_targets
+// (made once a session by the first highway_scale_manager) and update_highway_scale (the sprite's place, the fretbars,
+// the sidebars' containers, the nowbar, the gem container, the meters, the whammy, the rails, the fade point), as
+// Party Play's highways change when a player comes in; then what setup_highway sets only when it makes an element (the
+// sprite's width, the fade, the sidebars' sprites, the buttons, their strings and glows, the prepass), and the times
+// (morph_scroll_speed: scroll_time, the texture's speed, the gems' places). local_docs/155.
+script ghwor_menu_reshape_highways
+<player> = 1
+begin
+    FormatText checksumname = container "highway_containerp%p" p = <player>
+    if ScreenElementExists id = <container>
+        generate_pos_table player = <player>
+    endif
+    <player> = ( <player> + 1 )
+repeat 4
+init_morph_targets
+<player> = 1
+begin
+    FormatText checksumname = container "highway_containerp%p" p = <player>
+    if ScreenElementExists id = <container>
+        ghwor_menu_reshape_highway player = <player> container = <container>
+    endif
+    <player> = ( <player> + 1 )
+repeat 4
+endscript
+
+// ButtonCheckerInit of a script of its own: the player's button checker reads the buttons' places again (its
+// sub_82187930, from button_up_models; ButtonCheckerPerFrame puts the heads, necks and lips there every frame), the
+// state it keeps for its script made in this one, not in the song's button_checker.
+script ghwor_menu_button_checker_init
+ButtonCheckerInit player = <player>
+endscript
+
+script ghwor_menu_reshape_highway
+GetPlayerInfo <player> difficulty
+GetPlayerInfo <player> part
+get_num_non_vocals_players_onscreen
+get_non_vocalist_player_number player = <player>
+get_highway_pos_and_scale num_non_vocals_players = <num_non_vocals_players> non_vocalist_player = <non_vocalist_player> player = <player>
+pos_table = ( $highway_pos_table [ ( <player> -1 ) ] )
+// The two rows of the chart the highway lies between, as highway_scale_manager works them out.
+eof0 = ( ( ( $highway_scale_chart ) [ 0 ] ) . extra_offset_factor )
+eof1 = ( ( ( $highway_scale_chart ) [ 1 ] ) . extra_offset_factor )
+eof2 = ( ( ( $highway_scale_chart ) [ 2 ] ) . extra_offset_factor )
+eof3 = ( ( ( $highway_scale_chart ) [ 3 ] ) . extra_offset_factor )
+morph0 = 0
+morph1 = 1
+morph_eof0 = <eof0>
+morph_eof1 = <eof1>
+if ( <extra_offset_factor> <= <eof1> )
+    if ( <extra_offset_factor> <= <eof2> )
+        <morph0> = 2
+        <morph1> = 3
+        <morph_eof0> = <eof2>
+        <morph_eof1> = <eof3>
+    else
+        <morph0> = 1
+        <morph1> = 2
+        <morph_eof0> = <eof1>
+        <morph_eof1> = <eof2>
+    endif
+endif
+morph_lerp = ( ( <extra_offset_factor> - <morph_eof0> ) / ( <morph_eof1> - <morph_eof0> ) )
+// The highway's sprite: its width (its place and scale update_highway_scale sets), and the fade.
+FormatText checksumname = highway_name "Highway_2Dp%p" p = <player> AddToStringLookup = true
+hdims = ( ( <pos_table> . highway_top_width ) * (1.0,0.0) )
+if ScreenElementExists id = <highway_name>
+    SetScreenElementProps id = <highway_name> dims = <hdims>
+endif
+fe = ( ( <pos_table> . highway_playline ) - ( ( <pos_table> . highway_height ) * <hw_y_scale> ) )
+fs = ( <fe> + ( ( <pos_table> . highway_fade ) * <hw_y_scale> ) )
+Set2DHighwayFade start = <fs> end = <fe> id = <highway_name> player = <player>
+SetProjectSpecificSpriteParams highwaystartfade = <fs> highwayendfade = <fe> player = <player>
+sethighwayfadeparams topfade = <fe> bottomfade = <fs> player = <player>
+// The sidebars' sprites.
+scale = ( ( ( <pos_table> . sidebar_x_scale ) * (2.0,0.0) ) + ( ( <pos_table> . sidebar_y_scale ) * (0.0,1.0) ) )
+rscale = ( ( ( 0 - ( <pos_table> . sidebar_x_scale ) ) * (2.0,0.0) ) + ( ( <pos_table> . sidebar_y_scale ) * (0.0,1.0) ) )
+NSGscale = ( ( ( <pos_table> . sidebar_x_scale ) * (2.0,0.0) ) + ( ( <pos_table> . sidebar_y_scale ) * (0.0,4.0) ) )
+NGSrscale = ( ( ( 0 - ( <pos_table> . sidebar_x_scale ) ) * (2.0,0.0) ) + ( ( <pos_table> . sidebar_y_scale ) * (0.0,4.0) ) )
+FormatText checksumname = name "Sidebar_NSGLOW_leftp%p" p = <player>
+if ScreenElementExists id = <name>
+    SetScreenElementProps id = <name> scale = <NSGscale>
+endif
+FormatText checksumname = name "sidebar_leftp%p" p = <player>
+if ScreenElementExists id = <name>
+    SetScreenElementProps id = <name> scale = <scale>
+    Set2DHighwayFade start = <fs> end = <fe> id = <name> player = <player>
+endif
+FormatText checksumname = name "Sidebar_NSGLOW_rightp%p" p = <player>
+if ScreenElementExists id = <name>
+    SetScreenElementProps id = <name> scale = <NGSrscale>
+endif
+FormatText checksumname = name "sidebar_rightp%p" p = <player>
+if ScreenElementExists id = <name>
+    SetScreenElementProps id = <name> scale = <rscale>
+    Set2DHighwayFade start = <fs> end = <fe> id = <name> player = <player>
+endif
+// The prepass (the venue's cut-out under the highway).
+FormatText checksumname = name "prepass_spritep%p" p = <player>
+if ScreenElementExists id = <name>
+    hpos = ( ( 0.0 - ( ( <pos_table> . highway_top_width ) / 2.0 ) ) * (1.0,0.0) )
+    SetScreenElementProps id = <name> pos = <hpos> dims = <hdims>
+endif
+ghwor_menu_reshape_buttons player = <player> part = <part> pos_table = <pos_table>
+// The C's copies of the lanes: the gems' (SetGemConstants: each color's start, end and angle, from button_models, the
+// shape's table and destroy_time) and the button checker's (the buttons' places it animates every frame).
+SetGemConstants player = <player>
+if NOT ( <part> = vocals )
+    SpawnScriptNow ghwor_menu_button_checker_init params = { player = <player> }
+endif
+// Everything placed for the new shape, the container's tags with it (highway_scale_manager reads them).
+update_highway_scale {
+    player = <player>
+    x_scale_factor = <hw_x_scale>
+    y_scale_factor = <hw_y_scale>
+    extra_offset_factor = <extra_offset_factor>
+    heightoffsetfactor = ( <pos_table> . perspectivefact )
+    heightoffsetexp = ( <pos_table> . perspectiveexp )
+    lerping_factor = 1.0
+    target_player_morph0 = <morph0>
+    target_player_morph1 = <morph1>
+    target_player_morph_lerp_val = <morph_lerp>
+}
+<container> : SetTags {
+    start_extra_offset_factor = <extra_offset_factor>
+    dest_extra_offset_factor = <extra_offset_factor>
+    curr_extra_offset_factor = <extra_offset_factor>
+    start_x_scale = <hw_x_scale>
+    dest_x_scale = <hw_x_scale>
+    curr_x_scale = <hw_x_scale>
+    start_y_scale = <hw_y_scale>
+    dest_y_scale = <hw_y_scale>
+    curr_y_scale = <hw_y_scale>
+    start_heightoffsetfactor = ( <pos_table> . perspectivefact )
+    dest_heightoffsetfactor = ( <pos_table> . perspectivefact )
+    curr_heightoffsetfactor = ( <pos_table> . perspectivefact )
+    start_heightoffsetexp = ( <pos_table> . perspectiveexp )
+    dest_heightoffsetexp = ( <pos_table> . perspectiveexp )
+    curr_heightoffsetexp = ( <pos_table> . perspectiveexp )
+    lerping_factor = 1.0
+}
+// The times: scroll_time, the texture's speed and the gems' places (on the new lanes).
+morph_scroll_speed player = <player> difficulty = <difficulty> blend_time = 0
+updategempositions player = <player>
+GetPlayerInfo <player> band_member
+if ( ( <band_member> = drummer ) OR ( <band_member> = drummer2 ) )
+    GetPlayerInfo <player> scroll_time
+    highway_speed = ( 0.0 - ( ( <pos_table> . ghighwaytiling ) / ( <scroll_time> - $destroy_time ) ) )
+    if ( <band_member> = drummer )
+        SetMaterialProperty mat = "Mat_Drum_Fill" prop = "m_velocityV" x = <highway_speed> y = 0.0 z = 0.0 w = 0.0
+    else
+        SetMaterialProperty mat = "Mat_Drum_Fill2" prop = "m_velocityV" x = <highway_speed> y = 0.0 z = 0.0 w = 0.0
+    endif
+endif
+endscript
+
+// The buttons at the strike line, their strings and touch glows, and the nowbar's glow, placed as
+// setup_button_up_models places them when it makes them (from the button data generate_pos_table set).
+script ghwor_menu_reshape_buttons
+now_scale = ( ( ( <pos_table> . nowbar_scale_x ) * (1.0,0.0) ) + ( ( <pos_table> . nowbar_scale_y ) * (0.0,1.0) ) )
+get_num_non_vocals_players_onscreen
+FormatText checksumname = nowbar_glow_name "nowbar_glowp%p" p = <player>
+if ScreenElementExists id = <nowbar_glow_name>
+    if ( <num_non_vocals_players> = 1 )
+        nowbar_glow_scale = ( <now_scale> * $nowbar_glow_scale1 )
+    elseif ( <num_non_vocals_players> = 2 )
+        nowbar_glow_scale = ( <now_scale> * $nowbar_glow_scale2 )
+    else
+        nowbar_glow_scale = ( <now_scale> * $nowbar_glow_scale3 )
+    endif
+    SetScreenElementProps id = <nowbar_glow_name> pos = ( $nowbar_glow_pos ) scale = <nowbar_glow_scale>
+endif
+string_scale = ( ( ( <pos_table> . string_scale_x ) * (1.0,0.0) ) + ( ( <pos_table> . string_scale_y ) * (0.0,1.0) ) )
+tg_x_scale = ( ( <string_scale> [ 0 ] ) * 3.0 )
+tg_y_scale = ( ( <string_scale> [ 1 ] ) * 2.5 )
+touch_glow_scale = ( ( <tg_x_scale> * (1.0,0.0) ) + ( <tg_y_scale> * (0.0,1.0) ) )
+if NOT PlayerInfoEquals <player> part = drum
+    props = $touch_glow_props
+else
+    if UseFourLaneHighway player = <player>
+        props = $touch_glow_props_rb_drum
+    else
+        props = $touch_glow_props_drum
+    endif
+endif
+GetArraySize struct{$gem_colors}
+array_count = 0
+begin
+    color = ( $gem_colors [ <array_count> ] )
+    if StructureContains structure = ( ( $button_up_models [ ( <player> -1 ) ] ) . <color> ) name = name
+        <pos2d> = ( ( $button_up_models [ ( <player> -1 ) ] ) . <color> . pos_2d )
+        <playline_scale> = <now_scale>
+        if NOT ( <part> = drum )
+            if PlayerInfoEquals <player> lefthanded_button_ups = 1
+                <pos2d> = ( ( $button_up_models [ ( <player> -1 ) ] ) . <color> . left_pos_2d )
+                <playline_scale> = ( ( ( 0 - <now_scale> . (1.0,0.0) ) * (1.0,0.0) ) + ( <now_scale> . (0.0,1.0) * (0.0,1.0) ) )
+            endif
+            <flip_scale> = ( ( $button_up_models [ ( <player> -1 ) ] ) . <color> . scale )
+        else
+            if UseFourLaneHighway player = <player>
+                <flip_scale> = ( ( $button_up_models [ ( <player> -1 ) ] ) . <color> . scale_4d )
+            else
+                <flip_scale> = ( ( $button_up_models [ ( <player> -1 ) ] ) . <color> . scale_5d )
+            endif
+        endif
+        <playline_scale> = ( ( ( <playline_scale> . (1.0,0.0) * <flip_scale> ) * (1.0,0.0) ) + ( <playline_scale> . (0.0,1.0) * (0.0,1.0) ) )
+        <color_string> = ( ( $button_up_models [ ( <player> -1 ) ] ) . <color> . name_string )
+        FormatText checksumname = name_lip "%s_lipp%p" s = <color_string> p = <player>
+        FormatText checksumname = name_mid "%s_midp%p" s = <color_string> p = <player>
+        FormatText checksumname = name_neck "%s_neckp%p" s = <color_string> p = <player>
+        FormatText checksumname = name_head "%s_headp%p" s = <color_string> p = <player>
+        FormatText checksumname = name_string "%s_stringp%p" s = <color_string> p = <player>
+        FormatText checksumname = name_touch_glow "%s_touch_glowp%p" s = <color_string> p = <player>
+        if ScreenElementExists id = <name_lip>
+            SetScreenElementProps id = <name_lip> pos = <pos2d> scale = <playline_scale>
+        endif
+        if ScreenElementExists id = <name_mid>
+            SetScreenElementProps id = <name_mid> pos = <pos2d> scale = <playline_scale>
+        endif
+        if ScreenElementExists id = <name_head>
+            SetScreenElementProps id = <name_head> pos = <pos2d> scale = <playline_scale>
+        endif
+        if ScreenElementExists id = <name_neck>
+            neck_pos = ( <pos2d> - ( $neck_lip_base * (0.0,1.0) ) )
+            neck_scale = ( ( ( <playline_scale> . (1.0,0.0) ) * (1.0,0.0) ) + ( ( $neck_lip_add / $neck_sprite_size ) * (0.0,1.0) ) )
+            SetScreenElementProps id = <name_neck> pos = <neck_pos> scale = <neck_scale>
+        endif
+        if ScreenElementExists id = <name_string>
+            SetScreenElementProps {
+                id = <name_string>
+                pos = ( ( $button_up_models [ ( <player> -1 ) ] ) . <color> . pos_2d )
+                scale = <string_scale>
+                rot_angle = ( ( $button_models [ ( <player> -1 ) ] ) . <color> . Angle )
+            }
+        endif
+        if ScreenElementExists id = <name_touch_glow>
+            SetScreenElementProps {
+                id = <name_touch_glow>
+                pos = ( ( $button_up_models [ ( <player> -1 ) ] ) . <color> . pos_2d )
+                scale = <touch_glow_scale>
+                rot_angle = ( ( ( $button_models [ ( <player> -1 ) ] ) . <color> . Angle ) + ( <props> [ <array_count> ] . rot_offset ) )
+            }
+        endif
+    endif
+    array_count = ( <array_count> + 1 )
+repeat <array_size>
+endscript
+)qb";
+
 constexpr std::string_view kOnlineScripts = R"qb(
 // The lanes of the song about to start, 1 for four (src/drums.cpp reads it), and every drummer's highway asked again at
 // once: Party Play drops a drummer whose highway is not the kit's in any frame (freeplay_controller_pulling_observer).
@@ -3881,6 +4218,7 @@ bool Patch(std::string_view name, std::span<const uint8_t> body, qb::Script& out
 }
 
 bool CompileOwn(std::vector<qb::Script>& out, std::string* error, bool with_imports) {
+  if (!qb::CompileFile(kMenuScripts, out, error)) return false;
   if (!qb::CompileFile(kOnlineScripts, out, error)) return false;
   if (!qb::CompileFile(kSongScripts, out, error)) return false;
   if (!qb::CompileFile(kSongListScripts, out, error)) return false;

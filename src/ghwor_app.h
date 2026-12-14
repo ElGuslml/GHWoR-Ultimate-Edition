@@ -10,6 +10,7 @@
 #include <rex/module.h>
 #include <rex/platform/file.h>
 #include <rex/settings_registry.h>
+#include <rex/ui/style.h>
 #include <rex/ui/ui_system.h>
 #include <rex/utility.h>
 #include <rex/xam/online.h>
@@ -21,6 +22,7 @@
 #include "clonehero_songs.h"
 #include "keyboard.h"
 #include "native_x_renderer_ghwor.h"
+#include "ingame_menu.h"
 #include "options.h"
 #include "project.h"
 #include "quit_prompt.h"
@@ -96,6 +98,10 @@ class GhworApp : public rex::app::TitleApp {
     }
     // B on the title screen asks whether to quit (src/quit_prompt.cpp).
     ghwor::RegisterQuitPrompt(GetUI());
+    // BACK in a song's pause opens the note highway's menu; what it changes goes into the launcher's options file
+    // (src/ingame_menu.cpp). The SDK's dialogs in this game's accent (the launcher's palette).
+    GetUI().GetStyle().dialog.accent = rex::ui::Color::FromRGB8(0xF26B3A);
+    ghwor::ingame_menu::Register(GetUI(), rex::platform::GetExecutableFolder() / GAME_OPTIONS);
     // The keyboard as a guitar and the controllers' layouts, before the guest starts: the hooks ask the input system
     // (src/keyboard.cpp, src/controller_layout.cpp, src/players.cpp).
     ghwor::InitializeKeyboard(GetInput());

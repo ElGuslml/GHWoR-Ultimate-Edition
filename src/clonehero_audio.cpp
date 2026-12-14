@@ -13,6 +13,7 @@
 #include "clonehero_audio.h"
 
 #include "audio_file.h"  // RecompLauncher's
+#include "loudness.h"    // RecompLauncher's
 #include "guest_qb.h"
 
 #include <rex/filesystem/file_system_error.h>
@@ -179,7 +180,9 @@ class BankReader final : public fs::IFileReader {
         channels_(Channels(bank)),
         frames_(Frames(audio, bank)),
         gain_(std::pow(10.0f, (audio.gain_db + (bank == Bank::kPreview ? kPreviewTrimDb : 0.0f)) / 20.0f)),
-        offset_(bank == Bank::kPreview ? PreviewStart(audio) : 0) {
+        offset_(bank == Bank::kPreview ? PreviewStart(audio) : 0),
+        rate_(audio.rate),
+        limit_(launcher::loudness::EnvelopeGains(audio.limit)) {
     if (!audio.package.path.empty()) {
       std::vector<std::vector<MixChannel>> pairs;
       for (const auto& names : Pairs(bank)) {
@@ -260,6 +263,12 @@ class BankReader final : public fs::IFileReader {
         }
       }
     }
+    if (!limit_.empty()) {  // the peak limiter (local_docs/155): the same gain on every stem, by the song's frame
+      for (uint32_t f = 0; f < count; ++f) {
+        const float g = launcher::loudness::EnvelopeGain(limit_, rate_, offset_ + frame + f);
+        for (uint32_t c = 0; c < channels_; ++c) samples_[size_t(f) * channels_ + c] *= g;
+      }
+    }
     frames_bytes_.resize(samples_.size() * 2);
     for (size_t i = 0; i < samples_.size(); ++i) {
       const float s = std::clamp(samples_[i] * gain_ * 32768.0f, -32768.0f, 32767.0f);
@@ -275,6 +284,8 @@ class BankReader final : public fs::IFileReader {
   uint64_t frames_;
   float gain_;
   uint64_t offset_;  // the preview's first frame in the song
+  uint32_t rate_;
+  std::vector<float> limit_;  // the limiter's gain per step, empty: none
   std::vector<std::unique_ptr<Source>> pairs_;
   std::unique_ptr<MixSource> mix_;  // a package's audio, instead of pairs_
   std::vector<uint8_t> frames_bytes_;
@@ -308,37 +319,30 @@ std::string BankKey(const std::string& name) {
 
 namespace {
 
-// The song's loudness in dBFS: every file decoded at 20 places across the song (half a second each), summed, and the
-// median RMS of the half-seconds at least 0.3 of the loudest (the quiet intros and endings left out).
-float Loudness(const SongAudio& audio) {
+// The song's loudness in LUFS when its library gives no gain (a library of before the launcher measured it): every file
+// decoded at 20 places across the song, half a second each, summed, through loudness.h's meter (an estimate; the
+// launcher measures the whole song).
+double Loudness(const SongAudio& audio) {
   constexpr int kWindows = 20;
   const uint32_t window = audio.rate / 2;
-  if (audio.frames < uint64_t(window) * 2) return kTargetLoudnessDb;
+  if (audio.frames < uint64_t(window) * 2) return launcher::loudness::Meter::kSilence;
   std::vector<std::vector<float>> mix(kWindows, std::vector<float>(size_t(window) * 2, 0.0f));
   std::vector<float> pcm(size_t(window) * 2);
   for (const auto& [name, span] : audio.stems) {
-    if (name == "preview") continue;
+    // As the launcher weighs them (loudness.h's StemWeightDb: the game's own level for each track).
+    const double weight_db = audio.stems.size() == 1 ? 0.0 : launcher::loudness::StemWeightDb(name);
+    if (std::isinf(weight_db)) continue;
+    const float weight = float(std::pow(10.0, weight_db / 20.0));
     Source source(span);
     for (int w = 0; w < kWindows; ++w) {
       const uint64_t first = (audio.frames - window) * uint64_t(w + 1) / (kWindows + 1);
       source.ReadStereo(first, window, pcm.data());
-      for (size_t i = 0; i < pcm.size(); ++i) mix[size_t(w)][i] += pcm[i];
+      for (size_t i = 0; i < pcm.size(); ++i) mix[size_t(w)][i] += pcm[i] * weight;
     }
   }
-  std::vector<float> rms;
-  for (const auto& m : mix) {
-    double sum = 0;
-    for (float s : m) sum += double(s) * s;
-    rms.push_back(float(std::sqrt(sum / double(m.size()))));
-  }
-  const float loudest = *std::max_element(rms.begin(), rms.end());
-  std::vector<float> loud;
-  for (float r : rms) {
-    if (r >= loudest * 0.3f) loud.push_back(r);
-  }
-  std::sort(loud.begin(), loud.end());
-  const float median = loud.empty() ? 0.0f : loud[loud.size() / 2];
-  return median > 1e-6f ? 20.0f * std::log10(median) : kTargetLoudnessDb;
+  launcher::loudness::Meter meter(audio.rate, 2);
+  for (const auto& m : mix) meter.Add(m.data(), m.size() / 2);
+  return meter.Integrated();
 }
 
 }  // namespace
@@ -400,7 +404,7 @@ bool Measure(SongAudio& audio) {
     ++it;
   }
   if (audio.rate && audio.frames && !audio.gain_given) {
-    audio.gain_db = std::clamp(kTargetLoudnessDb - Loudness(audio), -30.0f, 6.0f);
+    audio.gain_db = float(launcher::loudness::GainFor(Loudness(audio)));
   }
   return audio.rate && audio.frames;
 }
