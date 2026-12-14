@@ -80,12 +80,41 @@ class Settings final : public rex::SettingOwner {
               "longer takes the bottom-up heap; 9-256");
   // src/gameplay.cpp
   REX_SETTING(bool, infinite_front_end, false,
-              "HOPOs and taps fretted before they reach the hit window count as they enter it, as in Clone Hero "
-              "and YARG (a miss clears it); false = as on the console");
+              "Custom (hit_preset): HOPOs and taps fretted before they reach the hit window count as they enter it, "
+              "as in Clone Hero and YARG (a miss clears it); false = as on the console");
   REX_SETTING(i32, sustain_leniency_ms, 0,
               "Sustain drop leniency in milliseconds (0-200 by 5 in the launcher): a sustained note's fret let "
               "go is still held for that long, so letting go a moment early or lifting a fret for an instant "
               "does not drop the sustain; 0 = as on the console");
+  // src/hit_engine.cpp (docs/hit-engine.md)
+  REX_SETTING(std::string, hit_preset, "wor",
+              "How guitar and bass notes are judged: \"wor\" (Warriors of Rock's own, its window placed around the "
+              "note), \"casual\" (YARG's Casual: the whole window, more strum and HOPO leniency, the infinite "
+              "front-end), \"precise\" (YARG's Precision: a 120-40 ms window by the notes' gaps, anti-ghosting, an "
+              "unmatched strum is an overstrum) or \"custom\" (the hit_* settings below)");
+  REX_SETTING(std::string, hit_window, "wor",
+              "Custom: the hit window. \"console\" (as on the console: it opens 116 ms before the note and a side "
+              "shortened by close notes closes it sooner), \"wor\" (the same sizes around the note), \"full\" "
+              "(116 ms before, 100 after, never shortened), \"fixed\" (hit_window_ms) or \"yarg\" (YARG's "
+              "dynamic window, hit_window_ms to hit_window_min_ms by the gaps to the notes either side)");
+  REX_SETTING(i32, hit_window_ms, 140,
+              "Custom, a fixed or YARG window: its whole size in milliseconds (early and late together)");
+  REX_SETTING(i32, hit_window_min_ms, 40, "Custom, YARG's window: its smallest size in milliseconds");
+  REX_SETTING(i32, hit_window_early_pct, 50, "Custom, a fixed or YARG window: the share before the note, percent");
+  REX_SETTING(i32, strum_leniency_ms, 34,
+              "Custom: how long a strum waits for its frets, milliseconds (the game's own 34)");
+  REX_SETTING(i32, strum_leniency_no_note_ms, 0,
+              "Custom: a strum with no note in the window waits that long for one to enter, milliseconds; 0 = an "
+              "overstrum at once, as on the console");
+  REX_SETTING(bool, strum_miss_overstrum, false,
+              "Custom: a strum that hit nothing in its leniency is an overstrum; false = as on the console (only a "
+              "strum with no note in the window is)");
+  REX_SETTING(i32, hopo_leniency_ms, -1,
+              "Custom: after a note hit without a strum, a strum of its pattern is ignored for that long, "
+              "milliseconds; -1 = the game's own (the rest of that note's window)");
+  REX_SETTING(bool, anti_ghosting, false,
+              "Custom: a wrong fret above the last note's before a HOPO or tap (a ghost) makes that note need a "
+              "strum, as in YARG; false = as on the console");
   // src/clonehero_notes.cpp
   REX_SETTING(bool, clonehero_notes, true,
               "Notes the game's own charts hardly use are hit as in Clone Hero: chords in a tap phrase, and a note "

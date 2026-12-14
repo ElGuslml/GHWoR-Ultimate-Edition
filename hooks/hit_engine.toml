@@ -1,0 +1,42 @@
+# The hit engine's presets (src/hit_engine.cpp, docs/hit-engine.md): the hit window, strum and HOPO leniency,
+# anti-ghosting. All in sub_82180BA0, a player's guitar or bass input in each frame (local_docs/153, 154).
+[[midasm_hook]]
+address = 0x82180CC4   # addi r31,r1,256 (the head note's windows made: strum early f30 / late f28, hammer early f31
+                       # / late f29, in seconds; r20 the head note, r27 the player)
+name = "GHWoRHitWindowHook"
+registers = ["r1", "r20", "r27", "f28", "f29", "f30", "f31"]
+[[midasm_hook]]
+address = 0x82180D94   # fsubs f8,f11,f12 (right after fadds f29,f10,f24: f29 the frame's reference time, in ms)
+name = "GHWoRHitReferenceHook"
+registers = ["f29"]
+[[midasm_hook]]
+address = 0x82180DA4   # fmadds f6,f28,f31,f29 (right after the pending strum's timer went down: f9 before, f7 after)
+name = "GHWoRStrumExpiredHook"
+registers = ["r1", "r27", "f7", "f9", "f29"]
+[[midasm_hook]]
+address = 0x82181A70   # lwzx r9,r27,r8 (a hammer candidate, r9, that is not the note's pattern, r26)
+name = "GHWoRGhostHook"
+registers = ["r9", "r26", "r27"]
+[[midasm_hook]]
+address = 0x82181A90   # lbzx r11,r27,r16 (a hammer candidate matches the note: about to be hit without a strum)
+name = "GHWoRHammerHitHook"
+registers = ["r27"]
+jump_address_on_true = 0x82181C78
+[[midasm_hook]]
+address = 0x82181AAC   # li r17,1 (a hit without a strum: a single note's from 0x82181A90, a chord's from 0x82181C64)
+name = "GHWoRHammerChordHitHook"
+registers = ["r27"]
+jump_address_on_true = 0x82181C78
+[[midasm_hook]]
+address = 0x82181D98   # lwz r11,152(r1) (a strum of the pattern a HOPO leniency forgives)
+name = "GHWoRStrumForgivenHook"
+registers = ["r27"]
+[[midasm_hook]]
+address = 0x82181FF4   # li r6,0 (a strum with no note in the window: the overstrum call follows)
+name = "GHWoRStrumNoNoteHook"
+registers = ["r27", "f29", "f30"]
+jump_address_on_true = 0x82181DF0
+[[midasm_hook]]
+address = 0x821821B4   # mtctr r10 (a hit without a strum: its HOPO leniency, ignore_time, just stored at +0x180D4)
+name = "GHWoRHopoLeniencyHook"
+registers = ["r27"]

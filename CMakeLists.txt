@@ -47,6 +47,7 @@ set(GHWOR_HOST_SOURCES
     src/gameplay.cpp
     src/guest_qb.cpp
     src/highway_effects.cpp
+    src/hit_engine.cpp
     src/highway_images.cpp
     src/imported_characters.cpp
     src/imported_edits.cpp

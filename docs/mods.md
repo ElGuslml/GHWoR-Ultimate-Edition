@@ -22,7 +22,7 @@ Every option is off by default, which means the game is as on the console, and e
 | Image | `ghwor_highway_image` | `""` (the game's own), a file of the folder, `"<random>"` (one at each song) |
 | Random among | `ghwor_highway_random_from` | `"all"`, `"favorites"` (`ghwor_highway_favorites`, names separated by `\|`) |
 | Dim bright pictures | `ghwor_highway_dim` | `"off"`, `"auto"`, `"90"`-`"40"`; each picture's own in `ghwor_highway_image_dims` (`name:value`) |
-| Infinite front-end (Gameplay) | `ghwor_infinite_front_end` | `false`, the console's; `true` on |
+| Infinite front-end (Hit window, Custom; [hit-engine.md](hit-engine.md)) | `ghwor_infinite_front_end` | `false`, the console's; `true` on |
 | Sustain drop leniency (Gameplay) | `ghwor_sustain_leniency_ms` | 0-200 ms in steps of 5; 0 = the console's |
 | Crowd | `ghwor_crowd` | `true`; `false` hides it |
 | Note effects: hit burst, Star Power burst, sustain sparks, open note and kick wave | `ghwor_fx_hit_burst`, `ghwor_fx_star_power_burst`, `ghwor_fx_sustain`, `ghwor_fx_open_note` | `true`; `false` hides it |
@@ -320,7 +320,7 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
 - **Turn off:** `ghwor_zone_heap_extra_mb = 0` (0-16) in `ghwor.toml`. A venue converted for the larger heap is then
   left out.
 
-## Infinite front-end (launcher 3.38, Mods > Gameplay)
+## Infinite front-end (launcher 3.38; since GXNova a row of Customize > Hit window, set by its preset: [hit-engine.md](hit-engine.md))
 
 - **What it does:** as in Clone Hero and YARG, a hammer-on, pull-off or tap note fretted before it reaches the hit
   window counts as soon as it enters it. A HOPO still needs the note before it hit; a missed note or an overstrum

@@ -26,6 +26,7 @@
 //   carried over from the last note never count again without a new change, and after a miss an early fret needs
 //   fretting again. Strummed notes do not read the candidate. local_docs/82.
 
+#include "hit_engine.h"
 #include "settings.h"
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
@@ -93,10 +94,8 @@ std::atomic<int> g_logged{0};
 
 constexpr uint32_t kLastFrets = 0x180D8;  // the player's frets held in the last frame
 
-bool FrontEnd() {
-  static const bool on = ghwor::GetSettings().infinite_front_end.Get();
-  return on;
-}
+// The preset's (src/hit_engine.cpp; Custom: ghwor.infinite_front_end).
+bool FrontEnd() { return ghwor::hit_engine::InfiniteFrontEnd(); }
 
 void Store32(uint8_t* base, uint32_t address, uint32_t value) {
   value = __builtin_bswap32(value);
@@ -155,14 +154,27 @@ void GHWoRFrontEndHook(PPCRegister& r1, PPCRegister& r27) {
   }
 }
 
+namespace ghwor::gameplay {
+void DisarmFrontEnd(uint32_t player) { Disarm(player); }
+}  // namespace ghwor::gameplay
+
 // [[midasm_hook]] 0x82181AB8 (sub_82180BA0, right after 0x82181AB4 where every hit goes), r27 = the player.
-void GHWoRFrontEndHitHook(PPCRegister& r27) { Disarm(r27.u32); }
+void GHWoRFrontEndHitHook(PPCRegister& r27) {
+  Disarm(r27.u32);
+  ghwor::hit_engine::OnHit(r27.u32);
+}
 
 // [[midasm_hook]] 0x82180ED8 (sub_82180BA0, a note missed: the last hit set to 0), r27 = the player.
-void GHWoRFrontEndMissHook(PPCRegister& r27) { Disarm(r27.u32); }
+void GHWoRFrontEndMissHook(PPCRegister& r27) {
+  Disarm(r27.u32);
+  ghwor::hit_engine::OnMiss(r27.u32);
+}
 
 // [[midasm_hook]] 0x82181DD8 (sub_82180BA0, an overstrum: the last hit set to 0), r27 = the player.
-void GHWoRFrontEndOverstrumHook(PPCRegister& r27) { Disarm(r27.u32); }
+void GHWoRFrontEndOverstrumHook(PPCRegister& r27) {
+  Disarm(r27.u32);
+  ghwor::hit_engine::OnMiss(r27.u32);
+}
 
 // [[midasm_hook]] 0x8218EFC8 (sub_8218ED00, a player's sustain in a frame: loc_8218EFC8, mr r22,r29): r29 = the frets
 // held, r31 = the player.

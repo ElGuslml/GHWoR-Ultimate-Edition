@@ -337,8 +337,22 @@ constexpr Default kDefaults[] = {
     // go is still held for that long, so letting go a moment early to reach the next note, or lifting a fret for an
     // instant, does not drop the sustain. 0 = as on the console.
     {"ghwor.sustain_leniency_ms", "0"},
-    // Infinite front-end (src/gameplay.cpp): HOPOs and taps fretted before they reach the hit window count as they enter
-    // it, as in Clone Hero and YARG; a miss or an overstrum clears it. false = as on the console.
+    // How guitar and bass notes are judged (src/hit_engine.cpp, docs/hit-engine.md): "wor" (the game's own, its hit
+    // window placed around the note: on the console a window shortened by close notes closed before the note),
+    // "casual", "precise" (YARG's presets) or "custom" (the settings below, and the infinite front-end).
+    {"ghwor.hit_preset", "wor"},
+    {"ghwor.hit_window", "wor"},
+    {"ghwor.hit_window_ms", "140"},
+    {"ghwor.hit_window_min_ms", "40"},
+    {"ghwor.hit_window_early_pct", "50"},
+    {"ghwor.strum_leniency_ms", "34"},
+    {"ghwor.strum_leniency_no_note_ms", "0"},
+    {"ghwor.strum_miss_overstrum", "false"},
+    {"ghwor.hopo_leniency_ms", "-1"},
+    {"ghwor.anti_ghosting", "false"},
+    // Infinite front-end (src/gameplay.cpp), with hit_preset "custom": HOPOs and taps fretted before they reach the hit
+    // window count as they enter it, as in Clone Hero and YARG; a miss or an overstrum clears it. false = as on the
+    // console. The other presets set their own.
     {"ghwor.infinite_front_end", "false"},
     // The song's lyrics on screen while playing an instrument (src/lyrics.cpp, docs/lyrics.md): the game's own
     // lyrics-only highway, which it never switches on. false = as on the console.

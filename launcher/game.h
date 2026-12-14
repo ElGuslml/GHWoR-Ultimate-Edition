@@ -211,12 +211,13 @@ inline constexpr std::array<Language, 5> kLanguages{{
 //   (src/note_effects.cpp): the burst on a hit, Star Power's blue one, a sustain's sparks, an open note's and a kick's
 //   wave.
 // - Launcher 3.38: Mods > Gameplay's infinite front-end, off as on the console (src/gameplay.cpp): HOPOs and taps
-//   fretted early count as they enter the hit window, as in Clone Hero and YARG.
+//   fretted early count as they enter the hit window, as in Clone Hero and YARG. GXNova (2026-12-13): a row of
+//   Customize > Hit window's (kChoices), governed by its preset.
 // - Mods > Stage: the imported venues' (GH5's, Band Hero's) encore animation at their first song, on as in their own
 //   game's career (src/imported_venues.cpp, local_docs/95); off, their stage as after the encore from the start.
 // - Effects: the depth of field and the motion blur have no switch since GXNova (Gustavo, 2026-12-11): their
 //   strength rows below, at 0 % off (src/screen_fx.cpp, local_docs/105).
-inline constexpr std::array<Toggle, 21> kToggles{{
+inline constexpr std::array<Toggle, 20> kToggles{{
     {"ghwor_fx_bloom", true, ToggleGroup::kScreenEffects},
     {"ghwor_fx_color", true, ToggleGroup::kScreenEffects},
     {"ghwor_fx_grain", true, ToggleGroup::kScreenEffects, "ghwor_fx_color"},
@@ -235,7 +236,6 @@ inline constexpr std::array<Toggle, 21> kToggles{{
     {"ghwor_fx_star_power_burst", true, ToggleGroup::kModsNoteEffects},
     {"ghwor_fx_sustain", true, ToggleGroup::kModsNoteEffects},
     {"ghwor_fx_open_note", true, ToggleGroup::kModsNoteEffects},
-    {"ghwor_infinite_front_end", false, ToggleGroup::kModsGameplay},
     {"ghwor_imported_encore_intro", true, ToggleGroup::kImportedVenues},
     {"ghwor_show_lyrics", false, ToggleGroup::kModsGameplay},
 }};
@@ -270,7 +270,22 @@ inline constexpr const char* kLyricsSizes[] = {"50", "75", "100", "125"};
 // as 0 %).
 inline constexpr const char* kDofStrengths[] = {"0", "25", "50", "75", "100"};
 inline constexpr const char* kMotionBlurStrengths[] = {"0", "25", "50", "75", "100", "150", "200"};
-inline constexpr std::array<Choice, 11> kChoices{{
+// GXNova (2026-12-13): Customize > Hit window, how guitar and bass notes are judged (src/hit_engine.cpp,
+// docs/hit-engine.md, local_docs/154): a preset, Default (WoR's own, its window placed around the note), Casual and
+// Precise (YARG's Casual and Precision) or Custom, and the rows it governs (kPresetValues). The switches are rows of two
+// values ("false", "true") so that they come in this order with the others.
+inline constexpr const char* kHitPresets[] = {"wor", "casual", "precise", "custom"};
+inline constexpr const char* kHitWindows[] = {"wor", "console", "full", "fixed", "yarg"};
+inline constexpr const char* kHitWindowSizes[] = {"60",  "70",  "80",  "90",  "100", "110", "120", "130", "140",
+                                                  "150", "160", "170", "180", "190", "200", "220", "250", "300"};
+inline constexpr const char* kHitWindowMins[] = {"20", "25", "30", "35", "40", "45", "50", "60", "70", "80", "100"};
+inline constexpr const char* kHitWindowEarly[] = {"30", "35", "40", "45", "50", "55", "60", "65", "70"};
+inline constexpr const char* kStrumLeniencies[] = {"0",  "10", "20", "25", "30", "34", "40",
+                                                   "50", "60", "70", "80", "90", "100"};
+inline constexpr const char* kStrumNoNoteLeniencies[] = {"0", "5", "10", "15", "20", "25", "30", "40", "50", "60"};
+inline constexpr const char* kHopoLeniencies[] = {"-1", "0", "20", "40", "60", "80", "100", "120", "150"};
+inline constexpr const char* kOffOn[] = {"false", "true"};
+inline constexpr std::array<Choice, 22> kChoices{{
     {"ghwor_highway_scale", kHighwayScales, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_width", kHighwayWidths, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_length", kHighwayLengths, "100", ToggleGroup::kModsHighway, " %"},
@@ -284,7 +299,55 @@ inline constexpr std::array<Choice, 11> kChoices{{
      "ghwor_fx_depth_of_field"},
     {"ghwor_fx_motion_blur_strength", kMotionBlurStrengths, "100", ToggleGroup::kScreenEffects, " %", false, nullptr,
      "ghwor_fx_motion_blur"},
+    {"ghwor_hit_preset", kHitPresets, "wor", ToggleGroup::kModsTiming, "", true},
+    {"ghwor_hit_window", kHitWindows, "wor", ToggleGroup::kModsTiming, "", true, nullptr, nullptr, "ghwor_hit_preset"},
+    {"ghwor_hit_window_ms", kHitWindowSizes, "140", ToggleGroup::kModsTiming, " ms", false, nullptr, nullptr,
+     "ghwor_hit_preset"},
+    {"ghwor_hit_window_min_ms", kHitWindowMins, "40", ToggleGroup::kModsTiming, " ms", false, nullptr, nullptr,
+     "ghwor_hit_preset"},
+    {"ghwor_hit_window_early_pct", kHitWindowEarly, "50", ToggleGroup::kModsTiming, " %", false, nullptr, nullptr,
+     "ghwor_hit_preset"},
+    {"ghwor_strum_leniency_ms", kStrumLeniencies, "34", ToggleGroup::kModsTiming, " ms", false, nullptr, nullptr,
+     "ghwor_hit_preset"},
+    {"ghwor_strum_leniency_no_note_ms", kStrumNoNoteLeniencies, "0", ToggleGroup::kModsTiming, " ms", false, nullptr,
+     nullptr, "ghwor_hit_preset"},
+    {"ghwor_strum_miss_overstrum", kOffOn, "false", ToggleGroup::kModsTiming, "", false, nullptr, nullptr,
+     "ghwor_hit_preset"},
+    {"ghwor_hopo_leniency_ms", kHopoLeniencies, "-1", ToggleGroup::kModsTiming, " ms", false, nullptr, nullptr,
+     "ghwor_hit_preset"},
+    {"ghwor_anti_ghosting", kOffOn, "false", ToggleGroup::kModsTiming, "", false, nullptr, nullptr, "ghwor_hit_preset"},
+    {"ghwor_infinite_front_end", kOffOn, "false", ToggleGroup::kModsTiming, "", false, nullptr, nullptr,
+     "ghwor_hit_preset"},
 }};
+
+// What each preset of Customize > Hit window sets (src/hit_engine.cpp's Resolve, which the game follows; Custom: the
+// rows' own values). Default: WoR's own; Casual: YARG's Casual with WoR's whole window; Precise: YARG's Precision.
+inline constexpr PresetValue kPresetValues[] = {
+    {"ghwor_hit_preset", "wor", "ghwor_hit_window", "wor"},
+    {"ghwor_hit_preset", "wor", "ghwor_strum_leniency_ms", "34"},
+    {"ghwor_hit_preset", "wor", "ghwor_strum_leniency_no_note_ms", "0"},
+    {"ghwor_hit_preset", "wor", "ghwor_strum_miss_overstrum", "false"},
+    {"ghwor_hit_preset", "wor", "ghwor_hopo_leniency_ms", "-1"},
+    {"ghwor_hit_preset", "wor", "ghwor_anti_ghosting", "false"},
+    {"ghwor_hit_preset", "wor", "ghwor_infinite_front_end", "false"},
+    {"ghwor_hit_preset", "casual", "ghwor_hit_window", "full"},
+    {"ghwor_hit_preset", "casual", "ghwor_strum_leniency_ms", "60"},
+    {"ghwor_hit_preset", "casual", "ghwor_strum_leniency_no_note_ms", "30"},
+    {"ghwor_hit_preset", "casual", "ghwor_strum_miss_overstrum", "false"},
+    {"ghwor_hit_preset", "casual", "ghwor_hopo_leniency_ms", "80"},
+    {"ghwor_hit_preset", "casual", "ghwor_anti_ghosting", "false"},
+    {"ghwor_hit_preset", "casual", "ghwor_infinite_front_end", "true"},
+    {"ghwor_hit_preset", "precise", "ghwor_hit_window", "yarg"},
+    {"ghwor_hit_preset", "precise", "ghwor_hit_window_ms", "120"},
+    {"ghwor_hit_preset", "precise", "ghwor_hit_window_min_ms", "40"},
+    {"ghwor_hit_preset", "precise", "ghwor_hit_window_early_pct", "50"},
+    {"ghwor_hit_preset", "precise", "ghwor_strum_leniency_ms", "40"},
+    {"ghwor_hit_preset", "precise", "ghwor_strum_leniency_no_note_ms", "20"},
+    {"ghwor_hit_preset", "precise", "ghwor_strum_miss_overstrum", "true"},
+    {"ghwor_hit_preset", "precise", "ghwor_hopo_leniency_ms", "80"},
+    {"ghwor_hit_preset", "precise", "ghwor_anti_ghosting", "true"},
+    {"ghwor_hit_preset", "precise", "ghwor_infinite_front_end", "false"},
+};
 
 // Launcher 3.30: the Mods tab's Highway section, its gallery of the player's pictures (src/highway_images.cpp reads
 // the cvars) and its preview, drawn from the installed game's own textures: Highway_Guitar_01 and the gems' parts in
@@ -478,7 +541,7 @@ struct GameTexts {
   // or missing: the value and the row's suffix).
   std::array<const char*, kChoices.size() * 2> choices{};
   std::array<const char*, kChoices.size()> choice_help{};
-  std::array<std::array<const char*, 4>, kChoices.size()> choice_values{};
+  std::array<std::array<const char*, 6>, kChoices.size()> choice_values{};
   // The first run's last screen (the game installed), in the game's spirit; null: the launcher's own.
   const char* done_title = nullptr;
   const char* done_text = nullptr;
