@@ -26,6 +26,9 @@ uint32_t SongCount();
 // Whether a song's key is one of the library's.
 bool IsOwnSong(uint32_t key);
 
+// Whether a song is one of the library's without a vocal chart (no lyrics).
+bool IsOwnSongWithoutVocals(uint32_t key);
+
 // The keys of the library's songs whose drums have four lanes.
 std::vector<uint32_t> FourLaneSongs();
 

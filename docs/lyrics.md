@@ -20,7 +20,8 @@ and 125 %.
 
 - with a singer in the band (the vocals highway has the lyrics already);
 - with four players (the game's own condition);
-- for your own songs (Clone Hero, Rock Band): they are converted without a vocals chart.
+- for your own songs (Clone Hero, Rock Band) without lyrics (those with lyrics have them: see
+  [singing your own songs](custom-song-vocals.md)).
 
 **The chart.** The display asks for a backup singer's chart (`backup_vocal`), which no song has: the game misses it
 and crashes at the song's start. The option gives it the lead vocals' chart instead (`vocal`, a hook at the chart's
@@ -31,7 +32,7 @@ of the vocals highway's messages from the one with no player, whose handler writ
 (`hooks/lyrics.toml`).
 
 **Checked** (2026-12-13, 3440x1440 at 160 FPS, the debug menu's bot): a whole Quickplay+ song and its retry, the
-lyrics in time and filling in as they are sung. **Not checked:** bass and drums, pause, Practice after a section loops,
-Party Play when players join or change instrument, songs without vocals, a singer in the band and your own songs.
+lyrics in time and filling in as they are sung; your own songs, a restart from the pause and a song of yours without
+lyrics. **Not checked:** bass and drums, Practice after a section loops, a player changing instrument mid-song.
 
 The log says at each song's start whether it has them (`[lyrics]`).

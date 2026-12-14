@@ -10,7 +10,7 @@
 // - it reads the "backup_vocal" chart, which no song has: the game looks its phrases up, misses and crashes (seen in
 //   "Again", 2026-12-13). The lead vocals' chart ("vocal") in its place;
 // - nobody to attach it to (the game would leak the object), a singer in the band (who has the lyrics already), or one
-//   of the player's own songs (converted without a vocals chart): not made;
+//   of the player's own songs without a vocals chart (no lyrics): not made;
 // - its message handler (sub_821B17B8) writes through the player's struct for some messages, and this highway has no
 //   player: those two left out for it.
 
@@ -99,7 +99,7 @@ const char* LeftOut(const uint8_t* base) {
   const uint32_t array = Load32(base, kPlayerArray);
   const int32_t count = std::min(int32_t(Load32(base, kPlayerCount)), 16);
   int players = 0;
-  bool own_song = false;
+  bool no_vocals = false;
   for (int32_t i = 0; array && i < count; ++i) {
     const uint32_t player = Load32(base, array + i * 4);
     if (!player || Load32(base, player + kPlayerInGame) != 1) {
@@ -109,12 +109,12 @@ const char* LeftOut(const uint8_t* base) {
     if (Load32(base, player + kPlayerPart) == vocals) {
       return "a singer plays";
     }
-    own_song = own_song || clonehero_songs::IsOwnSong(Load32(base, player + kPlayerSong));
+    no_vocals = no_vocals || clonehero_songs::IsOwnSongWithoutVocals(Load32(base, player + kPlayerSong));
   }
   if (!players) {
     return "nobody in the game";
   }
-  return own_song ? "one of the player's own songs, converted without a vocals chart" : nullptr;
+  return no_vocals ? "one of the player's own songs without lyrics" : nullptr;
 }
 
 }  // namespace

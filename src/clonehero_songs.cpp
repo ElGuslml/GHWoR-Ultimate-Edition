@@ -5,7 +5,8 @@
 //   [song]
 //   id=ch_<hash>            the song's name in the game: its checksum (QBKey) and the stem of its files
 //   title=...  artist=...  year=2019  genre=Modern Rock  duration=283  singer=male
-//   guitar=4  bass=0  drums=0  vocals=0  band=4   the song list's difficulty bars (0 = no part)
+//   guitar=4  bass=0  drums=0  vocals=3  band=4   the song list's difficulty bars (0 = no part; vocals: the song has a
+//                                  vocal chart, its lyrics sung or spoken, local_docs/152)
 //   file=<game path>|<host path>   a file the game opens, served from the host (data\songs\<id>_song.pak.xen)
 //                                  (a host path without a drive: beside library.txt, charts\<id>_song.pak.xen)
 //   file=<game path>|<host path>|<size>   the same, compressed (charts\<id>_song.pak.z: "GXZ1", the size, raw
@@ -401,6 +402,8 @@ uint32_t SongProps(uint8_t* base, Arena& arena, const Song& song, uint32_t chall
   for (const char* part : {"guitar", "bass", "vocals", "drums", "band"}) {
     s.Add(QbKey(std::string(part) + "_difficulty_rating"), kTypeInteger, uint32_t(song.GetInt(part, 0)));
   }
+  // Without a vocal chart, marked as the disc's instrumentals are (a flag of no name).
+  if (!song.GetInt("vocals", 0)) s.Add(0, kTypeName, QbKey("doesnt_support_vocals"));
   s.Add(QbKey("artist_text"), kTypeGlobalReference, QbKey("artist_text_by"));
   s.Add(QbKey("double_kick"), kTypeInteger, uint32_t(song.GetInt("double_kick", 0)));
   s.Add(QbKey("flags"), kTypeInteger, 0);
@@ -486,6 +489,15 @@ uint32_t SongCount() {
 bool IsOwnSong(uint32_t key) {
   std::lock_guard lock(g_mutex);
   return g_keys.contains(key);
+}
+
+bool IsOwnSongWithoutVocals(uint32_t key) {
+  std::lock_guard lock(g_mutex);
+  if (!g_keys.contains(key)) return false;
+  for (const Song& song : g_songs) {
+    if (QbKey(song.id) == key) return !song.GetInt("vocals", 0);
+  }
+  return false;
 }
 
 std::vector<uint32_t> FourLaneSongs() {
