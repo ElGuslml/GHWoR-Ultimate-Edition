@@ -10,9 +10,10 @@ drawing rows at about 187 in one level, and the Rocker Creator crashed when it o
   `agora_character_id_callback`, which adds the profile's id to `g_agora_character_id_array` and assigns the array
   again: the whole array is copied once a profile, and the copies stay in the main region. The array is read only by
   `agora_output_checksums`, which no script calls.
-- A menu level of a few hundred rows runs out of the UI's fixed pools (`CSpriteElement` 768 in the lobby; in the
-  creator also `Small Pool(016)` 4,000 and `Small Pool(028)` 3,000), and the creator's element tree is then left
-  with broken pointers.
+- A menu level of a few hundred rows runs out of the UI's fixed pools. In the lobby that is `CSpriteElement` (768).
+  In the creator each row holds one of the game's 96 `WindowElement`s, and the crash at 188 rows was that pool
+  (`lr=82581DD8`; corrected 2026-12-14, `docs/quickplay-first-entry.md`). `Small Pool(016)` (4,000) and
+  `Small Pool(028)` (3,000) were full as well.
 
 **Fix.**
 - Our `register_initial_character_profiles` (`src/imported_scripts.cpp`) registers the imported characters'

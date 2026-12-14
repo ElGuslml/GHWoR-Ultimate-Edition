@@ -327,8 +327,8 @@ void PatchCreatorInit(Text& t) {
 // CREAR AVATAR and the created rockers, then GH WoR and the games with imported characters; GH WoR the game's other
 // profiles (its Guitar Heroes) without ours; a game its characters; a character its variants, each the game's own
 // element (choose_character_to_edit, change_character_focus). Each level is this script again (menu_refresh), the
-// level in imported_creator_level; Back below the first level goes up one (imported_creator_back). From the career's
-// character choice (no from_main_menu) the list stays the game's.
+// level in imported_creator_level; Back below the first level goes up one (imported_creator_back). Without
+// from_main_menu (Quickplay+'s first entry) the game's flat list, without the imported profiles (kCreatorList).
 constexpr std::string_view kCreatorBack = R"qb(// Imported characters (imported_creator_*): below the first level Back goes up a level.
 imported_back_script = character_select_back_out
 if GotParam struct{from_main_menu}
@@ -346,9 +346,18 @@ if GotParam struct{from_main_menu}
 endif
 if ( <imported_create_items> = 1 ))qb";
 
+// From Quickplay+'s first entry (main_menu_select_quickplay while quickplay_did_first_time_in is 0; no from_main_menu)
+// the game's own list without ours, as the lobby's GH WoR list: each row is a character_selection_item, one of the
+// game's 96 WindowElements, and every imported profile (songs' and kits' variants too) passed display_character_logic,
+// so a library of ~90 profiles ran the pool out and crashed (docs/quickplay-first-entry.md, local_docs/156).
 constexpr std::string_view kCreatorList = R"qb(// Imported characters (imported_creator_*): the level's own profiles.
 if GotParam struct{from_main_menu}
     imported_creator_list profile_list = <profile_list>
+else
+    // Quickplay+'s first entry: the game's own characters only (each row is one of its 96 WindowElements).
+    if imported_rocker_menu_has_games
+        imported_remove_from_list profile_list = <profile_list>
+    endif
 endif)qb";
 
 constexpr std::string_view kCreatorItems = R"qb(// Imported characters (imported_creator_*): the first level's GH WoR and games, or a game's characters.

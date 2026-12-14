@@ -5,6 +5,8 @@
 //   [song]
 //   id=ch_<hash>            the song's name in the game: its checksum (QBKey) and the stem of its files
 //   title=...  artist=...  year=2019  genre=Modern Rock  duration=283  singer=male
+//                                  (singers.txt beside library.txt, "<id>=male|female" a line, the player's choice in the
+//                                  launcher, is read over it)
 //   guitar=4  bass=0  drums=0  vocals=3  band=4   the song list's difficulty bars (0 = no part; vocals: the song has a
 //                                  vocal chart, its lyrics sung or spoken, local_docs/152)
 //   file=<game path>|<host path>   a file the game opens, served from the host (data\songs\<id>_song.pak.xen)
@@ -138,6 +140,24 @@ std::filesystem::path LibraryPath() {
   return ghwor::SettingValue<std::filesystem::path>("app.user_root", {}) / "clonehero" / "library.txt";
 }
 
+// The singers the player chose (GH Warriors of Rock Launcher, Custom > Songs), over the library's own.
+void ApplyChosenSingers(const std::filesystem::path& path, std::vector<Song>& songs) {
+  std::ifstream in(path, std::ios::binary);
+  if (!in) return;
+  std::unordered_map<std::string, std::string> chosen;
+  std::string line;
+  while (std::getline(in, line)) {
+    const size_t eq = line.find('=');
+    if (eq == std::string::npos) continue;
+    const std::string sex = Trim(line.substr(eq + 1));
+    if (sex == "male" || sex == "female") chosen[Trim(line.substr(0, eq))] = sex;
+  }
+  for (Song& song : songs) {
+    const auto it = chosen.find(song.id);
+    if (it != chosen.end()) song.fields["singer"] = it->second;
+  }
+}
+
 std::vector<Song> ReadLibrary(const std::filesystem::path& path) {
   std::vector<Song> songs;
   std::ifstream in(path, std::ios::binary);
@@ -202,6 +222,7 @@ std::vector<Song> ReadLibrary(const std::filesystem::path& path) {
     }
   }
   std::erase_if(songs, [](const Song& s) { return s.id.empty(); });
+  ApplyChosenSingers(path.parent_path() / "singers.txt", songs);
   return songs;
 }
 
