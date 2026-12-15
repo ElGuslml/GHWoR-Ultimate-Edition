@@ -55,6 +55,7 @@
 #include "imported_scripts.h"
 #include "imported_venues.h"
 #include "qb_script.h"
+#include "song_sources.h"
 
 
 
@@ -1842,7 +1843,9 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   uint32_t need = 20 + 12 + 4 * uint32_t(manifests.size());
   need += 20 + 8 + 16 * uint32_t(kit_notes.size()) + 3 * 20 + 256;  // imported_kit_note_songs, _now, _cymbal_4_*
   need += 20;  // imported_round_now
-  if (const uint32_t valid = GlobalArray(base, "g_valid_script_events")) need += 4 * (L32(base, valid + 4) + 1);
+  if (const uint32_t valid = GlobalArray(base, "g_valid_script_events")) {
+    need += 3 * 4 * (L32(base, valid + 4) + 3);  // AddValidScriptEvent: up to three names, a new list for each
+  }
   need += 20 + 8 + 16 * uint32_t(singer_guitar.size()) + 20 + 20;  // imported_vocalist_guitar_*, imported_drummer_mocap
   need += 20 + 8 + 16 * uint32_t(default_band.size());              // imported_default_band_songs
   // The imported songs the launcher switched off (is_song_downloaded, src/imported_scripts.cpp).
@@ -2011,6 +2014,11 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
     }
     if (sets) REXLOG_INFO("[imported songs] {} band loop sets of the imported songs made globals (loops.txt)", sets);
   }
+  // A community song's event (kSongScripts, local_docs/159): with or without anything imported.
+  if (!AddValidScriptEvent(base, arena, "BandManager_ShowInstrument")) {
+    REXLOG_WARN("[imported songs] BandManager_ShowInstrument not made a valid scriptevent: an instrument a community "
+                "song hides with it stays hidden");
+  }
   int put = 0;
   for (const qb::Script& s : scripts) {
     const uint32_t size = uint32_t(s.body.size());
@@ -2054,6 +2062,8 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   if (clonehero_songs::Register(base, SystemHeap()) < 0) {
     REXLOG_WARN("[clone hero] the songs not added to the song list");
   }
+  // The names and icons the downloadable content gives the disc's sources (src/song_sources.cpp).
+  song_sources::Apply(base, SystemHeap());
   std::vector<std::string> present;
   if (ghwor::GetSettings().imported_characters.Get()) {
     for (const char* name : kOurArchives) {

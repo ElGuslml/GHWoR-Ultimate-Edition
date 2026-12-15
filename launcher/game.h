@@ -407,6 +407,10 @@ inline constexpr DlcRule kDlcRule{.manifest_prefix = "cmanifest_",
                                   .name_length = 42,
                                   .known_names = kDlcDiscNames,
                                   .foreign = DlcForeign::kDamaged};
+// The content index of every package (RecompLauncher's dlc_index.h; local_docs/159, docs/dlc.md): the game loads the
+// song lists of one package only, the one whose cdl<N>.pak has the highest number, so before each Play the launcher
+// merges every package's into its own (DLC folder\gxnova-dlc-index, cdl2147483647).
+inline constexpr bool kDlcIndex = true;
 
 // --- Mod packs ---
 

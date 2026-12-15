@@ -1527,6 +1527,23 @@ void PatchLyricsSize(Text& t) {
 // elements while the panel is open.
 void PatchPauseMenu(Text& t) { t.Insert(1, "SpawnScriptNow ghwor_menu_pause_watch"); }
 
+// --- scene_swap_do (scripts/guitar/scene_swapping.qb): a scene name WoR does not know (local_docs/159) ---------------
+// The script knows z_Modular's scenes only (main, hypersphere, none, dream, temple, cube); for another name it asserts
+// (nothing in the retail build) and goes on to SetViewportProperties with no viewport_mask, which leaves the band
+// without its lights for the rest of the song (black figures before a lit stage). Community songs call it with names
+// of their own (El Noa Noa: seven, "ScreenShot" among them): such a name now changes nothing.
+void PatchSceneSwap(Text& t) {
+  constexpr std::string_view kAssert = "ScriptAssert \"scene_swap received unknown name %n\" n = <name>";
+  for (size_t i = 0; i < t.size(); ++i) {
+    if (t.Is(i, "ScriptAssert", true) && t[i].find("unknown name") != std::string::npos) {
+      const std::string indent = t[i].substr(0, t[i].find_first_not_of(" \t"));
+      t.Insert(i + 1, indent + "return");
+      return;
+    }
+  }
+  throw Missing{std::string(kAssert)};
+}
+
 
 struct Patcher {
   std::string_view name;
@@ -1536,6 +1553,7 @@ struct Patcher {
 constexpr Patcher kPatchers[] = {
     {"backup_vocals_create_highway", PatchLyricsSize, true},
     {"ui_create_pausemenu", PatchPauseMenu, true},
+    {"scene_swap_do", PatchSceneSwap, true},
     {"net_songlist_continue_msg", PatchNetSongVenue, true},
     {"net_set_randomized_playlist", PatchNetPlaylistVenue, true},
     {"start_song_got_net_appearance", PatchNetAppearance, true},
@@ -3777,6 +3795,14 @@ endscript
 )qb";
 
 constexpr std::string_view kSongScripts = R"qb(
+// BandManager_UnhideInstrument by a name no game has: a community song calls it to give a member back the instrument
+// BandManager_HideInstrument took (El Noa Noa's bassist after his verse; local_docs/159). Without it the instrument
+// stayed hidden for the rest of the song. LoadScripts (src/imported_characters.cpp) adds the name to
+// g_valid_script_events: the game drops a song's event that is not there.
+script BandManager_ShowInstrument
+BandManager_UnhideInstrument <...>
+endscript
+
 // Here and not with the bands' scripts: hold_drumkit_piece is patched with or without anything imported, and the
 // imported songs' scriptevents need no imported character or venue. A missing one crashed the first drum hit.
 // A change of GH Metallica's in-the-round stage (a scriptevent of an imported GH Metallica song: its performance's

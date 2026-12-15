@@ -75,6 +75,7 @@ set(GHWOR_HOST_SOURCES
     src/song_lists.cpp
     src/song_search.cpp
     src/song_sort.cpp
+    src/song_sources.cpp
     src/song_sync.cpp
     src/split_render.cpp
     src/star_power_reverb.cpp

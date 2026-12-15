@@ -87,6 +87,58 @@ package names them. The game marks them damaged whatever the order, which is why
 If this is reported again, ask whether the Customs Database is in the DLC folder. Details:
 `local_docs/15-dlc-inconsistent-loading.md` (not published).
 
+## Every package's songs, without the Customs Database (launcher next, 2026-12-14)
+
+**Symptom.** A community song made for Warriors of Rock ("El Noa Noa", a single package) was on the DLC page, turned
+on, and missing from Quickplay+, with the "GH:WoR Customs Database" on or off.
+
+**Cause.** A package's songs reach the song list through its content index, `cdl<N>.pak.xen` and
+`cdl<N>_text.pak.xen` (the song lists and each song's props and texts). The game loads one index only: the one whose
+number is the highest (`sub_823B0618`, read at each content file's name; `get_latest_content_index_file`). Activision's
+packs repeat every earlier pack's songs in their own index (cdl423 to cdl515), but the community's carry their own
+songs, so every package below the highest number lost its songs: "El Noa Noa" (1736308228) behind "Guitar Hero World
+Tour Missing Exports" (1879813022), which lists World Tour's songs only, so the official track packs' 83 songs were
+missing too; the Customs Database (2000000000) lists the songs its makers knew of, and leaves out the rest (El Noa Noa,
+"BH2 Missing Exports"' 8).
+
+**Fix.** Before each Play, the launcher merges the index of every package and folder the game reads into one of its own,
+`userdata\0000000000000000\41560883\00000002\gxnova-dlc-index\cdl2147483647*.pak.xen` with its manifest
+(RecompLauncher's `guitar_hero/dlc_index.*`, `kDlcIndex` in `launcher/game.h`):
+- each song list (a source of `gh_songlist`) and its props: the disc's first, then every index's songs, the higher
+  number winning a song two indexes define;
+- `gh_songlist` itself is left out (the game's sources stay, Clone Hero's and Rock Band's among them); what a package
+  changes of a disc source's heading or icon goes to `songlist_sources.txt` in the folder, which the game applies at the
+  start (`src/song_sources.cpp`): "BH2 Missing Exports" names the disc's empty "GH 5 2" source "Band Hero 2", with Band
+  Hero's icon;
+- a list that comes out as the disc's is not written; the texts are those the written lists name; any other item and
+  the official packs' `.stat` file come from the highest index.
+
+The Customs Database, on, is merged like any other package. With Gustavo's 147 packages: 25 indexes, a 384 KB index
+(the community's database: 288 KB), made in 0.1 s and again only when a package's index or the game's scripts change
+(`sources.txt` in the folder). The game keeps the index in a 1 MiB heap: past 960 KB the launcher writes nothing and
+the game loads the highest package's, as before (its log says so).
+
+**Checked:** the launcher's index was byte for byte the prototype's (`local_docs/evidence/159_dlc_index/merge_index.py`)
+before the sources' headings were added. Gustavo's game, with the Customs Database off: El Noa Noa and BH2's 8 songs in
+Quickplay+, the "Band Hero 2" source, Clone Hero's songs still there.
+
+**Turning it off.** `kDlcIndex = false` in `launcher/game.h`, and delete the `gxnova-dlc-index` folder.
+
+## Community songs with events the game does not have (2026-12-14)
+
+**Symptom.** In "El Noa Noa" the band turned into black figures before a lit stage for the rest of the song, and the
+bassist kept miming without his bass after singing a verse.
+
+**Cause.** The song's events: `scene_swap` with seven scene names of its own (WoR's script knows
+the Rush venue's six; for another name it asserts, a no-op in the retail build, and sets the stage's viewport without a
+mask, which leaves the band unlit: the console does the same), and `BandManager_ShowInstrument`, a name no game has
+(the games' is `BandManager_UnhideInstrument`). The game also drops a song's event that is not in its list of valid ones
+(`g_valid_script_events`, 86 names).
+
+**Fix.** `scene_swap_do` returns on a name it does not know, and `BandManager_ShowInstrument` is a script of ours that
+calls WoR's (`src/imported_scripts.cpp`), added to the valid events (`src/imported_characters.cpp`), both with or
+without anything imported. Gustavo's game: the band lit and the bass back.
+
 ## Turning it off
 
 Turn the package (or its game's group) off on the DLC page. Without a DLC folder chosen, the game's list is not
