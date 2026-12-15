@@ -247,6 +247,19 @@ class Settings final : public rex::SettingOwner {
               "creates it, taken from its other memory (the bottom-up heap): room for an imported venue larger "
               "than WoR's own largest zone (GH Metallica's Ice Cave with its crowd's sounds); 0-16, 0 = the "
               "console's size. The engine's Windows build has 36 MB");
+  REX_SETTING(i32, downloads_heap_extra_mb, 3,
+              "MiB added to heap_downloads (1 MiB, the heap the downloadable content's song index is loaded into) "
+              "when the game creates it, taken from its other memory (the bottom-up heap): the launcher's index "
+              "of every package (several hundred packages of songs) is larger than 1 MiB; 0-16, 0 = the console's "
+              "size. RecompLauncher's index assumes at least 3 (it does not write one past 4 MiB less 64 KB)");
+  // src/script_pools.cpp
+  REX_SETTING(bool, hash_pool_grow, true,
+              "A script hash table out of nodes gets 4096 more instead of crashing the game (more than about "
+              "700 songs in one song index). false = as on the console");
+  REX_SETTING(std::string, pool_counts, "204:6400=20000,12:20000=60000",
+              "Fixed-size pools built bigger, \"item size:count=new count\" separated by commas (the 204-byte "
+              "items hold the songs' metadata: more than about 700 songs in one song index). Empty = as on "
+              "the console");
   // src/intro.cpp
   REX_SETTING(bool, skip_intro, false,
               "Shorten the videos at the game's start: the logos (played while the game loads) end as soon as the "

@@ -115,8 +115,16 @@ missing too; the Customs Database (2000000000) lists the songs its makers knew o
 
 The Customs Database, on, is merged like any other package. With Gustavo's 147 packages: 25 indexes, a 384 KB index
 (the community's database: 288 KB), made in 0.1 s and again only when a package's index or the game's scripts change
-(`sources.txt` in the folder). The game keeps the index in a 1 MiB heap: past 960 KB the launcher writes nothing and
-the game loads the highest package's, as before (its log says so).
+(`sources.txt` in the folder). The game keeps the index in `heap_downloads`, 1 MiB on the console and 4 MiB here
+(`ghwor_downloads_heap_extra_mb` = 3, `src/game_memory.cpp`): past 4032 KB the launcher writes nothing and the game
+loads the highest package's, as before (its log says so).
+
+**A large collection (2026-12-15).** A player's 631 packages (500 with an index; BH2, GH1, GH2, GH3, Aerosmith and
+GH6 prototype exports, hundreds of animated customs) merged into a 1008 KB index: past the old 960 KB, so nothing was
+written and the game loaded only the highest package's index. The song list showed 6788 songs (of them 6003 the
+player's own) against 7356 with a song cache package of theirs as the highest index. With that package added the
+launcher's merge had the same 751 songs, so it already holds the cache's. With the larger heap the merged index is
+written; not yet tried with that player's packages. Turn off: `ghwor_downloads_heap_extra_mb = 0` (the launcher then must not write past 960 KB).
 
 **Checked:** the launcher's index was byte for byte the prototype's (`local_docs/evidence/159_dlc_index/merge_index.py`)
 before the sources' headings were added. Gustavo's game, with the Customs Database off: El Noa Noa and BH2's 8 songs in
@@ -138,6 +146,27 @@ mask, which leaves the band unlit: the console does the same), and `BandManager_
 **Fix.** `scene_swap_do` returns on a name it does not know, and `BandManager_ShowInstrument` is a script of ours that
 calls WoR's (`src/imported_scripts.cpp`), added to the valid events (`src/imported_characters.cpp`), both with or
 without anything imported. Gustavo's game: the band lit and the bass back.
+
+## More than about 700 songs in one song index: a crash while it loads (2026-11-21, Felipe Mayer's PR #14)
+
+A `cdl*_text.pak.xen` defines its songs' metadata (`gh6_dlc_songlist` and its props), and the game keeps every such
+value in fixed-size tables. Onyx's song cache (`ghwor_custom_cache`) and, since the launcher's content index (above) is
+written for large collections, that index too, crashed the game seconds after the content listing once they held more
+than about 700 songs: "write of guest 0x00000000", lr 0x822A9880 (a cache of 1746 songs, every start).
+
+Two fixed sizes run out, one after the other (`src/script_pools.cpp` has the details):
+
+- A script hash table out of nodes. `sub_822A9878` takes the free list's head without a check; the tables hold 2148
+  nodes. `GHWoRHashPoolHook` gives an empty list 4096 more from the system heap (four tables grew once each).
+- The pool the values are copied into, 6400 items of 204 bytes, which cannot grow later. `GHWoRPoolCreateHook` builds
+  the pools of `ghwor.pool_counts` bigger (never one built in memory it is given, the small pools' shared region): by
+  default the 204-byte one with 20000 items and a 12-byte one with 60000,
+  about 5 MB more of the game's heap. Much bigger is not better (100000 items: a song never finished loading).
+
+Checked here (2026-12-15) with the launcher's index made 1750 songs long: without the hooks, the crash above; with
+them, the game loads it and reaches the menu, with the log lines `[script pools] pool ... : 20000 items of 204 bytes`
+and four `hash table ... out of nodes`. `ghwor.hash_pool_grow = false` and `ghwor.pool_counts = ""` are the
+console's sizes. A pool that runs out is logged once (`[script pools] pool ... ran out`).
 
 ## Turning it off
 

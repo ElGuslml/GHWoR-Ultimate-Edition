@@ -147,7 +147,8 @@ void GHWoRMemoryRegionAllocatedHook(PPCRegister& r3) {
 
 // [[midasm_hook]] 0x824EDE78 (MemInitHeap, sub_824EDDA8, at its call of sub_82392C68 with the heap's description at
 // r1+96: +12 the name, a string (MemInitHeap name = "heap_zones"), +20 the size; a branch target, both paths).
-// heap_zones gets ghwor_zone_heap_extra_mb more (local_docs/110); a heap of kVirtualHeaps is marked for the region
+// heap_zones gets ghwor_zone_heap_extra_mb more (local_docs/110) and heap_downloads ghwor_downloads_heap_extra_mb
+// (local_docs/159); a heap of kVirtualHeaps is marked for the region
 // object's allocation that follows (and heap_song gets its size).
 void GHWoRMemInitHeapHook(PPCRegister& r1) {
   t_pending = -1;
@@ -166,6 +167,15 @@ void GHWoRMemInitHeapHook(PPCRegister& r1) {
     if (mb > 0) {
       S32(base, r1.u32 + 116, size + uint32_t(mb) * kMiB);
       REXLOG_INFO("[imported venues] heap_zones: {} + {} MiB = {} bytes", size, mb, size + uint32_t(mb) * kMiB);
+    }
+    return;
+  }
+  if (name == "heap_downloads") {
+    const int32_t mb = std::clamp<int32_t>(ghwor::GetSettings().downloads_heap_extra_mb.Get(), 0, 16);
+    if (mb > 0) {
+      S32(base, r1.u32 + 116, size + uint32_t(mb) * kMiB);
+      REXLOG_INFO("[game memory] heap_downloads: {} + {} MiB = {} bytes (the launcher's index of every package)",
+                  size, mb, size + uint32_t(mb) * kMiB);
     }
     return;
   }
