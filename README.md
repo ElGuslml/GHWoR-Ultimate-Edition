@@ -153,6 +153,8 @@ From then on, the launcher keeps itself up to date: when a new version comes out
   counts as soon as it enters it (a missed note or an overstrum clears it, so you fret again). **Sustain drop
   leniency** (5 to 200 ms): a long note's fret let go a moment early to reach the next note, or lifted for an instant,
   does not drop the sustain.
+- 📏 **The hit window on the highway (optional):** a gray band under the notes shows where they can be hit, as in Clone
+  Hero, and changes size with the window if it is a dynamic one (**Customize → Hit window**, off by default).
 - 🖼️ **Custom textures:** put an image named by a texture's hash in the `textures` folder next to the game and it
   replaces that texture (with NativeXRenderer); the note highway's is `38E266C86DB5FC0C`. The game can log and dump
   its textures by hash to find the others. The highway can also be made see-through (**Mods → Highway**, Highway

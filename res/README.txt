@@ -138,6 +138,9 @@ when you press PLAY.
     note, and a bass's open sustains' glow), Open note and kick wave; off hides each one, nothing else changes.
   - Gameplay: Infinite front-end (off by default): hammer-on, pull-off and tap notes fretted before they
     reach the strike line count as they enter the hit window; a miss clears it.
+    Show the hit window (off by default): a gray band under the notes where they can be hit, as in
+    Clone Hero. Center the window on the buttons (off by default): the game judges a note 16 ms after
+    it crosses the buttons; on, as it crosses them.
     Sustain drop leniency (Off by default, as on the console): 5 to 200 ms; a long note's fret
     let go is still held for that long, so letting go a moment early to reach the next note, or lifting a
     finger for an instant, does not cut the note; it keeps scoring meanwhile.

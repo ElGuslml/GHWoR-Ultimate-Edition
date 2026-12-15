@@ -44,5 +44,26 @@ jump_address_on_true = 0x82181408
 address = 0x82181D98   # lwz r11,152(r1) (a strum of the last HOPO's frets, no note in the window: the game's HOPO
                        # leniency next, else an overstrum)
 name = "GHWoRStrumHopoFretsHook"
-registers = ["r27"]
+registers = ["r27", "f29", "f30"]
 jump_address_on_true = 0x82181DF0
+[[midasm_hook]]
+address = 0x82181BB4   # cmpwi cr6,r31,1 (a chord outside a tap phrase: r31 = 1 a HOPO, its frets in r26, the note in
+                       # r29; the strummed patterns at [r1+288], [r1+112] of them). src/clonehero_notes.cpp
+name = "GHWoRHopoChordStrumHook"
+registers = ["r1", "r26", "r29", "r31"]
+jump_address_on_true = 0x82181AB0
+[[midasm_hook]]
+address = 0x8218EFCC   # cmpwi cr6,r26,4096 (sub_8218ED00, a player's sustain in a frame: the frets held in r29, the
+                       # sustain's in r26). src/clonehero_notes.cpp
+name = "GHWoRSustainChordHook"
+registers = ["r26", "r29", "r31"]
+[[midasm_hook]]
+address = 0x82181C78   # cmpwi cr6,r22,1 (a note of the window tested, r23, its time f30: r22 = 1 a strum's match of a
+                       # single note, hit next at 0x82181AB4, which has another hook; r20 notes before it not hit)
+name = "GHWoRStrumSkipHook"
+registers = ["r1", "r20", "r22", "r23", "r27", "f30"]
+[[midasm_hook]]
+address = 0x82181AB0   # stw r26,100(r1) (a chord hit by a strum, r17 = 0, or any note without one, r17 = 1)
+name = "GHWoRStrumSkipChordHook"
+registers = ["r1", "r17", "r20", "r23", "r27", "f30"]
+jump_address_on_true = 0x82181C78

@@ -23,6 +23,8 @@ Every option is off by default, which means the game is as on the console, and e
 | Random among | `ghwor_highway_random_from` | `"all"`, `"favorites"` (`ghwor_highway_favorites`, names separated by `\|`) |
 | Dim bright pictures | `ghwor_highway_dim` | `"off"`, `"auto"`, `"90"`-`"40"`; each picture's own in `ghwor_highway_image_dims` (`name:value`) |
 | Infinite front-end (Hit window, Custom; [hit-engine.md](hit-engine.md)) | `ghwor_infinite_front_end` | `false`, the console's; `true` on |
+| Center the window on the buttons (Hit window; [hit-engine.md](hit-engine.md)) | `ghwor_hit_window_centered` | `false`, the console's; `true` judges each note 16 ms earlier |
+| Show the hit window (Hit window; [hit-engine.md](hit-engine.md)) | `ghwor_hit_window_band` | `false`; `true` draws the band |
 | Sustain drop leniency (Gameplay) | `ghwor_sustain_leniency_ms` | 0-200 ms in steps of 5; 0 = the console's |
 | Crowd | `ghwor_crowd` | `true`; `false` hides it |
 | Note effects: hit burst, Star Power burst, sustain sparks, open note and kick wave | `ghwor_fx_hit_burst`, `ghwor_fx_star_power_burst`, `ghwor_fx_sustain`, `ghwor_fx_open_note` | `true`; `false` hides it |

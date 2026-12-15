@@ -5,6 +5,7 @@
 
 #include "imported_scripts.h"
 
+#include "hit_window_band.h"
 #include "lyrics.h"
 
 #include <algorithm>
@@ -1523,6 +1524,16 @@ void PatchLyricsSize(Text& t) {
   if (!line.empty()) t.Insert(at, line);
 }
 
+// setup_highway: the hit window's band (src/hit_window_band.cpp), made with the highway's picture, when it is on.
+void PatchSetupHighway(Text& t) {
+  if (!ghwor::hit_window_band::Enabled()) return;
+  constexpr std::string_view kSpeed = "Set2DHighwaySpeed speed = <highway_speed> id = <highway_name> player = <player>";
+  t.Insert(Need(t.Find(kSpeed), kSpeed) + 1,
+           "if ( <jam_room_highway> = 0 )\n"
+           "ghwor_hit_window_make player = <player> parent = <container_id>\n"
+           "endif");
+}
+
 // The in-game menu (src/ingame_menu.cpp, local_docs/155): the pause starts our watcher, which hides the pause's
 // elements while the panel is open.
 void PatchPauseMenu(Text& t) { t.Insert(1, "SpawnScriptNow ghwor_menu_pause_watch"); }
@@ -1553,6 +1564,7 @@ struct Patcher {
 constexpr Patcher kPatchers[] = {
     {"backup_vocals_create_highway", PatchLyricsSize, true},
     {"ui_create_pausemenu", PatchPauseMenu, true},
+    {"setup_highway", PatchSetupHighway, true},
     {"scene_swap_do", PatchSceneSwap, true},
     {"net_songlist_continue_msg", PatchNetSongVenue, true},
     {"net_set_randomized_playlist", PatchNetPlaylistVenue, true},
@@ -3036,6 +3048,31 @@ endscript
 
 // Online play's (loaded with or without anything imported).
 constexpr std::string_view kMenuScripts = R"qb(
+// The hit window's band (src/hit_window_band.cpp, which finds the strips by their names and places them): 24 flat white
+// sprites in a guitar's or bass's gem container, over the highway's picture (z 0.1) and under the beat lines and notes.
+script ghwor_hit_window_make
+if PlayerInfoEquals <player> part = drum
+    return
+endif
+<i> = 0
+begin
+    FormatText checksumname = strip "ghwor_hit_windowp%p_%i" p = <player> i = <i> AddToStringLookup = true
+    CreateScreenElement {
+        type = SpriteElement
+        id = <strip>
+        parent = <parent>
+        texture = white
+        rgba = [ 255 255 255 255 ]
+        dims = (100.0,10.0)
+        pos = (0.0,0.0)
+        just = [ center top ]
+        z_priority = 0.2
+        alpha = 0.0
+    }
+    <i> = ( <i> + 1 )
+repeat 24
+endscript
+
 // The in-game menu (src/ingame_menu.cpp, local_docs/155). Spawned by the pause (ui_create_pausemenu): while the pause
 // shows, its menu, its black curtain and the buttons' helpers are hidden when the C++ sets $ghwor_menu_hide to 1 (the
 // panel opened) and shown again at 0, so the frozen highway is seen behind the panel. Runs while the game is paused.

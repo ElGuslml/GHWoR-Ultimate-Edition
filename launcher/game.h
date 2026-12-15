@@ -217,7 +217,7 @@ inline constexpr std::array<Language, 5> kLanguages{{
 //   game's career (src/imported_venues.cpp, local_docs/95); off, their stage as after the encore from the start.
 // - Effects: the depth of field and the motion blur have no switch since GXNova (Gustavo, 2026-12-11): their
 //   strength rows below, at 0 % off (src/screen_fx.cpp, local_docs/105).
-inline constexpr std::array<Toggle, 20> kToggles{{
+inline constexpr std::array<Toggle, 22> kToggles{{
     {"ghwor_fx_bloom", true, ToggleGroup::kScreenEffects},
     {"ghwor_fx_color", true, ToggleGroup::kScreenEffects},
     {"ghwor_fx_grain", true, ToggleGroup::kScreenEffects, "ghwor_fx_color"},
@@ -238,6 +238,8 @@ inline constexpr std::array<Toggle, 20> kToggles{{
     {"ghwor_fx_open_note", true, ToggleGroup::kModsNoteEffects},
     {"ghwor_imported_encore_intro", true, ToggleGroup::kImportedVenues},
     {"ghwor_show_lyrics", false, ToggleGroup::kModsGameplay},
+    {"ghwor_hit_window_band", false, ToggleGroup::kModsTiming},
+    {"ghwor_hit_window_centered", false, ToggleGroup::kModsTiming},
 }};
 
 // Rows of the game's own with several values (game_types.h's Choice, launcher 3.29): Mods > Highway, the note
@@ -273,19 +275,18 @@ inline constexpr const char* kMotionBlurStrengths[] = {"0", "25", "50", "75", "1
 // GXNova (2026-12-13): Customize > Hit window, how guitar and bass notes are judged (src/hit_engine.cpp,
 // docs/hit-engine.md, local_docs/154): a preset, Default (WoR's own, its window placed around the note), Casual and
 // Precise (YARG's Casual and Precision) or Custom, and the rows it governs (kPresetValues). The switches are rows of two
-// values ("false", "true") so that they come in this order with the others.
+// values ("false", "true") so that they come in this order with the others. 2026-12-15 (Gustavo: too many of them, some
+// undoing others): three window types, the size only with those that use it, half of the window before the note always,
+// and the two leniencies YARG's presets never set apart (with no note, after a HOPO) the engine's own.
 inline constexpr const char* kHitPresets[] = {"wor", "casual", "precise", "custom"};
-inline constexpr const char* kHitWindows[] = {"wor", "console", "full", "fixed", "yarg"};
+inline constexpr const char* kHitWindows[] = {"wor", "fixed", "yarg"};
 inline constexpr const char* kHitWindowSizes[] = {"60",  "70",  "80",  "90",  "100", "110", "120", "130", "140",
-                                                  "150", "160", "170", "180", "190", "200", "220", "250", "300"};
+                                                  "150", "160", "170", "180", "190", "200", "216", "250", "300"};
 inline constexpr const char* kHitWindowMins[] = {"20", "25", "30", "35", "40", "45", "50", "60", "70", "80", "100"};
-inline constexpr const char* kHitWindowEarly[] = {"30", "35", "40", "45", "50", "55", "60", "65", "70"};
 inline constexpr const char* kStrumLeniencies[] = {"0",  "10", "20", "25", "30", "34", "40",
                                                    "50", "60", "70", "80", "90", "100"};
-inline constexpr const char* kStrumNoNoteLeniencies[] = {"0", "5", "10", "15", "20", "25", "30", "40", "50", "60"};
-inline constexpr const char* kHopoLeniencies[] = {"-1", "0", "20", "40", "60", "80", "100", "120", "150"};
 inline constexpr const char* kOffOn[] = {"false", "true"};
-inline constexpr std::array<Choice, 22> kChoices{{
+inline constexpr std::array<Choice, 19> kChoices{{
     {"ghwor_highway_scale", kHighwayScales, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_width", kHighwayWidths, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_length", kHighwayLengths, "100", ToggleGroup::kModsHighway, " %"},
@@ -302,18 +303,12 @@ inline constexpr std::array<Choice, 22> kChoices{{
     {"ghwor_hit_preset", kHitPresets, "wor", ToggleGroup::kModsTiming, "", true},
     {"ghwor_hit_window", kHitWindows, "wor", ToggleGroup::kModsTiming, "", true, nullptr, nullptr, "ghwor_hit_preset"},
     {"ghwor_hit_window_ms", kHitWindowSizes, "140", ToggleGroup::kModsTiming, " ms", false, nullptr, nullptr,
-     "ghwor_hit_preset"},
+     "ghwor_hit_preset", "ghwor_hit_window", "fixed|yarg"},
     {"ghwor_hit_window_min_ms", kHitWindowMins, "40", ToggleGroup::kModsTiming, " ms", false, nullptr, nullptr,
-     "ghwor_hit_preset"},
-    {"ghwor_hit_window_early_pct", kHitWindowEarly, "50", ToggleGroup::kModsTiming, " %", false, nullptr, nullptr,
-     "ghwor_hit_preset"},
+     "ghwor_hit_preset", "ghwor_hit_window", "yarg"},
     {"ghwor_strum_leniency_ms", kStrumLeniencies, "34", ToggleGroup::kModsTiming, " ms", false, nullptr, nullptr,
      "ghwor_hit_preset"},
-    {"ghwor_strum_leniency_no_note_ms", kStrumNoNoteLeniencies, "0", ToggleGroup::kModsTiming, " ms", false, nullptr,
-     nullptr, "ghwor_hit_preset"},
     {"ghwor_strum_miss_overstrum", kOffOn, "false", ToggleGroup::kModsTiming, "", false, nullptr, nullptr,
-     "ghwor_hit_preset"},
-    {"ghwor_hopo_leniency_ms", kHopoLeniencies, "-1", ToggleGroup::kModsTiming, " ms", false, nullptr, nullptr,
      "ghwor_hit_preset"},
     {"ghwor_anti_ghosting", kOffOn, "false", ToggleGroup::kModsTiming, "", false, nullptr, nullptr, "ghwor_hit_preset"},
     {"ghwor_infinite_front_end", kOffOn, "false", ToggleGroup::kModsTiming, "", false, nullptr, nullptr,
@@ -321,39 +316,25 @@ inline constexpr std::array<Choice, 22> kChoices{{
 }};
 
 // What each preset of Customize > Hit window sets (src/hit_engine.cpp's Resolve, which the game follows; Custom: the
-// rows' own values). Default: WoR's own; Casual: YARG's Casual with WoR's whole window; Precise: YARG's Precision.
-// Values a row does not list are only shown: WoR's window is 116 ms before the note and 100 after (216, 54 % early),
-// each side shrunk by the gap to the next note (the first entry, named by GameTexts::preset_values); Casual's never
-// shrinks.
+// rows' own values). Default: WoR's own; Casual: YARG's Casual with WoR's whole window, 216 ms (116 before the note and
+// 100 after) never shortened, a fixed one; Precise: YARG's Precision.
 inline constexpr PresetValue kPresetValues[] = {
-    {"ghwor_hit_preset", "wor", "ghwor_hit_window_min_ms", "gaps"},
     {"ghwor_hit_preset", "wor", "ghwor_hit_window", "wor"},
-    {"ghwor_hit_preset", "wor", "ghwor_hit_window_ms", "216"},
-    {"ghwor_hit_preset", "wor", "ghwor_hit_window_early_pct", "54"},
     {"ghwor_hit_preset", "wor", "ghwor_strum_leniency_ms", "34"},
-    {"ghwor_hit_preset", "wor", "ghwor_strum_leniency_no_note_ms", "0"},
     {"ghwor_hit_preset", "wor", "ghwor_strum_miss_overstrum", "false"},
-    {"ghwor_hit_preset", "wor", "ghwor_hopo_leniency_ms", "-1"},
     {"ghwor_hit_preset", "wor", "ghwor_anti_ghosting", "false"},
     {"ghwor_hit_preset", "wor", "ghwor_infinite_front_end", "false"},
-    {"ghwor_hit_preset", "casual", "ghwor_hit_window", "full"},
+    {"ghwor_hit_preset", "casual", "ghwor_hit_window", "fixed"},
     {"ghwor_hit_preset", "casual", "ghwor_hit_window_ms", "216"},
-    {"ghwor_hit_preset", "casual", "ghwor_hit_window_min_ms", "216"},
-    {"ghwor_hit_preset", "casual", "ghwor_hit_window_early_pct", "54"},
     {"ghwor_hit_preset", "casual", "ghwor_strum_leniency_ms", "60"},
-    {"ghwor_hit_preset", "casual", "ghwor_strum_leniency_no_note_ms", "30"},
     {"ghwor_hit_preset", "casual", "ghwor_strum_miss_overstrum", "false"},
-    {"ghwor_hit_preset", "casual", "ghwor_hopo_leniency_ms", "80"},
     {"ghwor_hit_preset", "casual", "ghwor_anti_ghosting", "false"},
     {"ghwor_hit_preset", "casual", "ghwor_infinite_front_end", "true"},
     {"ghwor_hit_preset", "precise", "ghwor_hit_window", "yarg"},
     {"ghwor_hit_preset", "precise", "ghwor_hit_window_ms", "120"},
     {"ghwor_hit_preset", "precise", "ghwor_hit_window_min_ms", "40"},
-    {"ghwor_hit_preset", "precise", "ghwor_hit_window_early_pct", "50"},
     {"ghwor_hit_preset", "precise", "ghwor_strum_leniency_ms", "40"},
-    {"ghwor_hit_preset", "precise", "ghwor_strum_leniency_no_note_ms", "20"},
     {"ghwor_hit_preset", "precise", "ghwor_strum_miss_overstrum", "true"},
-    {"ghwor_hit_preset", "precise", "ghwor_hopo_leniency_ms", "80"},
     {"ghwor_hit_preset", "precise", "ghwor_anti_ghosting", "true"},
     {"ghwor_hit_preset", "precise", "ghwor_infinite_front_end", "false"},
 };

@@ -344,16 +344,19 @@ constexpr Default kDefaults[] = {
     {"ghwor.hit_window", "wor"},
     {"ghwor.hit_window_ms", "140"},
     {"ghwor.hit_window_min_ms", "40"},
-    {"ghwor.hit_window_early_pct", "50"},
     {"ghwor.strum_leniency_ms", "34"},
-    {"ghwor.strum_leniency_no_note_ms", "0"},
     {"ghwor.strum_miss_overstrum", "false"},
-    {"ghwor.hopo_leniency_ms", "-1"},
     {"ghwor.anti_ghosting", "false"},
     // Infinite front-end (src/gameplay.cpp), with hit_preset "custom": HOPOs and taps fretted before they reach the hit
     // window count as they enter it, as in Clone Hero and YARG; a miss or an overstrum clears it. false = as on the
     // console. The other presets set their own.
     {"ghwor.infinite_front_end", "false"},
+    // The hit window centered where a note crosses the buttons, with any preset (src/hit_engine.cpp). false = the game's:
+    // a note is judged 16 ms after it is drawn there.
+    {"ghwor.hit_window_centered", "false"},
+    // The hit window drawn on the note highway (src/hit_window_band.cpp): a gray band under the notes where they can be
+    // hit, for guitar and bass. false = as on the console.
+    {"ghwor.hit_window_band", "false"},
     // The song's lyrics on screen while playing an instrument (src/lyrics.cpp, docs/lyrics.md): the game's own
     // lyrics-only highway, which it never switches on. false = as on the console.
     {"ghwor.show_lyrics", "false"},

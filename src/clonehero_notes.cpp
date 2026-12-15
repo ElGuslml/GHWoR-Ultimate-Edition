@@ -11,6 +11,7 @@
 //   note and a HOPO do too. A note higher than the sustain, all the disc's songs have, reads the same either way. The
 //   mask is that of the note to be hit next: see LastHit below.
 
+#include "hit_engine.h"
 #include "settings.h"
 
 #include <rex/kernel/title_runtime.h>
@@ -79,6 +80,8 @@ uint32_t Held(uint32_t held, const Note& note) {
 
 // The note sub_82180BA0 is testing (0x8218191C); the game's input runs on one thread.
 uint32_t g_tested = 0;
+// The HOPO or tap chord being tested, its frets; 0 for any other note.
+uint32_t g_tested_chord = 0;
 
 // Each player's last note hit and the chart's next one. The note the game looks at before testing any (r22) is the
 // oldest one still in the hit window, so one already hit until the window leaves it: its mask drops the frets of the
@@ -87,6 +90,7 @@ struct LastHit {
   uint32_t player = 0;
   uint32_t note = 0;
   uint32_t next = 0;
+  uint32_t chord = 0;  // the frets of a HOPO or tap chord hit last
 };
 std::array<LastHit, 8> g_hits;
 size_t g_oldest = 0;
@@ -118,6 +122,7 @@ bool GHWoRTapHeldHook(PPCRegister& r3, PPCRegister& r22, PPCRegister& r27) {
   if (!base) return false;
   const Note note = NextNote(base, r27.u32, r22.u32);
   r3.u64 = Held(r3.u32, note);
+  if (note.chord()) r3.u64 = ghwor::hit_engine::ChordHeld(r3.u32, note.frets);
   return note.chord();
 }
 
@@ -129,7 +134,11 @@ void GHWoRHopoHeldHook(PPCRegister& r3, PPCRegister& r22, PPCRegister& r27) {
 
 // [[midasm_hook]] 0x821815C8 (a HOPO, any: r30 = the frets held or the highest one).
 void GHWoRHopoChordHeldHook(PPCRegister& r30, PPCRegister& r22, PPCRegister& r27) {
-  if (const uint8_t* base = On() ? Base() : nullptr) r30.u64 = Held(r30.u32, NextNote(base, r27.u32, r22.u32));
+  const uint8_t* base = On() ? Base() : nullptr;
+  if (!base) return;
+  const Note note = NextNote(base, r27.u32, r22.u32);
+  r30.u64 = Held(r30.u32, note);
+  if (note.chord()) r30.u64 = ghwor::hit_engine::ChordHeld(r30.u32, note.frets);
 }
 
 // [[midasm_hook]] 0x82181AD0 (a note hit, the game has just read the chart's next one: r3 = it, r27 = the player).
@@ -138,26 +147,53 @@ void GHWoRNoteHitHook(PPCRegister& r3, PPCRegister& r27) {
   LastHit& hit = HitFor(r27.u32);
   hit.note = g_tested;
   hit.next = r3.u32;
+  hit.chord = g_tested_chord;
 }
 
 // [[midasm_hook]] 0x8218191C (a note of the window about to be tested: r29 = the note).
-void GHWoRNoteTestedHook(PPCRegister& r29) { g_tested = r29.u32; }
+void GHWoRNoteTestedHook(PPCRegister& r29) {
+  g_tested = r29.u32;
+  g_tested_chord = 0;
+}
 
 // [[midasm_hook]] 0x82181974 (a strum on a single note: r3 = the frets strummed, then `bl sub_821802E0`).
 void GHWoRStrumHeldHook(PPCRegister& r3) {
   if (const uint8_t* base = On() ? Base() : nullptr) r3.u64 = Held(r3.u32, ReadNote(base, g_tested));
 }
 
-// [[midasm_hook]] 0x82181BA8 (a chord tested: r18 = in a tap phrase, r26 = its frets, r29 = the note; the strummed
-// patterns at [r1 + 288], [r1 + 112] of them): true = hit by a strum.
-bool GHWoRTapChordStrumHook(PPCRegister& r1, PPCRegister& r18, PPCRegister& r26, PPCRegister& r29) {
-  if ((r18.u32 & 0xFF) == 0) return false;
-  const uint8_t* base = On() ? Base() : nullptr;
-  if (!base) return false;
-  const Note note = ReadNote(base, r29.u32);
-  const int32_t count = std::min<int32_t>(int32_t(Load32(base, r1.u32 + 112)), 32);
+// Whether one of the patterns strummed (at [r1 + 288], [r1 + 112] of them: those of this frame's strum, or of one still
+// waiting for its frets) hits the HOPO or tap chord tested, its frets in chord.
+bool StrumHits(const uint8_t* base, uint32_t r1, uint32_t address, uint32_t chord) {
+  const Note note = ReadNote(base, address);
+  const int32_t count = std::min<int32_t>(int32_t(Load32(base, r1 + 112)), 32);
   for (int32_t i = 0; i < count; ++i) {
-    if (Held(Load32(base, r1.u32 + 288 + 4 * uint32_t(i)), note) == r26.u32) return true;
+    const uint32_t strummed = Held(Load32(base, r1 + 288 + 4 * uint32_t(i)), note);
+    if (ghwor::hit_engine::ChordHeld(strummed, chord) == chord) return true;
   }
   return false;
+}
+
+// [[midasm_hook]] 0x82181BA8 (a chord tested: r18 = in a tap phrase, r26 = its frets, r29 = the note): true = hit by a
+// strum.
+bool GHWoRTapChordStrumHook(PPCRegister& r1, PPCRegister& r18, PPCRegister& r26, PPCRegister& r29) {
+  if ((r18.u32 & 0xFF) == 0) return false;
+  g_tested_chord = r26.u32;
+  const uint8_t* base = On() ? Base() : nullptr;
+  return base && StrumHits(base, r1.u32, r29.u32, r26.u32);
+}
+
+// [[midasm_hook]] 0x82181BB4 (a chord outside a tap phrase: r31 = 1 for a HOPO, r26 = its frets, r29 = the note): true =
+// hit by a strum. The game reads a HOPO chord's strum only in the strum's own frame and with its exact frets.
+bool GHWoRHopoChordStrumHook(PPCRegister& r1, PPCRegister& r26, PPCRegister& r29, PPCRegister& r31) {
+  if (r31.u32 != 1) return false;
+  g_tested_chord = r26.u32;
+  const uint8_t* base = On() ? Base() : nullptr;
+  return base && ghwor::hit_engine::YargRules() && StrumHits(base, r1.u32, r29.u32, r26.u32);
+}
+
+// [[midasm_hook]] 0x8218EFCC (sub_8218ED00, a player's sustain in a frame: r29 = the frets held, r26 = the sustain's,
+// r31 = the player): a HOPO or tap chord hit with a lower fret down goes on while that fret stays down.
+void GHWoRSustainChordHook(PPCRegister& r26, PPCRegister& r29, PPCRegister& r31) {
+  if (!On() || !r26.u32 || !r31.u32 || HitFor(r31.u32).chord != r26.u32) return;
+  r29.u64 = ghwor::hit_engine::ChordHeld(r29.u32, r26.u32);
 }
