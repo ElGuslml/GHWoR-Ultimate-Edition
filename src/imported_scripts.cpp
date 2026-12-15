@@ -1569,6 +1569,26 @@ void PatchSceneSwap(Text& t) {
 }
 
 
+// --- The guitar's open notes, as the bass's (docs/clone-hero-notes.md) -----------------------------------------------
+// The game's own guitar charts have no open note: its flames while one is held are the bass's only, and its wave on a
+// hit takes the drum kick's orange.
+void PatchOpenWhammy(Text& t) {
+  constexpr std::string_view kBass = "if ( <part> = bass AND <pattern> = <open_note_pattern> )";
+  t[Need(t.Find(kBass), kBass)] = "if ( <part> != drum AND <pattern> = <open_note_pattern> )";
+}
+void PatchOpenSustain(Text& t) {
+  constexpr std::string_view kBass = "if ( <part> != bass )";
+  t[Need(t.Find(kBass), kBass)] = "if ( <part> = drum )";
+}
+void PatchOpenHit(Text& t) {
+  constexpr std::string_view kHit = "guitarevent_kick_drum_hit_note player = <player>";
+  t[Need(t.Find(kHit), kHit)] = "guitarevent_kick_drum_hit_note player = <player> open_note = 1";
+}
+void PatchKickHit(Text& t) {
+  constexpr std::string_view kColors = "if ( <part> = bass )";
+  t.Insert(Need(t.Find(kColors), kColors), "if GotParam struct{open_note}\n<part> = bass\nendif");
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -1579,6 +1599,11 @@ constexpr Patcher kPatchers[] = {
     {"ui_create_pausemenu", PatchPauseMenu, true},
     {"setup_highway", PatchSetupHighway, true},
     {"scene_swap_do", PatchSceneSwap, true},
+    {"GuitarEvent_WhammyOn", PatchOpenWhammy, true},
+    {"GuitarEvent_WhammyOff", PatchOpenWhammy, true},
+    {"GuitarEvent_Open_Note_Sustain", PatchOpenSustain, true},
+    {"GuitarEvent_Hit_Open_Note", PatchOpenHit, true},
+    {"guitarevent_kick_drum_hit_note", PatchKickHit, true},
     {"net_songlist_continue_msg", PatchNetSongVenue, true},
     {"net_set_randomized_playlist", PatchNetPlaylistVenue, true},
     {"start_song_got_net_appearance", PatchNetAppearance, true},

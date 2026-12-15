@@ -20,7 +20,20 @@ Every song plays by it; in the game's own nothing changes but those few notes.
 counted only after red had left the hit window (and was lost without the infinite front-end). The frets left out were
 taken from the oldest note in the window, red, already hit. They are now taken from the note to be hit next.
 
+**A chord inside a held open note** (Talk, Nasty: an open sustain with blue and orange over it; 2026-12-15). The chord
+was hit, but its sustain did nothing until the open one was over. The game runs one sustain at a time; a note joins the
+running one only when its accent mask leaves a fret out, and the mask has no bit for the open note, so the chord waited
+in the queue. It now joins it (`GHWoRSustainJoinsOpenHook`), and the open note goes on under the chord's frets: the game
+takes "open" as no fret held, which would have ended it. Each ends on its own: the chord's frets when let go, the open
+note at its end, or at a fret that is neither's. Checked by playing.
+
 **Off.** `ghwor_clonehero_notes = false`.
+
+**The guitar's open notes had no flames.** The game's guitar charts have none, so `GuitarEvent_WhammyOn` /
+`GuitarEvent_WhammyOff` and `GuitarEvent_Open_Note_Sustain` ask for the bass, and the wave on a hit takes the drum kick's
+orange off the bass. Five scripts patched at the start (`src/imported_scripts.cpp`, `PatchOpenWhammy` and the three after
+it): a guitar's open note has the bass's purple wave and its flames while held. `ghwor_fx_open_note` and
+`ghwor_fx_sustain` hide them as the bass's. Checked by playing.
 
 **The puffs of smoke on the highway** were open notes inside a tap phrase: the game's picture for an open tap is its
 placeholder (`Mat_Placeholder`). The launcher's importer ends a tap phrase before an open note, which stays a HOPO. Songs

@@ -10,6 +10,12 @@
 //   chart's accent byte, sub_821857B8: the frets of the other notes of an extended sustain are not in it); now a single
 //   note and a HOPO do too. A note higher than the sustain, all the disc's songs have, reads the same either way. The
 //   mask is that of the note to be hit next: see LastHit below.
+// - Frets played over a held open note (an open sustain with a chord inside it). The game runs one sustain at a time; a
+//   note hit during it joins it only when its own mask leaves a fret out (0x82190C98), and a mask has no bit for the
+//   open note: the chord's sustain waited in the queue until the open one ended, nothing held, no points. The chord now
+//   joins it, and the open note goes on under it: "open" is no fret held for the game (sub_82188020), so its lane would
+//   end at the first one, and its flag (+0x18139, set by a sustain begun with an open note: with none of the note's
+//   frets held everything goes on) would keep the chord's frets held after they are let go.
 
 #include "hit_engine.h"
 #include "settings.h"
@@ -191,9 +197,40 @@ bool GHWoRHopoChordStrumHook(PPCRegister& r1, PPCRegister& r26, PPCRegister& r29
   return base && ghwor::hit_engine::YargRules() && StrumHits(base, r1.u32, r29.u32, r26.u32);
 }
 
-// [[midasm_hook]] 0x8218EFCC (sub_8218ED00, a player's sustain in a frame: r29 = the frets held, r26 = the sustain's,
-// r31 = the player): a HOPO or tap chord hit with a lower fret down goes on while that fret stays down.
-void GHWoRSustainChordHook(PPCRegister& r26, PPCRegister& r29, PPCRegister& r31) {
-  if (!On() || !r26.u32 || !r31.u32 || HitFor(r31.u32).chord != r26.u32) return;
-  r29.u64 = ghwor::hit_engine::ChordHeld(r29.u32, r26.u32);
+// A player's frets sustaining, one that ended taken out; and the flag of a sustain begun with an open note.
+constexpr uint32_t kSustaining = 0x181E0;
+constexpr uint32_t kOpenFlag = 0x18139;
+
+// [[midasm_hook]] 0x8218EFCC (sub_8218ED00, a player's sustain in a frame: r29 = the frets held, r22 = them for each
+// fret's own end, r26 = the sustain's last note's, r21 = that note's mask, r31 = the player): a HOPO or tap chord hit
+// with a lower fret down goes on while that fret stays down, and an open note goes on under the frets of a later note.
+void GHWoRSustainChordHook(PPCRegister& r21, PPCRegister& r22, PPCRegister& r26, PPCRegister& r29, PPCRegister& r31) {
+  if (!On() || !r26.u32 || !r31.u32) return;
+  if (uint8_t* base = const_cast<uint8_t*>(Base())) {
+    if (r26.u32 != kOpen) base[r31.u32 + kOpenFlag] = 0;
+    if (Load32(base, r31.u32 + kSustaining) & kOpen) {
+      // The frets that end it: the open note's own mask's, or any outside the note played over it.
+      const uint32_t ending = r26.u32 == kOpen ? r21.u32 : ~r26.u32;
+      if ((r22.u32 & kAllFrets & ending) == 0) r22.u64 = r22.u32 | kOpen;
+    }
+  }
+  if (HitFor(r31.u32).chord == r26.u32) r29.u64 = ghwor::hit_engine::ChordHeld(r29.u32, r26.u32);
+}
+
+// [[midasm_hook]] 0x8218F1E8 (sub_8218ED00, each fret let go has ended: r25 = the frets held among the note's, r26 = the
+// note's, r31 = the player; next the whole sustain ends unless they are the same): with an open note still sustaining
+// under the note, letting go some or all of the note's frets ends those alone.
+void GHWoRSustainOverOpenHook(PPCRegister& r25, PPCRegister& r26, PPCRegister& r31) {
+  const uint8_t* base = On() ? Base() : nullptr;
+  if (!base || !r31.u32 || r26.u32 == kOpen || (r25.u32 & ~r26.u32) != 0) return;
+  if (Load32(base, r31.u32 + kSustaining) & kOpen) r25.u64 = r26.u32;
+}
+
+// [[midasm_hook]] 0x82190CB8 (sub_82190078, a sustained note hit while a sustain runs: r11 = whether its mask leaves a
+// fret out, so that it joins that sustain if it starts before its end; [r1 + 500] = its frets, r31 = the player): one
+// hit over an open note joins it too.
+void GHWoRSustainJoinsOpenHook(PPCRegister& r1, PPCRegister& r11, PPCRegister& r31) {
+  const uint8_t* base = On() ? Base() : nullptr;
+  if (!base || !r31.u32 || (Load32(base, r1.u32 + 500) & kOpen)) return;
+  if (Load32(base, r31.u32 + kSustaining) & kOpen) r11.u64 = 1;
 }

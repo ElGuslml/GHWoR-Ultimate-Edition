@@ -30,3 +30,12 @@ address = 0x82181BA8   # clrlwi r11,r18,24 (a chord: in a tap phrase or not; the
 name = "GHWoRTapChordStrumHook"
 registers = ["r1", "r18", "r26", "r29"]
 jump_address_on_true = 0x82181AB0
+# Frets played over a held open note (the open note's sustain goes on, the chord's joins it).
+[[midasm_hook]]
+address = 0x8218F1E8   # cmpw cr6,r25,r26 (sub_8218ED00: the frets held of the note against the note's)
+name = "GHWoRSustainOverOpenHook"
+registers = ["r25", "r26", "r31"]
+[[midasm_hook]]
+address = 0x82190CB8   # clrlwi r11,r11,24 (sub_82190078: a sustained note hit while a sustain runs joins it if r11)
+name = "GHWoRSustainJoinsOpenHook"
+registers = ["r1", "r11", "r31"]
