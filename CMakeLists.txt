@@ -35,6 +35,7 @@ set(GHWOR_HOST_SOURCES
     src/clonehero_audio.cpp
     src/clonehero_notes.cpp
     src/clonehero_online.cpp
+    src/boot_timing.cpp
     src/clonehero_scores.cpp
     src/clonehero_songs.cpp
     src/cloth_step.cpp

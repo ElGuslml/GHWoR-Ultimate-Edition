@@ -26,6 +26,7 @@
 // GH5's local_docs/23-gh-metallica-1.0-port.md, this repository's local_docs/17-gh-metallica-1.0-port.md.
 
 #include "settings.h"
+#include "boot_timing.h"
 #include "song_search.h"
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
@@ -67,10 +68,11 @@ bool ModReads() {
 }
 
 // Whether the hooks must know each read's script: a mod's read, the debug menu, the intro's skip until the boot's intro
-// movie, or the sharing prompt's skip with online play. ModReads first, so the mods are configured before
+// movie, the sharing prompt's skip with online play, or the start's timing until its content search is logged. ModReads first, so the mods are configured before
 // script::Pending() is asked.
 bool Active() {
-  return ModReads() || DebugMenu() || ghwor::IntroSkipPending() || ghwor::SocialPromptSkipActive();
+  return ModReads() || DebugMenu() || ghwor::IntroSkipPending() || ghwor::SocialPromptSkipActive() ||
+         ghwor::boot_timing::Watching();
 }
 
 uint8_t* GuestBase() {
@@ -184,6 +186,7 @@ bool GHWoRGlobalResolveHook(PPCRegister& r3) {
   if (!known) {
     return false;
   }
+  ghwor::boot_timing::OnRead(script, global);
   if (!DebugMenuReadsAsOne(script, global) && !ghwor::IntroReadsAsOne(script, global) &&
       !ghwor::OnlineReadsAsOne(script, global)) {
     return false;

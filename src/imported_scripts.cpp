@@ -874,6 +874,19 @@ void PatchDownloadsEnum(Text& t) {
   t.Insert(known,
            "// Imported songs (local_docs/108): their folders resolved first, so their songs are found in them.\n"
            "imported_resolve_song_folders");
+  // Marks for the start's timing (src/boot_timing.cpp): a global read in a condition that never holds, seen by the
+  // script interpreter's hook. Left out, without a word, where the line they stand before is not found.
+  constexpr std::string_view kStarts = "Downloads_UnloadContent";
+  constexpr std::string_view kResolved = "PopUnsafeForShutdown struct{context=EnumContentFiles}";
+  if (const auto at = t.Find(kStarts)) {
+    t.Insert(*at, "if ( $autolaunch_go = 999999 )\n    ghwor_boot_mark = 1\nendif");
+  }
+  if (const auto at = t.Find(kResolved)) {
+    t.Insert(*at, "if ( $g_skip_intro_movie = 999999 )\n    ghwor_boot_mark = 2\nendif");
+  }
+  if (const auto at = t.Find("Downloads_PostEnumContent")) {
+    t.Insert(*at + 1, "if ( $g_skip_social_networks = 999999 )\n    ghwor_boot_mark = 3\nendif");
+  }
 }
 
 // --- is_song_downloaded (the imported songs switched off) -------------------------------------------------------------
