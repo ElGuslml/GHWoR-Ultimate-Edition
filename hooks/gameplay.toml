@@ -9,9 +9,10 @@ address = 0x821814E4   # lis r11,1 (sub_82180BA0, loc_821814E4: before the hamme
 name = "GHWoRFrontEndHook"
 registers = ["r1", "r27"]
 [[midasm_hook]]
-address = 0x82181AB8   # fmadds f0,f28,f31,f30 (sub_82180BA0: right after 0x82181AB4, where every hit goes)
+address = 0x82181AB8   # fmadds f0,f28,f31,f30 (sub_82180BA0: right after 0x82181AB4, where every hit goes; r17 = 1
+                       # for a hit without a strum, f29 the reference time and f30 the note's, ms)
 name = "GHWoRFrontEndHitHook"
-registers = ["r27"]
+registers = ["r17", "r27", "f29", "f30"]
 [[midasm_hook]]
 address = 0x82180ED8   # lis r11,1 (sub_82180BA0, loc_82180ED8: a note missed, the last hit set to 0)
 name = "GHWoRFrontEndMissHook"

@@ -16,12 +16,25 @@
 //   frets. With no note in the window the game makes it an overstrum at once (0x82181FF4); with a "no note" leniency it
 //   waits that long for the note to enter. A strum that waited and hit nothing is no overstrum in the game; with
 //   ghwor.strum_miss_overstrum it is (GHWoRStrumExpiredHook, the game's own overstrum, sub_821887D0).
-// - HOPO leniency: after a note hit without a strum, a strum of its pattern is ignored (+0x180D4, ms) for what is left
-//   of that note's window, or until the next note enters; a preset's value replaces it (0x821821B4).
-// - Anti-ghosting: a hammer candidate that is not the note's pattern only adds to a counter the game never reads
-//   (allowable_hammer_on_fails is read and dropped). Here a wrong fret above the last note's (a ghost, YARG's rule)
-//   keeps the note from being hit without a strum until it is hit or missed.
-// - The infinite front-end is src/gameplay.cpp's, its value from the preset.
+// - HOPO leniency. The game's (+0x180D4, ms, stored at 0x821821B0): after a note hit without a strum, for what is left
+//   of that note's window or until the next note enters it, a strum starts no strum leniency (0x82181408) and its
+//   frets leave the HOPO's pattern out (0x82181320), and with no note in the window a strum of the HOPO's frets is no
+//   overstrum (0x82181D98). Always kept: its cap keeps a strummed note of the same frets right after the HOPO
+//   hittable (replacing it with a flat 80 ms made such notes missed, local_docs/157). A preset's HOPO leniency adds
+//   YARG's: the first strum within that time of the later of the hit and the note's own time (a HOPO hit early by the
+//   infinite front-end keeps it all) is never an overstrum: not when its wait for frets ends (GHWoRStrumExpiredHook),
+//   not with no note in the window (0x82181FF4, 0x82181D98), not when a note leaves the window while it waits
+//   (OnMiss), and a strum inside its wait is no double strum (0x821813B4). Unlike YARG's it keeps its strum leniency,
+//   so it still hits a note whose frets come, or which enters the window, inside it: cutting that wait (YARG's) made
+//   the bot miss strummed notes it strummed just before their window opened.
+// - Anti-ghosting (YARG's CheckForGhostInput): a fret pressed in this frame that takes the highest fret held above the
+//   last frame's, while the first note in the window is a HOPO or tap none of whose frets is held, keeps that note
+//   from being hit without a strum until it is hit or missed. Never the chart's first note, never a fret let go. The
+//   game only counts such candidates (allowable_hammer_on_fails is read and dropped).
+// - The infinite front-end is src/gameplay.cpp's, its value from the preset. With it a note is hit without a strum
+//   only as the first note in the window (YARG's rule), unless the streak is broken: the game lets a hammer-on hit a
+//   later note and counts the ones before it missed (0x82181B54), which the front-end's made-up fret changes turned
+//   from a rare frame into every frame.
 
 #include "hit_engine.h"
 
@@ -62,8 +75,10 @@ constexpr uint32_t kStrumBeforeForming = 0x828B1FD8;
 constexpr float kWorCheckTimeEarly = 0.116f;  // guitar_tweaks.qb's check_time_early
 constexpr uint32_t kLastHit = 0x180C8;        // the player's last hit pattern, 0 after a miss
 constexpr uint32_t kPendingStrum = 0x180CC;   // ms left of a strum waiting for its frets, < 0 none
-constexpr uint32_t kHopoLeniency = 0x180D4;   // ms a strum of the last HOPO's pattern is ignored
-constexpr uint32_t kOpen = 0x100000;
+constexpr uint32_t kFrets = 0x11111;  // green 0x10000, red 0x1000, yellow 0x100, blue 0x10, orange 0x1 (no open note)
+
+// The highest fret of a pattern (toward orange: the lowest bit), 0 for none.
+uint32_t HighestFret(uint32_t frets) { return frets & (0u - frets); }
 
 enum class Window { kConsole, kWor, kFull, kFixed, kYarg };
 
@@ -223,11 +238,19 @@ double YargWindow(const Config& c, double distance) {
 }
 
 thread_local double g_shift_ms = 0;  // taken from the reference this frame (GHWoRHitReferenceHook)
+// The reference's lead over the player's time this frame: a note is on the beat at reference = its time + this, ms.
+thread_local double g_lead_ms = kWorCheckTimeEarly * 1000.0;
+// The player's time this frame, in the notes' time (the reference less its lead), ms.
+thread_local double g_player_ms = 0;
 
 struct PlayerState {
   uint32_t object = 0;
-  bool ghosted = false;   // a ghost since the head note was hit or missed
-  bool forgiven = false;  // the pending strum is one a HOPO leniency forgave
+  bool ghosted = false;       // a ghost since the head note was hit or missed
+  bool raised = false;        // this frame a fret press took the highest fret held above the last frame's
+  uint32_t held = 0;          // this frame's frets
+  bool hopo_strum = false;    // a hit without a strum since the last strum: the HOPO leniency may take one
+  bool strum_eaten = false;   // the last strum, and its wait for frets, were the HOPO leniency's
+  double hopo_until = 0;      // the player's time (ms) the preset's HOPO leniency lasts to
 };
 std::array<PlayerState, 8> g_players;
 
@@ -245,28 +268,66 @@ PlayerState& StateFor(uint32_t object) {
   return g_players[0];
 }
 
-std::atomic<int> g_ghost_logs{0}, g_expired_logs{0}, g_no_note_logs{0};
+std::atomic<int> g_ghost_logs{0}, g_expired_logs{0}, g_no_note_logs{0}, g_eaten_logs{0}, g_skip_logs{0};
 
 }  // namespace
 
 namespace ghwor::hit_engine {
+
 bool InfiniteFrontEnd() { return Current().front_end; }
-void OnHit(uint32_t player) {
+
+void OnInputFrame(uint32_t player, uint32_t held, uint32_t last, bool strum) {
+  uint8_t* base = Base();
+  if (!base || !player) return;
+  PlayerState& p = StateFor(player);
+  const uint32_t now = held & kFrets, before = last & kFrets;
+  p.held = now;
+  // YARG's hammer-on: the highest fret held above the one before (nothing held before: any fret).
+  p.raised = (now & ~before) != 0 && (!before || HighestFret(now) < HighestFret(before));
+  if (!strum) return;
+  const Config& c = Current();
+  const bool eaten = c.hopo_ms >= 0 && p.hopo_strum && g_player_ms <= p.hopo_until;
+  p.hopo_strum = false;  // YARG: a HOPO leniency takes one strum
+  p.strum_eaten = eaten;
+  if (eaten && g_eaten_logs.fetch_add(1) < 4) {
+    REXLOG_INFO("[hit engine] a strum {:.0f} ms before the HOPO leniency's end: no overstrum (ghwor.hopo_leniency_ms "
+                "{})", p.hopo_until - g_player_ms, c.hopo_ms);
+  }
+}
+
+void OnHit(uint32_t player, bool fretted, double note_ms, double reference_ms) {
   if (!player) return;
   PlayerState& p = StateFor(player);
-  p.ghosted = p.forgiven = false;
+  p.ghosted = false;
+  p.strum_eaten = false;
+  if (fretted) {
+    p.hopo_strum = true;
+    p.hopo_until = std::max(reference_ms - g_lead_ms, note_ms) + Current().hopo_ms;
+  }
 }
-void OnMiss(uint32_t player) { OnHit(player); }
+
+void OnMiss(uint32_t player) {
+  if (!player) return;
+  PlayerState& p = StateFor(player);
+  p.ghosted = false;
+  // A note leaving the window while the HOPO leniency's strum waits for its frets: no overstrum for that strum (the
+  // game's, 0x82180EDC, reads the wait next).
+  if (p.strum_eaten) {
+    if (uint8_t* base = Base()) StoreF(base, player + kPendingStrum, -1.0f);
+    p.strum_eaten = false;
+  }
+}
+
 }  // namespace ghwor::hit_engine
 
 void GHWoRHitWindowHook(PPCRegister& r1, PPCRegister& r20, PPCRegister& r27, PPCRegister& f28, PPCRegister& f29,
                         PPCRegister& f30, PPCRegister& f31) {
   g_shift_ms = 0;
+  g_lead_ms = kWorCheckTimeEarly * 1000.0;
   uint8_t* base = Base();
   if (!base || !r27.u32) return;
   const Config& c = Current();
   StoreF(base, kStrumBeforeForming, float(c.strum_ms / 1000.0));
-  if (c.window == Window::kConsole) return;
   const uint32_t table = Load32(base, kPlayerTable);
   const uint32_t number = Load32(base, r27.u32 + 4);
   if (!table || number < 1 || number > 8) return;
@@ -274,6 +335,8 @@ void GHWoRHitWindowHook(PPCRegister& r1, PPCRegister& r20, PPCRegister& r27, PPC
   if (!info) return;
   const double full_early = LoadF(base, info + kCheckTimeEarly);
   const double full_late = LoadF(base, info + kCheckTimeLate);
+  g_lead_ms = full_early * 1000.0;  // the reference = the player's time + check_time_early + the lag offsets
+  if (c.window == Window::kConsole) return;
   const double speed = std::clamp(full_early / kWorCheckTimeEarly, 0.25, 4.0);
   double early = f30.f64, late = f28.f64, hammer_early = f31.f64, hammer_late = f29.f64;
   switch (c.window) {
@@ -312,17 +375,19 @@ void GHWoRHitWindowHook(PPCRegister& r1, PPCRegister& r20, PPCRegister& r27, PPC
   f31.f64 = double(float(hammer_early));
   f29.f64 = double(float(hammer_late));
   g_shift_ms = (full_early - early) * 1000.0;
+  g_lead_ms = early * 1000.0;
 }
 
 void GHWoRHitReferenceHook(PPCRegister& f29) {
   if (g_shift_ms != 0) f29.f64 = double(float(f29.f64 - g_shift_ms));
+  g_player_ms = f29.f64 - g_lead_ms;
 }
 
 void GHWoRStrumExpiredHook(PPCRegister& r1, PPCRegister& r27, PPCRegister& f7, PPCRegister& f9, PPCRegister& f29) {
   if (!r27.u32 || !(f9.f64 >= 0.0 && f7.f64 < 0.0)) return;
   PlayerState& player = StateFor(r27.u32);
-  if (player.forgiven) {
-    player.forgiven = false;
+  if (player.strum_eaten) {  // the HOPO leniency's strum
+    player.strum_eaten = false;
     return;
   }
   if (!Current().punish) return;
@@ -341,36 +406,58 @@ void GHWoRStrumExpiredHook(PPCRegister& r1, PPCRegister& r27, PPCRegister& f7, P
   }
 }
 
-void GHWoRGhostHook(PPCRegister& r9, PPCRegister& r26, PPCRegister& r27) {
-  if (!r27.u32 || !Current().anti_ghost) return;
-  const uint8_t* base = Base();
-  if (!base) return;
-  const uint32_t candidate = r9.u32, note = r26.u32;
-  if (!candidate || (candidate & kOpen) || candidate == note) return;
-  // A fret toward orange is a lower bit (green 0x10000 ... orange 0x1): a ghost is one above the last note's.
-  const uint32_t last = Load32(base, r27.u32 + kLastHit) & ~kOpen;
-  const uint32_t highest = candidate & (0u - candidate);
-  if (last && highest >= (last & (0u - last))) return;
-  StateFor(r27.u32).ghosted = true;
+// [[midasm_hook]] 0x82181A70: a hammer candidate that is not the pattern (r26) of the note r23 of the window, r20 notes
+// before it not hit; r27 the player.
+void GHWoRGhostHook(PPCRegister& r1, PPCRegister& r20, PPCRegister& r23, PPCRegister& r26, PPCRegister& r27) {
+  if (!r27.u32 || r20.u32 != 0 || !Current().anti_ghost) return;  // YARG judges the first note in the window only
+  PlayerState& p = StateFor(r27.u32);
+  const uint32_t note = r26.u32;
+  if (p.ghosted || !p.raised || (p.held & note) != 0) return;
+  uint8_t* base = Base();
+  PPCContext* ctx = LiveContext(r1);
+  if (!base || !ctx) return;
+  {
+    GuestCall call(*ctx);
+    const uint32_t gems = Load32(base, r27.u32 + 24);
+    if (int32_t(r23.u32) <= int32_t(call(GemFirst, base, gems))) return;  // the chart's first note: nothing before
+  }
+  p.ghosted = true;
   if (g_ghost_logs.fetch_add(1) < 6) {
-    REXLOG_INFO("[hit engine] a ghost ({:05X} for {:05X}): the note needs a strum (ghwor.anti_ghosting)", candidate,
-                note);
+    REXLOG_INFO("[hit engine] a ghost ({:05X} pressed for {:05X}): the note needs a strum (ghwor.anti_ghosting)",
+                p.held, note);
   }
 }
 
-bool GHWoRHammerHitHook(PPCRegister& r27) {
-  return r27.u32 && Current().anti_ghost && StateFor(r27.u32).ghosted;
+// [[midasm_hook]] 0x82181A90 / 0x82181AAC: a note about to be hit without a strum, r20 notes before it in the window
+// not hit. True = not hit.
+bool RefuseFrettedHit(PPCRegister& r20, PPCRegister& r27) {
+  if (!r27.u32) return false;
+  const Config& c = Current();
+  if (c.anti_ghost && StateFor(r27.u32).ghosted) return true;
+  // The infinite front-end: YARG's first note in the window, unless the streak is broken (the last hit is 0 after a
+  // miss or an overstrum: catching up in a tap run).
+  if (c.front_end && r20.u32 != 0) {
+    const uint8_t* base = Base();
+    if (base && Load32(base, r27.u32 + kLastHit) != 0) {
+      if (g_skip_logs.fetch_add(1) < 4) {
+        REXLOG_INFO("[hit engine] frets held for a later note: it waits for the {} before it (infinite front-end)",
+                    r20.u32 == 1 ? std::string("note") : std::format("{} notes", r20.u32));
+      }
+      return true;
+    }
+  }
+  return false;
 }
 
-bool GHWoRHammerChordHitHook(PPCRegister& r27) { return GHWoRHammerHitHook(r27); }
+bool GHWoRHammerHitHook(PPCRegister& r20, PPCRegister& r27) { return RefuseFrettedHit(r20, r27); }
 
-void GHWoRStrumForgivenHook(PPCRegister& r27) {
-  if (r27.u32) StateFor(r27.u32).forgiven = true;
-}
+bool GHWoRHammerChordHitHook(PPCRegister& r20, PPCRegister& r27) { return RefuseFrettedHit(r20, r27); }
 
 bool GHWoRStrumNoNoteHook(PPCRegister& r27, PPCRegister& f29, PPCRegister& f30) {
   const Config& c = Current();
-  if (!r27.u32 || c.no_note_ms <= 0) return false;
+  if (!r27.u32) return false;
+  if (StateFor(r27.u32).strum_eaten) return true;  // the HOPO leniency's strum: no overstrum
+  if (c.no_note_ms <= 0) return false;
   uint8_t* base = Base();
   if (!base) return false;
   const double until_open = f30.f64 - f29.f64;  // the head note's time - the reference (it opens at 0)
@@ -383,8 +470,10 @@ bool GHWoRStrumNoNoteHook(PPCRegister& r27, PPCRegister& f29, PPCRegister& f30) 
   return true;
 }
 
-void GHWoRHopoLeniencyHook(PPCRegister& r27) {
-  const Config& c = Current();
-  uint8_t* base = Base();
-  if (base && r27.u32 && c.hopo_ms >= 0) StoreF(base, r27.u32 + kHopoLeniency, float(c.hopo_ms));
-}
+// [[midasm_hook]] 0x82181D98: a strum of the last HOPO's frets with no note in the window, the game's HOPO leniency
+// next (an overstrum once it is over). True = the preset's HOPO leniency took the strum: no overstrum.
+bool GHWoRStrumHopoFretsHook(PPCRegister& r27) { return r27.u32 && StateFor(r27.u32).strum_eaten; }
+
+// [[midasm_hook]] 0x821813B4: a strum while the last one still waits for its frets: the game misses the first note in
+// the window (disallow_tolerance_strums). True = that wait was the HOPO leniency's strum: no double strum.
+bool GHWoRDoubleStrumHook(PPCRegister& r27) { return r27.u32 && StateFor(r27.u32).strum_eaten; }

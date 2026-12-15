@@ -81,7 +81,8 @@ class Settings final : public rex::SettingOwner {
   // src/gameplay.cpp
   REX_SETTING(bool, infinite_front_end, false,
               "Custom (hit_preset): HOPOs and taps fretted before they reach the hit window count as they enter it, "
-              "as in Clone Hero and YARG (a miss clears it); false = as on the console");
+              "as in Clone Hero and YARG (a miss clears it), the first note in the window only; false = as on the "
+              "console");
   REX_SETTING(i32, sustain_leniency_ms, 0,
               "Sustain drop leniency in milliseconds (0-200 by 5 in the launcher): a sustained note's fret let "
               "go is still held for that long, so letting go a moment early or lifting a fret for an instant "
@@ -110,11 +111,12 @@ class Settings final : public rex::SettingOwner {
               "Custom: a strum that hit nothing in its leniency is an overstrum; false = as on the console (only a "
               "strum with no note in the window is)");
   REX_SETTING(i32, hopo_leniency_ms, -1,
-              "Custom: after a note hit without a strum, a strum of its pattern is ignored for that long, "
-              "milliseconds; -1 = the game's own (the rest of that note's window)");
+              "Custom: after a note hit without a strum, the first strum within that many milliseconds (from the "
+              "later of the hit and the note's own time) is never an overstrum, as in YARG; -1 = the game's own only "
+              "(a strum of its frets ignored for the rest of that note's window, kept either way)");
   REX_SETTING(bool, anti_ghosting, false,
-              "Custom: a wrong fret above the last note's before a HOPO or tap (a ghost) makes that note need a "
-              "strum, as in YARG; false = as on the console");
+              "Custom: a wrong fret pressed above those held while a HOPO or tap is the first note in the window (a "
+              "ghost) makes that note need a strum, as in YARG; false = as on the console");
   // src/clonehero_notes.cpp
   REX_SETTING(bool, clonehero_notes, true,
               "Notes the game's own charts hardly use are hit as in Clone Hero: chords in a tap phrase, and a note "

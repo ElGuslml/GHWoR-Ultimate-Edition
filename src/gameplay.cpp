@@ -21,10 +21,13 @@
 //   "GH III infinite front-end" is not in that code. Here, once the
 //   frets have changed since the player's last hit or miss ("armed"), every frame without a strum is made one with a
 //   change at 0x821814E4 (the last frame's frets set to anything else), so the game's own checks build the candidate
-//   from what is held and a HOPO or tap fretted early is hit as it enters the window. A hit (0x82181AB8, after
-//   0x82181AB4 where every hit goes), a missed note (0x82180ED8) and an overstrum (0x82181DD8) disarm it, so frets
-//   carried over from the last note never count again without a new change, and after a miss an early fret needs
-//   fretting again. Strummed notes do not read the candidate. local_docs/82.
+//   from what is held and a HOPO or tap fretted early is hit as it enters the window. A hit without a strum
+//   (0x82181AB8, after 0x82181AB4 where every hit goes; r17 = 1), a missed note (0x82180ED8) and an overstrum
+//   (0x82181DD8) disarm it, so frets carried over from that note never count again without a new change, and after a
+//   miss an early fret needs fretting again. A strummed hit arms it, as YARG's (HasTapped after a strum): frets moved to
+//   the next HOPO before the strum was counted still hit it; the game's own rules keep the strummed note's pattern from
+//   being one. Strummed notes do not read the candidate. With it a note is hit without a strum only as the first one in
+//   the window (src/hit_engine.cpp). local_docs/82, 157.
 
 #include "hit_engine.h"
 #include "settings.h"
@@ -136,11 +139,13 @@ std::atomic<int> g_front_end_logged{0};
 // +144, the strum at +136), r27 = the player. Only this function (and the reset sub_82189520) reads +0x180D8, and the
 // real frets are written back at 0x821815F4 in the same frame.
 void GHWoRFrontEndHook(PPCRegister& r1, PPCRegister& r27) {
-  if (!FrontEnd() || !r27.u32) return;
+  if (!r27.u32) return;
   uint8_t* base = Base();
   if (!base) return;
   const uint32_t held = Load32(base, r1.u32 + 144);
   const uint32_t last = Load32(base, r27.u32 + kLastFrets);
+  ghwor::hit_engine::OnInputFrame(r27.u32, held, last, Load32(base, r1.u32 + 136) != 0);
+  if (!FrontEnd()) return;
   Armed& player = ArmedFor(r27.u32);
   if (held != last) {
     player.armed = true;
@@ -158,10 +163,12 @@ namespace ghwor::gameplay {
 void DisarmFrontEnd(uint32_t player) { Disarm(player); }
 }  // namespace ghwor::gameplay
 
-// [[midasm_hook]] 0x82181AB8 (sub_82180BA0, right after 0x82181AB4 where every hit goes), r27 = the player.
-void GHWoRFrontEndHitHook(PPCRegister& r27) {
-  Disarm(r27.u32);
-  ghwor::hit_engine::OnHit(r27.u32);
+// [[midasm_hook]] 0x82181AB8 (sub_82180BA0, right after 0x82181AB4 where every hit goes): r17 = 1 for a hit without
+// a strum (0x82181AAC), r27 = the player, f29 = the frame's reference time and f30 the note's, ms.
+void GHWoRFrontEndHitHook(PPCRegister& r17, PPCRegister& r27, PPCRegister& f29, PPCRegister& f30) {
+  const bool fretted = r17.u32 == 1;
+  if (FrontEnd() && r27.u32) ArmedFor(r27.u32).armed = !fretted;
+  ghwor::hit_engine::OnHit(r27.u32, fretted, f30.f64, f29.f64);
 }
 
 // [[midasm_hook]] 0x82180ED8 (sub_82180BA0, a note missed: the last hit set to 0), r27 = the player.

@@ -14,29 +14,35 @@ address = 0x82180DA4   # fmadds f6,f28,f31,f29 (right after the pending strum's 
 name = "GHWoRStrumExpiredHook"
 registers = ["r1", "r27", "f7", "f9", "f29"]
 [[midasm_hook]]
-address = 0x82181A70   # lwzx r9,r27,r8 (a hammer candidate, r9, that is not the note's pattern, r26)
+address = 0x82181A70   # lwzx r9,r27,r8 (a hammer candidate that is not the pattern, r26, of the note r23; r20 notes
+                       # before it in the window not hit)
 name = "GHWoRGhostHook"
-registers = ["r9", "r26", "r27"]
+registers = ["r1", "r20", "r23", "r26", "r27"]
 [[midasm_hook]]
-address = 0x82181A90   # lbzx r11,r27,r16 (a hammer candidate matches the note: about to be hit without a strum)
+address = 0x82181A90   # lbzx r11,r27,r16 (a hammer candidate matches the note: about to be hit without a strum; r20
+                       # notes before it in the window not hit)
 name = "GHWoRHammerHitHook"
-registers = ["r27"]
+registers = ["r20", "r27"]
 jump_address_on_true = 0x82181C78
 [[midasm_hook]]
 address = 0x82181AAC   # li r17,1 (a hit without a strum: a single note's from 0x82181A90, a chord's from 0x82181C64)
 name = "GHWoRHammerChordHitHook"
-registers = ["r27"]
+registers = ["r20", "r27"]
 jump_address_on_true = 0x82181C78
-[[midasm_hook]]
-address = 0x82181D98   # lwz r11,152(r1) (a strum of the pattern a HOPO leniency forgives)
-name = "GHWoRStrumForgivenHook"
-registers = ["r27"]
 [[midasm_hook]]
 address = 0x82181FF4   # li r6,0 (a strum with no note in the window: the overstrum call follows)
 name = "GHWoRStrumNoNoteHook"
 registers = ["r27", "f29", "f30"]
 jump_address_on_true = 0x82181DF0
 [[midasm_hook]]
-address = 0x821821B4   # mtctr r10 (a hit without a strum: its HOPO leniency, ignore_time, just stored at +0x180D4)
-name = "GHWoRHopoLeniencyHook"
+address = 0x821813B4   # lfs f0,0(r28) (a strum while the last one waits for its frets: the game's double strum
+                       # misses the first note in the window next)
+name = "GHWoRDoubleStrumHook"
 registers = ["r27"]
+jump_address_on_true = 0x82181408
+[[midasm_hook]]
+address = 0x82181D98   # lwz r11,152(r1) (a strum of the last HOPO's frets, no note in the window: the game's HOPO
+                       # leniency next, else an overstrum)
+name = "GHWoRStrumHopoFretsHook"
+registers = ["r27"]
+jump_address_on_true = 0x82181DF0

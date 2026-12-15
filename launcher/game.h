@@ -322,8 +322,14 @@ inline constexpr std::array<Choice, 22> kChoices{{
 
 // What each preset of Customize > Hit window sets (src/hit_engine.cpp's Resolve, which the game follows; Custom: the
 // rows' own values). Default: WoR's own; Casual: YARG's Casual with WoR's whole window; Precise: YARG's Precision.
+// Values a row does not list are only shown: WoR's window is 116 ms before the note and 100 after (216, 54 % early),
+// each side shrunk by the gap to the next note (the first entry, named by GameTexts::preset_values); Casual's never
+// shrinks.
 inline constexpr PresetValue kPresetValues[] = {
+    {"ghwor_hit_preset", "wor", "ghwor_hit_window_min_ms", "gaps"},
     {"ghwor_hit_preset", "wor", "ghwor_hit_window", "wor"},
+    {"ghwor_hit_preset", "wor", "ghwor_hit_window_ms", "216"},
+    {"ghwor_hit_preset", "wor", "ghwor_hit_window_early_pct", "54"},
     {"ghwor_hit_preset", "wor", "ghwor_strum_leniency_ms", "34"},
     {"ghwor_hit_preset", "wor", "ghwor_strum_leniency_no_note_ms", "0"},
     {"ghwor_hit_preset", "wor", "ghwor_strum_miss_overstrum", "false"},
@@ -331,6 +337,9 @@ inline constexpr PresetValue kPresetValues[] = {
     {"ghwor_hit_preset", "wor", "ghwor_anti_ghosting", "false"},
     {"ghwor_hit_preset", "wor", "ghwor_infinite_front_end", "false"},
     {"ghwor_hit_preset", "casual", "ghwor_hit_window", "full"},
+    {"ghwor_hit_preset", "casual", "ghwor_hit_window_ms", "216"},
+    {"ghwor_hit_preset", "casual", "ghwor_hit_window_min_ms", "216"},
+    {"ghwor_hit_preset", "casual", "ghwor_hit_window_early_pct", "54"},
     {"ghwor_hit_preset", "casual", "ghwor_strum_leniency_ms", "60"},
     {"ghwor_hit_preset", "casual", "ghwor_strum_leniency_no_note_ms", "30"},
     {"ghwor_hit_preset", "casual", "ghwor_strum_miss_overstrum", "false"},
@@ -556,6 +565,9 @@ struct GameTexts {
   // kHasMicrophones: a controller's two parts, the game's instrument and the singer's; null: the launcher's words.
   const char* part_instrument = nullptr;
   const char* part_vocals = nullptr;
+  // Names for what kPresetValues set, in its order (null: the row's own name for the value, or the value and the
+  // row's suffix where the row does not list it).
+  std::array<const char*, std::size(kPresetValues)> preset_values{};
 };
 // In the language of the launcher's texts (an XLanguage); missing ones fall back to English.
 const GameTexts& GameTextsFor(uint32_t language);
