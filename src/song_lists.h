@@ -1,5 +1,5 @@
 // ghwor - the song list sorted by source: the player's own songs (the Clone Hero and Rock Band sources) under a red row
-// per list, the folder that holds them (local_docs/150, docs/song-list-lists.md).
+// per list, the playlist they are in (local_docs/150 and 159, docs/song-list-lists.md).
 #pragma once
 
 #include <cstdint>
@@ -13,11 +13,14 @@ class ISystemHeap;
 namespace song_lists {
 
 // One of the player's songs: its checksum (the song's QBKey), its source (the index in `sources`) and its list (the
-// library's list= line: the chosen folder's name, then the folders down to the one the song is in).
+// library's list= line: the playlist, then those inside it down to the song's; empty for a song in none) and its place in
+// it (track=, song.ini's playlist_track; 0 when it has none).
 struct Song {
   uint32_t checksum = 0;
   int source = 0;
   std::vector<std::string> path;
+  int track = 0;
+  std::string title;
 };
 
 // Made once the songs are in gh_songlist: `sources` are the sources' names as their frontend_desc gives them ("Clone

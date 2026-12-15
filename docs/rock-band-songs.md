@@ -15,7 +15,7 @@ package are read too, laid out as in it: `songs\songs.dta`, and `songs\<name>\<n
 **Not read.** A song whose audio is encrypted: the launcher lists it under "Can't be used". Nothing here decrypts
 it.
 
-**Turning it off.** Custom > Songs > Change…, and stop reading the folder; or `ghwor.clonehero_songs = false`.
+**Turning it off.** Custom > Songs > the folders' button, and stop reading the folder; or `ghwor.clonehero_songs = false`.
 
 Drummer generation keeps the separated audio in memory and saves only hit times. Any future separated audio must
 live under the launcher's user data, outside every song folder, with basenames absent from the game's and importer's

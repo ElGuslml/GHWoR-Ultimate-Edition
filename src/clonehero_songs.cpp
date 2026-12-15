@@ -613,6 +613,8 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
         place.path.push_back(list.substr(a, b - a));
         a = b + 1;
       }
+      place.track = song.GetInt("track", 0);
+      place.title = song.Get("title");
       places.push_back(std::move(place));
     }
     song_lists::Build(base, memory, names, places);

@@ -1,11 +1,12 @@
 // ghwor - the song list sorted by source: the player's own songs (the Clone Hero and Rock Band sources) under a red row
 // per list (local_docs/150, docs/song-list-lists.md).
 //
-// A list is a folder that holds songs itself: the library's list= line of a song (the chosen folder's name, then the
-// folders down to the song's) without the folders above it, named by its last folder ("Tier 01 - Djent Hero
-// Returns!"). A folder that holds songs and folders with songs of their own has its songs in "<folder> / Sin lista".
-// Two lists of one name get " (1)", " (2)". Their order is the launcher's: the folders by name, a folder's own songs
-// after its folders' lists; a list's songs by title.
+// A list is a playlist that holds songs itself: the library's list= line of a song (Clone Hero's playlist, the first
+// folder below the chosen one or song.ini's, then those inside it down to the song's), named by its last one ("Tier 01 -
+// Djent Hero Returns!"). A playlist that holds songs and playlists of their own has its songs in "<playlist> / Sin
+// lista". Two lists of one name get " (1)", " (2)". Their order is the launcher's: by name, numbers by their value, a
+// playlist's own songs after the ones inside it, the songs in no playlist last. A list's songs go in the charter's order
+// (track=), those without a number after them by title; by title alone when none has one.
 //
 // How the game makes the source sort (local_docs/150, "The C side"):
 // - the sort: std::sort with sub_820F9900 (r3 = {key, alt key, descending}, r4 / r5 = two songs' ui structs, r6 = 1
@@ -69,13 +70,13 @@ struct List {
   uint32_t marker = 0;  // "<source>\x01<index>", UTF-16 big-endian in guest memory
   uint32_t name = 0;    // "<name>"
   uint32_t title = 0;   // "<source> / <name>"
-  std::vector<uint32_t> levels;  // its folders from the chosen one down (ghwor_l1 ...; kLevels at most)
+  std::vector<uint32_t> levels;  // its playlist and those inside it (ghwor_l1 ...; kLevels at most)
   std::u16string marker_text;
 };
 
-// The jump menu's tree (more than 50 lists in a source): each list's header carries its folders, ghwor_l1 (the chosen
-// folder) to ghwor_l4; a folder's own songs' list has "Sin lista" as its last; folders deeper than 4 are joined into
-// the 4th ("a / b").
+// The jump menu's tree (more than 50 lists in a source): each list's header carries its playlists, ghwor_l1 to
+// ghwor_l4; the list of a playlist's own songs has "Sin lista" as its last; those deeper than 4 are joined into the 4th
+// ("a / b").
 constexpr size_t kLevels = 4;
 const uint32_t kLevelKeys[kLevels] = {QbKey("ghwor_l1"), QbKey("ghwor_l2"), QbKey("ghwor_l3"), QbKey("ghwor_l4")};
 
@@ -91,6 +92,7 @@ std::string Shown(std::string s) {
 struct State {
   std::vector<List> lists;                        // in their order, a source's together
   std::unordered_map<uint32_t, int> song_list;    // a song's checksum -> its list
+  std::unordered_map<uint32_t, int> song_rank;    // and its place in it, of a list in the charter's order
   std::unordered_map<uint32_t, int> marker_list;  // a marker's address -> its list
   std::unordered_map<std::u16string, int> by_text;
   std::vector<std::u16string> sources;            // the sources' texts
@@ -136,13 +138,17 @@ std::u16string ReadWide(const uint8_t* base, uint32_t a, size_t max = 512) {
   return s;
 }
 
-// A song's list by its ui struct (its first component is song_checksum), -1 for a song of the game's.
-int ListOf(const uint8_t* base, const State& s, uint32_t ui) {
-  if (!ui) return -1;
+// A song's checksum by its ui struct (its first component is song_checksum), 0 when it has none.
+uint32_t ChecksumOf(const uint8_t* base, uint32_t ui) {
+  if (!ui) return 0;
   uint32_t c = L32(base, ui + 4);
   if (!c || L32(base, c + 4) != kSongChecksum) c = Component(base, ui, kSongChecksum);
-  if (!c) return -1;
-  const auto it = s.song_list.find(L32(base, c + 8));
+  return c ? L32(base, c + 8) : 0;
+}
+
+// A song's list, -1 for a song of the game's.
+int ListOf(const uint8_t* base, const State& s, uint32_t ui) {
+  const auto it = s.song_list.find(ChecksumOf(base, ui));
   return it == s.song_list.end() ? -1 : it->second;
 }
 
@@ -153,6 +159,40 @@ std::string Fold(const std::string& s) {
   return out;
 }
 
+// Folded names in order, a run of digits by its value ("pack #9" before "pack #10"), as the launcher's: < 0, 0, > 0.
+int Compare(const std::string& a, const std::string& b) {
+  auto digit = [](char c) { return c >= '0' && c <= '9'; };
+  size_t i = 0, j = 0;
+  while (i < a.size() && j < b.size()) {
+    if (digit(a[i]) && digit(b[j])) {
+      while (i < a.size() && a[i] == '0') ++i;
+      while (j < b.size() && b[j] == '0') ++j;
+      size_t m = i, n = j;
+      while (m < a.size() && digit(a[m])) ++m;
+      while (n < b.size() && digit(b[n])) ++n;
+      if (m - i != n - j) return m - i < n - j ? -1 : 1;
+      if (const int c = a.compare(i, m - i, b, j, n - j)) return c;
+      i = m, j = n;
+      continue;
+    }
+    if (a[i] != b[j]) return static_cast<unsigned char>(a[i]) < static_cast<unsigned char>(b[j]) ? -1 : 1;
+    ++i, ++j;
+  }
+  return int(i == a.size() ? 0 : 1) - int(j == b.size() ? 0 : 1);
+}
+
+// The songs in no playlist, as the launcher names them.
+std::string NoPlaylist() {
+  switch (ghwor::SettingValue<uint32_t>("kernel.user_language", 1)) {
+    case 3: return "Ohne Playlist";
+    case 4: return "Sans playlist";
+    case 5: return "Sin playlist";
+    case 6: return "Senza playlist";
+    default: return "No playlist";
+  }
+}
+
+// A playlist's own songs, beside the playlists inside it.
 std::string Unsorted() {
   switch (ghwor::SettingValue<uint32_t>("kernel.user_language", 1)) {
     case 3: return "Ohne Liste";
@@ -182,7 +222,7 @@ void Build(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<st
   if (!base || !memory || g_state.load()) return;
   auto state = std::make_unique<State>();
   for (const std::string& s : sources) state->sources.push_back(Utf16(s));
-  const std::string unsorted = Unsorted();
+  const std::string unsorted = Unsorted(), no_playlist = NoPlaylist();
   const std::string separator = " / ";  // the game's fonts have no "›"
 
   // Each source's lists: their paths, ordered as the launcher orders them.
@@ -192,8 +232,7 @@ void Build(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<st
   }
   auto before = [](const std::vector<std::string>& a, const std::vector<std::string>& b) {
     for (size_t i = 0; i < a.size() && i < b.size(); ++i) {
-      const std::string fa = Fold(a[i]), fb = Fold(b[i]);
-      if (fa != fb) return fa < fb;
+      if (const int c = Compare(Fold(a[i]), Fold(b[i]))) return c < 0;
       if (a[i] != b[i]) return a[i] < b[i];
     }
     return a.size() > b.size();  // a folder's own songs after its folders' lists
@@ -214,10 +253,10 @@ void Build(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<st
     std::vector<std::string> names;
     for (const auto& path : order) {
       // A folder with lists below it: its own songs' list.
-      const bool loose = std::any_of(order.begin(), order.end(), [&](const std::vector<std::string>& other) {
+      const bool loose = !path.empty() && std::any_of(order.begin(), order.end(), [&](const std::vector<std::string>& other) {
         return other.size() > path.size() && std::equal(path.begin(), path.end(), other.begin());
       });
-      std::string name = Shown(path.empty() ? unsorted : path.back());
+      std::string name = Shown(path.empty() ? no_playlist : path.back());
       if (loose) name += separator + unsorted;
       names.push_back(name);
       ++count[name];
@@ -231,7 +270,8 @@ void Build(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<st
       const bool loose = std::any_of(order.begin(), order.end(), [&](const std::vector<std::string>& other) {
         return other.size() > order[i].size() && std::equal(order[i].begin(), order[i].end(), other.begin());
       });
-      if (loose || levels.empty()) levels.push_back(unsorted);
+      if (levels.empty()) levels.push_back(no_playlist);
+      else if (loose) levels.push_back(unsorted);
       while (levels.size() > kLevels) {
         levels[kLevels - 1] += separator + levels[kLevels];
         levels.erase(levels.begin() + kLevels);
@@ -277,24 +317,46 @@ void Build(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<st
     if (song.source < 0 || size_t(song.source) >= sources.size()) continue;
     state->song_list[song.checksum] = paths[size_t(song.source)][song.path];
   }
+  // The charter's order, of the lists where a song has a number.
+  std::vector<std::vector<const Song*>> songs_of(state->lists.size());
+  for (const Song& song : songs) {
+    const auto it = state->song_list.find(song.checksum);
+    if (it != state->song_list.end()) songs_of[size_t(it->second)].push_back(&song);
+  }
+  int ordered = 0;
+  for (std::vector<const Song*>& list : songs_of) {
+    if (std::none_of(list.begin(), list.end(), [](const Song* s) { return s->track > 0; })) continue;
+    ++ordered;
+    std::stable_sort(list.begin(), list.end(), [](const Song* a, const Song* b) {
+      const uint32_t x = a->track > 0 ? uint32_t(a->track) : UINT32_MAX, y = b->track > 0 ? uint32_t(b->track) : UINT32_MAX;
+      return x != y ? x < y : Compare(Fold(a->title), Fold(b->title)) < 0;
+    });
+    for (size_t i = 0; i < list.size(); ++i) state->song_rank[list[i]->checksum] = int(i);
+  }
 
-  REXLOG_INFO("[song lists] {} lists of {} songs in {} sources", state->lists.size(), songs.size(), sources.size());
+  REXLOG_INFO("[song lists] {} lists of {} songs in {} sources, {} in their charter's order", state->lists.size(),
+              songs.size(), sources.size(), ordered);
   g_state.store(state.release(), std::memory_order_release);
 }
 
 }  // namespace song_lists
 
 // [[midasm_hook]] at 0x820F9900 (the entry of sub_820F9900, the sort's compare), return_on_true: r3 = {key, alt key,
-// descending byte at +8}, r4 / r5 = the two songs' ui structs, r6 = 1 for the key. Two of our songs of one source in
-// different lists: r3 = 1 when r4's list goes first.
+// descending byte at +8}, r4 / r5 = the two songs' ui structs, r6 = 1 for the key. Two of our songs of one source: r3 = 1
+// when r4's list goes first, or in one list when its place in the charter's order does.
 bool GHWoRSongListSortHook(PPCRegister& r3, PPCRegister& r4, PPCRegister& r5, PPCRegister& r6) {
   const State* s = Ready();
   if (!s || !(r6.u32 & 0xFF)) return false;
   const uint8_t* base = GuestBase();
   if (!base || L32(base, r3.u32) != kSongSourceTxt) return false;
   const int a = ListOf(base, *s, r4.u32), b = ListOf(base, *s, r5.u32);
-  if (a < 0 || b < 0 || a == b || s->lists[size_t(a)].source != s->lists[size_t(b)].source) return false;
+  if (a < 0 || b < 0 || s->lists[size_t(a)].source != s->lists[size_t(b)].source) return false;
   bool first = a < b;
+  if (a == b) {
+    const auto x = s->song_rank.find(ChecksumOf(base, r4.u32)), y = s->song_rank.find(ChecksumOf(base, r5.u32));
+    if (x == s->song_rank.end() || y == s->song_rank.end() || x->second == y->second) return false;
+    first = x->second < y->second;
+  }
   if (base[r3.u32 + 8]) first = !first;
   r3.u64 = first ? 1 : 0;
   return true;
