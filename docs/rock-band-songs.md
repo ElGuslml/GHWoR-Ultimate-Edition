@@ -17,6 +17,10 @@ package are read too, laid out as in it: `songs\songs.dta`, and `songs\<name>\<n
   Beatles' songs have a face for each of them. In Clone Hero's songs, the lyrics in parentheses, or some lines of the
   choruses. The game blends into and out of each of these animations (`play_special_facial_anim`, patched in
   `src/imported_scripts.cpp`).
+- The show is the song's own too (`rb_performance.cpp`, from the `.mid`): the cameras' cuts, the lights, spots and pyro of its
+  `VENUE` track as the game's nearest ones, what each member does (`[idle]`, `[mellow]`, `[intense]`, `[play_solo]`), the left
+  hands (notes 40 to 59) and the drummer's strokes (24 to 51). What a song lacks is made from its chart
+  (`stage_show.cpp`), as for Clone Hero's songs.
 - The game (`src/clonehero_audio.cpp`, the launcher's `audio_file.h`) decodes the audio from inside the package while it
   plays: the Ogg Vorbis of a `.mogg` with up to 16 channels, mixed into the game's own places (guitar, bass, vocals,
   drums, the rest, the crowd) with the package's volumes and sides.
