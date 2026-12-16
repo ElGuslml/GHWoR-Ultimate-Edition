@@ -1589,6 +1589,16 @@ void PatchKickHit(Text& t) {
   t.Insert(Need(t.Find(kColors), kColors), "if GotParam struct{open_note}\n<part> = bass\nendif");
 }
 
+// --- play_special_facial_anim (a song's face animations) --------------------------------------------------------------
+// The game goes from the face a member has to a song's animation, and back, from one frame to the next. The player's own
+// songs have many short ones, for those who only answer the singer: a blend in and out.
+void PatchSpecialFace(Text& t) {
+  constexpr std::string_view kPlay = "hero_play_facial_anim anim = <anim>";
+  t[Need(t.Find(kPlay), kPlay)] = "hero_play_facial_anim anim = <anim> blendduration = 0.15";
+  constexpr std::string_view kLoop = "obj_spawnscriptnow struct{facial_anim_loop}";
+  t[Need(t.Find(kLoop), kLoop)] = "obj_spawnscriptnow facial_anim_loop params = { blend_duration = 0.25 }";
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -1599,6 +1609,7 @@ constexpr Patcher kPatchers[] = {
     {"ui_create_pausemenu", PatchPauseMenu, true},
     {"setup_highway", PatchSetupHighway, true},
     {"scene_swap_do", PatchSceneSwap, true},
+    {"play_special_facial_anim", PatchSpecialFace, true},
     {"GuitarEvent_WhammyOn", PatchOpenWhammy, true},
     {"GuitarEvent_WhammyOff", PatchOpenWhammy, true},
     {"GuitarEvent_Open_Note_Sustain", PatchOpenSustain, true},

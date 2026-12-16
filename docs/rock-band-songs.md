@@ -12,6 +12,11 @@ package are read too, laid out as in it: `songs\songs.dta`, and `songs\<name>\<n
   (`rb_face.cpp`) turns its mouth, brows and blinks into the game's. Without that file, or when it does not go with the
   singing, the face is made from the lyrics, as for Clone Hero's songs (`lip_sync.cpp`: the words'
   sounds, and the shapes and timing learned from Rock Band's own faces).
+- The others who sing (`backing_voices.cpp`): the guitarist, the bassist and the drummer where the song marks them singing
+  along (`VENUE`'s notes 87, 85 and 86), with the harmonies' words (`HARM2`, `HARM3`) when it has them, else the singer's. The
+  Beatles' songs have a face for each of them. In Clone Hero's songs, the lyrics in parentheses, or some lines of the
+  choruses. The game blends into and out of each of these animations (`play_special_facial_anim`, patched in
+  `src/imported_scripts.cpp`).
 - The game (`src/clonehero_audio.cpp`, the launcher's `audio_file.h`) decodes the audio from inside the package while it
   plays: the Ogg Vorbis of a `.mogg` with up to 16 channels, mixed into the game's own places (guitar, bass, vocals,
   drums, the rest, the crowd) with the package's volumes and sides.
