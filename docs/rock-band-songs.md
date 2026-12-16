@@ -10,7 +10,8 @@ package are read too, laid out as in it: `songs\songs.dta`, and `songs\<name>\<n
   `clonehero\library.txt` where the song's audio is inside the package and which of its channels each instrument plays.
 - The singer's face is the song's own: Rock Band's packages hold the face animation in `<name>.milo_xbox`, and the launcher
   (`rb_face.cpp`) turns its mouth, brows and blinks into the game's. Without that file, or when it does not go with the
-  singing, the face is made from the lyrics, as for Clone Hero's songs.
+  singing, the face is made from the lyrics, as for Clone Hero's songs (`lip_sync.cpp`: the words'
+  sounds, and the shapes and timing learned from Rock Band's own faces).
 - The game (`src/clonehero_audio.cpp`, the launcher's `audio_file.h`) decodes the audio from inside the package while it
   plays: the Ogg Vorbis of a `.mogg` with up to 16 channels, mixed into the game's own places (guitar, bass, vocals,
   drums, the rest, the crowd) with the package's volumes and sides.
