@@ -4,7 +4,9 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace rex::filesystem {
@@ -31,6 +33,18 @@ bool IsOwnSongWithoutVocals(uint32_t key);
 
 // The keys of the library's songs whose drums have four lanes.
 std::vector<uint32_t> FourLaneSongs();
+
+// A song's converted chart (its pak), where the launcher left it.
+struct Chart {
+  std::string id;
+  uint32_t key = 0;             // the song's in the game
+  std::filesystem::path host;
+  uint64_t packed_size = 0;     // compressed on the host: its size once inflated (0: as it is)
+};
+// The library's songs' charts; any thread.
+std::vector<Chart> Charts();
+// A chart's pak, whole and inflated; empty when it cannot be read.
+std::vector<uint8_t> ReadChart(const Chart& chart);
 
 // The songs added to the game's song list: the "Clone Hero" source in gh_songlist, its list and props, and the props
 // referenced from gh_songlist_props (as the disc's songs, so the game loads them from the disc's paths). From the

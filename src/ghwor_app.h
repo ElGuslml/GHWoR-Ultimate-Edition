@@ -19,6 +19,7 @@
 
 #include "generated/default/ghwor_init.h"
 
+#include "clonehero_online.h"
 #include "clonehero_songs.h"
 #include "keyboard.h"
 #include "native_x_renderer_ghwor.h"
@@ -140,6 +141,7 @@ class GhworApp : public rex::app::TitleApp {
   }
 
   void OnShutdown() override {
+    clonehero_online::Stop();
     menu_bars_guard_ = {};
     menu_bars_.reset();
     rex::app::TitleApp::OnShutdown();

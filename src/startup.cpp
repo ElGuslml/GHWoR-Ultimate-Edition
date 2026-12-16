@@ -364,6 +364,9 @@ constexpr Default kDefaults[] = {
     // Chords in a tap phrase, and notes on a lower fret than a sustain still held, are hit as in Clone Hero
     // (src/clonehero_notes.cpp); false = as on the console, where neither can be hit.
     {"ghwor.clonehero_notes", "true"},
+    // With others online, the player's own songs that all of them have too, matched by their notes
+    // (src/clonehero_online.cpp, docs/own-songs-online.md); false = none of the player's own songs online.
+    {"ghwor.own_songs_online", "true"},
     // A song of the player's own with four drum lanes on the four-lane highway with any kit (src/drums.cpp).
     {"ghwor.song_drum_lanes", "true"},
     // Images that replace the game's textures (NativeXRenderer's D176, docs/mods.md): a folder next to the executable, each

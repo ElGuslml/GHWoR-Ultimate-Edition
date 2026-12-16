@@ -3451,6 +3451,13 @@ endscript
 )qb";
 
 constexpr std::string_view kOnlineScripts = R"qb(
+// The host's song list is final and has a song that cannot be played here (src/clonehero_online.cpp calls it in place
+// of the list): out of the game as when it ends, with the game's own notice, then the lobby. Going on without the list
+// crashed at the load.
+script own_songs_leave_game
+songlist_end_game struct{is_game_over=1}
+endscript
+
 // The lanes of the song about to start, 1 for four (src/drums.cpp reads it), and every drummer's highway asked again at
 // once: Party Play drops a drummer whose highway is not the kit's in any frame (freeplay_controller_pulling_observer).
 script imported_set_drum_lanes

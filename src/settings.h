@@ -29,6 +29,10 @@ class Settings final : public rex::SettingOwner {
               "Clone Hero songs from the player's folders (the launcher's library, <user data>\\clonehero\\"
               "library.txt): a \"Clone Hero\" source in the song list, the songs' files read where they are. "
               "false = not loaded");
+  // src/clonehero_online.cpp
+  REX_SETTING(bool, own_songs_online, true,
+              "With others online, the player's own songs (Clone Hero's, Rock Band's) that every one of them has too "
+              "are offered, matched by their notes; false = none of them, as before");
   // src/debug_menu.cpp
   REX_SETTING(bool, debug_menu, false,
               "The game's own debug menu (Neversoft's): an item in the main menu and the pause menu that opens "

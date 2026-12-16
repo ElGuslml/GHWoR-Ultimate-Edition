@@ -51,6 +51,7 @@
 #include "clonehero_songs.h"
 
 #include "clonehero_audio.h"
+#include "clonehero_online.h"
 #include "loudness.h"  // RecompLauncher's
 #include "clonehero_scores.h"
 
@@ -231,6 +232,21 @@ std::string Lower(std::string s) {
   return s;
 }
 
+// The bytes of a file compressed by the launcher, or none when it is not one of `size` bytes.
+std::vector<uint8_t> Inflated(const std::filesystem::path& host, uint64_t size) {
+  std::ifstream in(host, std::ios::binary);
+  std::vector<char> packed((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  if (packed.size() < 8 || std::memcmp(packed.data(), "GXZ1", 4) != 0 || size > 0x7FFFFFFF) return {};
+  uint32_t stored = 0;
+  for (int i = 0; i < 4; ++i) stored |= uint32_t(uint8_t(packed[4 + i])) << (8 * i);
+  if (stored != size) return {};
+  std::vector<uint8_t> raw(size);
+  const int got = stbi_zlib_decode_noheader_buffer(reinterpret_cast<char*>(raw.data()), int(size), packed.data() + 8,
+                                                   int(packed.size() - 8));
+  if (got != int(size)) return {};
+  return raw;
+}
+
 // The library's files as a tree: folders made from the paths, each file a host file read where it is.
 class LibraryProvider final : public fs::IFileSystemProvider {
  public:
@@ -342,21 +358,6 @@ class LibraryProvider final : public fs::IFileSystemProvider {
     uint64_t size = 0;
     std::function<std::unique_ptr<fs::IFileReader>()> open;
   };
-
-  // The bytes of a file compressed by the launcher, or none when it is not one of `size` bytes.
-  static std::vector<uint8_t> Inflated(const std::filesystem::path& host, uint64_t size) {
-    std::ifstream in(host, std::ios::binary);
-    std::vector<char> packed((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    if (packed.size() < 8 || std::memcmp(packed.data(), "GXZ1", 4) != 0 || size > 0x7FFFFFFF) return {};
-    uint32_t stored = 0;
-    for (int i = 0; i < 4; ++i) stored |= uint32_t(uint8_t(packed[4 + i])) << (8 * i);
-    if (stored != size) return {};
-    std::vector<uint8_t> raw(size);
-    const int got = stbi_zlib_decode_noheader_buffer(reinterpret_cast<char*>(raw.data()), int(size), packed.data() + 8,
-                                                     int(packed.size() - 8));
-    if (got != int(size)) return {};
-    return raw;
-  }
 
   // Bytes in memory read at offsets.
   class MemoryReader final : public fs::IFileReader {
@@ -526,6 +527,26 @@ bool IsOwnSongWithoutVocals(uint32_t key) {
   return false;
 }
 
+std::vector<Chart> Charts() {
+  std::lock_guard lock(g_mutex);
+  std::vector<Chart> charts;
+  charts.reserve(g_songs.size());
+  for (const Song& song : g_songs) {
+    for (const Song::File& file : song.files) {
+      if (!file.game_path.ends_with("_song.pak.xen")) continue;
+      charts.push_back({song.id, QbKey(song.id), file.host, file.packed_size});
+      break;
+    }
+  }
+  return charts;
+}
+
+std::vector<uint8_t> ReadChart(const Chart& chart) {
+  if (chart.packed_size) return Inflated(chart.host, chart.packed_size);
+  std::ifstream in(chart.host, std::ios::binary);
+  return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
 std::vector<uint32_t> FourLaneSongs() {
   std::lock_guard lock(g_mutex);
   std::vector<uint32_t> keys;
@@ -628,6 +649,7 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
     g_keys.insert(QbKey(song.id));
   }
   clonehero_scores::Init(base, memory, ids);
+  clonehero_online::Start();
   return int(g_songs.size());
 }
 
