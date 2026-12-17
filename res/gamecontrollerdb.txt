@@ -1,0 +1,17 @@
+# Controller mappings for SDL, read by the game (the SDK's hid.sdl.mappings_file) and by its launcher, which lists a
+# controller in Controls only once it has a mapping. A controller without one here or in SDL's own list is not usable.
+# Add a line for yours (a mapping string as SDL_GameControllerDB writes them); an update never replaces this file once
+# it is there. In the launcher's Controls every button, the D-pad's directions too, can be assigned again.
+#
+# raphnet Wii adapters (2B, 2C, 80) with a Wii guitar (a Guitar Hero III Les Paul): AletheiaXeno's mapping, from
+# GHWoRRecomp issue #19. The strum is on buttons 9 (up) and 6 (down) in joy.cpl, SDL's b8 and b5; if yours strums
+# elsewhere, assign Strum up and Strum down (or the D-pad's up and down) in Controls. The whammy bar is rightx:a2 (try
+# a5 if it does not move). The same adapters with a Wii Classic Controller read differently (SDL_GameControllerDB's
+# "Raphnet Wii Classic Adapter").
+030000009b2800002b00000000000000,Raphnet Wii Guitar,a:b1,b:b4,x:b0,y:b12,back:b2,start:b3,guide:b10,leftshoulder:b6,rightshoulder:b7,lefttrigger:b13,righttrigger:b9,dpup:b8,dpdown:b5,dpleft:b14,dpright:b15,misc2:b16,misc3:b11,leftx:a0,lefty:a1,rightx:a2,platform:Windows,
+030000009b2800002c00000000000000,Raphnet Wii Guitar,a:b1,b:b4,x:b0,y:b12,back:b2,start:b3,guide:b10,leftshoulder:b6,rightshoulder:b7,lefttrigger:b13,righttrigger:b9,dpup:b8,dpdown:b5,dpleft:b14,dpright:b15,misc2:b16,misc3:b11,leftx:a0,lefty:a1,rightx:a2,platform:Windows,
+030000009b2800008000000000000000,Raphnet Wii Guitar,a:b1,b:b4,x:b0,y:b12,back:b2,start:b3,guide:b10,leftshoulder:b6,rightshoulder:b7,lefttrigger:b13,righttrigger:b9,dpup:b8,dpdown:b5,dpleft:b14,dpright:b15,misc2:b16,misc3:b11,leftx:a0,lefty:a1,rightx:a2,platform:Windows,
+#
+# raphnet PlayStation adapter (44), with a PlayStation 2 guitar (its strum is the D-pad): SDL_GameControllerDB's line
+# (https://github.com/mdqinc/SDL_GameControllerDB, zlib license, Copyright (C) 1997-2025 Sam Lantinga).
+030000009b2800004400000000000000,Raphnet PlayStation Adapter,a:b1,b:b2,back:b5,dpdown:b13,dpleft:b14,dpright:b15,dpup:b12,leftshoulder:b6,leftstick:b10,lefttrigger:b8,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b11,righttrigger:b9,rightx:a3,righty:a4,start:b4,x:b0,y:b3,platform:Windows,

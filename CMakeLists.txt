@@ -112,6 +112,12 @@ target_link_libraries(ghwor_common PRIVATE native_x_renderer)
 target_link_libraries(ghwor PRIVATE native_x_renderer)
 # NVIDIA's DLSS runtime next to the executable.
 native_x_renderer_copy_runtime(ghwor)
+# The controller mappings the game and its launcher read (res/gamecontrollerdb.txt, GHWoRRecomp issue #19), next to the
+# executable when there is none there yet: a player's or a developer's own edits stay.
+add_custom_command(TARGET ghwor POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/res/gamecontrollerdb.txt"
+            "-DTARGET=$<TARGET_FILE_DIR:ghwor>/gamecontrollerdb.txt" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_if_missing.cmake"
+    VERBATIM)
 
 # The target and the app keep the short name "ghwor" (ghwor.toml, logs\ghwor_NNN.log); only the
 # executable gets a descriptive name.
