@@ -9,6 +9,7 @@ jump_address_on_true = 0x82181524
 address = 0x821815C0   # bl sub_821802E0 (a HOPO on a single note: the frets held in r3, that note in r22)
 name = "GHWoRHopoHeldHook"
 registers = ["r3", "r22", "r27"]
+jump_address_on_true = 0x821815C8   # a chord comes next: the frets as they are, in r30
 [[midasm_hook]]
 address = 0x821815C8   # cmpwi cr6,r30,0 (a HOPO: the candidate's frets in r30, that note in r22)
 name = "GHWoRHopoChordHeldHook"

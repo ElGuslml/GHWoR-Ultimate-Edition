@@ -58,6 +58,7 @@ nearest of what is left.
   chord by a strum only in the strum's own frame and only with its exact frets. As in YARG, a strum waiting for its frets
   hits one now (a chord completed 6 ms after the strum was missed), and a fret lower than the chord's may stay down, also
   while the chord is held. A chord that is not a HOPO or tap still needs its exact frets.
+  A HOPO chord right after a single HOPO, which no preset could hammer, is `docs/clone-hero-notes.md`'s (every preset).
 - **A strum that skips notes** (`GHWoRStrumSkipHook`, `0x82181C78`; chords `0x82181AB0`). The game gives a strum to any note in the window its
   frets match and misses the ones before it. With a window as wide as Casual's, notes 100 ms apart are in it together: a
   strum 10 ms before a blue, the last yellow still held, went to the next yellow, 114 ms away, and the blue was missed.

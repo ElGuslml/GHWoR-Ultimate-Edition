@@ -20,6 +20,13 @@ Every song plays by it; in the game's own nothing changes but those few notes.
 counted only after red had left the hit window (and was lost without the infinite front-end). The frets left out were
 taken from the oldest note in the window, red, already hit. They are now taken from the note to be hit next.
 
+**A HOPO chord right after a HOPO could not be hammered** (the disc has 33, nearly all in Rush's 2112 part 7, Stray Cat
+Blues and Cherry Bomb; Clone Hero's and Rock Band's charts many more). It took a strum, or every fret let go and the chord
+pressed late. The note just hit is the one the game looks at first until it leaves the window, and its kind decides how
+the frets held are read for the next one: after a single note only the highest one, which no chord is. The next note's
+kind decides now. The reverse is fixed too: a single HOPO after a chord with a lower fret still held, which the game read
+as the exact frets. Every hit window preset, Default too.
+
 **A chord inside a held open note** (Talk, Nasty: an open sustain with blue and orange over it; 2026-12-15). The chord
 was hit, but its sustain did nothing until the open one was over. The game runs one sustain at a time; a note joins the
 running one only when its accent mask leaves a fret out, and the mask has no bit for the open note, so the chord waited

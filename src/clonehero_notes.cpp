@@ -10,6 +10,11 @@
 //   chart's accent byte, sub_821857B8: the frets of the other notes of an extended sustain are not in it); now a single
 //   note and a HOPO do too. A note higher than the sustain, all the disc's songs have, reads the same either way. The
 //   mask is that of the note to be hit next: see LastHit below.
+// - A HOPO chord right after a HOPO, and the reverse. The note hit last is the one the game looks at first until it
+//   leaves the window (see LastHit), and its kind decides how the frets held are read for the next one: after a single
+//   note only their highest one, which no chord is, so the chord could not be hammered until then (with a strum, or
+//   late, it was hit); after a chord exactly as they are, so a lower fret still held spoiled a single note. The next
+//   note's kind decides now.
 // - Frets played over a held open note (an open sustain with a chord inside it). The game runs one sustain at a time; a
 //   note hit during it joins it only when its own mask leaves a fret out (0x82190C98), and a mask has no bit for the
 //   open note: the chord's sustain waited in the queue until the open one ended, nothing held, no points. The chord now
@@ -132,10 +137,15 @@ bool GHWoRTapHeldHook(PPCRegister& r3, PPCRegister& r22, PPCRegister& r27) {
   return note.chord();
 }
 
-// [[midasm_hook]] 0x821815C0 (a HOPO, that note a single one: r3 = the frets held, r22 = the note, r27 = the player,
-// then `bl sub_821802E0`).
-void GHWoRHopoHeldHook(PPCRegister& r3, PPCRegister& r22, PPCRegister& r27) {
-  if (const uint8_t* base = On() ? Base() : nullptr) r3.u64 = Held(r3.u32, NextNote(base, r27.u32, r22.u32));
+// [[midasm_hook]] 0x821815C0 (a HOPO, that note a single one: r3 = r30 = the frets held, r22 = the note, r27 = the
+// player, then `bl sub_821802E0`, the highest fret, into r30): true = past the call, a chord comes next.
+bool GHWoRHopoHeldHook(PPCRegister& r3, PPCRegister& r22, PPCRegister& r27) {
+  const uint8_t* base = On() ? Base() : nullptr;
+  if (!base) return false;
+  const Note note = NextNote(base, r27.u32, r22.u32);
+  if (note.chord()) return true;
+  r3.u64 = Held(r3.u32, note);
+  return false;
 }
 
 // [[midasm_hook]] 0x821815C8 (a HOPO, any: r30 = the frets held or the highest one).
@@ -143,8 +153,16 @@ void GHWoRHopoChordHeldHook(PPCRegister& r30, PPCRegister& r22, PPCRegister& r27
   const uint8_t* base = On() ? Base() : nullptr;
   if (!base) return;
   const Note note = NextNote(base, r27.u32, r22.u32);
-  r30.u64 = Held(r30.u32, note);
-  if (note.chord()) r30.u64 = ghwor::hit_engine::ChordHeld(r30.u32, note.frets);
+  const uint32_t held = r30.u32;
+  r30.u64 = Held(held, note);
+  if (note.chord()) {
+    r30.u64 = ghwor::hit_engine::ChordHeld(r30.u32, note.frets);
+    return;
+  }
+  // A single note after a chord already hit: its highest fret, as after a single one. The chord's own frets, not moved
+  // yet, stay the chord's: the game drops them as the last note's (0x821815D4).
+  const Note head = ReadNote(base, r22.u32);
+  if (head.chord() && held != head.frets) r30.u64 = r30.u32 & (0u - r30.u32);
 }
 
 // [[midasm_hook]] 0x82181AD0 (a note hit, the game has just read the chart's next one: r3 = it, r27 = the player).
