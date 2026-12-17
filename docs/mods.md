@@ -607,8 +607,10 @@ of the song (a `[song]` block's `song=`, which the game matches before the title
 Tour's six Nirvana downloads; Matt Bellamy in Assassin, without a guitar; Lemmy with his bass in Overkill, Jailbait,
 Iron Fist and Love Me Like A Reptile (`vocalist_bass=1`); No Doubt whole in Spiderwebs, Ex-Girlfriend and New; Adam
 Levine in Harder To Breathe and This Love; Taylor Swift in Our Song. GH Metallica's band row also takes Trapped Under
-Ice (James without a guitar: its clips hold the microphone) and The End Of The Line. The characters of that game are
-imported again to have them.
+Ice (James without a guitar: its clips hold the microphone) and The End Of The Line. GH III's guests too, with a row
+of their own (`imported_guests_gh3`, off by default): Tom Morello the guitarist of Killing In The Name, Bret Michaels
+the singer of Nothin' But A Good Time and Every Rose Has Its Thorn. The characters of that game are imported again to
+have them.
 
 The GH5 and Band Hero guests play their own guitars and basses (Mods > Import's Instruments tick for GH5 and Band
 Hero): Johnny Cash's acoustic, Carlos Santana's and Shirley Manson's PRS, Matt Bellamy's Manson, Kurt Cobain's guitar,

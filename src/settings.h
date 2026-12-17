@@ -175,6 +175,9 @@ class Settings final : public rex::SettingOwner {
               "\"name=group,group\", separated by |, in the player's order; each is a group of its own in "
               "\"Elige un rockero\" and the Rocker Creator, after the games. A character in no list stays under "
               "GHWT:DE (local_docs/124)");
+  REX_SETTING(std::string, imported_guests_gh3, "off",
+              "GH III's guest artists in their songs of other games (Tom Morello in Killing In The Name, Bret "
+              "Michaels in Poison's two; the launcher's Mods > Characters): on or off (local_docs/164 section 5)");
   REX_SETTING(std::string, imported_guests_bh, "off",
               "Band Hero's guest artists in their songs (Taylor Swift, No Doubt, Adam Levine; the launcher's "
               "Mods > Characters): on or off (local_docs/122)");

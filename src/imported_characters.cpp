@@ -1042,6 +1042,7 @@ bool GuestsOn(const std::string& game) {
   if (game == "ghm") choice = LowerText(ghwor::GetSettings().imported_guests_ghm.Get());
   if (game == "gh5") choice = LowerText(ghwor::GetSettings().imported_guests_gh5.Get());
   if (game == "bh") choice = LowerText(ghwor::GetSettings().imported_guests_bh.Get());
+  if (game == "gh3") choice = LowerText(ghwor::GetSettings().imported_guests_gh3.Get());
   return choice == "on";
 }
 
