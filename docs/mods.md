@@ -629,6 +629,16 @@ finishes and inlays, in the guitar lists as "<name> (GH Smash Hits)", their part
 highway pictures ("GH Smash Hits - ...") and six World Tour ones it names otherwise, written under World Tour's names
 (the same pictures GH Metallica's import writes). `local_docs/123`.
 
+## GH III's band
+
+GH III's import also brings its band, whom its menus never name (local_docs/164 section 4): Male Singer, Female
+Singer, Bret Michaels, Bassist and Drummer, in "Elige un rockero" under GH III for any instrument, as the rest of its
+cast. Their paks and skeletons are those of GH III's band profiles (`GH3_Singer_Male`, `_Female`, `_BretMichaels`: 121
+bones; `GH3_Bassist`: 125; `GH3_Drummer`: 100); a bone WoR has and they lack comes from the closest WoR character of
+their sex. The male singer's and Bret's template 4EC03414 keeps SkinShader's seven parameters. GH III's skeleton
+model (`Skeleton_1`, in no script of the game) and its test figures (`BoneMan_*`) are left out. GH III's characters are
+imported again to have them.
+
 ## Turning them off
 
 Set each row back to its default (Reset mods), or set the cvars to `100`, `100`, `100`, `"original"`, `true`, `true`,
