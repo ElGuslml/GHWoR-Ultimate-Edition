@@ -1004,8 +1004,9 @@ constexpr std::pair<const char*, const char*> kGames[] = {
 // --- the songs' bands ------------------------------------------------------------------------------------------------
 //
 // "Auto-assign characters to their songs" (ghwor_auto_assign_characters, local_docs/94 section 5): [song] blocks name
-// a song by its title's and artist's localized-string keys (title_key, artist_key, hex; the same in the community's
-// export of the songs as in their game) and its band (guitarist, bassist, drummer, vocalist: character ids), and
+// a song by its WoR name (song=, the downloadable songs' dlcNNN; local_docs/164 section 5) and / or its title's and
+// artist's localized-string keys (title_key, artist_key, hex; the same in the community's export of the songs as in
+// their game), and its band (guitarist, bassist, drummer, vocalist: character ids), and
 // guitarist_instrument, bassist_instrument and vocalist_instrument the presets they play in it (a singer's a guitar:
 // GH Metallica's James). A member whose song instrument is not his own gets a hidden variant of his look with it
 // (SongVariants: a profile of its own, his full body, in no menu), so the game
@@ -1014,9 +1015,9 @@ constexpr std::pair<const char*, const char*> kGames[] = {
 // definitions' look=: the band's own, its alternate or its zombie band). Our scripts' data (imported_band_apply,
 // src/imported_scripts.cpp):
 //   imported_auto_assign   off, bots or all (ghwor_auto_assign_characters)
-//   imported_song_bands    [{title, artist (localized strings), guitarist, bassist, drummer, vocalist (a profile the
-//                          game has, or none)}]: a member switched off is another look of the same character when one
-//                          is on
+//   imported_song_bands    [{song (WoR's name) and / or title, artist (localized strings), guitarist, bassist,
+//                          drummer, vocalist (a profile the game has, or none)}]: a member switched off is another look
+//                          of the same character when one is on
 //   imported_band_saved    the players' own characters while a band plays (imported_band_restore)
 constexpr uint8_t kTypeLocalString = 0x1C;
 constexpr const char* kPositions[] = {"guitarist", "bassist", "drummer", "vocalist"};
@@ -1044,9 +1045,11 @@ bool GuestsOn(const std::string& game) {
   return choice == "on";
 }
 
-// The songs whose guest sings with a guitar (a guest block's vocalist_guitar=1 and song=, its WoR name) while their
-// game's guests are on: SetSongBands finds them, LoadScripts adds them to imported_vocalist_guitar_songs.
+// The songs whose singer plays a guitar (a [song] block's vocalist_guitar=1 and song=, its WoR name) while their game's
+// guests or band are on: SetSongBands finds them, LoadScripts adds them to imported_vocalist_guitar_songs; with
+// vocalist_bass=1 too the instrument is a bass (Lemmy in Motorhead's other songs, local_docs/164 section 5).
 std::vector<uint32_t> g_guest_singer_guitar;
+std::vector<uint32_t> g_guest_singer_bass;
 
 // The guest songs (a guest block's song=, its WoR name) while their game's guests are on: WoR's props give each a band
 // of its own (dlc551 Band_JohnnyCash, ...), which turns every clip off outside the career, the guest's capture too.
@@ -1277,21 +1280,29 @@ bool SetSongBands(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::ve
   std::vector<uint32_t> entries;
   int with_guitar = 0;
   for (const Character& song : songs) {
+    // A song by its WoR name (song=: another package may give the same song other title keys, and the downloadable
+    // songs' keys are not in our tables) and / or its title's and artist's keys.
     const uint32_t title = uint32_t(std::strtoul(song.Get("title_key").c_str(), nullptr, 16));
     const uint32_t artist = uint32_t(std::strtoul(song.Get("artist_key").c_str(), nullptr, 16));
-    if (!title || !artist) {
-      REXLOG_WARN("[imported characters] the song '{}' left out: no title_key or artist_key", song.Get("source_song"));
+    const uint32_t name = song.Get("song").empty() ? 0 : QbKey(song.Get("song"));
+    if (!name && (!title || !artist)) {
+      REXLOG_WARN("[imported characters] the song '{}' left out: no song, title_key or artist_key",
+                  song.Get("source_song"));
       continue;
     }
     const std::optional<SongBand> band = SongBandOf(song, present, definitions);
     if (!band) continue;   // its game's band switched off
-    if (song.Get("guest") == "1" && !song.Get("song").empty()) {
-      g_guest_songs.push_back(QbKey(song.Get("song")));
-      if (song.Get("vocalist_guitar") == "1") g_guest_singer_guitar.push_back(QbKey(song.Get("song")));
+    if (name) {
+      if (song.Get("guest") == "1") g_guest_songs.push_back(name);
+      if (song.Get("vocalist_guitar") == "1") g_guest_singer_guitar.push_back(name);
+      if (song.Get("vocalist_guitar") == "1" && song.Get("vocalist_bass") == "1") g_guest_singer_bass.push_back(name);
     }
     StructBuilder e(base, arena);
-    e.Add(QbKey("title"), kTypeLocalString, title);
-    e.Add(QbKey("artist"), kTypeLocalString, artist);
+    if (name) e.Add(QbKey("song"), kTypeName, name);
+    if (title && artist) {
+      e.Add(QbKey("title"), kTypeLocalString, title);
+      e.Add(QbKey("artist"), kTypeLocalString, artist);
+    }
     int members = 0;
     for (size_t i = 0; i < band->size(); ++i) {
       const Character* look = (*band)[i];
@@ -1829,7 +1840,10 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   singer_guitar.insert(singer_guitar.end(), g_guest_singer_guitar.begin(), g_guest_singer_guitar.end());
   std::sort(singer_guitar.begin(), singer_guitar.end());
   singer_guitar.erase(std::unique(singer_guitar.begin(), singer_guitar.end()), singer_guitar.end());
-  const std::vector<uint32_t> singer_bass = ImportedSongsWithNote("vocalist_bass");
+  std::vector<uint32_t> singer_bass = ImportedSongsWithNote("vocalist_bass");
+  singer_bass.insert(singer_bass.end(), g_guest_singer_bass.begin(), g_guest_singer_bass.end());
+  std::sort(singer_bass.begin(), singer_bass.end());
+  singer_bass.erase(std::unique(singer_bass.begin(), singer_bass.end()), singer_bass.end());
   std::vector<uint32_t> default_band = ImportedSongsWithNote("default_band");
   default_band.insert(default_band.end(), g_guest_songs.begin(), g_guest_songs.end());
   std::sort(default_band.begin(), default_band.end());

@@ -601,6 +601,15 @@ guitar); No Doubt whole, Taylor Swift and Adam Levine. The rest of the band is t
 `imported_default_band_songs` while their game's guests are on. With the guests off, the song is as WoR plays it.
 `local_docs/126`.
 
+The guests also play their songs of other games and their downloads (local_docs/164 section 5), found by WoR's name
+of the song (a `[song]` block's `song=`, which the game matches before the title and artist keys): Kurt Cobain
+(right-handed, his left-handed strums are only in his two GH5 songs) in About A Girl, Heart-Shaped Box and World
+Tour's six Nirvana downloads; Matt Bellamy in Assassin, without a guitar; Lemmy with his bass in Overkill, Jailbait,
+Iron Fist and Love Me Like A Reptile (`vocalist_bass=1`); No Doubt whole in Spiderwebs, Ex-Girlfriend and New; Adam
+Levine in Harder To Breathe and This Love; Taylor Swift in Our Song. GH Metallica's band row also takes Trapped Under
+Ice (James without a guitar: its clips hold the microphone) and The End Of The Line. The characters of that game are
+imported again to have them.
+
 The GH5 and Band Hero guests play their own guitars and basses (Mods > Import's Instruments tick for GH5 and Band
 Hero): Johnny Cash's acoustic, Carlos Santana's and Shirley Manson's PRS, Matt Bellamy's Manson, Kurt Cobain's guitar,
 Tom Dumont's Schecter, Tony Kanal's bass, Taylor Swift's Taylors and Adam Levine's PRS, as presets in the Rocker

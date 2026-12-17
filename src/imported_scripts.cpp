@@ -2362,7 +2362,7 @@ endscript
 // game's own forms; the players' characters are set as the band lobby sets them (set_chosen_character_id), not stored.
 constexpr std::string_view kBandScripts = R"qb(
 // Called at change_band_for_song's end outside career. In Quickplay+ off the network, a song of $imported_song_bands
-// (its title and artist) gets its band: each part's player the member of that part ($imported_auto_assign: bots, the
+// (its name or its title and artist) gets its band: each part's player the member of that part ($imported_auto_assign: bots, the
 // parts no one plays; all, every part); a guitarist with the song's guitar is a profile of its own (the C++'s variant).
 script imported_band_apply
 imported_band_restore
@@ -2384,11 +2384,12 @@ if NOT FastStructureContains structure = $gh_songlist_props name = <current_song
     return
 endif
 song_struct = ( $gh_songlist_props . <current_song> )
-if NOT StructureContains structure = <song_struct> title
-    return
-endif
-if NOT StructureContains structure = <song_struct> artist
-    return
+// a band by the song's name, or by its title and artist (local_docs/164 section 5)
+keys = 0
+if StructureContains structure = <song_struct> title
+    if StructureContains structure = <song_struct> artist
+        keys = 1
+    endif
 endif
 songs = ( $imported_song_bands )
 GetArraySize <songs>
@@ -2400,10 +2401,20 @@ found = 0
 i = 0
 begin
     band = ( <songs> [ <i> ] )
-    if ( ( <song_struct> . title ) = ( <band> . title ) )
-        if ( ( <song_struct> . artist ) = ( <band> . artist ) )
+    if StructureContains structure = <band> song
+        if ( <current_song> = ( <band> . song ) )
             found = 1
             break
+        endif
+    endif
+    if ( <keys> = 1 )
+        if StructureContains structure = <band> title
+            if ( ( <song_struct> . title ) = ( <band> . title ) )
+                if ( ( <song_struct> . artist ) = ( <band> . artist ) )
+                    found = 1
+                    break
+                endif
+            endif
         endif
     endif
     i = ( <i> + 1 )
