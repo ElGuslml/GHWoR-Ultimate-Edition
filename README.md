@@ -41,8 +41,8 @@
 ## 🎮 Start playing in 4 steps
 
 1. **Download the latest version** from [Releases](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/releases/latest). Pick one:
-   - the **installer** (`GHWoRRecomp-...-setup.exe`): no administrator rights needed, adds a Start menu shortcut;
-   - the **zip** (`GHWoRRecomp-...-win64.zip`): extract it into any folder you can write to (not `Program Files`).
+   - the **installer** (`GHWoR-Ultimate-Edition-...-setup.exe`): no administrator rights needed, adds a Start menu shortcut;
+   - the **zip** (`GHWoR-Ultimate-Edition-...-win64.zip`): extract it into any folder you can write to (not `Program Files`).
 2. **Open GH Warriors of Rock Launcher.** The first time, it asks for your ISO, checks it and installs the game
    (about 5.9 GB). Then it asks you to create your profile. You only do this once.
 3. **Press PLAY.** 🎉
