@@ -137,6 +137,15 @@ void GHWoRScreenFxFlagsHook(PPCRegister& flags) {
   flags.u32 &= ~off;
 }
 
+// [[midasm_hook]] 0x826382D0 (sub_82638158, the bloom2 effect's passes: rlwinm r9,r10,0,28,28 after "lwz r10,4(r20)"):
+// r10 = the effects' flags read without sub_8252F3E8. The bloom chooses its fullscreen pass by the test (0x82638640:
+// with the depth of field, one sample of the depth of field's 320x180 copy; without, four samples of a 640x360 copy
+// added, not averaged), and its color matrix's scale by this raw word (1.0 with the depth of field's bit, 0.25 without,
+// the four samples' average). With the depth of field turned off here the test said "no" and the word "yes": four
+// samples added at scale 1.0, a bloom four times as strong, almost the whole scene above its threshold (read in the
+// code, scratchpad re_wor_bloom/NOTES.md; local_docs/168 section 14). The word here loses the same bits.
+void GHWoRBloomScaleFlagsHook(PPCRegister& flags) { flags.u32 &= ~EffectsOff(); }
+
 namespace {
 
 // DOF3's strength in its copy for the render thread (above).
