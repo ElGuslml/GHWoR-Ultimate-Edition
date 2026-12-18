@@ -178,6 +178,13 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(std::string, imported_guests_gh3, "off",
               "GH III's guest artists in their songs of other games (Tom Morello in Killing In The Name, Bret "
               "Michaels in Poison's two; the launcher's Mods > Characters): on or off (local_docs/164 section 5)");
+  REX_SETTING(std::string, imported_guests_gha, "off",
+              "GH Aerosmith's band in WoR's Aerosmith songs (Joe Perry, Tom Hamilton, Joey Kramer, Steven Tyler) and "
+              "Joe Perry in his Mercy (the launcher's Mods > Characters): on or off (local_docs/168)");
+  REX_SETTING(std::string, imported_guests_ghwt, "off",
+              "GH World Tour's guest artists in their songs (Ozzy, Zakk Wylde, Ted Nugent, Travis Barker, Sting, "
+              "Hayley Williams, Jimi Hendrix, Billy Corgan; the launcher's Mods > Characters): on or off "
+              "(local_docs/168)");
   REX_SETTING(std::string, imported_guests_bh, "off",
               "Band Hero's guest artists in their songs (Taylor Swift, No Doubt, Adam Levine; the launcher's "
               "Mods > Characters): on or off (local_docs/122)");
@@ -218,6 +225,10 @@ class Settings final : public rex::SettingOwner {
               "The brightness of the venues imported from GH Metallica, in percent (80-200; 100 = as converted): a "
               "multiplier of the 3D scene's colors (the screen effect Brightness___Saturation), not of the "
               "highway or the HUD");
+  REX_SETTING(i32, imported_venue_brightness_ghwt, 100,
+              "The brightness of the venues imported from GH World Tour, in percent (80-200; 100 = as converted): a "
+              "multiplier of the 3D scene's colors (the screen effect Brightness___Saturation), not of the "
+              "highway or the HUD (local_docs/168)");
   REX_SETTING(i32, imported_venue_brightness_ghsh, 100,
               "The brightness of the venues imported from GH Smash Hits, in percent (80-200; 100 = as converted): a "
               "multiplier of the 3D scene's colors (the screen effect Brightness___Saturation), not of the "

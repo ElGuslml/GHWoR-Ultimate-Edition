@@ -58,8 +58,12 @@
 //                        (GH Van Halen's tex\JumboTronScreen_D.dds; WoR's and GH5's tex\zones\Metalfest\
 //                        JG_MF_TVScreen_D.dds, the definitions' jumbotron=). Without it GH Van Halen's screens showed
 //                        their bars (local_docs/102)
+//   imported_venue_selective_bloom  {<zone> = 1, ...}: World Tour's venues, whose bloom takes only the bloom-flagged
+//                        objects; our Venue_ScreenFX sets imported_bloom_selective (1 in such a venue, else 0), which
+//                        GHWoRSelectiveBloomHook reads (local_docs/168 section 14)
 //   imported_venue_colors  {<zone> = {saturation = <float>, brightness = <float>}, ...}: our Venue_ScreenFX puts WoR's
-//                        Brightness___Saturation on with them (a zone is there when either is not 1);
+//                        Brightness___Saturation on with them (a zone is there when either is not 1, or when it
+//                        has no LUT: then at least this effect stays on, else the scene was never shown);
 //                        imported_color_applied: 1 while it is on, so the next venue without one gets WoR's (off) back.
 //                        The saturation softens GH Metallica's lightshow's colored lights as its own game does
 //                        (Gustavo, local_docs/104 "The colors")
@@ -86,6 +90,7 @@
 // ghwor_imported_venues = false: nothing of theirs is added (the game as it ships).
 
 #include "imported_venues.h"
+#include "keyboard.h"
 
 #include "settings.h"
 #include <rex/filesystem/file_system.h>
@@ -192,6 +197,7 @@ float Brightness(const std::string& game) {
   if (game == "bh") percent = ghwor::GetSettings().imported_venue_brightness_bh.Get();
   if (game == "ghvh") percent = ghwor::GetSettings().imported_venue_brightness_ghvh.Get();
   if (game == "ghsh") percent = ghwor::GetSettings().imported_venue_brightness_ghsh.Get();
+  if (game == "ghwt") percent = ghwor::GetSettings().imported_venue_brightness_ghwt.Get();
   return float(std::clamp(percent, 80, 200)) / 100.0f;
 }
 
@@ -210,6 +216,9 @@ std::vector<std::string> SwitchedOff() { return IdList(ghwor::GetSettings().impo
 
 }  // namespace
 
+// Every registered imported venue's zone key: the asset context its pak's files are registered in (GHWoRZoneSkeletonHook).
+std::vector<uint32_t> g_zone_contexts;
+
 bool Present(rex::filesystem::IFileSystem* fs) {
   if (!fs || !ghwor::GetSettings().imported_venues.Get()) return false;
   for (const auto& [game, text] : kGames) {
@@ -220,6 +229,7 @@ bool Present(rex::filesystem::IFileSystem* fs) {
 
 int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISystemHeap* memory) {
   std::vector<Venue> venues;
+  g_zone_contexts.clear();
   if (fs && ghwor::GetSettings().imported_venues.Get()) {
     for (const auto& [game, text] : kGames) ReadDefinitions(fs, game, venues);
   }
@@ -253,6 +263,7 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
   StructBuilder tone_maps(base, arena);
   StructBuilder no_tone_map(base, arena);
   StructBuilder colors(base, arena);
+  StructBuilder selective_bloom(base, arena);
   StructBuilder jumbotrons(base, arena);
   StructBuilder encore_streams(base, arena);
   // The 2D crowd's peds by name (crowd1 .. crowd16) for our create_crowd_models' rebuild of g_crowd_members
@@ -331,7 +342,10 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
       }
     }
     if (v.Get("visualizer") == "1") visualizer_zones.Add(QbKey(zone), kTypeInteger, 1);
+    // World Tour's bloom only takes the bloom-flagged objects (GHWoRSelectiveBloomHook below).
+    if (v.Get("game") == "ghwt") selective_bloom.Add(QbKey(zone), kTypeInteger, 1);
     zones.Add(QbKey(zone), kTypeInteger, 1);
+    g_zone_contexts.push_back(QbKey(zone));
     if (v.Get("encore_stream") == "1") encore_streams.Add(QbKey(zone), kTypeInteger, 1);
     if (v.Get("tone_map") == "none") {
       no_tone_map.Add(QbKey(zone), kTypeInteger, 1);
@@ -342,7 +356,13 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
       float saturation = v.Get("saturation").empty() ? 1.0f : std::strtof(v.Get("saturation").c_str(), nullptr);
       if (!(saturation > 0.0f && saturation < 1.0f)) saturation = 1.0f;
       const float brightness = Brightness(v.Get("game"));
-      if (saturation != 1.0f || brightness != 1.0f) {
+      // A venue without a LUT keeps Brightness___Saturation on, neutral if it must (World Tour's: no saturation, no
+      // LUT). With the tone map and the godray off (Venue_ScreenFX) and the player's options turning bloom, depth of
+      // field and motion blur off, no screen effect was left on the bg_viewport: the game then never copied the
+      // finished scene into the texture the 2D layer draws, cleared the target for the particles, and the whole
+      // venue was black but its particles and the HUD (ghwor_frame8368: no copy before the clear at e2067; Smash
+      // Hits' e2673 has it). local_docs/168 section 11.
+      if (saturation != 1.0f || brightness != 1.0f || v.Get("tone_map") == "none") {
         StructBuilder color(base, arena);
         color.Add(QbKey("saturation"), kTypeFloat, std::bit_cast<uint32_t>(saturation));
         color.Add(QbKey("brightness"), kTypeFloat, std::bit_cast<uint32_t>(brightness));
@@ -441,6 +461,8 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
       !SetGlobal(base, arena, QbKey("imported_tone_map_off"), kTypeInteger, 0) ||
       !SetGlobal(base, arena, QbKey("imported_venue_colors"), kTypeStruct, colors.address()) ||
       !SetGlobal(base, arena, QbKey("imported_color_applied"), kTypeInteger, 0) ||
+      !SetGlobal(base, arena, QbKey("imported_venue_selective_bloom"), kTypeStruct, selective_bloom.address()) ||
+      !SetGlobal(base, arena, QbKey("imported_bloom_selective"), kTypeInteger, 0) ||
       !SetGlobal(base, arena, QbKey("imported_venue_jumbotrons"), kTypeStruct, jumbotrons.address()) ||
       !SetGlobal(base, arena, QbKey("imported_screen_fx_applied"), kTypeInteger, 0) ||
       !SetGlobal(base, arena, QbKey("imported_venue_encore_streams"), kTypeStruct, encore_streams.address()) ||
@@ -568,4 +590,108 @@ bool GHWoRCullNoBoundsHook(PPCRegister& r27, PPCRegister& r31) {
                 guest_qb::L32(base, obj + 60), r27.u32, n);
   }
   return true;
+}
+
+// A skeleton named by a struct of WoR's own, in the zone's asset context. World Tour's encore props (Swamp Shack's cans,
+// Will Heilm's Keep's arrows, the ballpark's balls, the jets, ...) are nodes whose profile WoR still carries
+// (Profile_Ven_Can01_Obj -> obj_Ven_Can01_creation_params, SkeletonName = Skel_Encore_Can01), so the game reads WoR's
+// struct, not one of the converter's, and WoR's has no SkeletonAssetContext: the Skeleton component (sub_82411FB8 ->
+// sub_8240FB10) looks the skeleton up in context 0, the global one. WoR's global.pak lacks those skeletons; the
+// converter puts the source's .ske into the zone's pak, whose files are registered in the zone's asset context
+// (QbKey("z_bayou")). The lookup found nothing and the component's init (sub_8243D940) read guest 0x4: the game ended
+// at the song's start in 12 of World Tour's 17 venues (ghwor_1718, Swamp Shack). Harajuku's toy had the same need
+// with a profile WoR lacks, so the converter's copy of its struct says the zone (local_docs/95).
+//
+// sub_8240FB10 pushes the context on the asset manager's context stack, then calls sub_824186B8 (r4 = the stack, r5 =
+// the name). The asset manager (stack + 288) keeps, by the name's key, a list of (context, asset) pairs
+// (sub_824181F8: a hash of 1 << [+0] buckets of 12 bytes {key, list, next} at [+4]; sub_824179F8: the list's count at
+// +32, 8-byte pairs). Before the call, when the context is 0, the name has no pair in context 0 and has one in an
+// imported venue's context, the context on the stack becomes that venue's: the game's own lookup then finds it.
+namespace {
+std::atomic<uint32_t> g_zone_skeleton_logged{0};
+}  // namespace
+
+// [[midasm_hook]] 0x8240FB64 (sub_8240FB10, bl sub_824186B8): r4 = the context stack, r5 = the skeleton's name key.
+void GHWoRZoneSkeletonHook(PPCRegister& r4, PPCRegister& r5) {
+  if (imported_venues::g_zone_contexts.empty()) {
+    return;
+  }
+  uint8_t* base = guest_qb::GuestBase();
+  const uint32_t stack = r4.u32, name = r5.u32;
+  if (!base || !stack || !name) {
+    return;
+  }
+  const uint32_t top = stack + (guest_qb::L32(base, stack + 24) + 7) * 4;
+  if (guest_qb::L32(base, top) != 0) {
+    return;
+  }
+  const uint32_t manager = guest_qb::L32(base, stack + 288);
+  if (!manager) {
+    return;
+  }
+  const uint32_t buckets = guest_qb::L32(base, manager + 4);
+  const uint32_t bits = guest_qb::L32(base, manager);
+  if (!buckets || bits > 24) {
+    return;
+  }
+  uint32_t list = 0;
+  for (uint32_t e = buckets + (name & ((1u << bits) - 1)) * 12, n = 0; e && n < 4096; e = guest_qb::L32(base, e + 8), ++n) {
+    if (guest_qb::L32(base, e) == name && guest_qb::L32(base, e + 4)) {
+      list = guest_qb::L32(base, e + 4);
+      break;
+    }
+  }
+  if (!list) {
+    return;
+  }
+  const uint32_t pairs = (uint32_t(base[list + 32]) << 8) | base[list + 33];
+  uint32_t zone = 0;
+  for (uint32_t i = 0; i < pairs && i < 256; ++i) {
+    const uint32_t context = guest_qb::L32(base, list + i * 8);
+    if (context == 0) {
+      return;   // in the global context: the game finds it as it is
+    }
+    if (!zone && std::find(imported_venues::g_zone_contexts.begin(), imported_venues::g_zone_contexts.end(),
+                           context) != imported_venues::g_zone_contexts.end()) {
+      zone = context;
+    }
+  }
+  if (!zone) {
+    return;
+  }
+  guest_qb::S32(base, top, zone);
+  if (g_zone_skeleton_logged.fetch_add(1, std::memory_order_relaxed) < 16) {
+    REXLOG_INFO("[imported venues] skeleton {:08X} looked up in its venue's asset context {:08X} (a struct of WoR's "
+                "names it without one)", name, zone);
+  }
+}
+
+// --- World Tour's bloom (local_docs/168 section 14) -----------------------------------------------------------------
+// Read from both engines' code (scratchpad re_ghm_bloom / re_wor_bloom): World Tour's bloom2 profile
+// (Default_TOD_Manager) has fullscreen off, so only the bloom-flagged objects (stencil reference 128, render stage 19)
+// feed its bloom; WoR's Default_TOD_Manager has fullscreen on, so the whole scene above 0.294 goes into it, and its
+// camera profiles switch it between 0 and 1 at each cut. World Tour's venues are lit for their own bloom: with WoR's,
+// their colored washes were blurred over the whole picture, the band included (ghwor_wt10_frame25560: a character's
+// pixel 0.14 in the scene, 0.64 after the composite). In such a venue the bloom's fullscreen part is left out, in a
+// song only: the band lobby's character cards (591x830 viewports, lobby_viewport_tod_manager) draw their own bloom2,
+// whose material part alone added a picture nothing had cleared: the four characters came out white
+// (ghwor_wt11_frame21447, e630: 0.40 -> 1.0 at the card's composite).
+namespace {
+std::atomic<bool> g_selective_bloom_logged{false};
+}
+
+// [[midasm_hook]] 0x826385E4 (sub_82638158, the bloom2 effect's passes: cmplwi cr6,r25,0 after lbz r25,25(r22), its
+// fullscreen field): r25 = 0 in a song while the venue is one of World Tour's (imported_bloom_selective, set by our
+// Venue_ScreenFX).
+void GHWoRSelectiveBloomHook(PPCRegister& r25) {
+  if (!r25.u32 || !ghwor::PlayingSong()) return;
+  const uint8_t* base = guest_qb::GuestBase();
+  if (!base) return;
+  static const uint32_t key = guest_qb::QbKey("imported_bloom_selective");
+  const uint32_t node = guest_qb::GlobalNode(base, key);
+  if (!node || guest_qb::L32(base, node + 12) != 1) return;
+  r25.u32 = 0;
+  if (!g_selective_bloom_logged.exchange(true)) {
+    REXLOG_INFO("[imported venues] the bloom of World Tour's venue: only the bloom-flagged objects (fullscreen 0)");
+  }
 }

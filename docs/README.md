@@ -44,6 +44,7 @@ the symptom, the cause, the fix and how to turn the fix off, so that you can che
 | [Drums in the player's own songs](song-drums.md) | Clone Hero's and Rock Band's drum charts played; a four-lane song on four lanes with any kit |
 | [The player's own songs and online play](own-songs-online.md) | Clone Hero's and Rock Band's songs online: those everyone has, matched by their notes |
 | [The player's own songs: large libraries](own-songs-library-size.md) | Up to 100,000 songs: the start crash from about 2,800, the quadratic start and song list, the game's pools in unused virtual memory, a random index past 65,000; 100,000 start in 27.5 s |
+| [The player's own songs: scanning again](own-songs-rescan.md) | Scan again asks first, by reason and folder, with each one's time; a converter change converts the notes without reading the audio |
 | [The player's own songs at the game's loudness](custom-song-loudness.md) | Built, his listening test to come: BS.1770 loudness over the whole song, the stems weighted as the game mixes them, brought to WoR's disc songs' level (-24.2 LUFS in the mix), up to +12 dB with a peak limiter |
 | [Very long custom songs](long-custom-songs.md) | Fixed: a part's notes kept to 8,191 (the game's arrays of 8,192; more crashed it as the song loaded) |
 | [The in-game highway menu](ingame-menu.md) | Built, his test to come: BACK in a song's pause, the highway's options live behind the panel (GXNova's look), no notes lost |

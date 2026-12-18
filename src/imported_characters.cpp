@@ -78,9 +78,10 @@ using namespace guest_qb;
 
 // Our archives: one per source game (the launcher's character_import.h SourceGames, the menu's kGames order), and
 // cas_imported, a development pack's (local_docs/87's prototype).
-constexpr const char* kOurArchives[] = {"cas_imported_gh3", "cas_imported_gha", "cas_imported_ghm",
-                                        "cas_imported_ghsh", "cas_imported_gh5", "cas_imported_bh",
-                                        "cas_imported_ghvh", "cas_imported_ghwtde", "cas_imported"};
+constexpr const char* kOurArchives[] = {"cas_imported_gh3", "cas_imported_gha", "cas_imported_ghwt",
+                                        "cas_imported_ghm", "cas_imported_ghsh", "cas_imported_gh5",
+                                        "cas_imported_bh", "cas_imported_ghvh", "cas_imported_ghwtde",
+                                        "cas_imported"};
 constexpr char kCasPieces[] = "pak\\archive\\cas_pieces.pak";
 // The frame the call's stack starts below the live r1 at (as src/star_power_reverb.cpp's GuestCall).
 constexpr uint32_t kCallFrame = 0x80;
@@ -991,8 +992,8 @@ bool SetScriptData(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::v
 // "Elige un rockero" by game (Gustavo's design, local_docs/87): the games in release order, GH WoR first (the game's
 // own list), only games with imported characters; then the player's lists of GHWT:DE characters (Lists).
 constexpr std::pair<const char*, const char*> kGames[] = {
-    {"gh3", "GH III"},       {"gha", "GH Aerosmith"}, {"ghm", "GH Metallica"},  {"ghsh", "GH Smash Hits"},
-    {"gh5", "GH5"},          {"bh", "Band Hero"},     {"ghvh", "GH Van Halen"},
+    {"gh3", "GH III"},       {"gha", "GH Aerosmith"}, {"ghwt", "GH World Tour"}, {"ghm", "GH Metallica"},
+    {"ghsh", "GH Smash Hits"}, {"gh5", "GH5"},        {"bh", "Band Hero"},      {"ghvh", "GH Van Halen"},
     {"ghwtde", "GHWT:DE"},   // custom characters of GH World Tour: Definitive Edition (local_docs/124)
 };
 
@@ -1043,6 +1044,8 @@ bool GuestsOn(const std::string& game) {
   if (game == "gh5") choice = LowerText(ghwor::GetSettings().imported_guests_gh5.Get());
   if (game == "bh") choice = LowerText(ghwor::GetSettings().imported_guests_bh.Get());
   if (game == "gh3") choice = LowerText(ghwor::GetSettings().imported_guests_gh3.Get());
+  if (game == "ghwt") choice = LowerText(ghwor::GetSettings().imported_guests_ghwt.Get());
+  if (game == "gha") choice = LowerText(ghwor::GetSettings().imported_guests_gha.Get());
   return choice == "on";
 }
 
@@ -1759,11 +1762,11 @@ bool AddFourthCymbalBlend(uint8_t* base, Arena& arena) {
 
 // A song's scriptevents run only scripts of g_valid_script_events (CheckValidScriptEvents, sub_821E3718, drops the
 // others): `name` added to it.
-bool AddValidScriptEvent(uint8_t* base, Arena& arena, std::string_view name) {
+bool AddValidScriptEventKey(uint8_t* base, Arena& arena, uint32_t key) {
   const uint32_t array = GlobalArray(base, "g_valid_script_events");
   const uint32_t count = array ? L32(base, array + 4) : 0;
   if (count < 2 || base[array + 2] != kTypeName) return false;
-  const uint32_t key = QbKey(name), old = L32(base, array + 8);
+  const uint32_t old = L32(base, array + 8);
   for (uint32_t i = 0; i < count; ++i) {
     if (L32(base, old + 4 * i) == key) return true;
   }
@@ -1774,6 +1777,33 @@ bool AddValidScriptEvent(uint8_t* base, Arena& arena, std::string_view name) {
   S32(base, array + 8, list);
   S32(base, array + 4, count + 1);
   return true;
+}
+bool AddValidScriptEvent(uint8_t* base, Arena& arena, std::string_view name) {
+  return AddValidScriptEventKey(base, arena, QbKey(name));
+}
+
+// The imported songs' own scripts their scriptevents call (songs.txt's "event:#XXXXXXXX", the launcher's
+// OwnScriptEvents: World Tour's Crazy Train, Mr. Crowley, Misery Business; local_docs/168), by their keys.
+std::vector<uint32_t> ImportedSongEvents() {
+  std::vector<uint32_t> keys;
+  if (!ghwor::GetSettings().imported_song_mocap.Get()) return keys;
+  for (const auto& [path, lower] : ImportedSongFolders()) {
+    std::ifstream in(path / "songs.txt");
+    std::string line;
+    while (std::getline(in, line)) {
+      std::istringstream words(line);
+      std::string song, word;
+      if (!(words >> song) || song[0] == '#') continue;
+      while (words >> word) {
+        if (word.rfind("event:#", 0) == 0 && word.size() == 15) {
+          keys.push_back(uint32_t(std::strtoul(word.c_str() + 7, nullptr, 16)));
+        }
+      }
+    }
+  }
+  std::sort(keys.begin(), keys.end());
+  keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
+  return keys;
 }
 
 // Our scripts into the game's globals: the count put in; `loaded` gets their keys. Without anything imported
@@ -1858,8 +1888,11 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   uint32_t need = 20 + 12 + 4 * uint32_t(manifests.size());
   need += 20 + 8 + 16 * uint32_t(kit_notes.size()) + 3 * 20 + 256;  // imported_kit_note_songs, _now, _cymbal_4_*
   need += 20;  // imported_round_now
+  const std::vector<uint32_t> song_events = ImportedSongEvents();
   if (const uint32_t valid = GlobalArray(base, "g_valid_script_events")) {
-    need += 3 * 4 * (L32(base, valid + 4) + 3);  // AddValidScriptEvent: up to three names, a new list for each
+    // AddValidScriptEvent: up to three names and the songs' own events, a new list for each
+    const uint32_t names = 3 + uint32_t(song_events.size());
+    need += names * 4 * (L32(base, valid + 4) + names);
   }
   need += 20 + 8 + 16 * uint32_t(singer_guitar.size()) + 20 + 20;  // imported_vocalist_guitar_*, imported_drummer_mocap
   need += 20 + 8 + 16 * uint32_t(default_band.size());              // imported_default_band_songs
@@ -2033,6 +2066,11 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   if (!AddValidScriptEvent(base, arena, "BandManager_ShowInstrument")) {
     REXLOG_WARN("[imported songs] BandManager_ShowInstrument not made a valid scriptevent: an instrument a community "
                 "song hides with it stays hidden");
+  }
+  int events_made = 0;
+  for (const uint32_t key : song_events) events_made += AddValidScriptEventKey(base, arena, key) ? 1 : 0;
+  if (!song_events.empty()) {
+    REXLOG_INFO("[imported songs] {} of the imported songs' own scripts made valid scriptevents", events_made);
   }
   int put = 0;
   for (const qb::Script& s : scripts) {

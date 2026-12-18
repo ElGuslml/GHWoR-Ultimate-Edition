@@ -950,7 +950,14 @@ void PatchJumbotronCallback(Text& t) {
 // own LUT (GH5's desaturated ones, Band Hero's one a venue) and never turn the godray on (only a zone's silhouette mood
 // and its encore do). An imported venue gets its game's LUT (imported_venue_tone_maps, the definitions' tone_map; the
 // texture is in WoR's z_in_game or the zone's pak) and the godray off.
-constexpr std::string_view kScreenFx = R"qb(// Imported venues (src/imported_venues.cpp): the screen saturation of the venue's own game (GH Metallica's
+constexpr std::string_view kScreenFx = R"qb(// Imported venues (src/imported_venues.cpp): World Tour's venues take only the bloom-flagged objects
+// into the bloom (GHWoRSelectiveBloomHook reads this).
+if StructureContains structure = $imported_venue_selective_bloom <pak>
+    Change struct{imported_bloom_selective=1}
+else
+    Change struct{imported_bloom_selective=0}
+endif
+// Imported venues (src/imported_venues.cpp): the screen saturation of the venue's own game (GH Metallica's
 // MetallicaFX) and the brightness the launcher gives its game's venues, through WoR's Brightness___Saturation (off in
 // WoR); WoR's back after it.
 if StructureContains structure = $imported_venue_colors <pak>
