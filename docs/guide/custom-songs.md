@@ -38,6 +38,19 @@ will take before it starts.
   songs bring their own show.
 - Each song is played at about the loudness of the game's own songs.
 
+## 🥁 The drummer in songs without a drum chart
+
+Many Clone Hero songs have no drum chart, so the band's drummer would stand still. When you add songs, the launcher
+offers to make the drummer's animation from the music (or later, with the **Drum animation…** button in Custom
+songs):
+
+- **With AI** (recommended): it separates the drums from the rest, then tells the kick, snare, hi-hat, cymbals and toms
+  apart. The most accurate; it runs on your graphics card when it can.
+- **Without AI:** it listens to the whole mix. Faster on a slow PC, but loud bass and guitar can pass for drums.
+
+It runs in the background: you can play right away, and it pauses while you play. Only the drummer's animation
+changes; the notes you play stay the same.
+
 ## ⚠️ Good to know
 
 - Online, your custom songs are offered only when everyone in the party has the same song.

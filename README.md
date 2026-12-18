@@ -111,10 +111,28 @@ comes with this project.
   audio is never copied. `.chart`, `.mid` and `.sng`, with `.ogg`, `.opus`, `.mp3` or `.wav` audio, and Rock Band's
   Xbox 360 packages ([how to add them](docs/guide/custom-songs.md)).
 - 📂 **Your playlists** as in Clone Hero, a **song search** in the game, and thousands of songs in one list.
-- 🟣 **Open notes, taps and four-lane drums** as their charts have them, vocals with lyrics, and the band and the
-  singer's face animated with the song.
+- 🟣 **Open notes, taps and four-lane drums** as their charts have them, and **vocals** with their lyrics, to sing with
+  a microphone.
+- 🔊 **Every song at the same loudness** as the game's own, so none is too quiet or too loud.
 - 🧑‍🎤 **Community characters** from Guitar Hero World Tour: Definitive Edition's mods, with a 3D preview in the
   launcher ([what to expect](docs/guide/custom-characters.md)).
+
+**🎬 A full show for every song.** A Clone Hero song is only notes and audio, so the launcher builds the rest, the way
+the game's own songs have it:
+
+- 🥁 **The drummer plays the song.** Songs with a drum chart drive the drummer's hits. For songs without one, the
+  launcher listens to the music: with AI, it separates the drums from the rest and tells the kick, snare, hi-hat,
+  cymbals and toms apart, so the drummer hits what you hear. It runs in the background, on your graphics card or your
+  processor, and pauses while you play.
+- 👄 **The singer sings the words.** The face moves with the lyrics: each word's sounds become mouth shapes, timed to
+  the song and learned from Rock Band's own singers (English and Spanish read as they sound). The
+  others in the band sing along in the choruses and backing parts.
+- 💡 **Lights and cameras follow the music:** the stage's lights and the camera cuts change with the song, and the
+  cameras find the singer while there is singing.
+- 🎸 **The band performs it:** each member's moves change with the song's part and genre, the guitarists' hands follow
+  the notes, and the singer lowers the microphone in long instrumental breaks.
+- 🎤 **Rock Band songs bring their own show:** their own camera cuts, lights, spotlights and pyro, each member's
+  moments, and the singer's own face animation, as Rock Band played them.
 
 ## ✨ What you get
 
@@ -193,7 +211,7 @@ them, and the launcher comes back when you quit the game.
 
 <table>
   <tr>
-    <td><img src="docs/images/launcher-import.jpg" alt="DLC, Import: your other Guitar Hero games"></td>
+    <td><img src="docs/images/launcher-import.jpg" alt="DLC, Import: your other Guitar Hero games, with what Guitar Hero: Metallica brings"></td>
     <td><img src="docs/images/launcher-songs.jpg" alt="DLC, Custom songs: your Clone Hero and Rock Band songs"></td>
   </tr>
   <tr>
