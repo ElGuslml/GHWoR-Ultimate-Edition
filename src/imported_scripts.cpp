@@ -2880,6 +2880,23 @@ if NOT GetPakManCurrentName struct{map=zones}
 endif
 FormatText checksumname = imported_zone "%s" s = <pakname>
 if NOT StructureContains structure = $imported_venue_zones <imported_zone>
+    // WoR's own venues (local_docs/164): a capture member's mocap camera its clip has no anim for goes to the
+    // member's own close-up or stage shot.
+    if imported_camera_without_capture name = <name>
+        GetRandomValue name = imported_pick integer a = 0 b = 1
+        if ( ( <name> = Bassist_Mocap01 ) OR ( <name> = Bassist_Mocap02 ) )
+            if ( <imported_pick> = 0 )
+                return prefix = "cameras_bassist" type = bassist_closeup name = none
+            endif
+            return prefix = "cameras_bassist" type = none name = bassist_stage
+        endif
+        imported_member = guitarist
+        if ( ( <name> = Singer_Mocap01 ) OR ( <name> = Singer_Mocap02 ) )
+            imported_member = singer
+        endif
+        imported_camera_member_shot member = <imported_member> pick = <imported_pick>
+        return prefix = <imported_prefix> type = <imported_type> name = none
+    endif
     return
 endif
 imported_prefix = <prefix>
@@ -2999,7 +3016,8 @@ endscript
 
 // true when a camera request (name) is an imported song's motion capture's (local_docs/107 section 5): a member's
 // mocap camera (its anim's _c01 / _c02) of a member that a capture clip of the current song filled
-// (imported_mark_capture_clip, kSongScripts). The moments are never replaced (local_docs/130).
+// (imported_mark_capture_clip, kSongScripts), when that clip's anim has that camera (local_docs/164). The moments are
+// never replaced (local_docs/130).
 script imported_camera_is_capture
 imported_member_index = 4
 if ( ( <name> = Guitarist_Mocap01 ) OR ( <name> = Guitarist_Mocap02 ) )
@@ -3019,10 +3037,52 @@ imported_song = <current_song>
 if NOT ( $imported_capture_song = <imported_song> )
     return struct{false}
 endif
-if ( $imported_capture_members [ <imported_member_index> ] = 1 )
+imported_mark = ( $imported_capture_members [ <imported_member_index> ] )
+if ( <imported_mark> = 1 )
     return struct{true}
 endif
+if ( <imported_mark> = 7 )
+    return struct{true}
+endif
+if ( ( <name> = Guitarist_Mocap01 ) OR ( <name> = Bassist_Mocap01 ) OR ( <name> = Singer_Mocap01 ) )
+    if ( <imported_mark> = 5 )
+        return struct{true}
+    endif
+elseif ( ( <name> = Guitarist_Mocap02 ) OR ( <name> = Bassist_Mocap02 ) OR ( <name> = Singer_Mocap02 ) )
+    if ( <imported_mark> = 6 )
+        return struct{true}
+    endif
+endif
 return struct{false}
+endscript
+
+// A capture member's mocap camera (name) its clip has no anim for (local_docs/164): marks 4-6. WoR's own venues
+// (imported_camera_request) then give the member's own shot, as the imported venues do.
+script imported_camera_without_capture
+imported_member_index = 4
+if ( ( <name> = Guitarist_Mocap01 ) OR ( <name> = Guitarist_Mocap02 ) )
+    imported_member_index = 0
+elseif ( ( <name> = Bassist_Mocap01 ) OR ( <name> = Bassist_Mocap02 ) )
+    imported_member_index = 1
+elseif ( ( <name> = Singer_Mocap01 ) OR ( <name> = Singer_Mocap02 ) )
+    imported_member_index = 2
+endif
+if ( <imported_member_index> = 4 )
+    return struct{false}
+endif
+Playlist_GetCurrentSong
+imported_song = <current_song>
+if NOT ( $imported_capture_song = <imported_song> )
+    return struct{false}
+endif
+imported_mark = ( $imported_capture_members [ <imported_member_index> ] )
+if ( <imported_mark> < 4 )
+    return struct{false}
+endif
+if imported_camera_is_capture name = <name>
+    return struct{false}
+endif
+return struct{true}
 endscript
 
 // A member's own close-up (pick 0) or stage shot (pick 1), for a song's mocap camera.
@@ -4050,6 +4110,13 @@ begin
                     arms = ( <element> . arms . <member> )
                     ik_targetl = ( <arms> . ik_targetl )
                     ik_targetr = ( <arms> . ik_targetr )
+                    // As GH Van Halen's and GH Metallica's Band_PlayClip read them: each of strum, fret and chord
+                    // as the clip says, off too (local_docs/164: both hands of a clip on the capture's targets missed
+                    // the instrument). The song's
+                    // Band_SetIKChainTarget / Band_Enable|DisableAutoFret|AutoChords events change them during the clip.
+                    strum = false
+                    fret = false
+                    chord = false
                     if ( ( <arms> . strum ) = on )
                         strum = true
                     endif
@@ -4293,7 +4360,13 @@ if StructureContains struct{structure=element,characters}
                     member_index = 3
                 endif
                 if ( <member_index> < 4 )
-                    SetArrayElement ArrayName = imported_capture_members GlobalArray index = <member_index> newvalue = <capture>
+                    imported_mark = <capture>
+                    if ( <capture> = 1 )
+                        if ( <member_index> < 3 )
+                            imported_capture_cameras anim = ( <element> . characters [ <imported_i> ] . anim )
+                        endif
+                    endif
+                    SetArrayElement ArrayName = imported_capture_members GlobalArray index = <member_index> newvalue = <imported_mark>
                 endif
             endif
             imported_i = ( <imported_i> + 1 )
@@ -4301,6 +4374,24 @@ if StructureContains struct{structure=element,characters}
     endif
 endif
 endscript
+
+// A capture member's mark by the cameras its clip's anim has (local_docs/164): 4 none, 5 its _c01, 6 its _c02, 7 both.
+// GH Van Halen's clips have no member cameras (Pretty Woman: GBSD_G_pretty01 without _c01 / _c02): a mocap camera
+// locked to a lock target nothing animated showed the stage from under the drum kit.
+script imported_capture_cameras
+SetSearchAllAssetContexts
+imported_mark = 4
+ExtendCrc <anim> "_c01" out = imported_cam
+if anim_animexists anim = <imported_cam>
+    imported_mark = ( <imported_mark> + 1 )
+endif
+ExtendCrc <anim> "_c02" out = imported_cam
+if anim_animexists anim = <imported_cam>
+    imported_mark = ( <imported_mark> + 2 )
+endif
+return imported_mark = <imported_mark>
+endscript
+
 )qb";
 
 }  // namespace

@@ -568,7 +568,17 @@ Mods > Import's Songs tick converts GH Van Halen's 47 songs from the player's ow
 their motion capture and clips (the drummer's too), as GH Metallica's. The charts are GH Van Halen's own disc; what it
 lacks (vocal star power, band moments, the songs' durations and difficulty ratings) and its lower difficulties' star
 power (expert's in all) are as AddyMills's "GHVH Export Pack" has them, so online play takes both alike. Ice Cream
-Man's singer plays his acoustic.
+Man's singer plays his acoustic (with "Banda en sus canciones" on).
+
+- **The hands during a clip.** GH Van Halen's and GH Metallica's songs move a member's left hand between the capture's
+  target and the guitar's during a clip, with the fret and chord layers, through their performance events
+  (`Band_SetIKChainTarget`, `Band_Enable/DisableAutoFret`, `Band_Enable/DisableAutoChords`; `Band_Hide/ShowMic`). The
+  importer carries them to the scriptevents WoR runs, and a clip's arms are taken as they are, off too (Pretty Woman's
+  intro: Eddie's and Wolf's left hands on the neck as in GH Van Halen, measured in both games). Songs imported again.
+- **The solo cameras.** Camera notes 33-36 are the venues' solo cameras (`Solo_Guitar_Body` / `_Neck`, fixed to the
+  guitar; the same in WoR's map and venues). The importer had written a stand-in there, as Activision's GH Metallica
+  import did, which hid those shots and once put a camera under the drum kit. They are kept now; a member's mocap camera
+  its clip has no animation for still goes to the member's own shot. Songs imported again.
 
 In a song with Alex's capture he plays one of his own five kits (imported with the characters): in GH Van Halen's
 imported venues the kit that venue gave him there; elsewhere the one chosen in Mods > Characters ("Alex's drum kit",
