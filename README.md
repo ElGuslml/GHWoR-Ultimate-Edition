@@ -129,7 +129,7 @@ comes with this project.
 - 🖌️ **Native graphics:** drawn by your graphics card at your screen's resolution, with SMAA, FXAA or NVIDIA DLAA.
 - 📺 **Wide and ultrawide screens:** the stage fills 16:9, 21:9 and wider screens; the highway and the menus keep
   their shape.
-- ⚡ **High frame rates:** 60 FPS as on the console, or up to 240 FPS and beyond (experimental).
+- ⚡ **High frame rates:** 60 FPS as on the console, or up to 240 FPS and beyond.
 - 🔍 **Upscaling:** NVIDIA DLSS, AMD FSR 3.1, AMD FSR 1 or NVIDIA NIS, for 4K screens or slower graphics cards.
 - 🌗 **Ambient occlusion, sharper shadows and textures**, and each screen effect with its own switch.
 - 🧩 **No stutters the first time:** the launcher prepares the game's shaders before you play.
@@ -252,7 +252,6 @@ happens there too. More help in the [troubleshooting guide](docs/guide/troublesh
 
 **Known issues**
 - 🌐 The music store and the leaderboards needed Activision's servers, which are gone.
-- ⚡ Above 60 FPS is experimental.
 - 🎨 AMD and Intel graphics cards have been tested less: if something looks wrong, tell us.
 
 ## ❤️ Support

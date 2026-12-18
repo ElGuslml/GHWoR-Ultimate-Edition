@@ -32,6 +32,5 @@ If something goes wrong, restore a backup there: your current saves are backed u
 ## ⚠️ Known issues
 
 - The music store and the leaderboards needed Activision's servers, which are gone.
-- Above 60 FPS is experimental.
 - AMD and Intel graphics cards have been tested less.
 - Highway pictures, custom textures, ambient occlusion and texture detail need NativeXRenderer.

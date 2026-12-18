@@ -8,7 +8,7 @@ choice does.
 - **Monitor**, **Display mode** (borderless, fullscreen or window) and **resolution**.
 - **Image format:** fill a wide or ultrawide screen (16:9, 21:9 and wider), or keep 16:9. The highway, the HUD and the
   menus keep their shape either way.
-- **Frame rate:** 60 FPS as on the console, or 72 up to 240 FPS (experimental), and more with V-Sync off. Songs keep
+- **Frame rate:** 60 FPS as on the console, or 72 up to 240 FPS, and more with V-Sync off. Songs keep
   their speed and stay in sync at any rate.
 - **V-Sync:** on by default, no tearing. Leave it on with a G-Sync or FreeSync monitor too. Pick a frame rate your
   monitor shows evenly (80 on a 160 Hz monitor, not 90).
