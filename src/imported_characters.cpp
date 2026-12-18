@@ -2514,3 +2514,17 @@ bool GHWoRLoopSetMissingHook(PPCRegister& r3, PPCRegister& r29) {
   return true;
 }
 
+// The same set read by sub_82165BA8 (a member's loop test, before the picker): its lookup's null went to
+// sub_82396290, which reads +4 (Misery Business, World Tour's guest loop set DBAB5642: the picker logged it, then this
+// crashed the song's start, ghwor_1784). Its own "no" (li r3,0).
+bool GHWoRLoopSetMissingTestHook(PPCRegister& r3, PPCRegister& r31) {
+  if (r3.u32 != 0) return false;
+  static std::atomic<uint32_t> missing{0};
+  const uint32_t n = missing.fetch_add(1) + 1;
+  if (n <= 4 || n % 10000 == 0) {
+    const uint8_t* base = GuestBase();
+    REXLOG_WARN("[imported songs] a band member's loop set {:08X} is no global: its loop test answers no ({} so far)",
+                base ? L32(base, r31.u32 + 24) : 0u, n);
+  }
+  return true;
+}
