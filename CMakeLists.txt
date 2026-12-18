@@ -162,7 +162,8 @@ endif()
 # Windows resources: file properties (res/version.h) and the icon, res/icon.ico, when it exists. The
 # executable's first icon is also the one SDL and the launcher use for their windows.
 if(WIN32)
-    target_sources(ghwor PRIVATE res/game.rc)
+    # res/game.manifest (the UTF-8 code page) goes to the linker, which merges it into the manifest it embeds.
+    target_sources(ghwor PRIVATE res/game.rc res/game.manifest)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/res/icon.ico")
         target_compile_definitions(ghwor PRIVATE RECOMP_HAS_ICON)
         target_compile_definitions(ghwor_launcher PRIVATE RECOMP_HAS_ICON)
