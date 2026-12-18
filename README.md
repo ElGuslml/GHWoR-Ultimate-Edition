@@ -5,12 +5,12 @@
 <h1 align="center">GHWoR: Ultimate Edition</h1>
 
 <p align="center">
-  <a href="https://github.com/ElGuslml/GHWoRRecomp/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ElGuslml/GHWoRRecomp?style=for-the-badge&label=Latest%20release&color=ff6a1a"></a>
-  <a href="https://github.com/ElGuslml/GHWoRRecomp/releases"><img alt="Latest beta" src="https://img.shields.io/github/v/release/ElGuslml/GHWoRRecomp?include_prereleases&sort=semver&style=for-the-badge&label=Latest%20beta&color=c2410c"></a>
+  <a href="https://github.com/ElGuslml/GHWoR-Ultimate-Edition/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/ElGuslml/GHWoR-Ultimate-Edition?style=for-the-badge&label=Latest%20release&color=ff6a1a"></a>
+  <a href="https://github.com/ElGuslml/GHWoR-Ultimate-Edition/releases"><img alt="Latest beta" src="https://img.shields.io/github/v/release/ElGuslml/GHWoR-Ultimate-Edition?include_prereleases&sort=semver&style=for-the-badge&label=Latest%20beta&color=c2410c"></a>
   <a href="https://github.com/ElGuslml/NativeXRenderer"><img alt="Powered by NativeXRenderer" src="https://img.shields.io/badge/Powered%20by-NativeXRenderer-AC162C?style=for-the-badge&logo=vulkan&logoColor=white"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/ElGuslml/GHWoRRecomp/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/ElGuslml/GHWoRRecomp/total?style=for-the-badge&label=Downloads&color=30363d"></a>
+  <a href="https://github.com/ElGuslml/GHWoR-Ultimate-Edition/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/ElGuslml/GHWoR-Ultimate-Edition/total?style=for-the-badge&label=Downloads&color=30363d"></a>
   <a href="https://discord.gg/XQtM5TmNs8"><img alt="Discord: join the server" src="https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
   <a href="https://ko-fi.com/elguslml"><img alt="Ko-fi: support me" src="https://img.shields.io/badge/Ko--fi-Support%20me-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white"></a>
   <a href="https://x.com/ElGuslml"><img alt="X: follow @ElGuslml" src="https://img.shields.io/badge/X-Follow%20%40ElGuslml-000000?style=for-the-badge&logo=x&logoColor=white"></a>
@@ -40,7 +40,7 @@
 
 ## 🎮 Start playing in 4 steps
 
-1. **Download the latest version** from [Releases](https://github.com/ElGuslml/GHWoRRecomp/releases/latest). Pick one:
+1. **Download the latest version** from [Releases](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/releases/latest). Pick one:
    - the **installer** (`GHWoRRecomp-...-setup.exe`): no administrator rights needed, adds a Start menu shortcut;
    - the **zip** (`GHWoRRecomp-...-win64.zip`): extract it into any folder you can write to (not `Program Files`).
 2. **Open GH Warriors of Rock Launcher.** The first time, it asks for your ISO, checks it and installs the game
@@ -241,7 +241,7 @@ Vulkan. To build it yourself, see [Building and developing](docs/technical/devel
 
 ## 🐞 Found a problem?
 
-Tell us on [Discord](https://discord.gg/XQtM5TmNs8) or open an [issue](https://github.com/ElGuslml/GHWoRRecomp/issues).
+Tell us on [Discord](https://discord.gg/XQtM5TmNs8) or open an [issue](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues).
 Please include:
 - where in the game it happened, and a screenshot if you can;
 - the latest files in the `logs` folder next to the game: `ghwor_NNN.log`, and `launcher_NNN.log` if the launcher
@@ -274,7 +274,7 @@ More Xbox 360 classics running natively: [ElGus Recomps](https://github.com/ElGu
   your words and your community, this recompilation would not exist. A huge hug! 🫂
 - 🎶 **Jazzverso:** thank you for testing the game for hours and hours! Your huge library of custom songs uncovered
   bugs that only happened in customs, and showed me the game could be taken to the next level. 🚀
-- 🎛️ **[AletheiaXeno](https://github.com/ElGuslml/GHWoRRecomp/issues/19):** thank you for your fix for guitars on a
+- 🎛️ **[AletheiaXeno](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues/19):** thank you for your fix for guitars on a
   Raphnet adapter! Without your comment on GitHub I wouldn't have known the bug existed, and you left the way to the
   solution already paved. 🛠️
 - 🎬 **brlAnelsnow:** for showing me that people without a technical background can still achieve wonderful things.

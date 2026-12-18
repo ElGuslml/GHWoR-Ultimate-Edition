@@ -1,11 +1,13 @@
-GHWoRRecomp {VERSION} - Guitar Hero: Warriors of Rock (Xbox 360), for Windows
-========================================================================
+GHWoR: Ultimate Edition {VERSION} - Guitar Hero: Warriors of Rock (Xbox 360), for Windows
+====================================================================================
 
 A static recompilation of the Xbox 360 game to native Windows. The game's code is already translated and
 compiled into GHWoRRecomp.exe: you do not need to compile anything. You do need your own copy of the game,
 because this package contains no game files.
 
 Not affiliated with Microsoft, Activision or the game's developers.
+
+https://github.com/ElGuslml/GHWoR-Ultimate-Edition
 
 
 REQUIREMENTS
@@ -27,8 +29,8 @@ REQUIREMENTS
 
 INSTALLATION
 
-1. Either run the installer (GHWoRRecomp-{VERSION}-setup.exe: it installs for your Windows user, without
-   administrator rights), or extract this zip to any folder, for example C:\Games\GHWoRRecomp.
+1. Either run the installer (GHWoR-Ultimate-Edition-v{VERSION}-setup.exe: it installs for your Windows user, without
+   administrator rights), or extract this zip to any folder, for example C:\Games\GHWoR-Ultimate-Edition.
 
 2. Run "GH Warriors of Rock Launcher.exe". The first time, it asks for your Xbox 360 ISO, checks that it is
    the right game and extracts its files next to the launcher, then asks you to create your profile (your

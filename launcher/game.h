@@ -24,7 +24,7 @@ inline constexpr const char* kName = GAME_TITLE;
 // The recompiled executable and the launcher, side by side; the launcher's name is its window's title.
 inline constexpr const char* kRecompExecutable = GAME_EXE;
 inline constexpr const char* kLauncherExecutable = GAME_LAUNCHER ".exe";
-inline constexpr const char* kLauncherName = GAME_LAUNCHER;
+inline constexpr const char* kLauncherName = GAME_EDITION;
 // The game's settings next to it: its base file (src/startup.cpp writes the defaults) and what the launcher saves.
 inline constexpr const char* kConfigFile = GAME_CONFIG;
 inline constexpr const char* kOptionsFile = GAME_OPTIONS;
@@ -76,8 +76,8 @@ inline constexpr int kFrameHeight = GAME_FRAME_HEIGHT;
 // This project's releases (updater.cpp): GitHub's API for them, newest first, and their page. Empty: the launcher
 // does not look for updates, and its Updates page only shows the version. Set from the first release on, while the
 // repository is still private (the check fails until it is public, and the releases made then are found).
-inline constexpr const char* kReleasesApi = "https://api.github.com/repos/ElGuslml/GHWoRRecomp/releases?per_page=20";
-inline constexpr const char* kReleasesPage = "https://github.com/ElGuslml/GHWoRRecomp/releases";
+inline constexpr const char* kReleasesApi = "https://api.github.com/repos/ElGuslml/GHWoR-Ultimate-Edition/releases?per_page=20";
+inline constexpr const char* kReleasesPage = "https://github.com/ElGuslml/GHWoR-Ultimate-Edition/releases";
 
 // --- The game's own options (a cvar each; empty: the game has no such option, and the launcher no row) ---
 

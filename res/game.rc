@@ -16,12 +16,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "Guitar Hero: Warriors of Rock - GHWoRRecomp"
+      VALUE "FileDescription", "GHWoR: Ultimate Edition (Guitar Hero: Warriors of Rock)"
       VALUE "FileVersion", RECOMP_VERSION_STR
-      VALUE "ProductName", "GHWoRRecomp"
+      VALUE "ProductName", "GHWoR: Ultimate Edition"
       VALUE "ProductVersion", RECOMP_VERSION_STR
       VALUE "OriginalFilename", "GHWoRRecomp.exe"
-      VALUE "LegalCopyright", "GHWoRRecomp code: MIT License. Game content belongs to its owners."
+      VALUE "LegalCopyright", "GHWoR: Ultimate Edition code: MIT License. Game content belongs to its owners."
     END
   END
   BLOCK "VarFileInfo"

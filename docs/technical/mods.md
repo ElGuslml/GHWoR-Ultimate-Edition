@@ -603,7 +603,7 @@ lower, tilted mic stand: the import moves those clips' stand to it, so the strum
 arm reached out otherwise). `local_docs/126`.
 
 Guest artists (Mods > Characters, a row under GH Metallica, GH5 and Band Hero; `imported_guests_ghm`, `_gh5`, `_bh` =
-`"on"`, off by default): in Quickplay+ their songs get their guest in his place, apart from the band's row: Lemmy and
+`"on"`, on by default since GHWoR: Ultimate Edition 2.0.0): in Quickplay+ their songs get their guest in his place, apart from the band's row: Lemmy and
 King Diamond; Johnny Cash, Kurt Cobain, Carlos Santana, Shirley Manson and Matt Bellamy (those who played sing with a
 guitar); No Doubt whole, Taylor Swift and Adam Levine. The rest of the band is the players' own. Their songs' clips
 (the guest's own motion capture and its cameras) play then: WoR's song list gives each a band of its own
@@ -618,7 +618,7 @@ Tour's six Nirvana downloads; Matt Bellamy in Assassin, without a guitar; Lemmy 
 Iron Fist and Love Me Like A Reptile (`vocalist_bass=1`); No Doubt whole in Spiderwebs, Ex-Girlfriend and New; Adam
 Levine in Harder To Breathe and This Love; Taylor Swift in Our Song. GH Metallica's band row also takes Trapped Under
 Ice (James without a guitar: its clips hold the microphone) and The End Of The Line. GH III's guests too, with a row
-of their own (`imported_guests_gh3`, off by default): Tom Morello the guitarist of Killing In The Name, Bret Michaels
+of their own (`imported_guests_gh3`, on by default since 2.0.0): Tom Morello the guitarist of Killing In The Name, Bret Michaels
 the singer of Nothin' But A Good Time and Every Rose Has Its Thorn. The characters of that game are imported again to
 have them.
 

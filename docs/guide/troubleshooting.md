@@ -2,7 +2,7 @@
 
 ## 📣 Reporting a problem
 
-Tell us on [Discord](https://discord.gg/XQtM5TmNs8) or open an [issue](https://github.com/ElGuslml/GHWoRRecomp/issues).
+Tell us on [Discord](https://discord.gg/XQtM5TmNs8) or open an [issue](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues).
 Please include:
 - where in the game it happened, and a screenshot if you can;
 - the latest files in the `logs` folder next to the game: `ghwor_NNN.log` (the highest number is the latest), and

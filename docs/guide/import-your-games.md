@@ -51,8 +51,10 @@ again** makes it anew (after an update that improves the importer, for example).
 
 ## ⚙️ Options
 
-In **DLC → Import**, a game's page has options of its own, such as its band in its own songs (Van Halen's young or
-later look), its guest artists, and a brightness for its stages.
+In **DLC → Import**, a game's page has options of its own: its band in its own songs (on by default: Metallica and
+Van Halen play their own songs, in their normal looks; Van Halen can be young, Metallica 80s or zombies), its guest
+artists in their songs (on by default), and a brightness for its stages. Turn the band off to play their songs with
+your own rockers.
 
 ## ⚠️ Good to know
 

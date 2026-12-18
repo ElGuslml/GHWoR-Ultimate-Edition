@@ -7,6 +7,9 @@
 #define GAME_TITLE "Guitar Hero: Warriors of Rock"
 #define GAME_EXE "GHWoRRecomp.exe"
 #define GAME_LAUNCHER "GH Warriors of Rock Launcher"
+// The name players see (the launcher's window, its messages, the installer, the file properties): GHWoR: Ultimate
+// Edition (local_docs/171). The files keep GAME_EXE and GAME_LAUNCHER, which shortcuts and the updater rely on.
+#define GAME_EDITION "GHWoR: Ultimate Edition"
 // The game's executable in the game files (assets/): the code is recompiled from it.
 #define GAME_XEX "default.xex"
 // Next to GAME_EXE: the base settings (src/startup.cpp writes the defaults) and what the launcher saves.

@@ -41,12 +41,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "GH Warriors of Rock Launcher - options for GHWoRRecomp"
+      VALUE "FileDescription", "GHWoR: Ultimate Edition Launcher"
       VALUE "FileVersion", RECOMP_LAUNCHER_VERSION_STR
-      VALUE "ProductName", "GHWoRRecomp"
+      VALUE "ProductName", "GHWoR: Ultimate Edition"
       VALUE "ProductVersion", RECOMP_VERSION_STR
       VALUE "OriginalFilename", "GH Warriors of Rock Launcher.exe"
-      VALUE "LegalCopyright", "GHWoRRecomp code: MIT License."
+      VALUE "LegalCopyright", "GHWoR: Ultimate Edition code: MIT License."
     END
   END
   BLOCK "VarFileInfo"

@@ -22,7 +22,7 @@ to it with their addresses translated ([`fixes-from-gh5.md`](fixes-from-gh5.md))
 ## Building
 
 ```powershell
-git clone --recursive https://github.com/ElGuslml/GHWoRRecomp
+git clone --recursive https://github.com/ElGuslml/GHWoR-Ultimate-Edition
 cd GHWoRRecomp
 # copy your game files into assets\ first: the build recompiles assets\default.xex
 cmake --preset win-amd64-release

@@ -10,7 +10,7 @@
 
 ## 📥 Installing
 
-1. Download the latest version from [Releases](https://github.com/ElGuslml/GHWoRRecomp/releases). Pick one:
+1. Download the latest version from [Releases](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/releases). Pick one:
    - the **installer** (`...-setup.exe`): no administrator rights needed, adds a Start menu shortcut;
    - the **zip** (`...-win64.zip`): extract it into any folder you can write to (not `Program Files`).
 2. Open **GH Warriors of Rock Launcher**.

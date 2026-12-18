@@ -16,12 +16,14 @@
   #error Define AppVersion, SourceDir and OutputDir (see the top of this file)
 #endif
 
-#define AppName "Guitar Hero: Warriors of Rock"
-#define ShortcutName "Guitar Hero - Warriors of Rock"
+#define AppName "GHWoR: Ultimate Edition"
+#define ShortcutName "GHWoR - Ultimate Edition"
+; The shortcuts' name before GHWoR: Ultimate Edition (2.0.0), taken away by an update.
+#define OldShortcutName "Guitar Hero - Warriors of Rock"
 #define LauncherExe "GH Warriors of Rock Launcher.exe"
 ; The project's public repository, once there is one ("https://github.com/<user>/GHWoRRecomp"): the links of the
 ; uninstall entry.
-#define RepoUrl "https://github.com/ElGuslml/GHWoRRecomp"
+#define RepoUrl "https://github.com/ElGuslml/GHWoR-Ultimate-Edition"
 
 ; The file's version takes numbers alone: 0.1.1 for "0.1.1-beta.1".
 #define FileVersion Copy(AppVersion, 1, Pos("-", AppVersion + "-") - 1)
@@ -29,9 +31,9 @@
 [Setup]
 ; Never change the AppId: Windows knows the installation by it, and a newer installer finds the older one with it.
 AppId={{DD99678D-F0E3-4D7B-9E99-3E22A271A300}
-AppName={#AppName} (Recomp)
+AppName={#AppName}
 AppVersion={#AppVersion}
-AppVerName={#AppName} (Recomp) {#AppVersion}
+AppVerName={#AppName} {#AppVersion}
 AppPublisher=Gustavo Garcia
 #if RepoUrl != ""
 AppPublisherURL={#RepoUrl}
@@ -39,13 +41,13 @@ AppSupportURL={#RepoUrl}/issues
 AppUpdatesURL={#RepoUrl}/releases
 #endif
 VersionInfoVersion={#FileVersion}.0
-VersionInfoDescription={#AppName} (Recomp) setup
+VersionInfoDescription={#AppName} setup
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\GHWoRRecomp
 DisableProgramGroupPage=yes
 ; The welcome page says what the installer does not bring (Inno Setup 6 hides it by default).
 DisableWelcomePage=no
-UninstallDisplayName={#AppName} (Recomp)
+UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#LauncherExe}
 #if FileExists(AddBackslash(SourcePath) + "..\res\icon.ico")
 SetupIconFile=..\res\icon.ico
@@ -62,7 +64,7 @@ RestartApplications=no
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir={#OutputDir}
-OutputBaseFilename=GHWoRRecomp-v{#AppVersion}-setup
+OutputBaseFilename=GHWoR-Ultimate-Edition-v{#AppVersion}-setup
 ShowLanguageDialog=auto
 
 [Languages]
@@ -103,6 +105,11 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+; The shortcuts of a version before GHWoR: Ultimate Edition, under their old name.
+Type: files; Name: "{autoprograms}\{#OldShortcutName}.lnk"
+Type: files; Name: "{autodesktop}\{#OldShortcutName}.lnk"
 
 [Icons]
 Name: "{autoprograms}\{#ShortcutName}"; Filename: "{app}\{#LauncherExe}"

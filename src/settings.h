@@ -157,10 +157,10 @@ class Settings final : public rex::SettingOwner {
               "Quickplay+ off the network): all = every part, the players' too; bots = only the parts no one "
               "plays; off = no part. Their own characters come back after the song (nothing stored); the "
               "members play their instruments of that song");
-  REX_SETTING(std::string, imported_band_look_ghm, "off",
+  REX_SETTING(std::string, imported_band_look_ghm, "normal",
               "GH Metallica's band in its songs (the launcher's Mods > Characters): off, the players' own "
               "characters; normal, its looks of today; alternate, its 80s looks; zombie, its zombie band");
-  REX_SETTING(std::string, imported_band_look_ghvh, "off",
+  REX_SETTING(std::string, imported_band_look_ghvh, "normal",
               "GH Van Halen's band in its songs (the launcher's Mods > Characters): off, the players' own "
               "characters; normal, the band's looks of the game's own songs; alternate, its young (retro) "
               "looks, GH Van Halen's alternate band");
@@ -175,23 +175,23 @@ class Settings final : public rex::SettingOwner {
               "\"name=group,group\", separated by |, in the player's order; each is a group of its own in "
               "\"Elige un rockero\" and the Rocker Creator, after the games. A character in no list stays under "
               "GHWT:DE (local_docs/124)");
-  REX_SETTING(std::string, imported_guests_gh3, "off",
+  REX_SETTING(std::string, imported_guests_gh3, "on",
               "GH III's guest artists in their songs of other games (Tom Morello in Killing In The Name, Bret "
               "Michaels in Poison's two; the launcher's Mods > Characters): on or off (local_docs/164 section 5)");
-  REX_SETTING(std::string, imported_guests_gha, "off",
+  REX_SETTING(std::string, imported_guests_gha, "on",
               "GH Aerosmith's band in WoR's Aerosmith songs (Joe Perry, Tom Hamilton, Joey Kramer, Steven Tyler) and "
               "Joe Perry in his Mercy (the launcher's Mods > Characters): on or off (local_docs/168)");
-  REX_SETTING(std::string, imported_guests_ghwt, "off",
+  REX_SETTING(std::string, imported_guests_ghwt, "on",
               "GH World Tour's guest artists in their songs (Ozzy, Zakk Wylde, Ted Nugent, Travis Barker, Sting, "
               "Hayley Williams, Jimi Hendrix, Billy Corgan; the launcher's Mods > Characters): on or off "
               "(local_docs/168)");
-  REX_SETTING(std::string, imported_guests_bh, "off",
+  REX_SETTING(std::string, imported_guests_bh, "on",
               "Band Hero's guest artists in their songs (Taylor Swift, No Doubt, Adam Levine; the launcher's "
               "Mods > Characters): on or off (local_docs/122)");
-  REX_SETTING(std::string, imported_guests_gh5, "off",
+  REX_SETTING(std::string, imported_guests_gh5, "on",
               "GH5's guest artists in their songs (Johnny Cash, Kurt Cobain, Carlos Santana, Shirley Manson, "
               "Matt Bellamy; the launcher's Mods > Characters): on or off (local_docs/122)");
-  REX_SETTING(std::string, imported_guests_ghm, "off",
+  REX_SETTING(std::string, imported_guests_ghm, "on",
               "GH Metallica's guest artists in their songs (Lemmy, King Diamond; the launcher's Mods > "
               "Characters): on or off, apart from its band (local_docs/122)");
   REX_SETTING(std::string, imported_instruments_off, "",

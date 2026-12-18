@@ -4,7 +4,7 @@ Thank you for wanting to make the game better! 🤘 Fixes, new features, mods an
 
 ## 💬 Before you start
 
-- Say hello on [Discord](https://discord.gg/XQtM5TmNs8) or open an [issue](https://github.com/ElGuslml/GHWoRRecomp/issues)
+- Say hello on [Discord](https://discord.gg/XQtM5TmNs8) or open an [issue](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues)
   to tell what you want to work on: someone may already be on it.
 - Open a **draft pull request** early, so that two people don't change the same files.
 
@@ -40,7 +40,7 @@ to keep the copyright notice and the license text with any copy or substantial p
 kindly ask you to:
 
 - credit **GHWoR: Ultimate Edition** and its contributors where your users can see it (your README or your credits),
-  with a link to <https://github.com/ElGuslml/GHWoRRecomp>;
+  with a link to <https://github.com/ElGuslml/GHWoR-Ultimate-Edition>;
 - say which parts you took, so the people who did that work are recognized too.
 
 A lot of people put many hours into this project. A line of credit costs nothing and means a lot. 🧡
