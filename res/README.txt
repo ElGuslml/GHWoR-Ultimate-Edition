@@ -29,7 +29,7 @@ REQUIREMENTS
 
 INSTALLATION
 
-1. Either run the installer (GHWoR-Ultimate-Edition-v{VERSION}-setup.exe: it installs for your Windows user, without
+1. Either run the installer (GHWoR-Ultimate-Edition-{VERSION}-setup.exe: it installs for your Windows user, without
    administrator rights), or extract this zip to any folder, for example C:\Games\GHWoR-Ultimate-Edition.
 
 2. Run "GH Warriors of Rock Launcher.exe". The first time, it asks for your Xbox 360 ISO, checks that it is
