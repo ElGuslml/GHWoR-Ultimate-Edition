@@ -2,21 +2,20 @@
 
 #include "guest_qb.h"
 
-#include <rex/filesystem.h>
-#include <rex/filesystem/vfs.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/filesystem/file_system.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <cstdlib>
 #include <span>
 
 namespace guest_qb {
 
 uint8_t* GuestBase() {
-  rex::system::KernelState* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 // Whether the guest's C string at `address` is `text`, ignoring case.
@@ -47,7 +46,20 @@ uint32_t QbKeyAppend(uint32_t crc, std::string_view more) {
   return crc;
 }
 
-uint32_t QbKey(std::string_view name) { return QbKeyAppend(0xFFFFFFFF, name); }
+uint32_t QbKey(std::string_view name) {
+  // "#XXXXXXXX": the key itself (the launcher writes the keys of names it has no text of so)
+  if (name.size() == 9 && name[0] == '#') {
+    uint32_t v = 0;
+    bool hex = true;
+    for (char c : name.substr(1)) {
+      const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+      if (d < 0) hex = false;
+      v = (v << 4) | uint32_t(d & 15);
+    }
+    if (hex) return v;
+  }
+  return QbKeyAppend(0xFFFFFFFF, name);
+}
 
 std::string Trim(std::string s) {
   while (!s.empty() && (s.back() == '\r' || s.back() == ' ' || s.back() == '\t')) s.pop_back();
@@ -57,20 +69,22 @@ std::string Trim(std::string s) {
 }
 
 // A file of the game's data (with the overlays), whole; empty when missing or larger than `max`.
-std::string ReadGameFile(rex::filesystem::VirtualFileSystem* fs, const char* path, size_t max) {
-  rex::filesystem::Entry* entry = fs->ResolvePath(path);
-  if (!entry || entry->size() == 0 || entry->size() > max) {
+std::string ReadGameFile(rex::filesystem::IFileSystem* fs, const char* path, size_t max) {
+  rex::filesystem::OpenOptions options;
+  options.access = rex::filesystem::Access::kReadData;
+  options.require_file = true;
+  rex::Result<rex::filesystem::Opened> opened = fs->Open(path, options);
+  if (!opened || !opened->file) {
     return {};
   }
-  rex::filesystem::File* file = nullptr;
-  if (entry->Open(rex::filesystem::FileAccess::kFileReadData, &file) != rex::X_STATUS(0) || !file) {
+  const uint64_t size = opened->file->GetInfo().size;
+  if (size == 0 || size > max) {
     return {};
   }
-  std::string text(entry->size(), '\0');
-  size_t read = 0;
-  file->ReadSync(std::span<uint8_t>(reinterpret_cast<uint8_t*>(text.data()), text.size()), 0, &read);
-  file->Destroy();
-  text.resize(read);
+  std::string text(size, '\0');
+  const rex::Result<size_t> read =
+      opened->file->Read(std::span<uint8_t>(reinterpret_cast<uint8_t*>(text.data()), text.size()), 0);
+  text.resize(read ? *read : 0);
   return text;
 }
 
@@ -97,6 +111,25 @@ uint32_t GlobalNode(const uint8_t* base, uint32_t key) {
 }
 
 // An array global's header (+2 the elements' type, +4 their count, +8 the one element or a pointer to them).
+uint32_t GlobalStruct(const uint8_t* base, std::string_view name) {
+  const uint32_t node = GlobalNode(base, QbKey(name));
+  return node && base[node + 2] == kTypeStruct ? L32(base, node + 12) : 0;
+}
+
+bool AppendComponent(uint8_t* base, Arena& arena, uint32_t s, uint32_t key, uint8_t type, uint32_t value) {
+  uint32_t link = s + 4;
+  for (int guard = 0; L32(base, link) && guard < 100000; ++guard) link = L32(base, link) + 12;
+  if (L32(base, link)) return false;
+  const uint32_t node = arena.Alloc(16);
+  if (!node) return false;
+  S32(base, node, 0x00010000 | (uint32_t(type) << 8));
+  S32(base, node + 4, key);
+  S32(base, node + 8, value);
+  std::atomic_thread_fence(std::memory_order_release);
+  S32(base, link, node);
+  return true;
+}
+
 uint32_t GlobalArray(const uint8_t* base, std::string_view name) {
   const uint32_t node = GlobalNode(base, QbKey(name));
   return node && base[node + 2] == kTypeArray ? L32(base, node + 12) : 0;
@@ -201,6 +234,12 @@ uint32_t GuestWideString(uint8_t* base, Arena& arena, const std::string& utf8) {
     if (n > 1) c &= (0xFF >> (n + 1));
     for (int k = 1; k < n && i + k < utf8.size(); ++k) c = (c << 6) | (uint8_t(utf8[i + k]) & 0x3F);
     i += n;
+    // The game's fonts have no middle dot, U+00B7 (the launcher's look names, "Traje 1 <dot> Estilo 2", drew a
+    // stray glyph; local_docs/112): a comma, "Traje 1, Estilo 2".
+    if (c == 0xB7) {
+      if (!w.empty() && w.back() == u' ') w.pop_back();
+      c = ',';
+    }
     w.push_back(c < 0x10000 ? char16_t(c) : u'?');
   }
   const uint32_t a = arena.Alloc(uint32_t(w.size() + 1) * 2);
@@ -256,6 +295,151 @@ uint32_t MakeArray(uint8_t* base, Arena& arena, uint8_t type, const std::vector<
 }
 uint32_t MakeStructArray(uint8_t* base, Arena& arena, const std::vector<uint32_t>& structs, uint32_t empty_word) {
   return MakeArray(base, arena, kTypeStruct, structs, empty_word);
+}
+
+std::vector<uint32_t> ArrayWords(const uint8_t* base, uint32_t array) {
+  std::vector<uint32_t> out;
+  const uint32_t n = L32(base, array + 4);
+  if (base[array + 1] != 1 || n == 0 || n > 0x10000) return out;
+  if (n == 1) return {L32(base, array + 8)};
+  const uint32_t list = L32(base, array + 8);
+  for (uint32_t i = 0; i < n; ++i) out.push_back(L32(base, list + 4 * i));
+  return out;
+}
+
+bool AppendWordsToArray(uint8_t* base, Arena& arena, uint32_t array, uint8_t type, const std::vector<uint32_t>& add) {
+  std::vector<uint32_t> all = ArrayWords(base, array);
+  if (!all.empty() && base[array + 2] != type) return false;
+  all.insert(all.end(), add.begin(), add.end());
+  uint32_t value = all.empty() ? 0 : all[0];
+  if (all.size() > 1) {
+    value = arena.Alloc(4 * uint32_t(all.size()));
+    if (!value) return false;
+    for (size_t i = 0; i < all.size(); ++i) S32(base, value + 4 * uint32_t(i), all[i]);
+  }
+  S32(base, array, 0x00010000 | (uint32_t(type) << 8));
+  S32(base, array + 8, value);
+  S32(base, array + 4, uint32_t(all.size()));
+  return true;
+}
+
+// --- the definitions' value text ------------------------------------------------------------------------------------
+
+namespace {
+
+struct TextParser {
+  uint8_t* base;
+  Arena& arena;
+  std::string_view t;
+  size_t i = 0;
+  bool ok = true;
+
+  char peek() const { return i < t.size() ? t[i] : '\0'; }
+  bool Hex8(uint32_t& v) {
+    if (i + 8 > t.size()) return false;
+    v = 0;
+    for (int k = 0; k < 8; ++k) {
+      const char c = t[i + k];
+      const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+      if (d < 0) return false;
+      v = (v << 4) | uint32_t(d);
+    }
+    i += 8;
+    return true;
+  }
+  // A value: its node type and word (a struct's, an array's, a string's address).
+  bool Value(uint8_t& type, uint32_t& word) {
+    const char c = peek();
+    if (c == '{') {
+      StructBuilder s(base, arena);
+      if (!StructInto(s)) return false;
+      type = kTypeStruct;
+      word = s.address();
+      return word != 0;
+    }
+    if (c == '[') {
+      ++i;
+      std::vector<uint32_t> words;
+      uint8_t et = kTypeInteger;
+      while (peek() != ']') {
+        uint8_t ty = 0;
+        uint32_t w = 0;
+        if (!Value(ty, w)) return false;
+        if (!words.empty() && ty != et) return false;
+        et = ty;
+        words.push_back(w);
+        if (peek() == ',') ++i;
+        else if (peek() != ']') return false;
+      }
+      ++i;
+      type = kTypeArray;
+      word = MakeArray(base, arena, et, words, 0x00010000);
+      return word != 0;
+    }
+    if (c == '"') {
+      const size_t end = t.find('"', i + 1);
+      if (end == std::string_view::npos) return false;
+      type = kTypeString;
+      word = GuestString(base, arena, std::string(t.substr(i + 1, end - i - 1)));
+      i = end + 1;
+      return word != 0;
+    }
+    if (c == '#') {
+      ++i;
+      type = kTypeName;
+      return Hex8(word);
+    }
+    if (t.substr(i, 3) == "qs:") {
+      i += 3;
+      type = kTypeLocalized;
+      return Hex8(word);
+    }
+    if (t.substr(i, 2) == "f:") {
+      i += 2;
+      type = kTypeFloat;
+      return Hex8(word);
+    }
+    const size_t start = i;
+    if (peek() == '-') ++i;
+    while (peek() >= '0' && peek() <= '9') ++i;
+    if (i == start || (i == start + 1 && t[start] == '-')) return false;
+    type = kTypeInteger;
+    word = uint32_t(std::strtol(std::string(t.substr(start, i - start)).c_str(), nullptr, 10));
+    return true;
+  }
+  // {#name=value,value,...}: the components appended to `s`.
+  bool StructInto(StructBuilder& s) {
+    if (peek() != '{') return false;
+    ++i;
+    while (peek() != '}') {
+      uint32_t name = 0;
+      if (peek() == '#' && i + 9 < t.size() && t[i + 9] == '=') {
+        ++i;
+        if (!Hex8(name)) return false;
+        ++i;
+      }
+      uint8_t ty = 0;
+      uint32_t w = 0;
+      if (!Value(ty, w)) return false;
+      s.Add(name, ty, w);
+      if (peek() == ',') ++i;
+      else if (peek() != '}') return false;
+    }
+    ++i;
+    return !arena.failed();
+  }
+};
+
+}  // namespace
+
+bool TextValue(uint8_t* base, Arena& arena, std::string_view text, uint8_t& type, uint32_t& word) {
+  TextParser p{base, arena, text};
+  return p.Value(type, word) && p.i == text.size() && !arena.failed();
+}
+
+bool TextStructInto(uint8_t* base, Arena& arena, std::string_view text, StructBuilder& into) {
+  TextParser p{base, arena, text};
+  return p.StructInto(into) && p.i == text.size();
 }
 
 }  // namespace guest_qb

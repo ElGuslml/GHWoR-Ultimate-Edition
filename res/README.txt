@@ -1,11 +1,13 @@
-GHWoRRecomp {VERSION} - Guitar Hero: Warriors of Rock (Xbox 360), for Windows
-========================================================================
+GHWoR: Ultimate Edition {VERSION} - Guitar Hero: Warriors of Rock (Xbox 360), for Windows
+====================================================================================
 
 A static recompilation of the Xbox 360 game to native Windows. The game's code is already translated and
 compiled into GHWoRRecomp.exe: you do not need to compile anything. You do need your own copy of the game,
 because this package contains no game files.
 
 Not affiliated with Microsoft, Activision or the game's developers.
+
+https://github.com/ElGuslml/GHWoR-Ultimate-Edition
 
 
 REQUIREMENTS
@@ -27,8 +29,8 @@ REQUIREMENTS
 
 INSTALLATION
 
-1. Either run the installer (GHWoRRecomp-{VERSION}-setup.exe: it installs for your Windows user, without
-   administrator rights), or extract this zip to any folder, for example C:\Games\GHWoRRecomp.
+1. Either run the installer (GHWoR-Ultimate-Edition-v{VERSION}-setup.exe: it installs for your Windows user, without
+   administrator rights), or extract this zip to any folder, for example C:\Games\GHWoR-Ultimate-Edition.
 
 2. Run "GH Warriors of Rock Launcher.exe". The first time, it asks for your Xbox 360 ISO, checks that it is
    the right game and extracts its files next to the launcher, then asks you to create your profile (your
@@ -38,7 +40,8 @@ INSTALLATION
    folder, so that assets\default.xex exists (extract-xiso, https://github.com/XboxDev/extract-xiso/releases,
    gets them out of an ISO).
 
-3. Choose your options and press PLAY. Next time you can start GHWoRRecomp.exe directly: it uses the
+3. Choose your options and press PLAY. GHWoRRecomp.exe and "GH Warriors of Rock Launcher.exe" both open the
+   launcher. A shortcut to GHWoRRecomp.exe with --gxnova_play after it starts the game at once, with the
    options you saved.
 
 4. Calibrate: in the game's options, run the audio and video calibration once, so that the notes match what
@@ -117,7 +120,10 @@ when you press PLAY.
     Favorites. Dim bright pictures (Off by default): darkens every picture toward black so that the notes
     stand out (Automatic: as much as each one is bright). The preview at the right draws the highway with
     the game's own textures, read from your game files: an approximation of the game's look.
-    Highway scale (100 % by default): the note highway smaller or larger when you play alone, 80 to 120 %, from the strike line, with its gems and meters. Highway length (100 % by default): each
+    Highway scale (100 % by default): the note highway smaller or larger, 40 to 120 %, all of it in
+    proportion, toward the bottom of the screen, with its gems and meters (the smaller it is, the slower the notes
+    look); every player gets it. Highway width (100 % by default): the highway narrower or wider at the
+    same height, 50 to 120 %, its gems and buttons with it. Highway length (100 % by default): each
     note shown that much earlier (125, 150 or 170 %), as in Clone Hero: the highway continues beyond its
     far end in its own perspective, and the notes reach the strike line at the same speed; the timing to
     hit them does not change; every player gets it; if it does not fit the screen it is shortened.
@@ -134,6 +140,9 @@ when you press PLAY.
     note, and a bass's open sustains' glow), Open note and kick wave; off hides each one, nothing else changes.
   - Gameplay: Infinite front-end (off by default): hammer-on, pull-off and tap notes fretted before they
     reach the strike line count as they enter the hit window; a miss clears it.
+    Show the hit window (off by default): a gray band under the notes where they can be hit, as in
+    Clone Hero. Center the window on the buttons (off by default): the game judges a note 16 ms after
+    it crosses the buttons; on, as it crosses them.
     Sustain drop leniency (Off by default, as on the console): 5 to 200 ms; a long note's fret
     let go is still held for that long, so letting go a moment early to reach the next note, or lifting a
     finger for an instant, does not cut the note; it keeps scoring meanwhile.
@@ -169,6 +178,18 @@ when you press PLAY.
     the same file, the one whose folder comes later by name wins. Delete (or X) removes a mod and all its
     files, once you confirm. Open folder shows the Mods folder (in the game's user data folder). Online, a
     mod may not work with players who do not have it.
+- Custom (what the community made):
+  - Characters: the custom characters of Guitar Hero World Tour: Definitive Edition. Choose... the folder
+    that holds your mods (unpacked: each a folder with its character.ini, at any depth), then Import. Each
+    row shows the mod's author and version and whether it is in the game; the preview at the right draws the
+    chosen one in 3D (it turns by itself; drag it with the mouse). Lists: the button with the "+" on a row (or X)
+    moves a character to a list of your own or makes a new one; A on a list's name renames, moves or deletes
+    it. Subfolders holding two or more characters become lists when you import. In the game each list is a
+    group of "Choose a rocker" and the Rocker Creator; characters in no list are under GHWT:DE. A mod that
+    cannot be converted shows "Not compatible" and why. Their hair and clothes do not move, and characters
+    with very different proportions may animate oddly. Online, players without the character see a random
+    rocker.
+  - Songs: Clone Hero's songs, not made yet.
 - Settings:
   - Display: the monitor, fullscreen, borderless or window, the resolution, the image format (fill a screen
     wider than 16:9, where the stage is seen wider while the note highway, the HUD and the menus stay 16:9
@@ -259,9 +280,8 @@ In the main menu, press B (the red fret): the game asks whether to quit. A (the 
 
 STEAM BIG PICTURE
 
-Add GHWoRRecomp.exe as a non-Steam game: it starts straight into the game with the options saved by
-GH Warriors of Rock Launcher. You can also add "GH Warriors of Rock Launcher.exe" to change options with a
-controller.
+Add GHWoRRecomp.exe as a non-Steam game: it opens the launcher, which you can use with a controller. To start
+straight into the game with the options you saved, put --gxnova_play in its launch options.
 
 
 FILES

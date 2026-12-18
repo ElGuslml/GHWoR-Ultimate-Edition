@@ -11,7 +11,7 @@
 
 #include "keyboard.h"
 
-#include <rex/input/mnk/mnk_input_driver.h>
+#include <rex/hid/input_system.h>
 #include <rex/ppc/context.h>
 
 #include <atomic>
@@ -21,6 +21,9 @@
 namespace {
 
 using Clock = std::chrono::steady_clock;
+
+// The input system (InitializeKeyboard), for the hooks of src/controller_layout.cpp and src/players.cpp too.
+std::atomic<rex::hid::IInputSystem*> g_input{nullptr};
 
 // When a song last updated its players (steady clock ticks), 0 if never.
 std::atomic<int64_t> g_song_frame{0};
@@ -42,7 +45,12 @@ void GHWoRSongFrameHook() {
 
 namespace ghwor {
 
-void InitializeKeyboard() { rex::input::mnk::SetTapGate(InSong); }
+void InitializeKeyboard(rex::hid::IInputSystem& input) {
+  g_input.store(&input, std::memory_order_release);
+  input.SetTapGate(InSong);
+}
+
+rex::hid::IInputSystem* InputSystem() { return g_input.load(std::memory_order_acquire); }
 
 bool PlayingSong() { return InSong(); }
 

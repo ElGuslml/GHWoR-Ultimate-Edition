@@ -1,0 +1,42 @@
+# Chords in a tap phrase, and a note under a held one (src/clonehero_notes.cpp, docs/technical/clone-hero-notes.md): all in
+# sub_82180BA0, a player's input in each frame.
+[[midasm_hook]]
+address = 0x82181520   # bl sub_821802E0 (a tap phrase: the frets held in r3, the oldest note in the window in r22)
+name = "GHWoRTapHeldHook"
+registers = ["r3", "r22", "r27"]
+jump_address_on_true = 0x82181524
+[[midasm_hook]]
+address = 0x821815C0   # bl sub_821802E0 (a HOPO on a single note: the frets held in r3, that note in r22)
+name = "GHWoRHopoHeldHook"
+registers = ["r3", "r22", "r27"]
+jump_address_on_true = 0x821815C8   # a chord comes next: the frets as they are, in r30
+[[midasm_hook]]
+address = 0x821815C8   # cmpwi cr6,r30,0 (a HOPO: the candidate's frets in r30, that note in r22)
+name = "GHWoRHopoChordHeldHook"
+registers = ["r30", "r22", "r27"]
+[[midasm_hook]]
+address = 0x82181AD0   # lwz r10,4(r3) (a note hit: r3 = the chart's next note, just read by the game)
+name = "GHWoRNoteHitHook"
+registers = ["r3", "r27"]
+[[midasm_hook]]
+address = 0x8218191C   # mr r4,r29 (a note of the window about to be tested)
+name = "GHWoRNoteTestedHook"
+registers = ["r29"]
+[[midasm_hook]]
+address = 0x82181974   # bl sub_821802E0 (a strum on a single note: the frets strummed in r3)
+name = "GHWoRStrumHeldHook"
+registers = ["r3"]
+[[midasm_hook]]
+address = 0x82181BA8   # clrlwi r11,r18,24 (a chord: in a tap phrase or not; the note in r29, its frets in r26)
+name = "GHWoRTapChordStrumHook"
+registers = ["r1", "r18", "r26", "r29"]
+jump_address_on_true = 0x82181AB0
+# Frets played over a held open note (the open note's sustain goes on, the chord's joins it).
+[[midasm_hook]]
+address = 0x8218F1E8   # cmpw cr6,r25,r26 (sub_8218ED00: the frets held of the note against the note's)
+name = "GHWoRSustainOverOpenHook"
+registers = ["r25", "r26", "r31"]
+[[midasm_hook]]
+address = 0x82190CB8   # clrlwi r11,r11,24 (sub_82190078: a sustained note hit while a sustain runs joins it if r11)
+name = "GHWoRSustainJoinsOpenHook"
+registers = ["r1", "r11", "r31"]

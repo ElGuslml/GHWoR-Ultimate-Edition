@@ -1,0 +1,32 @@
+# The game's memory: more room than the console had (src/game_memory.cpp, docs/technical/game-memory.md, local_docs/119).
+# The game's block (360 MiB on the console, allocated at the boot with XPhysicalAlloc) gets
+# ghwor_memory_region_extra_mb more.
+[[midasm_hook]]
+address = 0x82392AA0   # addis r29,r3,-192 (sub_82392A08: r29 = the block's size, before XPhysicalAlloc)
+name = "GHWoRMemoryRegionHook"
+registers = ["r29"]
+after_instruction = true
+[[midasm_hook]]
+address = 0x82392AC4   # li r9,202 (after bl sub_826C2EB8, XPhysicalAlloc: r3 = the block or 0)
+name = "GHWoRMemoryRegionAllocatedHook"
+registers = ["r3"]
+# MemInitHeap: heap_zones gets ghwor_zone_heap_extra_mb more (the imported venues' largest zones), and the heaps only
+# the CPU reads are marked for the guest's virtual memory (ghwor_memory_virtual_heaps; heap_song ghwor_song_heap_mb).
+[[midasm_hook]]
+address = 0x824EDE78   # addi r4,r1,96 (MemInitHeap sub_824EDDA8, before bl sub_82392C68; a branch target;
+                       # r1+108 the name string, r1+116 the size)
+name = "GHWoRMemInitHeapHook"
+registers = ["r1"]
+# The region object's constructor: a marked heap's base is a block of the guest's virtual memory, the parent heap's
+# allocation skipped.
+[[midasm_hook]]
+address = 0x82567988   # bl sub_82392380 (sub_82567940: r30 = the size, r3 = the memory manager)
+name = "GHWoRHeapBaseHook"
+registers = ["r3", "r30"]
+jump_address_on_true = 0x8256798C   # add r11,r3,r30
+# Its destructor: such a base is not freed through the parent heap (kept for the next heap of the name).
+[[midasm_hook]]
+address = 0x82567B18   # lwz r3,-3876(r30) (sub_82567AE8, before bl sub_823916A0 frees the base at r31+4)
+name = "GHWoRHeapBaseFreeHook"
+registers = ["r31"]
+jump_address_on_true = 0x82567B24

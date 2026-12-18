@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- Merged by the linker into GHWoRRecomp.exe's manifest (CMakeLists.txt lists it among the sources; the linker's
+     own part is asInvoker).
+     activeCodePage UTF-8 (Windows 10 1903 and later; earlier versions ignore it): the process's ANSI code page is
+     UTF-8, so every narrow path (std::filesystem::path::string(), the log file, the config files, fopen) takes any
+     folder name. Without it a game folder with a character the system's code page lacks (a folder in Japanese on a
+     Western Windows) closed the game at its start, and one with an accent made it ignore its config files. -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <application xmlns="urn:schemas-microsoft-com:asm.v3">
+    <windowsSettings>
+      <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+    </windowsSettings>
+  </application>
+</assembly>

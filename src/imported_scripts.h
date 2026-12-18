@@ -13,14 +13,30 @@
 
 namespace imported_scripts {
 
-// The names of the game's scripts we change.
-std::vector<std::string_view> PatchedScripts();
+// Our characters' profiles (src/imported_characters.cpp; local_docs/112): the arrays imported_profiles_1 ..
+// kProfileArrays, kProfilesPerArray each (one CharacterProfileRegister copies 64 at most: the 65th crashes in
+// sub_821CF258), which our register_initial_character_profiles counts and registers. kMaxLooks looks switched on at
+// once (the launcher's Mods > Characters says so past it); the arrays' other 128 places are the songs' variants.
+inline constexpr int kProfileArrays = 18;
+inline constexpr size_t kProfilesPerArray = 64;
+inline constexpr size_t kMaxLooks = 1024;
+static_assert(kMaxLooks < kProfileArrays * kProfilesPerArray);
+
+// The imported songs' motion capture (local_docs/108; ghwor_imported_song_mocap): Band_PlayClip turns old-format clips
+// (GH Metallica's, GH Van Halen's) into WoR's when their animations are loaded. On unless set off before the scripts
+// are patched.
+void SetSongMocap(bool on);
+
+// The names of the game's scripts we change: all of them with something imported (`with_imports`), else only online
+// play's (a remote rocker or venue this machine lacks), which need none of our data.
+std::vector<std::string_view> PatchedScripts(bool with_imports = true);
 
 // The game's script `name` (its body as qb.pab holds it) with our lines in `out`; false with `error` when its text is
 // not the one we know (a line we look for missing) or it does not compile.
 bool Patch(std::string_view name, std::span<const uint8_t> body, qb::Script& out, std::string* error = nullptr);
 
-// Our own scripts ("Elige un rockero" by game and its helpers), appended to `out`.
-bool CompileOwn(std::vector<qb::Script>& out, std::string* error = nullptr);
+// Our own scripts ("Elige un rockero" by game and its helpers), appended to `out`: online play's always, the others
+// with something imported.
+bool CompileOwn(std::vector<qb::Script>& out, std::string* error = nullptr, bool with_imports = true);
 
 }  // namespace imported_scripts

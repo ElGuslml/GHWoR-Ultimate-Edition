@@ -23,3 +23,26 @@ address = 0x826483D4   # lwz r11,60(r31) (sub_82648338: r31 = the object, type 4
 name = "GHWoRCullNoBoundsHook"
 registers = ["r27", "r31"]
 jump_address_on_true = 0x82648448   # addi r26,r26,1 (counted as culled)
+# A flexible particle system's emission writes the particle its pool gives without checking it; with none (the pool
+# full or its free list out of range) a job thread wrote to guest 0x20 (GH Van Halen's denser effects; local_docs/102).
+# The emission then stops for that update.
+[[midasm_hook]]
+address = 0x82672B98   # lbz r10,2707(r30) (sub_826728C0, after bl sub_82671BF0: r3 = the new particle or 0)
+name = "GHWoRParticleSlotHook"
+registers = ["r3"]
+jump_address_on_true = 0x826732BC   # lwz r25,112(r1) (the emission loop's exit)
+# A skeleton named by a struct of WoR's own (World Tour's encore props: Profile_Ven_Can01_Obj -> Skel_Encore_Can01)
+# is looked up in context 0, but the converter's .ske is in the zone's asset context: the Skeleton component's init
+# read guest 0x4 at the song's start (ghwor_1718, Swamp Shack). The lookup is made in the venue's context instead.
+[[midasm_hook]]
+address = 0x8240FB64   # bl sub_824186B8 (sub_8240FB10: r4 = the asset context stack, r5 = the skeleton's name key)
+name = "GHWoRZoneSkeletonHook"
+registers = ["r4", "r5"]
+
+# World Tour's bloom (src/imported_venues.cpp, GHWoRSelectiveBloomHook; local_docs/168 section 14): in one of its venues
+# the bloom2 effect's fullscreen part is left out, as World Tour's own profile has it, so only the bloom-flagged
+# objects feed the bloom.
+[[midasm_hook]]
+address = 0x826385E4   # cmplwi cr6,r25,0 (sub_82638158), after lbz r25,25(r22): r25 = the bloom's fullscreen field
+name = "GHWoRSelectiveBloomHook"
+registers = ["r25"]

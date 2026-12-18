@@ -3,7 +3,7 @@
 
 [project]
 name = "ghwor"
-sdk_version = "0.10.0"
+sdk_version = "0.14.0"
 game_root = "assets"
 
 [entrypoint]

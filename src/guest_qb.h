@@ -10,7 +10,7 @@
 #include <vector>
 
 namespace rex::filesystem {
-class VirtualFileSystem;
+class IFileSystem;
 }
 
 namespace guest_qb {
@@ -43,7 +43,7 @@ uint32_t QbKey(std::string_view name);
 std::string Trim(std::string s);
 
 // A file of the game's data (with the overlays), whole; empty when missing or larger than `max`.
-std::string ReadGameFile(rex::filesystem::VirtualFileSystem* fs, const char* path, size_t max);
+std::string ReadGameFile(rex::filesystem::IFileSystem* fs, const char* path, size_t max);
 
 // Guest memory, big-endian.
 uint32_t L32(const uint8_t* base, uint32_t a);
@@ -54,6 +54,8 @@ uint32_t GlobalNode(const uint8_t* base, uint32_t key);
 // An array global's header (+2 the elements' type, +4 their count, +8 the one element or a pointer to them).
 uint32_t GlobalArray(const uint8_t* base, std::string_view name);
 std::vector<uint32_t> ArrayStructs(const uint8_t* base, uint32_t array);
+// A struct global's struct (0 when there is none of that name).
+uint32_t GlobalStruct(const uint8_t* base, std::string_view name);
 // A struct's component named `key` (a struct: +4 its first component; a component: +2 type, +4 name, +8 value,
 // +12 next).
 uint32_t Component(const uint8_t* base, uint32_t s, uint32_t key);
@@ -92,6 +94,9 @@ struct Override {
 uint32_t CloneStruct(uint8_t* base, Arena& arena, uint32_t s, const std::vector<uint32_t>& drop,
                      const std::vector<Override>& set);
 
+// A component appended to a struct already in memory (its last component's next set once the node is whole).
+bool AppendComponent(uint8_t* base, Arena& arena, uint32_t s, uint32_t key, uint8_t type, uint32_t value);
+
 // A new global, a node of the interpreter's table as the game's loaded ones are (+0 00 20 TT 00, +4 its key, +8 its
 // file's key, 0 for ours, +12 its value, +16 the next node of the bucket), put first in its bucket once whole.
 uint32_t AddGlobal(uint8_t* base, Arena& arena, uint32_t key, uint8_t type, uint32_t value);
@@ -109,6 +114,11 @@ bool AppendToArray(uint8_t* base, Arena& arena, uint32_t array, const std::vecto
 uint32_t MakeArray(uint8_t* base, Arena& arena, uint8_t type, const std::vector<uint32_t>& elements,
                    uint32_t empty_word);
 uint32_t MakeStructArray(uint8_t* base, Arena& arena, const std::vector<uint32_t>& structs, uint32_t empty_word);
+// An array's elements (its words: values, or the structs' / strings' addresses); empty for another node.
+std::vector<uint32_t> ArrayWords(const uint8_t* base, uint32_t array);
+// An array of words of `type` made longer (a new list of the old words and the new ones, the header in place); false
+// when it holds another type.
+bool AppendWordsToArray(uint8_t* base, Arena& arena, uint32_t array, uint8_t type, const std::vector<uint32_t>& add);
 
 // A struct of components appended one by one: {name = value, ...} in the arena.
 class StructBuilder {
@@ -145,5 +155,14 @@ class StructBuilder {
   Arena& arena_;
   uint32_t s_, link_;
 };
+
+// The definitions' value text (the launcher's, GHWoRRecomp's local_docs/126 "C") in guest memory:
+//   {#KKKKKKKK=value,value,...}  a struct (a component without "#name=" unnamed)
+//   [value,...]                  an array of one type ([] empty)
+//   123  -45  f:XXXXXXXX  "text"  #KKKKKKKK  qs:KKKKKKKK   an int, a float's bits, a string, a name, a localized key
+// TextValue gives the value's node type and word; TextStructInto appends a struct's components to `into`. False when
+// the text does not follow the form or the arena is full.
+bool TextValue(uint8_t* base, Arena& arena, std::string_view text, uint8_t& type, uint32_t& word);
+bool TextStructInto(uint8_t* base, Arena& arena, std::string_view text, StructBuilder& into);
 
 }  // namespace guest_qb

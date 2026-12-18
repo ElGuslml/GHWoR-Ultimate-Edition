@@ -49,12 +49,12 @@
 // frame, which keeps the first one's camera) it is first drawn in F + 2 and upscaled in F + 3, the next pair, with the
 // last shot as its history. So with the split on three frames are reset, F, F + 1 and F + 2: always two applications,
 // the cut's pair and the next. A cut F that ends a pair resets that pair (the last shot's camera still, a pair's
-// history lost) and the next, the new shot's first wherever its camera was placed. The cvar is read at the cut (the
+// history lost) and the next, the new shot's first wherever its camera was placed. The setting is read at the cut (the
 // SDK's settings can change it; the game's own SetSplitRenderMode 0 draws whole frames, where the third reset costs one
 // frame's history).
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
 #include <native_x_renderer/native_x_renderer.h>
@@ -67,12 +67,7 @@
 
 // src/split_render.cpp's: true = the main view's 3D scene whole in every frame, the split render off; false = over two
 // frames as on the console (D159's pairs).
-REXCVAR_DECLARE(bool, ghwor_scene_every_frame);
 
-REXCVAR_DEFINE_BOOL(ghwor_camera_cut_reset, true, "GHWoR",
-                    "With NativeXRenderer's DLAA, DLSS or FSR 3.1: their history starts again at each camera cut of "
-                    "a song (the cut script CameraCuts_StartCallback), so the last shot does not ghost over the new "
-                    "one (false = kept across the cuts, to compare)");
 
 namespace {
 
@@ -90,7 +85,7 @@ const std::string& TemporalMode() {
     if (!native_x_renderer::Renders()) {
       return std::string();
     }
-    std::string aa = rex::cvar::Query<std::string>("native_x_renderer_antialiasing");
+    std::string aa = ghwor::SettingValue<std::string>("native_x_renderer.antialiasing", std::string());
     return ghwor::IsTemporalAntialiasing(aa) ? aa : std::string();
   }();
   return mode;
@@ -106,7 +101,7 @@ int g_resets_left = 0;                   // the render thread's: frames it takes
 // [[midasm_hook]] 0x8215F4F8 (entry of sub_8215F4F8, the script function BandManager_NotifyAllOfCameraCut, called only
 // by the cut script CameraCuts_StartCallback, once per shot).
 void GHWoRCameraCutHook() {
-  if (!REXCVAR_GET(ghwor_camera_cut_reset) || TemporalMode().empty()) {
+  if (!ghwor::GetSettings().camera_cut_reset.Get() || TemporalMode().empty()) {
     return;
   }
   g_cut_built.store(g_cuts.fetch_add(1, std::memory_order_relaxed) + 1, std::memory_order_relaxed);
@@ -126,7 +121,7 @@ void GHWoRFrameTakenHook() {
   if (g_cut_handed.load(std::memory_order_relaxed) != 0) {
     const uint32_t cut = g_cut_handed.exchange(0, std::memory_order_relaxed);
     if (cut != 0) {
-      const bool split = !REXCVAR_GET(ghwor_scene_every_frame);
+      const bool split = !ghwor::GetSettings().scene_every_frame.Get();
       g_resets_left = split ? kResetFramesSplit : kResetFrames;
       if (cut <= kLoggedCuts) {
         REXLOG_INFO("[camera cut] {}: a new shot (the cut script 0xA5BB57BB, CameraCuts_StartCallback, called "

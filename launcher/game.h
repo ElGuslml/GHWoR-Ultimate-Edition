@@ -24,7 +24,7 @@ inline constexpr const char* kName = GAME_TITLE;
 // The recompiled executable and the launcher, side by side; the launcher's name is its window's title.
 inline constexpr const char* kRecompExecutable = GAME_EXE;
 inline constexpr const char* kLauncherExecutable = GAME_LAUNCHER ".exe";
-inline constexpr const char* kLauncherName = GAME_LAUNCHER;
+inline constexpr const char* kLauncherName = GAME_EDITION;
 // The game's settings next to it: its base file (src/startup.cpp writes the defaults) and what the launcher saves.
 inline constexpr const char* kConfigFile = GAME_CONFIG;
 inline constexpr const char* kOptionsFile = GAME_OPTIONS;
@@ -76,8 +76,8 @@ inline constexpr int kFrameHeight = GAME_FRAME_HEIGHT;
 // This project's releases (updater.cpp): GitHub's API for them, newest first, and their page. Empty: the launcher
 // does not look for updates, and its Updates page only shows the version. Set from the first release on, while the
 // repository is still private (the check fails until it is public, and the releases made then are found).
-inline constexpr const char* kReleasesApi = "https://api.github.com/repos/ElGuslml/GHWoRRecomp/releases?per_page=20";
-inline constexpr const char* kReleasesPage = "https://github.com/ElGuslml/GHWoRRecomp/releases";
+inline constexpr const char* kReleasesApi = "https://api.github.com/repos/ElGuslml/GHWoR-Ultimate-Edition/releases?per_page=20";
+inline constexpr const char* kReleasesPage = "https://github.com/ElGuslml/GHWoR-Ultimate-Edition/releases";
 
 // --- The game's own options (a cvar each; empty: the game has no such option, and the launcher no row) ---
 
@@ -93,7 +93,7 @@ inline constexpr bool kNativeXRendererDefault = true;
 // page's AMD FSR 3.1 and NVIDIA DLSS. The game's split render stays on with them (src/options.cpp, as on the console)
 // and they run once a pair of frames, the view paused in the stage's frame and finished in the band's, at the whole
 // scene's copy before the screen effects (NativeXRenderer's D159; each camera cut starts their history again,
-// src/camera_cuts.cpp, D158). Played in a song (2026-11-10, docs/native-x-renderer-ghwor.md's DLAA, DLSS and FSR 3.1):
+// src/camera_cuts.cpp, D158). Played in a song (2026-11-10, docs/technical/native-x-renderer-ghwor.md's DLAA, DLSS and FSR 3.1):
 // DLSS Quality and Performance at 3840x2160, the motion as smooth as SMAA's, no ghosting on the band, 60 FPS held with
 // the CNN model on an RTX A2000; DLAA and FSR 3.1 the same. Far lit windows that flickered with all of them, drawn
 // again by the bloom after the upscale point, no longer do (NativeXRenderer's D161). Before D159 DLSS needed the split
@@ -189,20 +189,20 @@ inline constexpr std::array<Language, 5> kLanguages{{
 //   stronger). GH Van Halen's ink blotches are not part of GH5's composite, nor of this game's (the same as GH5's): no
 //   switch.
 // - Display > Smoothness: the 3D scene drawn in every frame, off as on the console (the engine's split render mode off,
-//   src/split_render.cpp, docs/scene-every-frame.md).
-// - Graphics > Upscaling, two for DLSS, DLAA and FSR 3.1 (docs/native-x-renderer-ghwor.md), each shown only where it
+//   src/split_render.cpp, docs/technical/scene-every-frame.md).
+// - Graphics > Upscaling, two for DLSS, DLAA and FSR 3.1 (docs/technical/native-x-renderer-ghwor.md), each shown only where it
 //   does something: the upscaler's view ended after the bloom and the depth of field, which are then drawn at its input
 //   size (src/native_x_renderer_ghwor.cpp's ghwor_upscale_after_effects; also the 3D scene drawn smaller, NativeXRenderer's
 //   D174), and NativeXRenderer's DLSS evaluation one frame late (its D164, native_x_renderer_upscale_late, DLSS's
 //   upscaling modes only, not DLAA), which evens out the two kinds of frame the split render alternates. The two are
 //   independent of each other: src/options.cpp logs what the second does with and without the first.
 // - Game > Starting the game: GH Metallica's boot videos shortened (the logos ended once the game has loaded, the intro
-//   movie not played; src/intro.cpp, docs/fixes-from-gh-metallica.md).
+//   movie not played; src/intro.cpp, docs/technical/fixes-from-gh-metallica.md).
 // - Mods > Sound: Guitar Hero World Tour's Star Power sound, the player's instrument through World Tour's echo, reverb
-//   and high pass while their Star Power is on (src/star_power_reverb.cpp, docs/star-power-reverb.md).
+//   and high pass while their Star Power is on (src/star_power_reverb.cpp, docs/technical/star-power-reverb.md).
 // - Mods > Tools: the game's debug menu (src/debug_menu.cpp), before the launcher's Debug keys.
 // - Mods > Stage (launcher 3.29): the crowd, hidden during songs by the game's own soundcheck cheat (src/mods.cpp,
-//   docs/mods.md). Mods > Sound: the whammy bar's bend of a held sustain, on as on the console (src/mods.cpp).
+//   docs/technical/mods.md). Mods > Sound: the whammy bar's bend of a held sustain, on as on the console (src/mods.cpp).
 // - Launcher 3.30's Mods tab (Gustavo's "mods-galeria" mockup): Sound in the mockup's order, the whammy's sound first,
 //   then World Tour's Star Power sound, then the track lowered on a miss (on as on the console; its volume under it).
 // - Launcher 3.32: Mods > Highway's notes at the console's speed whatever the perspective (off as on the console; under
@@ -211,10 +211,14 @@ inline constexpr std::array<Language, 5> kLanguages{{
 //   (src/note_effects.cpp): the burst on a hit, Star Power's blue one, a sustain's sparks, an open note's and a kick's
 //   wave.
 // - Launcher 3.38: Mods > Gameplay's infinite front-end, off as on the console (src/gameplay.cpp): HOPOs and taps
-//   fretted early count as they enter the hit window, as in Clone Hero and YARG.
-inline constexpr std::array<Toggle, 20> kToggles{{
+//   fretted early count as they enter the hit window, as in Clone Hero and YARG. GXNova (2026-12-13): a row of
+//   Customize > Hit window's (kChoices), governed by its preset.
+// - Mods > Stage: the imported venues' (GH5's, Band Hero's) encore animation at their first song, on as in their own
+//   game's career (src/imported_venues.cpp, local_docs/95); off, their stage as after the encore from the start.
+// - Effects: the depth of field and the motion blur have no switch since GXNova (Gustavo, 2026-12-11): their
+//   strength rows below, at 0 % off (src/screen_fx.cpp, local_docs/105).
+inline constexpr std::array<Toggle, 22> kToggles{{
     {"ghwor_fx_bloom", true, ToggleGroup::kScreenEffects},
-    {"ghwor_fx_depth_of_field", true, ToggleGroup::kScreenEffects},
     {"ghwor_fx_color", true, ToggleGroup::kScreenEffects},
     {"ghwor_fx_grain", true, ToggleGroup::kScreenEffects, "ghwor_fx_color"},
     {"ghwor_fx_vignette", true, ToggleGroup::kScreenEffects},
@@ -232,17 +236,23 @@ inline constexpr std::array<Toggle, 20> kToggles{{
     {"ghwor_fx_star_power_burst", true, ToggleGroup::kModsNoteEffects},
     {"ghwor_fx_sustain", true, ToggleGroup::kModsNoteEffects},
     {"ghwor_fx_open_note", true, ToggleGroup::kModsNoteEffects},
-    {"ghwor_infinite_front_end", false, ToggleGroup::kModsGameplay},
+    {"ghwor_imported_encore_intro", true, ToggleGroup::kImportedVenues},
+    {"ghwor_show_lyrics", false, ToggleGroup::kModsGameplay},
+    {"ghwor_hit_window_band", false, ToggleGroup::kModsTiming},
+    {"ghwor_hit_window_centered", false, ToggleGroup::kModsTiming},
 }};
 
 // Rows of the game's own with several values (game_types.h's Choice, launcher 3.29): Mods > Highway, the note
-// highway's size with one player (80-120 % by 5, Gustavo's steps), its length in time (the console's highway continued
+// highway's size (40-120 % by 5, Gustavo's steps), its width at the same height (50-120 % by 5), its length in time (the console's highway continued
 // in its own perspective, the notes seen earlier at the same speed: 100, 125, 150, 170 %), its perspective (25-150 % of
 // the console's compression by 25: flatter or steeper) and its look (the original, or the community's black highway),
-// each a change of the game's script data when it starts (src/mods.cpp, docs/mods.md). Mods > Sound: how much of the
+// each a change of the game's script data when it starts (src/mods.cpp, docs/technical/mods.md). Mods > Sound: how much of the
 // player's instrument track stays on a miss (0-100 % by 10, Gustavo's steps; 0 = muted as on the console). Their titles, hints, help and the styles'
 // names are game.cpp's (GameTexts::choices, choice_help, choice_values).
-inline constexpr const char* kHighwayScales[] = {"80", "85", "90", "95", "100", "105", "110", "115", "120"};
+inline constexpr const char* kHighwayScales[] = {"40",  "45",  "50",  "55",  "60",  "65",  "70",  "75",  "80",
+                                                 "85",  "90",  "95",  "100", "105", "110", "115", "120"};
+inline constexpr const char* kHighwayWidths[] = {"50", "55",  "60",  "65",  "70",  "75",  "80", "85",
+                                                 "90", "95", "100", "105", "110", "115", "120"};
 inline constexpr const char* kHighwayLengths[] = {"100", "125", "150", "170"};
 inline constexpr const char* kHighwayPerspectives[] = {"25", "50", "75", "100", "125", "150"};
 inline constexpr const char* kHighwayStyles[] = {"original", "dark"};
@@ -252,15 +262,82 @@ inline constexpr const char* kMissVolumes[] = {"0", "10", "20", "30", "40", "50"
 // (Gustavo's steps; src/gameplay.cpp).
 inline constexpr const char* kSustainLeniencies[] = {
     "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100", "105", "110", "115", "120", "125", "130", "135", "140", "145", "150", "155", "160", "165", "170", "175", "180", "185", "190", "195", "200"};
-inline constexpr std::array<Choice, 7> kChoices{{
+// Customize > Gameplay, under Lyrics on screen: their size, percent of the game's own (src/lyrics.cpp); named
+// (game.cpp's choice_values).
+inline constexpr const char* kLyricsSizes[] = {"50", "75", "100", "125"};
+// Effects (src/screen_fx.cpp, local_docs/105): the depth of field's strength, the blurred copy's share at most (100 %
+// the console's; Rock Band 2's steps), and the motion blur's length, both of its multipliers (100 % the game's; above
+// 60 FPS its streaks are shorter than the console's, hence up to 200 %). GXNova (Gustavo, 2026-12-11): 0 % is the
+// effect off, in place of their switches (ghwor_fx_depth_of_field / ghwor_fx_motion_blur false in an older file reads
+// as 0 %).
+inline constexpr const char* kDofStrengths[] = {"0", "25", "50", "75", "100"};
+inline constexpr const char* kMotionBlurStrengths[] = {"0", "25", "50", "75", "100", "150", "200"};
+// GXNova (2026-12-13): Customize > Hit window, how guitar and bass notes are judged (src/hit_engine.cpp,
+// docs/technical/hit-engine.md, local_docs/154): a preset, Default (WoR's own, its window placed around the note), Casual and
+// Precise (YARG's Casual and Precision) or Custom, and the rows it governs (kPresetValues). The switches are rows of two
+// values ("false", "true") so that they come in this order with the others. 2026-12-15 (Gustavo: too many of them, some
+// undoing others): three window types, the size only with those that use it, half of the window before the note always,
+// and the two leniencies YARG's presets never set apart (with no note, after a HOPO) the engine's own.
+inline constexpr const char* kHitPresets[] = {"wor", "casual", "precise", "custom"};
+inline constexpr const char* kHitWindows[] = {"wor", "fixed", "yarg"};
+inline constexpr const char* kHitWindowSizes[] = {"60",  "70",  "80",  "90",  "100", "110", "120", "130", "140",
+                                                  "150", "160", "170", "180", "190", "200", "216", "250", "300"};
+inline constexpr const char* kHitWindowMins[] = {"20", "25", "30", "35", "40", "45", "50", "60", "70", "80", "100"};
+inline constexpr const char* kStrumLeniencies[] = {"0",  "10", "20", "25", "30", "34", "40",
+                                                   "50", "60", "70", "80", "90", "100"};
+inline constexpr const char* kOffOn[] = {"false", "true"};
+inline constexpr std::array<Choice, 19> kChoices{{
     {"ghwor_highway_scale", kHighwayScales, "100", ToggleGroup::kModsHighway, " %"},
+    {"ghwor_highway_width", kHighwayWidths, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_length", kHighwayLengths, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_perspective", kHighwayPerspectives, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_style", kHighwayStyles, "original", ToggleGroup::kModsHighwayLook, "", true},
     {"ghwor_highway_opacity", kHighwayOpacities, "100", ToggleGroup::kModsHighwayLook, " %"},
     {"ghwor_miss_volume", kMissVolumes, "0", ToggleGroup::kModsSound, " %", false, "ghwor_miss_lower"},
+    {"ghwor_lyrics_size", kLyricsSizes, "100", ToggleGroup::kModsGameplay, " %", false, "ghwor_show_lyrics"},
     {"ghwor_sustain_leniency_ms", kSustainLeniencies, "0", ToggleGroup::kModsGameplay, " ms"},
+    {"ghwor_fx_depth_of_field_strength", kDofStrengths, "100", ToggleGroup::kScreenEffects, " %", false, nullptr,
+     "ghwor_fx_depth_of_field"},
+    {"ghwor_fx_motion_blur_strength", kMotionBlurStrengths, "100", ToggleGroup::kScreenEffects, " %", false, nullptr,
+     "ghwor_fx_motion_blur"},
+    {"ghwor_hit_preset", kHitPresets, "wor", ToggleGroup::kModsTiming, "", true},
+    {"ghwor_hit_window", kHitWindows, "wor", ToggleGroup::kModsTiming, "", true, nullptr, nullptr, "ghwor_hit_preset"},
+    {"ghwor_hit_window_ms", kHitWindowSizes, "140", ToggleGroup::kModsTiming, " ms", false, nullptr, nullptr,
+     "ghwor_hit_preset", "ghwor_hit_window", "fixed|yarg"},
+    {"ghwor_hit_window_min_ms", kHitWindowMins, "40", ToggleGroup::kModsTiming, " ms", false, nullptr, nullptr,
+     "ghwor_hit_preset", "ghwor_hit_window", "yarg"},
+    {"ghwor_strum_leniency_ms", kStrumLeniencies, "34", ToggleGroup::kModsTiming, " ms", false, nullptr, nullptr,
+     "ghwor_hit_preset"},
+    {"ghwor_strum_miss_overstrum", kOffOn, "false", ToggleGroup::kModsTiming, "", false, nullptr, nullptr,
+     "ghwor_hit_preset"},
+    {"ghwor_anti_ghosting", kOffOn, "false", ToggleGroup::kModsTiming, "", false, nullptr, nullptr, "ghwor_hit_preset"},
+    {"ghwor_infinite_front_end", kOffOn, "false", ToggleGroup::kModsTiming, "", false, nullptr, nullptr,
+     "ghwor_hit_preset"},
 }};
+
+// What each preset of Customize > Hit window sets (src/hit_engine.cpp's Resolve, which the game follows; Custom: the
+// rows' own values). Default: WoR's own; Casual: YARG's Casual with WoR's whole window, 216 ms (116 before the note and
+// 100 after) never shortened, a fixed one; Precise: YARG's Precision.
+inline constexpr PresetValue kPresetValues[] = {
+    {"ghwor_hit_preset", "wor", "ghwor_hit_window", "wor"},
+    {"ghwor_hit_preset", "wor", "ghwor_strum_leniency_ms", "34"},
+    {"ghwor_hit_preset", "wor", "ghwor_strum_miss_overstrum", "false"},
+    {"ghwor_hit_preset", "wor", "ghwor_anti_ghosting", "false"},
+    {"ghwor_hit_preset", "wor", "ghwor_infinite_front_end", "false"},
+    {"ghwor_hit_preset", "casual", "ghwor_hit_window", "fixed"},
+    {"ghwor_hit_preset", "casual", "ghwor_hit_window_ms", "216"},
+    {"ghwor_hit_preset", "casual", "ghwor_strum_leniency_ms", "60"},
+    {"ghwor_hit_preset", "casual", "ghwor_strum_miss_overstrum", "false"},
+    {"ghwor_hit_preset", "casual", "ghwor_anti_ghosting", "false"},
+    {"ghwor_hit_preset", "casual", "ghwor_infinite_front_end", "true"},
+    {"ghwor_hit_preset", "precise", "ghwor_hit_window", "yarg"},
+    {"ghwor_hit_preset", "precise", "ghwor_hit_window_ms", "120"},
+    {"ghwor_hit_preset", "precise", "ghwor_hit_window_min_ms", "40"},
+    {"ghwor_hit_preset", "precise", "ghwor_strum_leniency_ms", "40"},
+    {"ghwor_hit_preset", "precise", "ghwor_strum_miss_overstrum", "true"},
+    {"ghwor_hit_preset", "precise", "ghwor_anti_ghosting", "true"},
+    {"ghwor_hit_preset", "precise", "ghwor_infinite_front_end", "false"},
+};
 
 // Launcher 3.30: the Mods tab's Highway section, its gallery of the player's pictures (src/highway_images.cpp reads
 // the cvars) and its preview, drawn from the installed game's own textures: Highway_Guitar_01 and the gems' parts in
@@ -271,6 +348,8 @@ inline constexpr HighwayGallery kHighwayGallery{
     "ghwor_highway_dim",        "ghwor_highway_image_dims",  L"Highways",
     "ghwor_highway_scale",      "ghwor_highway_length",      "ghwor_highway_perspective", "ghwor_highway_opacity",
     "ghwor_highway_style",      "dark",                      "ghwor_highway_keep_speed",
+    "ghwor_highway_hidden",
+    "ghwor_highway_width",
 };
 inline constexpr HighwayAssets kHighwayAssets{
     L"data/compressed/ZONES/z_in_game.pak.xen",
@@ -284,20 +363,22 @@ inline constexpr HighwayAssets kHighwayAssets{
     0x15517A60,  // Button_Grey_Gradient01 (a gem's colored body)
     0xA8561777,  // Button_grey_Cap01 (a gem's cap)
     0x8A1231A7,  // WhammyBAR_Grey_wide (a sustain)
-    // guitar_tweaks.qb's highway_guitar1 and highway_scale_chart's first row (src/mods.cpp).
+    // guitar_tweaks.qb's highway_guitar1 (src/mods.cpp).
     655.0f, 350.0f, 160.0f, 512.0f, 1.00108, 1.00125, 1024, 1.5f, 50.0f, 1.5f,
+    nullptr, 0, nullptr, nullptr, 1.0f,
+    720.0f,  // the scale keeps the screen's bottom still (src/mods.cpp)
 };
 
 // --- Downloadable content ---
 
-// The DLC page (page_dlc.cpp, dlc.h; docs/dlc.md): the player's DLC folder, its packages read by the game where they
+// The DLC page (page_dlc.cpp, dlc.h; docs/technical/dlc.md): the player's DLC folder, its packages read by the game where they
 // are (SDK change 80, content_packages.txt); packages extracted by launchers before 3.16 still read. Checked with a
 // collection of 191 packages on a hard disk (154 for this game) and a Guitar Hero 5 package: its songs show in
 // Quickplay+.
 inline constexpr bool kHasDlcPage = true;
 inline constexpr DlcMode kDlcMode = DlcMode::kFolder;
 
-// Which packages the game reads (docs/dlc.md; GH5Recomp's local_docs/20). Its script 5A4B6A0C resolves every content
+// Which packages the game reads (docs/technical/dlc.md; GH5Recomp's local_docs/20). Its script 5A4B6A0C resolves every content
 // folder by a manifest, as Guitar Hero 5: a package is known by the QBKey of its display name (sub_823B0A48; its first
 // 42 characters, XCONTENT's length: the community's packs with longer names carry the manifest of the first 42, "All
 // Nightmare Long - GHWT" and "Free Bird Wii Edition") and must carry "cmanifest_<key>.pak.xen", be named in another
@@ -307,10 +388,14 @@ inline constexpr DlcRule kDlcRule{.manifest_prefix = "cmanifest_",
                                   .name_length = 42,
                                   .known_names = kDlcDiscNames,
                                   .foreign = DlcForeign::kDamaged};
+// The content index of every package (RecompLauncher's dlc_index.h; local_docs/159, docs/technical/dlc.md): the game loads the
+// song lists of one package only, the one whose cdl<N>.pak has the highest number, so before each Play the launcher
+// merges every package's into its own (DLC folder\gxnova-dlc-index, cdl2147483647).
+inline constexpr bool kDlcIndex = true;
 
 // --- Mod packs ---
 
-// The Mods tab's Packs section (RecompLauncher next, mod_packs.h; docs/mods.md): the players' mods as folders of
+// The Mods tab's Packs section (RecompLauncher next, mod_packs.h; docs/technical/mods.md): the players' mods as folders of
 // files in <user data>\Mods, each switched on or off, a pack with patches made from the player's own game files when it
 // is switched on. The game mounts the packs on over its files (src/startup.cpp's ConfigureModPacks, the SDK's
 // game_data_overlays).
@@ -320,6 +405,9 @@ inline constexpr bool kHasModPacks = true;
 // imported from the player's own copy (GH III Recomp installed, its disc image or a folder) as Mods\imported-gh3; the
 // game registers its archive (src/imported_characters.cpp) and leaves out the characters of imported_characters_off.
 inline constexpr bool kCharacterImport = true;
+// The game's cap on looks switched on at once (src/imported_scripts.h, kMaxLooks; local_docs/112): Mods > Characters
+// counts against it.
+inline constexpr int kCharacterImportMaxLooks = 1024;
 
 // NativeXRenderer's pipeline list (its D129, pipelines.h): Play first runs the game's --native_x_renderer_prepare_pipelines
 // ("Compiling shaders") when the executable, the list (<TITLEID>.pipelines.list beside it) or the graphics driver
@@ -407,7 +495,7 @@ inline constexpr int kMicrophoneGainDefault = -12;
 
 // A controller or the keyboard playing drums (launcher 3.19.1, the Instrument row): the SDK's gamepad_device_subtypes
 // gives it XInput's drum kit subtype, 8. This game has GH Metallica's and GH5's code for it
-// (docs/fixes-from-gh-metallica.md): sub_823CF718 makes a drum kit the game's type 11 (and remembers its capability
+// (docs/technical/fixes-from-gh-metallica.md): sub_823CF718 makes a drum kit the game's type 11 (and remembers its capability
 // flags' bit 0 as 128 at +120 of the controller port), src/drums.cpp turns 11 into 10 (Guitar Hero's five lanes) at its
 // first state read unless that flag is set (the game itself only while the kit held the left stick's click, a Guitar
 // Hero kit's sign, so every other kit played on four lanes), and the script function UseFourLaneHighway (sub_8217F7F0 ->
@@ -422,7 +510,7 @@ inline constexpr bool kHasFourLaneDrums = true;
 // --- Online ---
 
 // Settings > Online (launcher 3.20): online play between friends (the SDK's online_play, its changes 89-103 and 106),
-// through Steam (rexsteam.exe; kOnlineByAddress stays false, as in GH Metallica). docs/online-play.md.
+// through Steam (rexsteam.exe; kOnlineByAddress stays false, as in GH Metallica). docs/technical/online-play.md.
 inline constexpr bool kHasOnline = true;
 
 // --- The controls in the game's words ---
@@ -447,7 +535,7 @@ struct GameTexts {
   // or missing: the value and the row's suffix).
   std::array<const char*, kChoices.size() * 2> choices{};
   std::array<const char*, kChoices.size()> choice_help{};
-  std::array<std::array<const char*, 2>, kChoices.size()> choice_values{};
+  std::array<std::array<const char*, 6>, kChoices.size()> choice_values{};
   // The first run's last screen (the game installed), in the game's spirit; null: the launcher's own.
   const char* done_title = nullptr;
   const char* done_text = nullptr;
@@ -462,6 +550,9 @@ struct GameTexts {
   // kHasMicrophones: a controller's two parts, the game's instrument and the singer's; null: the launcher's words.
   const char* part_instrument = nullptr;
   const char* part_vocals = nullptr;
+  // Names for what kPresetValues set, in its order (null: the row's own name for the value, or the value and the
+  // row's suffix where the row does not list it).
+  std::array<const char*, std::size(kPresetValues)> preset_values{};
 };
 // In the language of the launcher's texts (an XLanguage); missing ones fall back to English.
 const GameTexts& GameTextsFor(uint32_t language);

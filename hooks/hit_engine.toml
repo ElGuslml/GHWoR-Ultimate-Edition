@@ -1,0 +1,69 @@
+# The hit engine's presets (src/hit_engine.cpp, docs/technical/hit-engine.md): the hit window, strum and HOPO leniency,
+# anti-ghosting. All in sub_82180BA0, a player's guitar or bass input in each frame (local_docs/153, 154).
+[[midasm_hook]]
+address = 0x82180CC4   # addi r31,r1,256 (the head note's windows made: strum early f30 / late f28, hammer early f31
+                       # / late f29, in seconds; r20 the head note, r27 the player)
+name = "GHWoRHitWindowHook"
+registers = ["r1", "r20", "r27", "f28", "f29", "f30", "f31"]
+[[midasm_hook]]
+address = 0x82180D94   # fsubs f8,f11,f12 (right after fadds f29,f10,f24: f29 the frame's reference time, in ms)
+name = "GHWoRHitReferenceHook"
+registers = ["f29"]
+[[midasm_hook]]
+address = 0x82180DA4   # fmadds f6,f28,f31,f29 (right after the pending strum's timer went down: f9 before, f7 after)
+name = "GHWoRStrumExpiredHook"
+registers = ["r1", "r27", "f7", "f9", "f29"]
+[[midasm_hook]]
+address = 0x82181A70   # lwzx r9,r27,r8 (a hammer candidate that is not the pattern, r26, of the note r23; r20 notes
+                       # before it in the window not hit)
+name = "GHWoRGhostHook"
+registers = ["r1", "r20", "r23", "r26", "r27"]
+[[midasm_hook]]
+address = 0x82181A90   # lbzx r11,r27,r16 (a hammer candidate matches the note: about to be hit without a strum; r20
+                       # notes before it in the window not hit)
+name = "GHWoRHammerHitHook"
+registers = ["r20", "r27"]
+jump_address_on_true = 0x82181C78
+[[midasm_hook]]
+address = 0x82181AAC   # li r17,1 (a hit without a strum: a single note's from 0x82181A90, a chord's from 0x82181C64)
+name = "GHWoRHammerChordHitHook"
+registers = ["r20", "r27"]
+jump_address_on_true = 0x82181C78
+[[midasm_hook]]
+address = 0x82181FF4   # li r6,0 (a strum with no note in the window: the overstrum call follows)
+name = "GHWoRStrumNoNoteHook"
+registers = ["r27", "f29", "f30"]
+jump_address_on_true = 0x82181DF0
+[[midasm_hook]]
+address = 0x821813B4   # lfs f0,0(r28) (a strum while the last one waits for its frets: the game's double strum
+                       # misses the first note in the window next)
+name = "GHWoRDoubleStrumHook"
+registers = ["r27"]
+jump_address_on_true = 0x82181408
+[[midasm_hook]]
+address = 0x82181D98   # lwz r11,152(r1) (a strum of the last HOPO's frets, no note in the window: the game's HOPO
+                       # leniency next, else an overstrum)
+name = "GHWoRStrumHopoFretsHook"
+registers = ["r27", "f29", "f30"]
+jump_address_on_true = 0x82181DF0
+[[midasm_hook]]
+address = 0x82181BB4   # cmpwi cr6,r31,1 (a chord outside a tap phrase: r31 = 1 a HOPO, its frets in r26, the note in
+                       # r29; the strummed patterns at [r1+288], [r1+112] of them). src/clonehero_notes.cpp
+name = "GHWoRHopoChordStrumHook"
+registers = ["r1", "r26", "r29", "r31"]
+jump_address_on_true = 0x82181AB0
+[[midasm_hook]]
+address = 0x8218EFCC   # cmpwi cr6,r26,4096 (sub_8218ED00, a player's sustain in a frame: the frets held in r29, the
+                       # sustain's in r26). src/clonehero_notes.cpp
+name = "GHWoRSustainChordHook"
+registers = ["r21", "r22", "r26", "r29", "r31"]
+[[midasm_hook]]
+address = 0x82181C78   # cmpwi cr6,r22,1 (a note of the window tested, r23, its time f30: r22 = 1 a strum's match of a
+                       # single note, hit next at 0x82181AB4, which has another hook; r20 notes before it not hit)
+name = "GHWoRStrumSkipHook"
+registers = ["r1", "r20", "r22", "r23", "r27", "f30"]
+[[midasm_hook]]
+address = 0x82181AB0   # stw r26,100(r1) (a chord hit by a strum, r17 = 0, or any note without one, r17 = 1)
+name = "GHWoRStrumSkipChordHook"
+registers = ["r1", "r17", "r20", "r23", "r27", "f30"]
+jump_address_on_true = 0x82181C78

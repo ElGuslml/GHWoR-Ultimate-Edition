@@ -1,0 +1,29 @@
+# The imported songs (local_docs/108; src/imported_characters.cpp).
+
+# A band member's loop picker (sub_82165C98, under BandManager_AddGuitarist and the loops' updates): its anim set's
+# global looked up (sub_8239E1E8, null when the game has no global of that name) and then read without a check. A
+# set an imported song's .perf names but nobody made (a package without its loops.txt) crashed the song's start
+# (ghwor_1140); it is taken as the picker's own "no loop" (its stance missing in the set returns the same 0).
+[[midasm_hook]]
+address = 0x82165CF8   # mr r28,r3 (after bl sub_8239E1E8: r3 = the anim set's struct, or 0)
+name = "GHWoRLoopSetMissingHook"
+registers = ["r3", "r29"]
+jump_address_on_true = 0x82165CD4   # li r3,0 and the picker's return
+
+# The same set in sub_82165BA8 (a member's loop test, called before the picker): the lookup's null went to
+# sub_82396290, which reads its +4 (Misery Business before the launcher brought World Tour's guest sets: DBAB5642, the
+# picker's hook logged it, then this crashed the song's start, ghwor_1784). Taken as the test's own "no".
+[[midasm_hook]]
+address = 0x82165BF8   # li r29,0 (after bl sub_8239E1E8: r3 = the anim set's struct, or 0; r31 = the member)
+name = "GHWoRLoopSetMissingTestHook"
+registers = ["r3", "r31"]
+jump_address_on_true = 0x82165BCC   # li r3,0 and the test's return
+
+# Band_PlayClip_New_CFunc (sub_82162F08) names each clip camera's lock target moment_cam_lock_target + "_0%d" of its
+# slot + 1: slot 9 gave "_010", which nobody creates (the targets are _01 to _10), so a slot-9 camera never moved from
+# its node. WoR's own clips use slots 0-8; GH Metallica's secondary_cameras take slot 9 (Seek & Destroy's spin camera;
+# local_docs/130). The suffix is written "_10" there.
+[[midasm_hook]]
+address = 0x82163240   # lis r4,24215 (after bl sub_823B7738, the snprintf into r1 + 240; r31 = the camera's slot)
+name = "GHWoRMomentSlotNameHook"
+registers = ["r1", "r31"]

@@ -1,0 +1,113 @@
+# The Clone Hero songs (local_docs/132; src/clonehero_songs.cpp).
+
+# The save's tags (src/clonehero_scores.cpp): sub_822A9938 sets a global tag (r3 the tag table, r4 its key, r5 the
+# params; it finds the key's node, else takes one from the table's fixed free list, sub_822A9878). SetupSongtags makes
+# one for every song at the start and every song's tags are saved: 3,747 songs ran the free list out and the insert
+# wrote through a null node (local_docs/132, P4). A Clone Hero song's tag lives in our table and stores its results
+# in scores.txt. The packed values use our arena, keeping their native format and leaving the game's pool available.
+[[midasm_hook]]
+address = 0x822A9944   # mr r29,r4 (after the prologue)
+name = "GHWoRCloneHeroTagHook"
+registers = ["r3", "r4", "r5", "r1"]
+jump_address_on_true = 0x822A99AC   # addi r1,r1,128 and the function's return
+
+# A tag table's find (sub_822A96D0, a leaf: r3 the table, r4 the key): a Clone Hero song's key in our table.
+[[midasm_hook]]
+address = 0x822A96D0   # lwz r11,4(r3) (the entry)
+name = "GHWoRCloneHeroTagFindHook"
+registers = ["r3", "r4"]
+
+# Online with others, only the songs they have too (src/clonehero_online.cpp): issongavailable, the script the song
+# lists, the random songs and the saved setlists ask, compiled (its checksum A589C925 in the table at 0x8281E164).
+[[midasm_hook]]
+address = 0x82295E40   # cmplwi cr6,r11,0 (sub_82295D60: r11 = the song is in gh_songlist_props; its key at r24)
+name = "GHWoRCloneHeroAvailableHook"
+registers = ["r11", "r24"]
+# A script call from another machine (SendStructure's message 118, sub_8212B9F0: r31 -> the script's key, r1 + 120 its
+# params read from the message), before the script is made: a song chosen there given by its key here, or the call left
+# out when it is not one that everyone has (to the params' release and the end).
+[[midasm_hook]]
+address = 0x8212BAC4   # li r11,0
+name = "GHWoROwnSongMessageHook"
+registers = ["r1", "r31"]
+jump_address_on_true = 0x8212BB28   # addi r3,r1,120; bl sub_82395A00
+
+# SetupSongtags' only call of SetGlobalTags (the start's tags) told apart from the songs' results.
+[[midasm_hook]]
+address = 0x822A8DC8   # bl sub_822A8510 (SetGlobalTags)
+name = "GHWoRCloneHeroSetupTagsEnter"
+registers = ["r3"]
+[[midasm_hook]]
+address = 0x822A8DCC   # mr r4,r29 (after it)
+name = "GHWoRCloneHeroSetupTagsLeave"
+registers = ["r3"]
+
+# Allocate the payload before the native schema packs it. The allocation's original result is r3.
+[[midasm_hook]]
+address = 0x822B1F64   # bl sub_823D0510 (PackedStruct pool allocation)
+name = "GHWoRCloneHeroPackedAlloc"
+registers = ["r3", "r1"]
+jump_address_on_true = 0x822B1F68
+
+# Destroying a packed value returns its payload to the pool; arena buffers have their own free list.
+[[midasm_hook]]
+address = 0x822B2000   # lwz r3,20(r3) then tail-call the pool free
+name = "GHWoRCloneHeroPackedFree"
+registers = ["r3", "r4"]
+return_on_true = true
+
+# The game's four walks of a struct (src/clonehero_songs.cpp): our props structs answered from maps, so a song's lookup no
+# longer walks every song (a quadratic start and song list). A value by key (the last match):
+[[midasm_hook]]
+address = 0x82395C20   # mflr r12 (the entry)
+name = "GHWoRCloneHeroPropsLookupHook"
+registers = ["r3", "r4", "r5", "r6"]
+return_on_true = true
+
+# The scripts' "struct.key" (the last component of a key):
+[[midasm_hook]]
+address = 0x82395A60   # mflr r12 (the entry)
+name = "GHWoRCloneHeroPropsFindHook"
+registers = ["r3", "r4"]
+return_on_true = true
+
+# Whether a struct holds a key (the first component of it):
+[[midasm_hook]]
+address = 0x823956F8   # mflr r12 (the entry)
+name = "GHWoRCloneHeroPropsHasHook"
+registers = ["r3", "r4"]
+return_on_true = true
+
+# A key among a struct's unnamed components:
+[[midasm_hook]]
+address = 0x82395820   # mflr r12 (the entry)
+name = "GHWoRCloneHeroPropsUnnamedHook"
+registers = ["r3"]
+return_on_true = true
+
+# The script components' and structs' pools made larger with the player's own songs, in the guest's unused virtual memory,
+# so that the song list's do not come from the bottom-up heap (a sorted list walked at each free; ~70 MiB free; src/clonehero_songs.cpp).
+[[midasm_hook]]
+address = 0x82537254   # bl sub_823D0570 (sub_825371B8, an engine pool from its table: r4 the item size, r5 the count, r6 the name, r8 its memory)
+name = "GHWoRScriptPoolSizeHook"
+registers = ["r4", "r5", "r6", "r8"]
+
+# The scripts' song by index: a random index past every song (negative past ~65,000 songs) is taken modulo their count
+# (a crash at the start with 100,000 songs; src/clonehero_songs.cpp).
+[[midasm_hook]]
+address = 0x821E2684   # addi r3,r1,84 (sub_821E2638, the index in r4, before bl sub_821E2438)
+name = "GHWoRSongIndexHook"
+registers = ["r4"]
+
+# The engine's small pools (4 to 128 bytes): their counts grow with the player's own songs and their region comes from
+# the guest's unused virtual memory (the song list's small blocks no longer reach the bottom-up heap; src/clonehero_songs.cpp).
+[[midasm_hook]]
+address = 0x823927F8   # li r11,8 (sub_823926D8: r28 the 32 counts, before the region's size is summed)
+name = "GHWoRSmallPoolCountsHook"
+registers = ["r28"]
+
+[[midasm_hook]]
+address = 0x823928F8   # bl sub_82392380 (the small pools' region: r4 its size; the result in r3)
+name = "GHWoRSmallPoolRegionHook"
+registers = ["r3", "r4"]
+jump_address_on_true = 0x823928FC

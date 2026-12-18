@@ -1,4 +1,4 @@
-// ghwor - the launcher's Mods > Gameplay: how the game takes the player's input (docs/mods.md, local_docs/82). Off by
+// ghwor - the launcher's Mods > Gameplay: how the game takes the player's input (docs/technical/mods.md, local_docs/82). Off by
 // default, as on the console.
 //
 // - Sustain drop leniency (ghwor_sustain_leniency_ms, 0-200 ms; Clone Hero's setting of that name): a sustained note's
@@ -21,16 +21,19 @@
 //   "GH III infinite front-end" is not in that code. Here, once the
 //   frets have changed since the player's last hit or miss ("armed"), every frame without a strum is made one with a
 //   change at 0x821814E4 (the last frame's frets set to anything else), so the game's own checks build the candidate
-//   from what is held and a HOPO or tap fretted early is hit as it enters the window. A hit (0x82181AB8, after
-//   0x82181AB4 where every hit goes), a missed note (0x82180ED8) and an overstrum (0x82181DD8) disarm it, so frets
-//   carried over from the last note never count again without a new change, and after a miss an early fret needs
-//   fretting again. Strummed notes do not read the candidate. local_docs/82.
+//   from what is held and a HOPO or tap fretted early is hit as it enters the window. A hit without a strum
+//   (0x82181AB8, after 0x82181AB4 where every hit goes; r17 = 1), a missed note (0x82180ED8) and an overstrum
+//   (0x82181DD8) disarm it, so frets carried over from that note never count again without a new change, and after a
+//   miss an early fret needs fretting again. A strummed hit arms it, as YARG's (HasTapped after a strum): frets moved to
+//   the next HOPO before the strum was counted still hit it; the game's own rules keep the strummed note's pattern from
+//   being one. Strummed notes do not read the candidate. With it a note is hit without a strum only as the first one in
+//   the window (src/hit_engine.cpp). local_docs/82, 157.
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "hit_engine.h"
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <algorithm>
 #include <array>
@@ -40,13 +43,6 @@
 #include <cstring>
 #include <mutex>
 
-REXCVAR_DEFINE_BOOL(ghwor_infinite_front_end, false, "GHWoR",
-                    "HOPOs and taps fretted before they reach the hit window count as they enter it, as in Clone Hero "
-                    "and YARG (a miss clears it); false = as on the console");
-REXCVAR_DEFINE_INT32(ghwor_sustain_leniency_ms, 0, "GHWoR",
-                     "Sustain drop leniency in milliseconds (0-200 by 5 in the launcher): a sustained note's fret let "
-                     "go is still held for that long, so letting go a moment early or lifting a fret for an instant "
-                     "does not drop the sustain; 0 = as on the console");
 
 namespace {
 
@@ -54,13 +50,13 @@ constexpr uint32_t kSustaining = 0x181E0;  // the player's frets sustaining
 constexpr uint32_t kFrets[5] = {0x1, 0x10, 0x100, 0x1000, 0x10000};
 
 int32_t LeniencyMs() {
-  static const int32_t ms = std::clamp(REXCVAR_GET(ghwor_sustain_leniency_ms), 0, 500);
+  static const int32_t ms = std::clamp(ghwor::GetSettings().sustain_leniency_ms.Get(), 0, 500);
   return ms;
 }
 
 uint8_t* Base() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t Load32(const uint8_t* base, uint32_t address) {
@@ -101,10 +97,8 @@ std::atomic<int> g_logged{0};
 
 constexpr uint32_t kLastFrets = 0x180D8;  // the player's frets held in the last frame
 
-bool FrontEnd() {
-  static const bool on = REXCVAR_GET(ghwor_infinite_front_end);
-  return on;
-}
+// The preset's (src/hit_engine.cpp; Custom: ghwor.infinite_front_end).
+bool FrontEnd() { return ghwor::hit_engine::InfiniteFrontEnd(); }
 
 void Store32(uint8_t* base, uint32_t address, uint32_t value) {
   value = __builtin_bswap32(value);
@@ -145,11 +139,13 @@ std::atomic<int> g_front_end_logged{0};
 // +144, the strum at +136), r27 = the player. Only this function (and the reset sub_82189520) reads +0x180D8, and the
 // real frets are written back at 0x821815F4 in the same frame.
 void GHWoRFrontEndHook(PPCRegister& r1, PPCRegister& r27) {
-  if (!FrontEnd() || !r27.u32) return;
+  if (!r27.u32) return;
   uint8_t* base = Base();
   if (!base) return;
   const uint32_t held = Load32(base, r1.u32 + 144);
   const uint32_t last = Load32(base, r27.u32 + kLastFrets);
+  ghwor::hit_engine::OnInputFrame(r27.u32, held, last, Load32(base, r1.u32 + 136) != 0);
+  if (!FrontEnd()) return;
   Armed& player = ArmedFor(r27.u32);
   if (held != last) {
     player.armed = true;
@@ -163,14 +159,29 @@ void GHWoRFrontEndHook(PPCRegister& r1, PPCRegister& r27) {
   }
 }
 
-// [[midasm_hook]] 0x82181AB8 (sub_82180BA0, right after 0x82181AB4 where every hit goes), r27 = the player.
-void GHWoRFrontEndHitHook(PPCRegister& r27) { Disarm(r27.u32); }
+namespace ghwor::gameplay {
+void DisarmFrontEnd(uint32_t player) { Disarm(player); }
+}  // namespace ghwor::gameplay
+
+// [[midasm_hook]] 0x82181AB8 (sub_82180BA0, right after 0x82181AB4 where every hit goes): r17 = 1 for a hit without
+// a strum (0x82181AAC), r27 = the player, f29 = the frame's reference time and f30 the note's, ms.
+void GHWoRFrontEndHitHook(PPCRegister& r17, PPCRegister& r27, PPCRegister& f29, PPCRegister& f30) {
+  const bool fretted = r17.u32 == 1;
+  if (FrontEnd() && r27.u32) ArmedFor(r27.u32).armed = !fretted;
+  ghwor::hit_engine::OnHit(r27.u32, fretted, f30.f64, f29.f64);
+}
 
 // [[midasm_hook]] 0x82180ED8 (sub_82180BA0, a note missed: the last hit set to 0), r27 = the player.
-void GHWoRFrontEndMissHook(PPCRegister& r27) { Disarm(r27.u32); }
+void GHWoRFrontEndMissHook(PPCRegister& r27) {
+  Disarm(r27.u32);
+  ghwor::hit_engine::OnMiss(r27.u32);
+}
 
 // [[midasm_hook]] 0x82181DD8 (sub_82180BA0, an overstrum: the last hit set to 0), r27 = the player.
-void GHWoRFrontEndOverstrumHook(PPCRegister& r27) { Disarm(r27.u32); }
+void GHWoRFrontEndOverstrumHook(PPCRegister& r27) {
+  Disarm(r27.u32);
+  ghwor::hit_engine::OnMiss(r27.u32);
+}
 
 // [[midasm_hook]] 0x8218EFC8 (sub_8218ED00, a player's sustain in a frame: loc_8218EFC8, mr r22,r29): r29 = the frets
 // held, r31 = the player.

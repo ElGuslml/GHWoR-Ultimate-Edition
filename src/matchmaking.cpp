@@ -14,26 +14,21 @@
 // is built. Two separate groups of friends that want to find each other meet in that window: 0 keeps the game's own
 // times.
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
 
-REXCVAR_DEFINE_INT32(ghwor_online_host_wait, 3, "GHWoR",
-                     "Online play: the seconds the game's matchmaking hosts a match waiting for players who are not "
-                     "in the party (strangers on Xbox Live; here, another group of friends). 0 = the game's own (15 s "
-                     "plus up to 4, and up to 30 s in all), for two groups that look for each other");
 
 namespace {
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t LoadWord(const uint8_t* base, uint32_t address) {
@@ -56,7 +51,7 @@ constexpr uint32_t kAcceptableWaitMs = 104;
 // [[midasm_hook]] at 0x825196CC in sub_82519660 (the matchmaker's times, read from the settings), after its last store:
 // r31 = the matchmaker.
 void GHWoRMatchmakerHook(PPCRegister& r31) {
-  const int32_t wait = REXCVAR_GET(ghwor_online_host_wait);
+  const int32_t wait = ghwor::GetSettings().online_host_wait.Get();
   uint8_t* base = GuestBase();
   if (wait <= 0 || !base || !r31.u32) {
     return;

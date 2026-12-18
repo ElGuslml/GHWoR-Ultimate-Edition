@@ -1,44 +1,41 @@
-// ghwor - startup: default configuration and game files.
+// ghwor - startup: the settings this game needs, the game files, the profile and the mod packs.
 
 #pragma once
+
+#include <rex/result.h>
+#include <rex/settings_registry.h>
 
 #include <filesystem>
 
 namespace ghwor {
 
-// Game files folder when --game_data_root is not given: assets/ next to GHWoRRecomp.exe (release
-// layout) if it holds the game, otherwise the repository's assets/ (GHWOR_DEFAULT_GAME_ROOT, set in
-// CMake); if neither does, assets/ next to the executable, so the "files not found" message names
-// that folder.
+// Game files folder when title.game_root (--game_data_root) is not given: assets/ next to GHWoRRecomp.exe (release
+// layout) if it holds the game, otherwise the repository's assets/ (GHWOR_DEFAULT_GAME_ROOT, set in CMake); if neither
+// does, assets/ next to the executable, so the "files not found" message names that folder.
 std::filesystem::path DefaultGameRoot();
 
-// User data (profile, saves, achievements, shader cache) in userdata\ next to the executable, so the
-// whole game lives in one folder. Left as the SDK default (Documents\ghwor) when --user_data_root
-// was given or that folder cannot be written (for example under Program Files).
-// user_data_root / cache_root: the SDK's defaults on entry (rex::PathConfig), updated in place.
-void ConfigureUserData(std::filesystem::path& user_data_root, std::filesystem::path& cache_root);
-
-// The launchers' profile the game runs with (RecompLauncher's profile_store.h): the current one's folder and name
-// as the SDK's profile_root and profile_name (its saves, settings and achievements there), unless --profile_root
-// was given. None while this installation has saves from before the profiles that the launcher has not copied yet:
-// the game then keeps them in user_data_root, as before.
-void ConfigureProfile(const std::filesystem::path& user_data_root);
-
-// The mod packs the launcher switched on (its Mods tab's Packs section, docs/mods.md): the files\ folder of each pack
-// <user_data_root>\Mods\enabled.txt names, in its order, as the SDK's game_data_overlays (a later one's file wins),
-// before Runtime::SetupVfs mounts the game data; the list, even empty, wins over a game_data_overlays of ghwor.toml or
-// of a REX_ environment variable. Unless game_data_overlays was given on the command line; without enabled.txt nothing
-// changes. A line that is not one folder's name is left out. Not called in the executable's tool modes. Logging is not
-// set up yet: LogModPacks logs what it found, once it is.
-void ConfigureModPacks(const std::filesystem::path& user_data_root);
-void LogModPacks();
-
-// Writes config_path (ghwor.toml) with the built-in defaults if it does not exist: the settings
-// this game needs must not depend on a file that can go missing.
-void EnsureDefaultConfig(const std::filesystem::path& config_path);
+// The settings this game needs, on the SDK's title layer (GhworApp::OnConfigure): built in, so they do not depend on a
+// file that can go missing; ghwor.toml, the launcher's ghwor_options.toml and the command line override each of them.
+// Also the game files (title.game_root, DefaultGameRoot) and the user data in userdata\ (app.user_root), as before SDK
+// 0.13: saves, profile, achievements, mod packs and the shader cache stay where earlier versions kept them.
+rex::Result<void> SetDefaults(rex::SettingsRegistry& registry);
 
 // Checks that game_root holds the executable (GAME_XEX) the code was recompiled from. Missing file: error
 // message, returns false (quit). Different version: warning, the user decides whether to go on.
 bool CheckGameFiles(const std::filesystem::path& game_root);
+
+// The launchers' profile the game runs with (RecompLauncher's profile_store.h, ForGame): its folder is the SDK's
+// kernel.profile_root (the saves, the settings of each title, the achievement unlocks) and its name kernel.profile_name,
+// unless ghwor.toml or the command line chose them. Without a profile, or before the launcher copied this installation's
+// saves into it, the saves stay in the user data folder. From GhworApp::OnInit, before the title loads.
+void ConfigureProfile(const std::filesystem::path& user_root);
+
+// The mod packs the launcher switched on (its Mods tab's Packs section, docs/technical/mods.md): the files\ folder of each pack
+// <user_root>\Mods\enabled.txt names, in its order, as the SDK's title.game_overlays (a later one's file wins), locked by
+// the game's code; the list, even empty, wins over a game_overlays of ghwor.toml or of a REX_ environment variable.
+// Unless title.game_overlays was given on the command line; without enabled.txt nothing changes. A line that is not one
+// folder's name is left out. From GhworApp::GetRequirements (every source read, the title not mounted yet); not in the
+// tool modes.
+void ConfigureModPacks(rex::SettingsRegistry& registry, const std::filesystem::path& user_root);
 
 }  // namespace ghwor

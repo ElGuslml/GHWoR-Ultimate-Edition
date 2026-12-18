@@ -3,7 +3,7 @@
 [[midasm_hook]]
 address = 0x821E64A4   # ori r4,r4,34202 (NoteFX, sub_821E63A8: `star` just read into r28), then the burst's emission
 name = "GHWoRNoteFxHook"
-registers = ["r28"]
+registers = ["r28", "r31"]
 jump_address_on_true = 0x821E6A08   # li r3,1 and NoteFX's end (where a reset leaves too)
 [[midasm_hook]]
 address = 0x821E6AAC   # lis r11,-32116 (WhammyFXOn, sub_821E6A20: before the loop over the held pattern at [r1 + 84])

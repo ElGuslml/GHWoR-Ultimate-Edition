@@ -1,5 +1,5 @@
 // ghwor - the note highway's picture from the player's folder of images: one chosen, or a random one at each song,
-// each darkened toward black as the player asks (the launcher's Mods > Highway gallery; docs/mods.md,
+// each darkened toward black as the player asks (the launcher's Mods > Highway gallery; docs/technical/mods.md,
 // local_docs/52). NativeXRenderer draws the image instead of the highway's texture, Highway_Guitar_01
 // (38E266C86DB5FC0C, its D176 hash), through its D177 ReplaceTexture: decoded on a worker thread, so the next random
 // one is preloaded while a song plays and shown at the next song's start. A song's start is GeneratePosTable
@@ -10,35 +10,20 @@
 #include "highway_images.h"
 
 #include <native_x_renderer/native_x_renderer.h>
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 
 #include <algorithm>
 #include <atomic>
 #include <cctype>
 #include <chrono>
 #include <filesystem>
+#include <format>
 #include <mutex>
 #include <random>
 #include <string>
 #include <vector>
 
-REXCVAR_DEFINE_STRING(ghwor_highway_folder, "", "GHWoR",
-                      "The folder of the note highway's pictures (the launcher's gallery): PNG, JPEG, BMP or TGA, any "
-                      "size (stretched over the highway). Empty: none");
-REXCVAR_DEFINE_STRING(ghwor_highway_image, "", "GHWoR",
-                      "The note highway's picture: a file of ghwor_highway_folder, \"<random>\" for a random one at "
-                      "each song, or empty for the game's own");
-REXCVAR_DEFINE_STRING(ghwor_highway_random_from, "all", "GHWoR",
-                      "Where a random highway picture comes from: \"all\" the folder's, or \"favorites\" "
-                      "(ghwor_highway_favorites; all when none of them is there)");
-REXCVAR_DEFINE_STRING(ghwor_highway_favorites, "", "GHWoR",
-                      "The favorite highway pictures, file names separated by |");
-REXCVAR_DEFINE_STRING(ghwor_highway_dim, "off", "GHWoR",
-                      "Bright highway pictures darkened toward black, for every picture: \"off\", \"auto\" (only as much "
-                      "as a picture is bright) or a brightness in percent (90-40)");
-REXCVAR_DEFINE_STRING(ghwor_highway_image_dims, "", "GHWoR",
-                      "Pictures with a darkening of their own: name:value separated by | (value as ghwor_highway_dim)");
 
 namespace {
 
@@ -82,6 +67,9 @@ struct State {
   bool active = false;
 };
 
+// The in-game menu makes the highways again in a song: that is no new song (HoldSong).
+std::atomic<bool> g_hold_song{false};
+
 State& TheState() {
   static State state;
   return state;
@@ -111,7 +99,7 @@ void ShowLocked(State& state, const std::string& name) {
   native_x_renderer::ReplaceTexture(kHighwayTexture, state.folder / std::filesystem::u8path(name), brightness);
   REXLOG_INFO("[mods] the highway's picture: {} ({})", name,
               brightness < 0 ? std::string("darkened automatically")
-              : brightness < 1.0f ? fmt::format("darkened to {:.0f} %", brightness * 100.0f)
+              : brightness < 1.0f ? std::format("darkened to {:.0f} %", brightness * 100.0f)
                                   : std::string("as it is"));
 }
 
@@ -122,12 +110,12 @@ namespace ghwor::highway {
 void Configure() {
   State& state = TheState();
   std::lock_guard lock(state.mutex);
-  const std::string image = REXCVAR_GET(ghwor_highway_image);
-  const std::string folder = REXCVAR_GET(ghwor_highway_folder);
+  const std::string image = ghwor::GetSettings().highway_image.Get();
+  const std::string folder = ghwor::GetSettings().highway_folder.Get();
   if (image.empty() || folder.empty()) return;
   state.folder = std::filesystem::u8path(folder);
-  state.global_dim = Lower(REXCVAR_GET(ghwor_highway_dim));
-  for (const std::string& item : Split(REXCVAR_GET(ghwor_highway_image_dims), '|')) {
+  state.global_dim = Lower(ghwor::GetSettings().highway_dim.Get());
+  for (const std::string& item : Split(ghwor::GetSettings().highway_image_dims.Get(), '|')) {
     const size_t colon = item.rfind(':');
     if (colon != std::string::npos) state.dims.emplace_back(item.substr(0, colon), Lower(item.substr(colon + 1)));
   }
@@ -136,7 +124,17 @@ void Configure() {
     REXLOG_WARN("[mods] the highway's pictures: no folder {}", folder);
     return;
   }
+  // The pictures switched off in the launcher (DLC > Import, a game's highways): never chosen at random, and the
+  // game's own highway when one is the picture chosen.
+  const std::vector<std::string> hidden = Split(ghwor::GetSettings().highway_hidden.Get(), '|');
+  auto is_hidden = [&](const std::string& name) {
+    return std::any_of(hidden.begin(), hidden.end(), [&](const std::string& h) { return Lower(h) == Lower(name); });
+  };
   if (image != kRandom) {
+    if (is_hidden(image)) {
+      REXLOG_INFO("[mods] the highway's picture {} is switched off in the launcher: the game's own", image);
+      return;
+    }
     if (!std::filesystem::is_regular_file(state.folder / std::filesystem::u8path(image), error)) {
       REXLOG_WARN("[mods] the highway's picture {} is not in {}", image, folder);
       return;
@@ -152,12 +150,13 @@ void Configure() {
     if (entry.is_regular_file(error) &&
         (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".tga")) {
       const std::u8string name = entry.path().filename().u8string();
-      all.emplace_back(reinterpret_cast<const char*>(name.data()), name.size());
+      std::string utf8(reinterpret_cast<const char*>(name.data()), name.size());
+      if (!is_hidden(utf8)) all.push_back(std::move(utf8));
     }
   }
   std::sort(all.begin(), all.end());
-  if (Lower(REXCVAR_GET(ghwor_highway_random_from)) == "favorites") {
-    for (const std::string& favorite : Split(REXCVAR_GET(ghwor_highway_favorites), '|')) {
+  if (Lower(ghwor::GetSettings().highway_random_from.Get()) == "favorites") {
+    for (const std::string& favorite : Split(ghwor::GetSettings().highway_favorites.Get(), '|')) {
       auto it = std::find_if(all.begin(), all.end(), [&](const std::string& n) { return Lower(n) == Lower(favorite); });
       if (it != all.end()) state.pool.push_back(*it);
     }
@@ -177,13 +176,32 @@ void Configure() {
                                          BrightnessOf(state, state.next));
 }
 
+void Reconfigure() {
+  {
+    State& state = TheState();
+    std::lock_guard lock(state.mutex);
+    if (state.active) native_x_renderer::ReplaceTexture(kHighwayTexture, {}, 1.0f);
+    state.folder.clear();
+    state.pool.clear();
+    state.dims.clear();
+    state.global_dim.clear();
+    state.random = false;
+    state.current.clear();
+    state.next.clear();
+    state.active = false;
+  }
+  Configure();
+}
+
+void HoldSong(bool hold) { g_hold_song = hold; }
+
 }  // namespace ghwor::highway
 
 // [[midasm_hook]] 0x82182EA8 (the entry of sub_82182EA8, GeneratePosTable: a highway made, at a song's start and once
 // at the boot): a random picture changes at each song, the next one preloaded.
 void GHWoRHighwaySongHook() {
   State& state = TheState();
-  if (!state.random) return;
+  if (!state.random || g_hold_song) return;
   std::lock_guard lock(state.mutex);
   const auto now = std::chrono::steady_clock::now();
   const bool new_song = now - state.last_song > std::chrono::seconds(3);

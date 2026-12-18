@@ -1,13 +1,23 @@
 // ghwor - the launcher's Mods page: the note highway's size, length, perspective and style, and the crowd. Each is a
 // change of the game's own script data (src/script_globals.cpp), found and checked in the game with a probe
-// (local_docs/47-mods-plan.md, 48, 49; docs/mods.md). They apply when the game starts.
+// (local_docs/47-mods-plan.md, 48, 49; docs/technical/mods.md). They apply when the game starts.
 //
-// - Highway scale (one player): the highway's size for one player is the first row of highway_scale_chart
-//   (freeplay_data.qb), the table the game scales the highways by for two to four players (0.97 x 0.77 down to
-//   0.74 x 0.75). setup_highway gives that row to highway_scale_manager, which calls update_highway_scale (compiled):
-//   the highway, its gems, sidebars, rock meter and Star Power meter scaled together, anchored at the strike line.
-//   Its extra_offset_factor is left at 0 (the shape is the console's; highway_scale_manager picks its morph targets by
-//   comparing it with the other rows', -0.4 and below).
+// - Highway scale (every player): the whole highway times s, toward the middle of the screen's bottom edge (the strike
+//   line at y = 720 - 65 s), in the data the game builds it from: highway_guitar1's sizes (generate_pos_table makes the position table, the buttons, the rails' offsets and
+//   angles and the fade from them) and the few globals in pixels beside it (the buttons' necks, the strike line's glow).
+//   So the board, its depth mask, the gems, the sustains and the lines come out uniform, as with the length and the
+//   perspective below. The strike line moves down as the highway shrinks: kept at 655, a small highway showed more of
+//   its wide part below the line than the console does, which looked steeper and higher up. With two to four players the console's own shrinking
+//   (highway_scale_chart) comes on top. The first version changed that chart's one-player row, the multiplayer path:
+//   it cut the far end and narrowed the highway again (the strike line 24 % of its width at 40 %, the gems stretched;
+//   local_docs/113 item 13). Scaling the highway's container would not do either: the board takes its rows' heights
+//   from the position table, not from the element's scale. The strike line's effects have sizes of their own: the hit
+//   and sustain sparks' particle definitions here, the sprites and the scripts' particles in src/highway_effects.cpp.
+// - Highway width (every player): the lanes narrower or wider at the same height, on top of the scale. highway_top_width
+//   takes it (the bottom follows), and with it everything that sits in the lanes, evenly, so nothing is squashed: the
+//   gems, the buttons (and how far they rise), the sustains, the strings' thickness, the strike line's effects. The
+//   rails keep their thickness and only move with the edges (their length follows the side lines' new slope); the rock
+//   meter and the Star Power meter keep their size.
 // - The highway's projection (highway_guitar1, guitar_tweaks.qb: every highway outside the jam room). It is drawn in 2D:
 //   from its far end at y = 305 to the strike line at 655 of the game's 720 (highway_height 350), 160 wide at the top
 //   and 512 at the bottom (highway_top_width x (1 + widthoffsetfactor 2.2)). generate_pos_table's GeneratePosTable
@@ -74,66 +84,32 @@
 
 #include "mods.h"
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/kernel/title_runtime.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
 
 #include <algorithm>
+#include <chrono>
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 #include <mutex>
 #include <string>
 #include <vector>
 
 #include "highway_images.h"
+#include "lyrics.h"
 #include "script_globals.h"
 
-REXCVAR_DEFINE_BOOL(ghwor_dolby_timing, true, "GHWoR",
-                    "The notes', the input's and the drums' timing with the game's Dolby Digital offsets (-30 ms each) "
-                    "whatever speakers it is told (audio_speaker_config_from_output): the timing every player had "
-                    "before, so no one calibrates again; false = a console's, -30 ms only with 5.1");
-REXCVAR_DEFINE_INT32(ghwor_highway_scale, 100, "GHWoR",
-                     "The note highway's size with one player, in percent (80-120 in the launcher; it shrinks and grows "
-                     "from the strike line); 100 = as on the console");
-REXCVAR_DEFINE_INT32(ghwor_highway_length, 100, "GHWoR",
-                     "The note highway's length in time, in percent (100, 125, 150 or 170): the notes seen that much "
-                     "earlier, the console's highway continued in its own perspective, at the same speed at the strike "
-                     "line; 100 = as on the console");
-REXCVAR_DEFINE_INT32(ghwor_highway_perspective, 100, "GHWoR",
-                     "The note highway's perspective, in percent of the console's (25-150 in the launcher): below 100 "
-                     "flatter, as seen from higher, above 100 steeper; 100 = as on the console");
-REXCVAR_DEFINE_BOOL(ghwor_highway_keep_speed, false, "GHWoR",
-                    "With a highway perspective other than 100, the notes reach the strike line at the console's speed: "
-                    "the times on the highway multiplied by the perspective's speed there (shorter below 100, longer "
-                    "above); false = the console's times, the notes slower near the strike line below 100 and faster "
-                    "above");
-REXCVAR_DEFINE_STRING(ghwor_highway_style, "original", "GHWoR",
-                      "The note highway's look: original, or dark (the community's black highway)");
-REXCVAR_DEFINE_BOOL(ghwor_crowd, true, "GHWoR",
-                    "The crowd in the venues; false hides it during songs (the game's soundcheck cheat). true = as on "
-                    "the console");
-REXCVAR_DEFINE_INT32(ghwor_highway_opacity, 100, "GHWoR",
-                     "The note highway's opacity in percent: below 100 the venue shows through it (the game's cut-out of "
-                     "the venue under the highway left out); 100 = as on the console");
-REXCVAR_DEFINE_BOOL(ghwor_whammy_sound, true, "GHWoR",
-                    "The whammy bar bends a held sustain's pitch; false keeps the pitch (the bar still wobbles the note "
-                    "and fills Star Power). true = as on the console");
-REXCVAR_DEFINE_BOOL(ghwor_miss_lower, true, "GHWoR",
-                    "Your instrument's track lowered on a miss or a strum without a note, to ghwor_miss_volume; false: "
-                    "never lowered. true = as on the console");
-REXCVAR_DEFINE_INT32(ghwor_miss_volume, 0, "GHWoR",
-                     "How much of your instrument's track stays when you miss a note or strum without one, in percent "
-                     "(0-100 by 10 in the launcher; guitar and bass): 0 = muted until the next hit, as on the console; "
-                     "100 = never muted");
 
 namespace ghwor::mods {
 namespace {
 
 // The console's highway (guitar_tweaks.qb's highway_guitar1, freeplay_data.qb's highway_scale_chart), as floats.
 constexpr double kPlayline = 655.0;
+constexpr double kScreenBottom = 720.0;  // the point the highway's scale keeps still
 constexpr double kHeight = 350.0;
 constexpr double kTopWidth = 160.0;
 constexpr double kBottomWidth = 512.0;  // 160 x (1 + 2.2)
@@ -211,137 +187,218 @@ Shape Make(double p, double k) {
   return out;
 }
 
-Highway& TheHighway() {
-  static Highway highway;
-  return highway;
+// The highway times s (all of it) and times w more (what sits in the lanes), after the length's and the perspective's
+// changes. `shape` is the highway those leave (the console's without them).
+void ResizeHighway(double s, double w, const Shape& shape) {
+  const double lanes = s * w;
+  // The rails lie along the side lines: their length with the side's (as for the perspective, below).
+  const auto side = [&](double width) {
+    return std::hypot(shape.height, width * (kBottomWidth - shape.top_width) / 2.0);
+  };
+  const double rails = s * side(w) / side(1.0);
+  // highway_guitar1's sizes in pixels and its sprites' scales (the console's in local_docs/46 and 47).
+  const auto scale = [](std::initializer_list<const char*> fields, double factor) {
+    for (const char* field : fields) {
+      script::Scale(std::string("highway_guitar1.") + field, factor);
+    }
+  };
+  scale({"highway_height", "highway_fade", "fretbar_start_scale[1]", "sidebar_x_scale", "string_scale_y",
+         "prepass_border_top", "prepass_border_bottom", "prepass_border_x", "rockmeter_pos[0]", "rockmeter_pos[1]",
+         "rockmeter_scale", "ns_meter_pos[0]", "ns_meter_pos[1]", "ns_meter_scale"},
+        s);
+  scale({"highway_top_width", "gem_start_scale[*]", "fretbar_start_scale[0]", "whammy_top_width",
+         "whammy_top_width_open_note", "drum_fill_scale_x", "starpower_fx_scale", "nowbar_scale_x", "nowbar_scale_y",
+         "string_scale_x"},
+        lanes);
+  scale({"sidebar_y_scale"}, rails);
+  // The buttons' necks: the neck's height is neck_lip_add / neck_sprite_size (16 / 16) and its foot neck_lip_base (5)
+  // above the strike line, integers in the game.
+  script::ScaleAsFloat("neck_lip_add", lanes);
+  script::ScaleAsFloat("neck_lip_base", lanes);
+  // The strike line, toward the bottom of the screen, and its glow, at (0, 650) in the buttons' container: 5 px above.
+  script::Set("highway_guitar1.highway_playline", HighwayPlayline());
+  script::Set("nowbar_glow_pos[1]", HighwayPlayline() - (kPlayline - 650.0) * lanes);
+  // How far a fret's button rises while its note is held (20 px), and where a drum's sustain tail starts (-32 px).
+  script::Scale("button_up_pixels", lanes);
+  script::Scale("whammy_bottom_tweak", s);
+  // The strike line's sparks (NoteFX and WhammyFXOn emit into systems made from these): their sizes and speeds in
+  // pixels, and the sustain sparks' place above their sprite.
+  script::Scale("button_fx_offset", lanes);
+  for (const char* params : {"hit_particle_params", "star_hit_particle_params", "drum_accent1_hit_particle_params",
+                             "drum_accent2_hit_particle_params", "drum_accent3_hit_particle_params",
+                             "whammy_particle_params"}) {
+    for (const char* field : {"start_scale[0]", "start_scale[1]", "end_scale[0]", "end_scale[1]", "emit_start_radius",
+                              "emit_radius", "velocity", "friction[0]", "friction[1]"}) {
+      script::Scale(std::string(params) + "." + field, lanes);
+    }
+  }
 }
 
 }  // namespace
 
-const Highway& OnePlayerHighway() { return TheHighway(); }
+double HighwayScale() { return std::clamp(ghwor::GetSettings().highway_scale.Get(), 40, 150) / 100.0; }
+
+double HighwayWidth() { return std::clamp(ghwor::GetSettings().highway_width.Get(), 50, 150) / 100.0; }
+
+double HighwayPlayline() { return std::round(kScreenBottom - (kScreenBottom - kPlayline) * HighwayScale()); }
+
+// The highway's shape and look (scale, width, length, perspective, the notes' speed, style, opacity) as the game's
+// script globals: the group "highway" of src/script_globals.cpp, made at the start (Configure) and again when the
+// in-game menu changes one of them (ReapplyHighway). Returns the summary's words.
+static std::string HighwayChanges() {
+  std::string summary;
+  const int32_t scale = std::clamp(ghwor::GetSettings().highway_scale.Get(), 40, 150);
+  if (scale != 100) {
+    summary += " highway scale " + std::to_string(scale) + " %";
+  }
+  const int32_t width = std::clamp(ghwor::GetSettings().highway_width.Get(), 50, 150);
+  if (width != 100) {
+    summary += " highway width " + std::to_string(width) + " %";
+  }
+
+  const int32_t perspective = std::clamp(ghwor::GetSettings().highway_perspective.Get(), 10, 200);
+  const int32_t asked = std::clamp(ghwor::GetSettings().highway_length.Get(), 100, 300);
+  // The length that fits: the far end, with the scale, no higher than y = 50.
+  int32_t length = asked;
+  const double larger = std::max(1.0, scale / 100.0);
+  const double room = (kScreenBottom - (kScreenBottom - kPlayline) * larger - kHighestTop) / larger;
+  while (length > 100 && Make(perspective / 100.0, length / 100.0).height > room) {
+    length -= 5;
+  }
+  if (length != asked) {
+    REXLOG_INFO("[mods] highway length {} % with perspective {} % and scale {} %: {} %, the most that fits", asked,
+                perspective, scale, length);
+  }
+  if (perspective != 100 || length != 100) {
+    const double p = perspective / 100.0;
+    const double k = length / 100.0;
+    const Shape highway = Make(p, k);
+    const double c = highway.top_width / kTopWidth;  // the far end's sizes
+    const double width_offset = kBottomWidth / highway.top_width - 1.0;
+    script::Set("highway_guitar1.highway_height", std::round(highway.height));
+    script::Set("highway_guitar1.perspectivefact", highway.one_player.f);
+    script::Set("highway_guitar1.perspectiveexp", highway.one_player.e);
+    script::Set("highway_guitar1.highway_top_width", highway.top_width);
+    script::Set("highway_guitar1.widthoffsetfactor", width_offset);
+    script::Set("highway_guitar1.whammy_width_offset", width_offset);
+    script::Scale("highway_guitar1.gem_start_scale[*]", c);
+    script::Scale("highway_guitar1.fretbar_start_scale[0]", c);
+    script::Scale("highway_guitar1.fretbar_start_scale[1]", c);
+    script::Scale("highway_guitar1.whammy_top_width", c);
+    script::Scale("highway_guitar1.whammy_top_width_open_note", c);
+    // The sidebars' sprites lie along the slanted sides (their angle generate_pos_table's own): their length with
+    // the side's (the console's sqrt(350^2 + 176^2) = 392), not with the height (at 25 % perspective the sides are
+    // almost upright: the height's ratio left them 60 px past the far end).
+    const auto side = [](double height, double top) { return std::hypot(height, (kBottomWidth - top) / 2.0); };
+    script::Scale("highway_guitar1.sidebar_y_scale",
+                  side(highway.height, highway.top_width) / side(kHeight, kTopWidth));
+    script::Scale("highway_guitar1.ghighwaytiling", k);
+    for (int row = 0; row < 4; ++row) {
+      const Projection projection = Transform(kChart[row], p, k);
+      const std::string at = "highway_scale_chart[" + std::to_string(row) + "].";
+      script::Set(at + "perspectivefact", projection.f);
+      script::Set(at + "perspectiveexp", projection.e);
+      if (row > 0) {
+        script::Set(at + "extra_offset_factor", kChartOffset[row] / c);
+      }
+    }
+    // The times on the highway: the length's, and with ghwor_highway_keep_speed the perspective's speed.
+    const double speed = perspective != 100 ? StrikeLineSpeed(p) : 1.0;
+    const bool keep_speed = perspective != 100 && ghwor::GetSettings().highway_keep_speed.Get();
+    const double time = k * (keep_speed ? speed : 1.0);
+    if (time != 1.0) {
+      script::Scale("difficulty_list_props.*.scroll_time", time);
+      script::Scale("destroy_time", time);
+    }
+    if (perspective != 100) {
+      summary += " highway perspective " + std::to_string(perspective) + " %";
+      // Expert's 2.5 s scroll time less the 1 s destroy time, without Hyperspeed.
+      const double expert = 1.5 * time;
+      if (keep_speed) {
+        summary += " (notes at the console's speed)";
+        REXLOG_INFO("[mods] highway perspective {} %: the notes reach the strike line at the console's speed "
+                    "(ghwor_highway_keep_speed: the times on the highway x {:.3f}, {:.2f} s on Expert instead of "
+                    "{:.2f})",
+                    perspective, speed, expert, 1.5 * k);
+      } else {
+        REXLOG_INFO("[mods] highway perspective {} %: the notes reach the strike line at {:.2f} of the console's "
+                    "speed ({:.2f} s on Expert; ghwor_highway_keep_speed off)",
+                    perspective, speed, expert);
+      }
+    }
+    if (length != 100) {
+      summary += " highway length " + std::to_string(length) + " %";
+    }
+    REXLOG_INFO("[mods] the highway: {:.0f} high (far end at y = {:.0f}), {:.0f} wide at the top, perspective {:.7f} "
+                "{:.7f}",
+                highway.height, kPlayline - highway.height, highway.top_width, highway.one_player.f,
+                highway.one_player.e);
+  }
+
+  // After the length's and the perspective's values are set: the scale and the width multiply them.
+  if (scale != 100 || width != 100) {
+    ResizeHighway(scale / 100.0, width / 100.0, Make(perspective / 100.0, length / 100.0));
+  }
+
+  const std::string style = ghwor::GetSettings().highway_style.Get();
+  if (style == "dark") {
+    for (int i = 0; i < 3; ++i) {
+      script::Set("highway_normal[" + std::to_string(i) + "]", 0);
+    }
+    script::Set("highway_starpower[1]", 0);
+    script::Set("highway_starpower[2]", 0);
+    summary += " highway style dark";
+  } else if (style != "original" && !style.empty()) {
+    REXLOG_WARN("[mods] ghwor_highway_style \"{}\": not a style (original, dark); the original", style);
+  }
+  // The highway's opacity: the alpha of its colors (the normal one, Star Power's after a miss, a miss's flash), and
+  // the game's cut-out of the venue under it left out (GHWoRHighwayPrepassHook).
+  const int32_t opacity = std::clamp(ghwor::GetSettings().highway_opacity.Get(), 0, 100);
+  if (opacity < 100) {
+    const double alpha = std::round(255.0 * opacity / 100.0);
+    script::Set("highway_normal[3]", alpha);
+    script::Set("highway_starpower[3]", alpha);
+    script::Set("highway_pulse[3]", alpha);
+    summary += " highway opacity " + std::to_string(opacity) + " %";
+  }
+  return summary;
+}
+
+// The game's C keeps the highway's colors (highway_normal, highway_starpower and the other colors and times it reads
+// with them) once a session: sub_821E8880, which sets the highway's color as Star Power goes on and off, reads them
+// the first time and sets this byte (0x821E9084), then uses its copies. Cleared, its next call reads them again.
+constexpr uint32_t kHighwayColorsRead = 0x828B9A90;
+
+bool ReapplyHighway() {
+  const auto start = std::chrono::steady_clock::now();
+  const bool done = script::ReplaceGroup("highway", [] { HighwayChanges(); });
+  if (done) {
+    if (rex::kernel::TitleRuntime* runtime = REX_RUNTIME()) {
+      if (uint8_t* base = runtime->GetMembase().GetBase()) base[kHighwayColorsRead] = 0;
+    }
+  }
+  const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+  REXLOG_INFO("[mods] the highway's shape and look {} ({:.1f} ms)",
+              done ? "made again from the settings" : "not changed (the scripts not loaded)", ms);
+  return done;
+}
 
 void Configure() {
   static std::once_flag once;
   std::call_once(once, [] {
     std::string summary;
-    const int32_t scale = std::clamp(REXCVAR_GET(ghwor_highway_scale), 50, 150);
-    TheHighway().scale = scale / 100.0;
-    if (scale != 100) {
-      script::Set("highway_scale_chart[0].hw_x_scale", scale / 100.0);
-      script::Set("highway_scale_chart[0].hw_y_scale", scale / 100.0);
-      summary += " highway scale " + std::to_string(scale) + " %";
-    }
-
-    const int32_t perspective = std::clamp(REXCVAR_GET(ghwor_highway_perspective), 10, 200);
-    const int32_t asked = std::clamp(REXCVAR_GET(ghwor_highway_length), 100, 300);
-    // The length that fits: the far end, with the one-player scale, no higher than y = 50.
-    int32_t length = asked;
-    const double room = (kPlayline - kHighestTop) / std::max(1.0, scale / 100.0);
-    while (length > 100 && Make(perspective / 100.0, length / 100.0).height > room) {
-      length -= 5;
-    }
-    if (length != asked) {
-      REXLOG_INFO("[mods] highway length {} % with perspective {} % and scale {} %: {} %, the most that fits", asked,
-                  perspective, scale, length);
-    }
-    if (perspective != 100 || length != 100) {
-      const double p = perspective / 100.0;
-      const double k = length / 100.0;
-      const Shape highway = Make(p, k);
-      TheHighway().height = std::round(highway.height);
-      TheHighway().top_width = highway.top_width;
-      const double c = highway.top_width / kTopWidth;  // the far end's sizes
-      const double width_offset = kBottomWidth / highway.top_width - 1.0;
-      script::Set("highway_guitar1.highway_height", std::round(highway.height));
-      script::Set("highway_guitar1.perspectivefact", highway.one_player.f);
-      script::Set("highway_guitar1.perspectiveexp", highway.one_player.e);
-      script::Set("highway_guitar1.highway_top_width", highway.top_width);
-      script::Set("highway_guitar1.widthoffsetfactor", width_offset);
-      script::Set("highway_guitar1.whammy_width_offset", width_offset);
-      script::Scale("highway_guitar1.gem_start_scale[*]", c);
-      script::Scale("highway_guitar1.fretbar_start_scale[0]", c);
-      script::Scale("highway_guitar1.fretbar_start_scale[1]", c);
-      script::Scale("highway_guitar1.whammy_top_width", c);
-      script::Scale("highway_guitar1.whammy_top_width_open_note", c);
-      // The sidebars' sprites lie along the slanted sides (their angle generate_pos_table's own): their length with
-      // the side's (the console's sqrt(350^2 + 176^2) = 392), not with the height (at 25 % perspective the sides are
-      // almost upright: the height's ratio left them 60 px past the far end).
-      const auto side = [](double height, double top) { return std::hypot(height, (kBottomWidth - top) / 2.0); };
-      script::Scale("highway_guitar1.sidebar_y_scale",
-                    side(highway.height, highway.top_width) / side(kHeight, kTopWidth));
-      script::Scale("highway_guitar1.ghighwaytiling", k);
-      for (int row = 0; row < 4; ++row) {
-        const Projection projection = Transform(kChart[row], p, k);
-        const std::string at = "highway_scale_chart[" + std::to_string(row) + "].";
-        script::Set(at + "perspectivefact", projection.f);
-        script::Set(at + "perspectiveexp", projection.e);
-        if (row > 0) {
-          script::Set(at + "extra_offset_factor", kChartOffset[row] / c);
-        }
-      }
-      // The times on the highway: the length's, and with ghwor_highway_keep_speed the perspective's speed.
-      const double speed = perspective != 100 ? StrikeLineSpeed(p) : 1.0;
-      const bool keep_speed = perspective != 100 && REXCVAR_GET(ghwor_highway_keep_speed);
-      const double time = k * (keep_speed ? speed : 1.0);
-      if (time != 1.0) {
-        script::Scale("difficulty_list_props.*.scroll_time", time);
-        script::Scale("destroy_time", time);
-      }
-      if (perspective != 100) {
-        summary += " highway perspective " + std::to_string(perspective) + " %";
-        // Expert's 2.5 s scroll time less the 1 s destroy time, without Hyperspeed.
-        const double expert = 1.5 * time;
-        if (keep_speed) {
-          summary += " (notes at the console's speed)";
-          REXLOG_INFO("[mods] highway perspective {} %: the notes reach the strike line at the console's speed "
-                      "(ghwor_highway_keep_speed: the times on the highway x {:.3f}, {:.2f} s on Expert instead of "
-                      "{:.2f})",
-                      perspective, speed, expert, 1.5 * k);
-        } else {
-          REXLOG_INFO("[mods] highway perspective {} %: the notes reach the strike line at {:.2f} of the console's "
-                      "speed ({:.2f} s on Expert; ghwor_highway_keep_speed off)",
-                      perspective, speed, expert);
-        }
-      }
-      if (length != 100) {
-        summary += " highway length " + std::to_string(length) + " %";
-      }
-      REXLOG_INFO("[mods] the highway: {:.0f} high (far end at y = {:.0f}), {:.0f} wide at the top, perspective {:.7f} "
-                  "{:.7f}",
-                  highway.height, kPlayline - highway.height, highway.top_width, highway.one_player.f,
-                  highway.one_player.e);
-    }
-
-    const std::string style = REXCVAR_GET(ghwor_highway_style);
-    if (style == "dark") {
-      for (int i = 0; i < 3; ++i) {
-        script::Set("highway_normal[" + std::to_string(i) + "]", 0);
-      }
-      script::Set("highway_starpower[1]", 0);
-      script::Set("highway_starpower[2]", 0);
-      summary += " highway style dark";
-    } else if (style != "original" && !style.empty()) {
-      REXLOG_WARN("[mods] ghwor_highway_style \"{}\": not a style (original, dark); the original", style);
-    }
-    // The highway's opacity: the alpha of its colors (the normal one, Star Power's after a miss, a miss's flash), and
-    // the game's cut-out of the venue under it left out (GHWoRHighwayPrepassHook).
-    const int32_t opacity = std::clamp(REXCVAR_GET(ghwor_highway_opacity), 0, 100);
-    if (opacity < 100) {
-      const double alpha = std::round(255.0 * opacity / 100.0);
-      script::Set("highway_normal[3]", alpha);
-      script::Set("highway_starpower[3]", alpha);
-      script::Set("highway_pulse[3]", alpha);
-      summary += " highway opacity " + std::to_string(opacity) + " %";
-    }
-    if (!REXCVAR_GET(ghwor_crowd)) {
+    script::BeginGroup("highway");
+    summary += HighwayChanges();
+    script::EndGroup();
+    if (!ghwor::GetSettings().crowd.Get()) {
       script::ReadAs("options_cheats_set_soundcheck", "cheat_soundcheckmode", 1);
       summary += " crowd off";
     }
-    if (!REXCVAR_GET(ghwor_whammy_sound)) {
+    if (!ghwor::GetSettings().whammy_sound.Get()) {
       summary += " whammy sound off";
     }
     const int32_t miss =
-        REXCVAR_GET(ghwor_miss_lower) ? std::clamp(REXCVAR_GET(ghwor_miss_volume), 0, 100) : 100;
+        ghwor::GetSettings().miss_lower.Get() ? std::clamp(ghwor::GetSettings().miss_volume.Get(), 0, 100) : 100;
     if (miss > 0) {
       script::TrackReaders();
       summary += " instrument on a miss " + std::to_string(miss) + " %";
@@ -353,8 +410,8 @@ void Configure() {
     // Its scripts' setlagoffsets adds default_lag_settings, then default_lag_settings_dolbydigital when
     // IsDolbyDigitalEnabled; on xenon -45 / -61 / +53 and -30 / -30 / -30 ms (gem, input, drum MIDI). The base takes the
     // Dolby offsets and the Dolby set adds nothing: -75 / -91 / +23 with 5.1, stereo and mono alike, the timing every
-    // player had while the SDK always answered Dolby Digital (docs/speakers-and-dolby.md).
-    if (REXCVAR_GET(ghwor_dolby_timing)) {
+    // player had while the SDK always answered Dolby Digital (docs/technical/speakers-and-dolby.md).
+    if (ghwor::GetSettings().dolby_timing.Get()) {
       script::Set("default_lag_settings.xenon.gem_lag_ms", -45 - 30);
       script::Set("default_lag_settings.xenon.input_lag_ms", -61 - 30);
       script::Set("default_lag_settings.xenon.drum_midi_lag_ms", 53 - 30);
@@ -364,6 +421,7 @@ void Configure() {
       REXLOG_INFO("[speakers] the Dolby Digital timing (-30 ms) whatever the speakers (ghwor_dolby_timing)");
     }
     highway::Configure();  // the highway's picture (src/highway_images.cpp)
+    lyrics::Configure();   // the lyrics on screen while playing (src/lyrics.cpp)
   });
 }
 
@@ -372,20 +430,20 @@ void Configure() {
 namespace {
 
 bool WhammySound() {
-  static const bool on = REXCVAR_GET(ghwor_whammy_sound);
+  static const bool on = ghwor::GetSettings().whammy_sound.Get();
   return on;
 }
 
 // The launcher's switch off (3.30): never lowered, as at 100 %.
 int32_t MissVolume() {
   static const int32_t volume =
-      REXCVAR_GET(ghwor_miss_lower) ? std::clamp(REXCVAR_GET(ghwor_miss_volume), 0, 100) : 100;
+      ghwor::GetSettings().miss_lower.Get() ? std::clamp(ghwor::GetSettings().miss_volume.Get(), 0, 100) : 100;
   return volume;
 }
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t Load32(const uint8_t* base, uint32_t address) {
@@ -434,7 +492,8 @@ void MissVolumeStore(PPCRegister& r30, PPCRegister& f1, PPCRegister& f31) {
 // drawn into bg_viewport before the venue, so the venue is never drawn under the highway (black behind a see-through
 // one). With the highway's opacity below 100 the flag is cleared: the window is an ordinary one of bg_viewport.
 void GHWoRHighwayPrepassHook(PPCRegister& r30) {
-  static const bool see_through = std::clamp(REXCVAR_GET(ghwor_highway_opacity), 0, 100) < 100;
+  // Read at each window: the in-game menu can change the opacity during a song (the highways made again).
+  const bool see_through = std::clamp(ghwor::GetSettings().highway_opacity.Get(), 0, 100) < 100;
   if (!see_through) {
     return;
   }

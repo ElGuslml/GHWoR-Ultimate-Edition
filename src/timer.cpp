@@ -11,22 +11,18 @@
 //
 // The hook keeps the frequency the SDK reports.
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
 #include <atomic>
 
-REXCVAR_DEFINE_BOOL(ghwor_timer_fix, true, "GHWoR",
-                    "Songs: keep the timer frequency the system reports (the timebase's 50 MHz) instead of the "
-                    "original console's 49.875 MHz; false = the original code (the audio drifts out of sync "
-                    "with the notes, as on the later Xbox 360 models)");
 
 // [[midasm_hook]] 0x823A02D4 (sub_823A0238, the timer's setup): before "cmplw cr6,r11,r7", r11 = the frequency
 // KeQueryPerformanceFrequency returned and r7 = 50,000,000; when they are equal the game stores 49,875,000.
 // r7 is not used after the comparison (lis r7 overwrites it). GH Van Halen's compared with r6.
 void GHWoRTimerFrequencyHook(PPCRegister& r7) {
-  if (!REXCVAR_GET(ghwor_timer_fix)) {
+  if (!ghwor::GetSettings().timer_fix.Get()) {
     return;
   }
   static std::atomic<bool> logged{false};

@@ -1,0 +1,6 @@
+# The hit window drawn on the note highway (src/hit_window_band.cpp, docs/technical/hit-engine.md).
+[[midasm_hook]]
+address = 0x8219F2E0   # lwz r3,4(r31) (sub_8219F240, a player's highway in a frame: its gems and beat lines just
+                       # placed; r31 = the highway object)
+name = "GHWoRHitWindowBandHook"
+registers = ["r1", "r31"]

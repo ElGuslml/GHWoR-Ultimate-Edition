@@ -1,0 +1,16 @@
+# The depth of field on a screen wider than 16:9 (src/screen_fx.cpp, ghwor_fx_depth_of_field_ultrawide;
+# local_docs/105-dof-motion-blur.md): the horizontal pass of its 7-tap blur steps by 1 / the width of its 320x180 copy,
+# which holds the widened 3D view, so the step across is divided by the widening factor. The strength and the motion
+# blur are REX_HOOK_RAW hooks in the same file (sub_8263A080, sub_82639ED0, sub_8263F230).
+[[midasm_hook]]
+address = 0x8263A690   # stfs f0,6032(r11) (sub_8263A080, the depth of field's passes: f0 = c1.x of the blur's horizontal pass, read at 0x8263A67C)
+name = "GHWoRDofBlurWidthHook"
+registers = ["f0"]
+
+# The bloom's color-matrix scale with the depth of field turned off (src/screen_fx.cpp, GHWoRBloomScaleFlagsHook): the
+# bloom reads the effects' flags word itself here, without sub_8252F3E8, so it loses the bits of the effects turned off
+# as every test does (local_docs/168 section 14).
+[[midasm_hook]]
+address = 0x826382D0   # rlwinm r9,r10,0,28,28 (sub_82638158, the bloom2 passes), after lwz r10,4(r20): r10 = the flags
+name = "GHWoRBloomScaleFlagsHook"
+registers = ["r10"]

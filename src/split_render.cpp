@@ -22,18 +22,13 @@
 // 900); at 160 FPS with a 3440x1440 internal resolution 155-159 FPS, the process 2.60 cores (was 1.74), NativeXRenderer's
 // thread 80 % of a core (was 44 %), the GPU about 65 % (was about 42 %).
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <cstdint>
 #include <cstring>
 
-REXCVAR_DEFINE_BOOL(ghwor_scene_every_frame, false, "GHWoR",
-                    "The 3D scene (the venue, the crowd and the band) drawn in every frame: the engine's split render "
-                    "mode off. false = as on the console: half of the scene in one frame, the other half in the next, "
-                    "so the scene is drawn at half the frame rate (the note highway and the HUD at the full rate)");
 
 namespace {
 
@@ -42,8 +37,8 @@ constexpr uint32_t kRenderModeRender = 0x829BBAB8;
 constexpr uint32_t kRenderModeMain = 0x829C0FD8;
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 }  // namespace
@@ -51,7 +46,7 @@ uint8_t* GuestBase() {
 // [[midasm_hook]] 0x8242C46C (sub_8242C450, the main thread's frame: "lwz r11,1896(r31)", the split render mode read
 // before the frame's kind is counted). Written every frame, so a later SetSplitRenderMode cannot turn it back on.
 void GHWoRSplitRenderHook() {
-  if (!REXCVAR_GET(ghwor_scene_every_frame)) {
+  if (!ghwor::GetSettings().scene_every_frame.Get()) {
     return;
   }
   uint8_t* base = GuestBase();

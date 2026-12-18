@@ -1,0 +1,22 @@
+# The song's lyrics on screen while playing an instrument (src/lyrics.cpp, docs/technical/lyrics.md).
+
+# AddBackupVocalsHighway (the game's own lyrics-only highway): not made with a singer in the band, with nobody in the
+# game or for one of the player's own songs.
+[[midasm_hook]]
+address = 0x8217C140   # mflr r12 (the entry)
+name = "GHWoRLyricsAddHook"
+registers = ["r3"]
+return_on_true = true
+
+# The highway's chart: the lead vocals' (no song has the "backup_vocal" one, and the game crashes without it).
+[[midasm_hook]]
+address = 0x821B27DC   # bl sub_821BBFD8 in sub_821B2578
+name = "GHWoRLyricsChartHook"
+registers = ["r6", "r24"]
+
+# The vocals highway's message handler: the highway of no player takes no message that writes through its player.
+[[midasm_hook]]
+address = 0x821B17B8   # mflr r12 (the entry)
+name = "GHWoRLyricsMessageHook"
+registers = ["r3", "r4"]
+return_on_true = true

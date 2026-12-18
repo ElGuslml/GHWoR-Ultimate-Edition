@@ -1,4 +1,4 @@
-// Cloth steps by the real time since its last step (docs/cloth-step.md).
+// Cloth steps by the real time since its last step (docs/technical/cloth-step.md).
 //
 // WoR moves its characters' hair and clothes with vertex cloth (.clt, local_docs/90). Each piece's step is a job
 // (sub_825F7A88 queues sub_82674D48), run when the character's animation tree marks the frame (sub_82459CB8: its
@@ -13,12 +13,12 @@
 // holding 1/dt instead of the shared 30.0. The jobs run on the job workers, so the step and its float are the
 // thread's own. ghwor_cloth_real_time = false: the game's own fixed step.
 
-#include <rex/cvar.h>
-#include <rex/hook.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/ppc/hook.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/heap.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <algorithm>
 #include <atomic>
@@ -28,9 +28,6 @@
 #include <mutex>
 #include <unordered_map>
 
-REXCVAR_DEFINE_BOOL(ghwor_cloth_real_time, true, "GHWoR",
-                    "Hair and clothes (cloth) step by the real time since their last step instead of a fixed 1/30 s: "
-                    "above 60 FPS they moved faster than real time. false = the game's own fixed step");
 
 namespace {
 
@@ -52,8 +49,8 @@ std::atomic<uint32_t> g_logged_us{0};
 constexpr uint32_t kWindow = 1000;
 
 uint8_t* GuestBase() {
-  rex::system::KernelState* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 void StoreBEFloat(uint8_t* p, float f) {
@@ -70,7 +67,7 @@ void StoreBEFloat(uint8_t* p, float f) {
 // [[midasm_hook]] 0x82674D5C (hooks/cloth_step.toml; sub_82674D48, the piece's step job): r31 = the piece.
 void GHWoRClothStepHook(PPCRegister& r31) {
   t_active = false;
-  if (!REXCVAR_GET(ghwor_cloth_real_time)) {
+  if (!ghwor::GetSettings().cloth_real_time.Get()) {
     return;
   }
   const auto now = std::chrono::steady_clock::now();
@@ -88,8 +85,8 @@ void GHWoRClothStepHook(PPCRegister& r31) {
   step = std::clamp(step, kShortestStep, kGameStep);
   uint8_t* base = GuestBase();
   if (!t_rate) {
-    rex::system::KernelState* kernel = rex::system::kernel_state();
-    const uint32_t block = kernel && kernel->memory() ? kernel->memory()->SystemHeapAlloc(32) : 0;
+    rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+    const uint32_t block = runtime ? runtime->GetGuestHeap().SystemHeapAlloc(32) : 0;
     t_rate = block ? (block + 15) & ~15u : 0;
   }
   if (!base || !t_rate) {

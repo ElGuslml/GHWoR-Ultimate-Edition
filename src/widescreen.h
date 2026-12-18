@@ -2,7 +2,7 @@
 //
 // Anamorphic rendering: the game's 3D views see with the window's aspect ratio (e.g. 3440x1440) but still draw into
 // its 1280x720 image, its 2D layer narrowed to 16:9 in the middle of it; the SDK presenter stretches it over the whole
-// window (present_letterbox = false). Enabled with the ghwor_ultrawide cvar; with NativeXRenderer, which renders
+// window (present_letterbox = false). Enabled with the ghwor_ultrawide setting; with NativeXRenderer, which renders
 // at the screen's aspect ratio itself, by its native_x_renderer_fill_screen.
 //
 // Outside a song (the menus, the loading screens, the videos, made for 16:9) black bars cover the sides
@@ -14,14 +14,17 @@
 #include <memory>
 
 namespace rex::ui {
-class ImGuiDialog;
-class ImGuiDrawer;
+class IDialog;
 }  // namespace rex::ui
 
 namespace ghwor {
 
-// Size of the game window in pixels (from ReXApp::OnWindowPixelSizeChanged).
+// Size of the game window in pixels (from the menu bars' dialog, CreateMenuBars, as it draws each frame).
 void SetOutputSize(uint32_t width, uint32_t height);
+
+// The factor the game's 16:9 3D views are widened by (GHWoRFrustumHook; 1 = not widened): the output's aspect ratio over
+// 16:9 with ultrawide on, NativeXRenderer's when it fills a wider output.
+double AspectFactor();
 
 // Whether the note highway was drawn in the last 250 ms: a song from its first frame (the end of its loading screen
 // included) and its pause menu.
@@ -30,7 +33,8 @@ bool SongShown();
 // Whether the loading screen is up (the game's own flag).
 bool LoadingShown();
 
-// The bars outside a song, a dialog that stays for the session (ReXApp::OnCreateDialogs; destroyed in OnShutdown).
-std::unique_ptr<rex::ui::ImGuiDialog> CreateMenuBars(rex::ui::ImGuiDrawer* drawer);
+// The bars outside a song, a dialog that stays for the session (added to the UI system in the app's OnInit). It also
+// reports the output's size (SetOutputSize) as it draws.
+std::unique_ptr<rex::ui::IDialog> CreateMenuBars();
 
 }  // namespace ghwor

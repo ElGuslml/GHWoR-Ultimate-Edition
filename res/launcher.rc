@@ -9,6 +9,8 @@
 1 ICON "icon.ico"
 #endif
 
+// In the launcher itself (gxnova.dll), not in the small program that opens it.
+#ifndef GXNOVA_HOST
 IDR_FONT_REGULAR RCDATA "fonts/SourceSans3-Regular.ttf"
 IDR_FONT_MEDIUM RCDATA "fonts/SourceSans3-Medium.ttf"
 IDR_FONT_SEMIBOLD RCDATA "fonts/SourceSans3-SemiBold.ttf"
@@ -16,7 +18,18 @@ IDR_FONT_BOLD RCDATA "fonts/SourceSans3-Bold.ttf"
 IDR_FONT_DISPLAY_MEDIUM RCDATA "fonts/Oswald-Medium.ttf"
 IDR_FONT_DISPLAY_SEMIBOLD RCDATA "fonts/Oswald-SemiBold.ttf"
 IDR_FONT_DISPLAY_BOLD RCDATA "fonts/Oswald-Bold.ttf"
+IDR_FONT_UI_REGULAR RCDATA "fonts/Manrope-Regular.ttf"
+IDR_FONT_UI_MEDIUM RCDATA "fonts/Manrope-Medium.ttf"
+IDR_FONT_UI_SEMIBOLD RCDATA "fonts/Manrope-SemiBold.ttf"
+IDR_FONT_UI_BOLD RCDATA "fonts/Manrope-Bold.ttf"
+IDR_FONT_UI_EXTRABOLD RCDATA "fonts/Manrope-ExtraBold.ttf"
+IDR_FONT_MONO RCDATA "fonts/JetBrainsMono-Regular.ttf"
+IDR_FONT_MONO_MEDIUM RCDATA "fonts/JetBrainsMono-Medium.ttf"
+IDR_FONT_MONO_BOLD RCDATA "fonts/JetBrainsMono-Bold.ttf"
+IDR_FONT_TITLE RCDATA "fonts/Unbounded-ExtraBold.ttf"
 IDR_ART_BACKGROUND RCDATA "art/background.svg"
+IDR_ART_PICTURE RCDATA "art/background.jpg"
+#endif
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION RECOMP_LAUNCHER_VERSION
@@ -28,12 +41,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "GH Warriors of Rock Launcher - options for GHWoRRecomp"
+      VALUE "FileDescription", "GHWoR: Ultimate Edition Launcher"
       VALUE "FileVersion", RECOMP_LAUNCHER_VERSION_STR
-      VALUE "ProductName", "GHWoRRecomp"
+      VALUE "ProductName", "GHWoR: Ultimate Edition"
       VALUE "ProductVersion", RECOMP_VERSION_STR
       VALUE "OriginalFilename", "GH Warriors of Rock Launcher.exe"
-      VALUE "LegalCopyright", "GHWoRRecomp code: MIT License."
+      VALUE "LegalCopyright", "GHWoR: Ultimate Edition code: MIT License."
     END
   END
   BLOCK "VarFileInfo"

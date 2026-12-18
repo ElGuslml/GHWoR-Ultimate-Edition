@@ -1,4 +1,4 @@
-// The render thread does not leave a scene with its lighting job unfinished (docs/lighting-job.md).
+// The render thread does not leave a scene with its lighting job unfinished (docs/technical/lighting-job.md).
 //
 // Stage 3 of a scene's render stages (sub_82554A40) queues the lighting job sub_82648B08 (job group 365, through
 // sub_826492B0), and stage 9 (sub_82554D60 -> sub_825F14C8) waits for the group and draws the light volume the job
@@ -18,21 +18,17 @@
 // change under the job. Stages 3 and 9 are untouched. With the scene drawn every frame (ghwor_scene_every_frame)
 // stage 9 has waited already and the counts are 0 here. ghwor_lighting_job_wait = false: the game's own behaviour.
 
-#include <rex/cvar.h>
-#include <rex/hook.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/ppc/hook.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/thread_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/ppc/call.h>
+#include <rex/kernel/thread_state.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <atomic>
 #include <cstdint>
 
-REXCVAR_DEFINE_BOOL(ghwor_lighting_job_wait, true, "GHWoR",
-                    "The render thread does not move on to the next scene while the lighting job it queued for this "
-                    "one has not run: a late lighting job read the next scene (a wrong light volume for a frame, or "
-                    "the game ending on a scene without one). false = the game's own behaviour");
 
 // The game's wait for a job group (the one stages 3 and 9 call): r3 = the group, r4 = 30 as they pass it (unread).
 REX_IMPORT(__imp__sub_82551028, WaitForJobGroup, uint32_t(uint32_t, uint32_t));
@@ -51,8 +47,8 @@ constexpr uint32_t kRunning = 28;
 constexpr uint32_t kCallFrame = 0x80;
 
 uint8_t* GuestBase() {
-  rex::system::KernelState* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t LoadAcquire(uint8_t* base, uint32_t address) {
@@ -63,9 +59,12 @@ uint32_t LoadAcquire(uint8_t* base, uint32_t address) {
 
 // The thread's own context, when the hook's r1 is it (src/star_power_reverb.cpp's LiveContext).
 PPCContext* LiveContext(PPCRegister& r1) {
-  rex::runtime::ThreadState* thread = rex::runtime::ThreadState::Get();
-  PPCContext* ctx = thread ? thread->context() : nullptr;
-  return ctx && &ctx->r1 == &r1 && r1.u32 > kCallFrame ? ctx : nullptr;
+  rex::kernel::ThreadState* thread = rex::kernel::ThreadState::Get();
+  PPCContext* ctx = thread ? thread->GetContext() : nullptr;
+  // SDK 0.13: the hook call moves the context's r1 under the red zone (rex::ppc::kRedZone) and the hook gets r1 as
+  // it was (the SDK fork's change 144), a copy: the live context is the one whose r1 is that much lower. The guest
+  // calls then take their frames below the red zone too.
+  return ctx && ctx->r1.u32 + rex::ppc::kRedZone == r1.u32 && r1.u32 > kCallFrame ? ctx : nullptr;
 }
 
 // A call of the game's code from a hook (src/star_power_reverb.cpp's GuestCall): on the thread's own context, its
@@ -76,7 +75,7 @@ class GuestCall {
   explicit GuestCall(PPCContext& live) : live_(live), saved_(live) {}
   ~GuestCall() {
     live_ = saved_;
-    live_.fpscr.restoreGuestBits(saved_.fpscr.csr);
+    live_.fpscr.RestoreGuestBits(saved_.fpscr.csr);
   }
   GuestCall(const GuestCall&) = delete;
   GuestCall& operator=(const GuestCall&) = delete;
@@ -101,7 +100,7 @@ std::atomic<bool> g_no_context_logged{false};
 // done, the next scene is stored after this. The counts are read as the wait reads them; the call only when one is not
 // 0 (most scenes: the job has finished already).
 void GHWoRLightingJobWaitHook(PPCRegister& r1) {
-  if (!REXCVAR_GET(ghwor_lighting_job_wait)) {
+  if (!ghwor::GetSettings().lighting_job_wait.Get()) {
     return;
   }
   uint8_t* base = GuestBase();

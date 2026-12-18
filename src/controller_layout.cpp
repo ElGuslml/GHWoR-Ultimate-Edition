@@ -35,13 +35,14 @@
 // the frame between ended the earlier note's sustain too. For the controller code, while an earlier note's fret still
 // sustains, some of the current note's frets held count as all of them: the ones let go end on their own, the earlier
 // one goes on. A fret pressed outside the note still ends it all, and a sustain without an earlier note's is GH III's.
-// docs/controller-gh3-layout.md, local_docs/21-gh3-controller.md.
+// docs/technical/controller-gh3-layout.md, local_docs/21-gh3-controller.md.
 
-#include <rex/input/input_system.h>
-#include <rex/logging.h>
+#include "keyboard.h"
+
+#include <rex/hid/input_system.h>
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <array>
 #include <atomic>
@@ -61,7 +62,8 @@ bool PlaysGh3Layout(uint32_t port) {
   if (port >= kPorts) {
     return false;  // no controller of this PC (a remote or computer player)
   }
-  const bool gh3 = rex::input::PlaysGh3Layout(port);
+  rex::hid::IInputSystem* input = ghwor::InputSystem();
+  const bool gh3 = input && input->PlaysGh3Layout(port);
   if (g_logged[port].exchange(gh3 ? 1 : 0) != (gh3 ? 1 : 0)) {
     REXLOG_INFO("[controller layout] port {}: {}", port,
                 gh3 ? "a controller (or the keyboard) on Guitar Hero III's layout, played by the game's controller code"
@@ -109,8 +111,8 @@ Frets& SlotFor(uint32_t player) {
 constexpr uint32_t kSustainingFrets = 0x181E0;
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t LoadWord(const uint8_t* base, uint32_t address) {

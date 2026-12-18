@@ -4,12 +4,11 @@
 
 #include <imgui.h>
 #include <native_x_renderer/native_x_renderer.h>
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
-#include <rex/ui/imgui_dialog.h>
+#include <rex/kernel/title_runtime.h>
+#include <rex/ui/ui_system.h>
 
 #include <algorithm>
 #include <atomic>
@@ -17,19 +16,6 @@
 #include <cmath>
 #include <cstring>
 
-REXCVAR_DEFINE_BOOL(ghwor_menu_bars, true, "GHWoR",
-                    "With ultrawide: black bars at the sides outside a song (the menus, the loading screens and the "
-                    "videos were made for 16:9); in a song the stage fills the screen");
-REXCVAR_DEFINE_BOOL(ghwor_ultrawide, false, "GHWoR",
-                    "Ultrawide on the Xenos path: the game's 3D views see as much more at the sides as the window is "
-                    "wider than 16:9 (anamorphic, the presenter stretches the 1280x720 image; needs "
-                    "present_letterbox = false). With NativeXRenderer, native_x_renderer_fill_screen does this instead");
-REXCVAR_DEFINE_BOOL(ghwor_ultrawide_hud, true, "GHWoR",
-                    "With ghwor_ultrawide: keep the HUD, the menus and the videos at 16:9 in the center "
-                    "(false = stretched)");
-REXCVAR_DEFINE_BOOL(ghwor_ultrawide_overlays, true, "GHWoR",
-                    "With ultrawide, in a song: a 2D overlay over the whole screen (the red border while the rock meter "
-                    "is red) covers the whole width; false = kept at 16:9 in the center with the HUD");
 
 namespace ghwor {
 namespace {
@@ -40,8 +26,8 @@ constexpr double kGuestAspect = 16.0 / 9.0;
 std::atomic<double> g_aspect_factor{1.0};
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 // When the note highway's board and a picture element (GHWoRElementQuadHook) were last drawn (steady clock ticks,
@@ -62,16 +48,17 @@ bool InSong() { return DrawnRecently(g_highway_drawn) && !DrawnRecently(g_pictur
 
 // Black over the sides of the image, where the 2D layer is not (the 16:9 area in the middle, as wide as the image over
 // the factor), while no song is drawn. The background draw list: under any dialog (the achievements' toasts).
-class MenuBarsDialog : public rex::ui::ImGuiDialog {
+class MenuBarsDialog : public rex::ui::DialogBase {
  public:
-  explicit MenuBarsDialog(rex::ui::ImGuiDrawer* drawer) : ImGuiDialog(drawer) {}
-  bool WantsContinuousPaint() override { return false; }
+  bool NeedsContinuousPaint() const override { return false; }
 
- protected:
-  void OnDraw(ImGuiIO& io) override {
+  bool Draw(ImGuiIO& io) override {
+    // The output's size in pixels (SDK 0.13 has no window resize hook for the app: the dialog sees every frame's).
+    ghwor::SetOutputSize(uint32_t(io.DisplaySize.x * io.DisplayFramebufferScale.x),
+                         uint32_t(io.DisplaySize.y * io.DisplayFramebufferScale.y));
     double factor = g_aspect_factor.load(std::memory_order_relaxed);
-    if (factor <= 1.0 || !REXCVAR_GET(ghwor_menu_bars) || InSong()) {
-      return;
+    if (factor <= 1.0 || !ghwor::GetSettings().menu_bars.Get() || InSong()) {
+      return true;
     }
     // The image as the presentation places it: as wide as the factor says, as large as fits the window (NativeXRenderer
     // may draw another aspect ratio than the window's, native_x_renderer_aspect, with bars of its own); the bars cover
@@ -80,17 +67,20 @@ class MenuBarsDialog : public rex::ui::ImGuiDialog {
     double image_height = std::min(double(height), double(width) / (kGuestAspect * factor));
     float bar = std::floor(float((double(width) - image_height * kGuestAspect) * 0.5));
     if (bar <= 0.0f) {
-      return;
+      return true;
     }
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
     draw->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(bar, height), IM_COL32(0, 0, 0, 255));
     draw->AddRectFilled(ImVec2(width - bar, 0.0f), ImVec2(width, height), IM_COL32(0, 0, 0, 255));
+    return true;
   }
 };
 
 }  // namespace
 
 bool SongShown() { return DrawnRecently(g_highway_drawn); }
+
+double AspectFactor() { return g_aspect_factor.load(std::memory_order_relaxed); }
 
 // The byte the loading screen is drawn while it is set: 1 in sub_82431D08 (shown), 0 in sub_82431EC8 (hidden); read
 // by sub_824C1780 (src/framerate.cpp's loading steps).
@@ -116,7 +106,7 @@ void SetOutputSize(uint32_t width, uint32_t height) {
                     native);
       }
     }
-  } else if (REXCVAR_GET(ghwor_ultrawide) && width > 0 && height > 0) {
+  } else if (ghwor::GetSettings().ultrawide.Get() && width > 0 && height > 0) {
     double aspect = double(width) / double(height);
     if (aspect > kGuestAspect) {
       factor = aspect / kGuestAspect;
@@ -127,9 +117,7 @@ void SetOutputSize(uint32_t width, uint32_t height) {
   }
 }
 
-std::unique_ptr<rex::ui::ImGuiDialog> CreateMenuBars(rex::ui::ImGuiDrawer* drawer) {
-  return drawer ? std::make_unique<MenuBarsDialog>(drawer) : nullptr;
-}
+std::unique_ptr<rex::ui::IDialog> CreateMenuBars() { return std::make_unique<MenuBarsDialog>(); }
 
 }  // namespace ghwor
 
@@ -184,7 +172,7 @@ constexpr uint32_t kTailHeightRegister = 0x829079CC;
 // the screen (render target 0 of 1280x720), not to a texture.
 double NarrowFactor(const uint8_t* base) {
   double factor = ghwor::g_aspect_factor.load(std::memory_order_relaxed);
-  if (factor == 1.0 || !REXCVAR_GET(ghwor_ultrawide_hud) || !base) {
+  if (factor == 1.0 || !ghwor::GetSettings().ultrawide_hud.Get() || !base) {
     return 1.0;
   }
   uint32_t device = LoadWord(base, kDevicePointer);
@@ -242,7 +230,7 @@ void GHWoRSpriteHook(PPCRegister& r6, PPCRegister& r7) {
   if (factor == 1.0) {
     return;
   }
-  if (REXCVAR_GET(ghwor_ultrawide_overlays) && ghwor::InSong() && ScreenOverlayPiece(base, r6.u32, 4, r7.u32)) {
+  if (ghwor::GetSettings().ultrawide_overlays.Get() && ghwor::InSong() && ScreenOverlayPiece(base, r6.u32, 4, r7.u32)) {
     static std::atomic<bool> logged{false};
     if (!logged.exchange(true)) {
       REXLOG_INFO("[ultrawide] a song's overlays over the whole screen cover the whole width");

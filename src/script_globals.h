@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -18,6 +19,16 @@ uint32_t QbKey(std::string_view name);
 // loaded at the start and kept), so the change reaches the scripts the interpreter runs and the compiled ones alike.
 void Set(std::string path, double value);
 void Scale(std::string path, double factor);
+// An integer global (not a path inside one) scaled and made a float, so that no value is lost to rounding.
+void ScaleAsFloat(std::string global, double factor);
+
+// The changes added between BeginGroup and EndGroup belong to `group`. ReplaceGroup puts the values a group's changes
+// wrote back to the console's (kept from their first write), drops the group's changes, calls `add` (whose Set / Scale
+// calls make the group's new changes) and writes them at once: a mod changed while the game runs (src/ingame_menu.cpp).
+// False before the scripts' globals are loaded (nothing changed then).
+void BeginGroup(std::string_view group);
+void EndGroup();
+bool ReplaceGroup(std::string_view group, const std::function<void()>& add);
 
 // A global read as `value` by the script named `script` only ("$name" in that script); the global keeps its value.
 // Only before the interpreter's hooks first run (src/mods.cpp's Configure): the reads are looked up without a lock.

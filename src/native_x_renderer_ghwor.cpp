@@ -8,22 +8,15 @@
 // layout is GH5's up to the vertex declaration (the dirty masks, the constants, the register shadow, the fence and the
 // flags at the same offsets, each used as often in both libraries); from it on every field is 168 bytes later, the
 // draw state at the end 176 to 212. The resource objects are GH5's. Every address and offset here, with its evidence,
-// is in docs/native-x-renderer-ghwor.md. The hooks only run the original function unless a NativeXRenderer feature
+// is in docs/technical/native-x-renderer-ghwor.md. The hooks only run the original function unless a NativeXRenderer feature
 // is on (--native_x_renderer_trace, --native_x_renderer_verify, --native_x_renderer).
 
 #include "native_x_renderer_ghwor.h"
 
 #include <native_x_renderer/hooks.h>
 
-#include <rex/cvar.h>
+#include "settings.h"
 
-REXCVAR_DEFINE_BOOL(ghwor_upscale_after_effects, false, "GHWoR",
-                    "With DLSS, DLAA or FSR 3.1: the upscaler's view ends at the composite's copy after the bloom and "
-                    "the depth of field (< 0x82641558) instead of the 3D scene's copy before them (< 0x8264C1B8), so "
-                    "those passes and the composite's first run at the upscaler's input resolution and the upscaler "
-                    "takes their image; the composite's second pass, the note highway and the HUD stay at the "
-                    "output's. Faster at a high output resolution, and the bloom and the depth of field look "
-                    "different. Read at startup");
 
 // Draws. DrawVerticesUP (sub_822D1D38) commits its packets with an inlined EndVertices ([dev+48] = [dev+13652]); the
 // engine's three BeginVertices / EndVertices pairs (sub_822C3F78, sub_822C53A0, sub_822C9948) call EndVertices
@@ -135,7 +128,7 @@ const native_x_renderer::Profile& NativeXRendererProfile() {
     // ghwor_upscale_after_effects: the composite's copy after the bloom and the depth of field instead (measured on an
     // RTX A2000 at 3840x2160: the composite's first pass, 0x826414DC, is the frame's most expensive at the output's
     // size).
-    p.upscale_resolve_outer_caller = REXCVAR_GET(ghwor_upscale_after_effects) ? 0x82641558 : 0x8264C1B8;
+    p.upscale_resolve_outer_caller = ghwor::GetSettings().upscale_after_effects.Get() ? 0x82641558 : 0x8264C1B8;
     p.view_pause_outer_caller = 0x8255A994;
     // The bloom draws the stage's lit parts again after the upscale point (from 0x826387C4 on: the lit windows, the
     // lights' sprites), testing the scene's depth, and blurs them into its glow: without the view's jitter those draws

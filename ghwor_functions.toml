@@ -2,7 +2,7 @@
 # codegen mistranslates and [[midasm_hook]]s into src/. KameoRecomp's kameo_functions.toml, POTCAWERecomp's
 # potcawe_functions.toml and GRAWRecomp's yeti_functions.toml have examples of each. The hooks are GH5's
 # (GH5Recomp's gh5_functions.toml), each found here by a function matcher over both executables' instruction indexes
-# and checked instruction by instruction (docs/fixes-from-gh5.md).
+# and checked instruction by instruction (docs/technical/fixes-from-gh5.md).
 
 # The C runtime's setjmp and longjmp (sub_82798F90 saves f14-f31, r13-r31, v64-v127, r1, LR and CR in the jmp_buf;
 # sub_82798C70 unwinds to it and loads them back), the same code as GH5's (179 and 197 instructions, identical). The
@@ -14,10 +14,14 @@
 setjmp_address = 0x82798F90
 longjmp_address = 0x82798C70
 
-# A feature's or a fix's hooks in a file of their own (docs/development.md, "Contributing").
+# A feature's or a fix's hooks in a file of their own (docs/technical/development.md, "Contributing").
 includes = ["hooks/song_sync.toml", "hooks/perf_measure.toml", "hooks/lighting_job.toml", "hooks/draw_stamps.toml",
             "hooks/note_effects.toml", "hooks/gameplay.toml", "hooks/imported_characters.toml",
-            "hooks/cloth_step.toml", "hooks/imported_venues.toml"]
+            "hooks/cloth_step.toml", "hooks/imported_venues.toml", "hooks/screen_fx.toml",
+            "hooks/imported_songs.toml", "hooks/game_memory.toml", "hooks/song_sort.toml", "hooks/song_lists.toml", "hooks/song_search.toml",
+            "hooks/clonehero.toml", "hooks/clonehero_notes.toml",
+            "hooks/lyrics.toml", "hooks/hit_engine.toml", "hooks/ingame_menu.toml",
+            "hooks/hit_window_band.toml", "hooks/script_pools.toml"]
 
 # Codegen: the registers no call passes on are local variables of each function, not fields of the PPCContext, so
 # the compiler keeps them in host registers and the __savegprlr/__restgprlr helpers are elided, as in GH5, GH Van
@@ -132,6 +136,21 @@ registers = ["r3"]
 address = 0x823CFEB8   # cmpwi cr6,r11,11 (sub_823CF980, the port's state: r11 = the port's type, r30 = the port)
 name = "GHWoRDrumKitLanesHook"
 registers = ["r11", "r30"]
+# A four-lane song of the player's own on the four-lane highway whatever the kit; a five-lane kit's orange pad plays the
+# green there.
+[[midasm_hook]]
+address = 0x8217F6F4   # mr r3,r31 (sub_8217F6C8: the player's part is the drums)
+name = "GHWoRFourLaneSongHook"
+jump_address_on_true = 0x8217F748
+[[midasm_hook]]
+address = 0x8217F4D0   # bl sub_8217F410 (isRBDrum: r3 = the controller's port)
+name = "GHWoRRockBandKitHook"
+registers = ["r3"]
+jump_address_on_true = 0x8217F4D4
+[[midasm_hook]]
+address = 0x8216D744   # lis r10,2 (the end of sub_8216D480: the pads in r30's six words, r27 four lanes)
+name = "GHWoRFourLanePadsHook"
+registers = ["r27", "r30"]
 
 # Ultrawide (src/widescreen.cpp), with ghwor_ultrawide: the projection of every 16:9 view is widened (Hor+: the 3D views
 # see more at the sides; their aspect ratio is the view's size, not the SetScreen aspect), and the screen elements'
@@ -476,7 +495,7 @@ address = 0x823BECF0   # mflr r12 (entry of sub_823BECF0, MuteEffectSend / UnMut
 name = "GHWoRStarPowerMuteHook"
 registers = ["r1", "r3", "r4"]
 
-# The launcher's Mods > Sound (src/mods.cpp, docs/mods.md, local_docs/50): the whammy's bend of a held sustain
+# The launcher's Mods > Sound (src/mods.cpp, docs/technical/mods.md, local_docs/50): the whammy's bend of a held sustain
 # held at 1 with ghwor_whammy_sound off, and the instrument's track kept at ghwor_miss_volume percent on a miss.
 [[midasm_hook]]
 address = 0x8218CB3C   # bl 0x820D6CE0 (sub_8218C8A8: the local player's whammy bend, f1)
@@ -513,6 +532,6 @@ address = 0x823D4DA4   # lwz r11,0(r31) (sub_823D4B38, SE_SetProps: before this-
 name = "GHWoRHighwayEffectPropsHook"
 registers = ["r31", "r29"]
 [[midasm_hook]]
-address = 0x823C6708   # mflr r12 (entry of sub_823C6708, DestroyScreenElement: r3 = its params)
-name = "GHWoRHighwayEffectDestroyHook"
-registers = ["r3"]
+address = 0x8219F524   # bl sub_823D41C8 (sub_8219F3A0, a sustain's flash: f1, f2 = its scale)
+name = "GHWoRSustainFlashScaleHook"
+registers = ["f1", "f2"]

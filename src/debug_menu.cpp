@@ -25,11 +25,12 @@
 // (tools/port/map2.pkl), matched instruction by instruction. Analysis: GH Metallica's local_docs/43-debug-menu.md,
 // GH5's local_docs/23-gh-metallica-1.0-port.md, this repository's local_docs/17-gh-metallica-1.0-port.md.
 
-#include <rex/cvar.h>
-#include <rex/logging.h>
+#include "settings.h"
+#include "boot_timing.h"
+#include "song_search.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
+#include <rex/kernel/title_runtime.h>
 
 #include <array>
 #include <cstdint>
@@ -42,9 +43,6 @@
 #include "online_text.h"
 #include "script_globals.h"
 
-REXCVAR_DEFINE_BOOL(ghwor_debug_menu, false, "GHWoR",
-                    "The game's own debug menu (Neversoft's): an item in the main menu and the pause menu that opens "
-                    "it; false = as on the console");
 
 namespace {
 
@@ -58,7 +56,7 @@ constexpr uint8_t kTypeGlobalAlias = 26;
 constexpr uint32_t kScriptName = 244;  // the running script's name in the interpreter's script object
 
 bool DebugMenu() {
-  static const bool enabled = REXCVAR_GET(ghwor_debug_menu);
+  static const bool enabled = ghwor::GetSettings().debug_menu.Get();
   return enabled;
 }
 
@@ -70,15 +68,16 @@ bool ModReads() {
 }
 
 // Whether the hooks must know each read's script: a mod's read, the debug menu, the intro's skip until the boot's intro
-// movie, or the sharing prompt's skip with online play. ModReads first, so the mods are configured before
+// movie, the sharing prompt's skip with online play, or the start's timing until its content search is logged. ModReads first, so the mods are configured before
 // script::Pending() is asked.
 bool Active() {
-  return ModReads() || DebugMenu() || ghwor::IntroSkipPending() || ghwor::SocialPromptSkipActive();
+  return ModReads() || DebugMenu() || ghwor::IntroSkipPending() || ghwor::SocialPromptSkipActive() ||
+         ghwor::boot_timing::Watching();
 }
 
 uint8_t* GuestBase() {
-  auto* kernel = rex::system::kernel_state();
-  return kernel && kernel->memory() ? kernel->memory()->virtual_membase() : nullptr;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
 }
 
 uint32_t Load32(const uint8_t* base, uint32_t address) {
@@ -159,6 +158,10 @@ void GHWoRScriptEvalLeaveHook() {
 // read of any global they change, and their reads as another value made (src/script_globals.cpp); after those changes
 // only the reads need the hook.
 bool GHWoRGlobalResolveHook(PPCRegister& r3) {
+  // The song list's search (src/song_search.cpp): $ghwor_song_search_count, whatever else is on.
+  if (uint8_t* base = GuestBase(); base && r3.u32 && song_search::OnResolve(base, r3.u32)) {
+    return true;
+  }
   const bool active = Active();
   if (!active && !ghwor::script::Pending()) {
     return false;
@@ -183,6 +186,7 @@ bool GHWoRGlobalResolveHook(PPCRegister& r3) {
   if (!known) {
     return false;
   }
+  ghwor::boot_timing::OnRead(script, global);
   if (!DebugMenuReadsAsOne(script, global) && !ghwor::IntroReadsAsOne(script, global) &&
       !ghwor::OnlineReadsAsOne(script, global)) {
     return false;
