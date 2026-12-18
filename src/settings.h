@@ -91,7 +91,7 @@ class Settings final : public rex::SettingOwner {
               "Sustain drop leniency in milliseconds (0-200 by 5 in the launcher): a sustained note's fret let "
               "go is still held for that long, so letting go a moment early or lifting a fret for an instant "
               "does not drop the sustain; 0 = as on the console");
-  // src/hit_engine.cpp (docs/hit-engine.md)
+  // src/hit_engine.cpp (docs/technical/hit-engine.md)
   REX_SETTING(std::string, hit_preset, "wor",
               "How guitar and bass notes are judged: \"wor\" (Warriors of Rock's own, its window placed around the "
               "note), \"casual\" (YARG's Casual: the whole window, more strum and HOPO leniency, the infinite "

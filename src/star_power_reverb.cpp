@@ -1,5 +1,5 @@
 // ghwor - Guitar Hero World Tour's Star Power sound (ghwor_star_power_reverb, off: as on the console;
-// docs/star-power-reverb.md).
+// docs/technical/star-power-reverb.md).
 //
 // World Tour (its default.xex and its scripts, decoded from its qb.pab.xen and named by its dbg.pak.xen): preload_song
 // (0x94323F7F, scripts\guitar\guitar_song.qb) creates a send stack for each song on starpower_sendeffect_slot (1),
@@ -33,7 +33,7 @@
 // every pointer it is given was found in the game's memory. Anything not as expected leaves the game's own behaviour,
 // with a line in the log.
 //
-// Checked in the game on 2026-11-15 (docs/star-power-reverb.md). The first run (guitar, one player) found the echo's
+// Checked in the game on 2026-11-15 (docs/technical/star-power-reverb.md). The first run (guitar, one player) found the echo's
 // delay worked out from 60000 / the beat (the cfunc's tempo) instead of the beat itself (fixed in EchoDelay). Testing
 // builds then showed the stack as World Tour's: wired send -> echo -> sfxreverb -> highpass -> the Master buss, each
 // DSP active, World Tour's settings reached, the echo at 1.5 beats and the 3.24 s reverb measured in the sound. With

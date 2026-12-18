@@ -1,4 +1,4 @@
-// ghwor - the song list's search (blue, Quickplay+; local_docs/150, docs/song-search.md).
+// ghwor - the song list's search (blue, Quickplay+; local_docs/150, docs/technical/song-search.md).
 //
 // The scripts (src/imported_scripts.cpp, ghwor_song_search_*) open a panel of five fields (song, artist, album, charter,
 // genre), the keyboard, and set $ghwor_song_search_field and $ghwor_song_search_text. Before the list is filtered they

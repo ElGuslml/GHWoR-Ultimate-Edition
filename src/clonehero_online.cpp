@@ -1,4 +1,4 @@
-// ghwor - the player's own songs (src/clonehero_songs.cpp) in online play (docs/own-songs-online.md, local_docs/139,
+// ghwor - the player's own songs (src/clonehero_songs.cpp) in online play (docs/technical/own-songs-online.md, local_docs/139,
 // local_docs/163).
 //
 // A song crosses the network as its 32-bit key only, and each machine loads its own files: both must have the same

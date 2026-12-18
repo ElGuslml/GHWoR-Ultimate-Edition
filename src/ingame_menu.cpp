@@ -1,4 +1,4 @@
-// ghwor - the in-game menu for the note highway (local_docs/155, docs/ingame-menu.md): the SDK's game menu
+// ghwor - the in-game menu for the note highway (local_docs/155, docs/technical/ingame-menu.md): the SDK's game menu
 // (rex::ui::GameMenuConfig, change 142 and its GXNova look) opened by BACK in a song's pause. While it shows, the
 // pause's menu, curtain and helpers are hidden (our ghwor_menu_pause_watch reads $ghwor_menu_hide), so the frozen
 // highway is seen behind the panel, and every row applies at once:

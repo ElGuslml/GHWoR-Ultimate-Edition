@@ -17,7 +17,7 @@ to it with their addresses translated ([`fixes-from-gh5.md`](fixes-from-gh5.md))
   [extract-xiso](https://github.com/XboxDev/extract-xiso/releases) and copy all of it into `assets/`, so that
   `assets/default.xex` exists (title ID `41560883`, version 0.0.0.1, XDK 2.0.11164). The expected executable has
   CRC32 `62201F03`; `GHWoRRecomp.exe` warns at startup if yours is a different version. See
-  [`assets/README.md`](../assets/README.md).
+  [`assets/README.md`](../../assets/README.md).
 
 ## Building
 
@@ -92,11 +92,10 @@ ships it. `installer/ghwor.iss` is its Inno Setup installer. The icon is `res/ic
 
 ## How the SDK is modified
 
-`thirdparty/rexglue-sdk` is [ElGuslml/rexglue-sdk](https://github.com/ElGuslml/rexglue-sdk), branch `ghmetal` (the
-`recomp` line and the changes made since for the Guitar Hero games): the
-official ReXGlue SDK's nightly of 2026-10-02 (v0.10.0 and 24 later commits) with the changes this project, GH5Recomp,
-GHVanHRecomp, GHMetalRecomp, KameoRecomp, GRAWRecomp (Ghost Recon Advanced Warfighter), POTCAWERecomp (Pirates of the
-Caribbean: At World's End) and [NativeXRenderer](https://github.com/ElGuslml/NativeXRenderer) need, one commit each.
+`thirdparty/rexglue-sdk` is [ElGuslml/rexglue-sdk](https://github.com/ElGuslml/rexglue-sdk), branch `main`: the
+official ReXGlue SDK's 0.13 line with the changes this project, the other Guitar Hero recompilations, KameoRecomp,
+GRAWRecomp (Ghost Recon Advanced Warfighter), POTCAWERecomp (Pirates of the Caribbean: At World's End) and
+[NativeXRenderer](https://github.com/ElGuslml/NativeXRenderer) need, one commit each.
 None of the general fixes is specific to one game, and the options they add are off by default (this game sets the ones
 it needs in `src/startup.cpp`); the ones for NativeXRenderer change nothing while it is off. The branch's `RECOMP.md`
 lists them, and each commit message explains its change.
@@ -119,17 +118,17 @@ The work lands in groups, so a pull request needs updating only when a group is 
 Each merge into `dev` is announced with what it brings and the shared files it touched. The open `feat/` branches show
 what is being worked on; to avoid working on the same files, open a draft pull request early.
 
-**The submodules.** NativeXRenderer, RecompLauncher and the SDK fork share the branch `ghmetal` with the other
+**The submodules.** NativeXRenderer, RecompLauncher and the SDK fork share the branch `main` with the other
 recompilations. A group that changes a submodule uses the same `feat/<topic>` there; when the group is done, that branch
-is merged into `ghmetal` first, the game's branch records the merge, and the game's branch is merged into `dev`. A pull
-request to a submodule targets `ghmetal`, and the game's pull request records the submodule pull request's commit.
+is merged into `main` first, the game's branch records the merge, and the game's branch is merged into `dev`. A pull
+request to a submodule targets `main`, and the game's pull request records the submodule pull request's commit.
 
 **Rules that keep conflicts small:**
 - **Numbers given at merge, in the order merged:** NativeXRenderer's decisions (`docs/decisions.md`: a pull request
   writes `D-next: <title>`, `D-next-2`, ..., in code comments too), the SDK's changes (`RECOMP.md`: `next`) and
   RecompLauncher's version (its `CHANGELOG.md` entry under `## Unreleased`, `launcher_version.h` untouched).
-- **The shared indexes** (`README.md`'s tables, `res/README.txt`, `docs/README.md`): the maintainer updates them at
-  merge. A pull request brings its own note, `docs/<topic>.md`, and says in its description what the indexes should
+- **The shared indexes** (`README.md`'s tables, `res/README.txt`, `docs/technical/README.md`): the maintainer updates them at
+  merge. A pull request brings its own note, `docs/technical/<topic>.md`, and says in its description what the indexes should
   say.
 - **Hooks:** a new feature's `[[midasm_hook]]`s, functions and switch tables go in a file of their own,
   `hooks/<topic>.toml`, listed in the `includes` array at the top of `ghwor_functions.toml` (one line each). The

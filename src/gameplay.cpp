@@ -1,4 +1,4 @@
-// ghwor - the launcher's Mods > Gameplay: how the game takes the player's input (docs/mods.md, local_docs/82). Off by
+// ghwor - the launcher's Mods > Gameplay: how the game takes the player's input (docs/technical/mods.md, local_docs/82). Off by
 // default, as on the console.
 //
 // - Sustain drop leniency (ghwor_sustain_leniency_ms, 0-200 ms; Clone Hero's setting of that name): a sustained note's

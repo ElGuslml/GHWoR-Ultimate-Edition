@@ -1,5 +1,5 @@
 // ghwor - the note highway's picture from the player's folder of images: one chosen, or a random one at each song,
-// each darkened toward black as the player asks (the launcher's Mods > Highway gallery; docs/mods.md,
+// each darkened toward black as the player asks (the launcher's Mods > Highway gallery; docs/technical/mods.md,
 // local_docs/52). NativeXRenderer draws the image instead of the highway's texture, Highway_Guitar_01
 // (38E266C86DB5FC0C, its D176 hash), through its D177 ReplaceTexture: decoded on a worker thread, so the next random
 // one is preloaded while a song plays and shown at the next song's start. A song's start is GeneratePosTable

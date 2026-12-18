@@ -1,4 +1,4 @@
-# The song list sorted with a leading "The" counted (src/song_sort.cpp, docs/song-list-order.md). The game drops "The "
+# The song list sorted with a leading "The" counted (src/song_sort.cpp, docs/technical/song-list-order.md). The game drops "The "
 # when it sorts titles and artists and when it picks a song's alphabetical header; each of its three tests is answered
 # "not equal" right after the compare.
 [[midasm_hook]]

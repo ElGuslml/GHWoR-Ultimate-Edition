@@ -1,5 +1,5 @@
 // ghwor - the song list sorted by source: the player's own songs (the Clone Hero and Rock Band sources) under a red row
-// per list (local_docs/150, docs/song-list-lists.md).
+// per list (local_docs/150, docs/technical/song-list-lists.md).
 //
 // A list is a playlist that holds songs itself: the library's list= line of a song (Clone Hero's playlist, the first
 // folder below the chosen one or song.ini's, then those inside it down to the song's), named by its last one ("Tier 01 -

@@ -93,7 +93,7 @@ constexpr Default kDefaults[] = {
     // 5.3 ms), not in the bursts of two the host device frees frames in. FMOD's mixer polls how far its
     // two-block ring has been read and missed most blocks: from the title screen on, the music played as
     // noise. Counted from the start, the callback's own work is part of the 3 ms, so a slower CPU keeps up
-    // (SDK change 82; docs/audio-crackling.md). 0 = the SDK default (no spacing).
+    // (SDK change 82; docs/technical/audio-crackling.md). 0 = the SDK default (no spacing).
     {"apu.callback_min_interval_us", "3000"},
     // Audio frames queued for the sound device (5.3 ms each): 4 is the least the SDK allows, 21 ms less
     // delay between a strum and its sound than the SDK's 8. With the calls spaced the queue stays full
@@ -301,9 +301,9 @@ constexpr Default kDefaults[] = {
     // instrument and for one or more players, instead of the venue's reverb. The band, the crowd and the vocals do not
     // change. false = as on the console. With it on, ghwor_star_power_reverb_send_db (dB added to World Tour's send, 0)
     // and ghwor_star_power_reverb_multi_preset (true: World Tour's settings for several players for one player too) can
-    // be added here to tune it (docs/star-power-reverb.md).
+    // be added here to tune it (docs/technical/star-power-reverb.md).
     {"ghwor.star_power_reverb", "false"},
-    // The launcher's Mods (src/mods.cpp, docs/mods.md), changes of the game's own script data when it starts. The note
+    // The launcher's Mods (src/mods.cpp, docs/technical/mods.md), changes of the game's own script data when it starts. The note
     // highway's size, every player's, in percent (the launcher offers 40-120; toward the screen's bottom, the gems, sidebars and
     // meters with it); its width, every player's (50-120: the lanes, gems and buttons at the same height); its length in time in percent (100, 125, 150, 170: the notes seen that much earlier, the console's
     // highway continued in its own perspective, at the same speed at the strike line, for every player); its perspective in
@@ -337,7 +337,7 @@ constexpr Default kDefaults[] = {
     // go is still held for that long, so letting go a moment early to reach the next note, or lifting a fret for an
     // instant, does not drop the sustain. 0 = as on the console.
     {"ghwor.sustain_leniency_ms", "0"},
-    // How guitar and bass notes are judged (src/hit_engine.cpp, docs/hit-engine.md): "wor" (the game's own, its hit
+    // How guitar and bass notes are judged (src/hit_engine.cpp, docs/technical/hit-engine.md): "wor" (the game's own, its hit
     // window placed around the note: on the console a window shortened by close notes closed before the note),
     // "casual", "precise" (YARG's presets) or "custom" (the settings below, and the infinite front-end).
     {"ghwor.hit_preset", "wor"},
@@ -357,7 +357,7 @@ constexpr Default kDefaults[] = {
     // The hit window drawn on the note highway (src/hit_window_band.cpp): a gray band under the notes where they can be
     // hit, for guitar and bass. false = as on the console.
     {"ghwor.hit_window_band", "false"},
-    // The song's lyrics on screen while playing an instrument (src/lyrics.cpp, docs/lyrics.md): the game's own
+    // The song's lyrics on screen while playing an instrument (src/lyrics.cpp, docs/technical/lyrics.md): the game's own
     // lyrics-only highway, which it never switches on. false = as on the console.
     {"ghwor.show_lyrics", "false"},
     {"ghwor.lyrics_size", "100"},
@@ -365,11 +365,11 @@ constexpr Default kDefaults[] = {
     // (src/clonehero_notes.cpp); false = as on the console, where neither can be hit.
     {"ghwor.clonehero_notes", "true"},
     // With others online, the player's own songs that all of them have too, matched by their notes
-    // (src/clonehero_online.cpp, docs/own-songs-online.md); false = none of the player's own songs online.
+    // (src/clonehero_online.cpp, docs/technical/own-songs-online.md); false = none of the player's own songs online.
     {"ghwor.own_songs_online", "true"},
     // A song of the player's own with four drum lanes on the four-lane highway with any kit (src/drums.cpp).
     {"ghwor.song_drum_lanes", "true"},
-    // Images that replace the game's textures (NativeXRenderer's D176, docs/mods.md): a folder next to the executable, each
+    // Images that replace the game's textures (NativeXRenderer's D176, docs/technical/mods.md): a folder next to the executable, each
     // image named by the texture's hash (16 hexadecimal digits, then anything; .png, .jpg or .jpeg; subfolders too); the
     // note highway's is 38E266C86DB5FC0C. native_x_renderer_texture_log = true logs every texture's hash as it loads.
     {"native_x_renderer.texture_replacements", "textures"},

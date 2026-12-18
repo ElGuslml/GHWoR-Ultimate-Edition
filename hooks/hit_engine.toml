@@ -1,4 +1,4 @@
-# The hit engine's presets (src/hit_engine.cpp, docs/hit-engine.md): the hit window, strum and HOPO leniency,
+# The hit engine's presets (src/hit_engine.cpp, docs/technical/hit-engine.md): the hit window, strum and HOPO leniency,
 # anti-ghosting. All in sub_82180BA0, a player's guitar or bass input in each frame (local_docs/153, 154).
 [[midasm_hook]]
 address = 0x82180CC4   # addi r31,r1,256 (the head note's windows made: strum early f30 / late f28, hammer early f31

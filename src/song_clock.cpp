@@ -34,7 +34,7 @@
 // The report, with the option on or off: at a song's end "[song sync] the song's clock ..." gives the updates that
 // counted a blank in advance, found the count behind or had more than 10 blanks at once, and how far the game's own
 // sums are from the blanks' times: with the option off that is the clock's error in the song.
-// docs/song-clock.md; local_docs/61, 62, 64.
+// docs/technical/song-clock.md; local_docs/61, 62, 64.
 
 #include "song_clock.h"
 

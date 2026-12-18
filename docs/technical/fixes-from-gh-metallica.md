@@ -58,7 +58,7 @@ four with "4 lanes". **Off:** `ghwor_drum_kit_five_lanes = false` (the game's ow
 
 ## Other things that came with the move
 
-- The mouse cursor hides over the game after 2 seconds without moving it (SDK change 103): `docs/mouse-cursor.md`.
+- The mouse cursor hides over the game after 2 seconds without moving it (SDK change 103): `docs/technical/mouse-cursor.md`.
 - Settings → Audio (launcher 3.19, SDK change 85: the output device by name, the channels, the volume, mute while
   another window is in front; low latency audio moved there from Game) and Settings → Graphics → the graphics card
   (SDK change 86, NativeXRenderer D141). Nothing of the game's own.
@@ -74,4 +74,4 @@ four with "4 lanes". **Off:** `ghwor_drum_kit_five_lanes = false` (the game's ow
   scripts still define `createguitartaptrail` and `destroyguitartaptrail` (`highway_2d.qb`), but no script calls them
   and no code names them (their QBKeys appear nowhere in the executable).
 - **The red border over the whole width at ultrawide**: GH5's own fix, already here (`ghwor_ultrawide_overlays`,
-  `docs/fixes-from-gh5.md`).
+  `docs/technical/fixes-from-gh5.md`).

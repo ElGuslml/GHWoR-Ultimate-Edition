@@ -1,5 +1,5 @@
 // ghwor - the launcher's Mods > Highway > Note effects: the flames and sparks the game draws on the strike line, each
-// hidden by a switch of its own (docs/mods.md, local_docs/82). All on as on the console.
+// hidden by a switch of its own (docs/technical/mods.md, local_docs/82). All on as on the console.
 //
 // - The burst on a hit (ghwor_fx_hit_burst) and Star Power's blue one (ghwor_fx_star_power_burst): GuitarEvent_HitNote
 //   (guitar_events.qb) spawns GuitarEvent_HitNote_Spawned, which calls the C function NoteFX (sub_821E63A8) with the

@@ -1,6 +1,6 @@
 // ghwor - the launcher's Mods page: the note highway's size, length, perspective and style, and the crowd. Each is a
 // change of the game's own script data (src/script_globals.cpp), found and checked in the game with a probe
-// (local_docs/47-mods-plan.md, 48, 49; docs/mods.md). They apply when the game starts.
+// (local_docs/47-mods-plan.md, 48, 49; docs/technical/mods.md). They apply when the game starts.
 //
 // - Highway scale (every player): the whole highway times s, toward the middle of the screen's bottom edge (the strike
 //   line at y = 720 - 65 s), in the data the game builds it from: highway_guitar1's sizes (generate_pos_table makes the position table, the buttons, the rails' offsets and
@@ -410,7 +410,7 @@ void Configure() {
     // Its scripts' setlagoffsets adds default_lag_settings, then default_lag_settings_dolbydigital when
     // IsDolbyDigitalEnabled; on xenon -45 / -61 / +53 and -30 / -30 / -30 ms (gem, input, drum MIDI). The base takes the
     // Dolby offsets and the Dolby set adds nothing: -75 / -91 / +23 with 5.1, stereo and mono alike, the timing every
-    // player had while the SDK always answered Dolby Digital (docs/speakers-and-dolby.md).
+    // player had while the SDK always answered Dolby Digital (docs/technical/speakers-and-dolby.md).
     if (ghwor::GetSettings().dolby_timing.Get()) {
       script::Set("default_lag_settings.xenon.gem_lag_ms", -45 - 30);
       script::Set("default_lag_settings.xenon.input_lag_ms", -61 - 30);

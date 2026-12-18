@@ -30,7 +30,7 @@ bool CheckGameFiles(const std::filesystem::path& game_root);
 // saves into it, the saves stay in the user data folder. From GhworApp::OnInit, before the title loads.
 void ConfigureProfile(const std::filesystem::path& user_root);
 
-// The mod packs the launcher switched on (its Mods tab's Packs section, docs/mods.md): the files\ folder of each pack
+// The mod packs the launcher switched on (its Mods tab's Packs section, docs/technical/mods.md): the files\ folder of each pack
 // <user_root>\Mods\enabled.txt names, in its order, as the SDK's title.game_overlays (a later one's file wins), locked by
 // the game's code; the list, even empty, wins over a game_overlays of ghwor.toml or of a REX_ environment variable.
 // Unless title.game_overlays was given on the command line; without enabled.txt nothing changes. A line that is not one

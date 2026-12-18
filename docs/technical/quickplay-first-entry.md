@@ -34,7 +34,7 @@ interface, in a fixed pool (`sub_8258F488`). When the pool is empty, the element
 a null rectangle without checking it. The next update of that element (`sub_82581D00`) writes through it, and the
 game ends.
 
-The Rocker Creator's crash with 188 characters on one level (`docs/imported-characters-room.md`) was the same pool.
+The Rocker Creator's crash with 188 characters on one level (`docs/technical/imported-characters-room.md`) was the same pool.
 
 ## Fix
 

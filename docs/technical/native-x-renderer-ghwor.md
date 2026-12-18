@@ -1,7 +1,7 @@
 # NativeXRenderer in Guitar Hero: Warriors of Rock
 
 The game's side of NativeXRenderer (`native_x_renderer/`, the library that hooks a game's Direct3D calls and draws
-on the host). The hooks and the profile are in [`src/native_x_renderer_ghwor.cpp`](../src/native_x_renderer_ghwor.cpp);
+on the host). The hooks and the profile are in [`src/native_x_renderer_ghwor.cpp`](../../src/native_x_renderer_ghwor.cpp);
 the library's checklist is `native_x_renderer/docs/integrating-a-game.md`.
 
 **Status (2026-11-07):** GH5's side, mapped to this game's library; FXAA and SMAA. The default renderer, as in GH5

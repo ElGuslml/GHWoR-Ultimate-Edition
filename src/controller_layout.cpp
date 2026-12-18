@@ -35,7 +35,7 @@
 // the frame between ended the earlier note's sustain too. For the controller code, while an earlier note's fret still
 // sustains, some of the current note's frets held count as all of them: the ones let go end on their own, the earlier
 // one goes on. A fret pressed outside the note still ends it all, and a sustain without an earlier note's is GH III's.
-// docs/controller-gh3-layout.md, local_docs/21-gh3-controller.md.
+// docs/technical/controller-gh3-layout.md, local_docs/21-gh3-controller.md.
 
 #include "keyboard.h"
 

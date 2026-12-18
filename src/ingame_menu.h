@@ -1,4 +1,4 @@
-// ghwor - the in-game menu for the note highway (local_docs/155, docs/ingame-menu.md): the SDK's game menu opened
+// ghwor - the in-game menu for the note highway (local_docs/155, docs/technical/ingame-menu.md): the SDK's game menu opened
 // with BACK in a song's pause, the pause's own elements hidden behind it, every row applied at once.
 #pragma once
 

@@ -1,5 +1,5 @@
 # Cloth (the characters' hair and clothes, .clt) steps by the real time since its last step instead of a fixed 1/30 s
-# (src/cloth_step.cpp, ghwor_cloth_real_time, on; docs/cloth-step.md). The step is a job per piece (sub_825F7A88 ->
+# (src/cloth_step.cpp, ghwor_cloth_real_time, on; docs/technical/cloth-step.md). The step is a job per piece (sub_825F7A88 ->
 # sub_82674D48): the forces (sub_825F60A0) use 30.0 as 1/dt, the integration (sub_825F5CB8) gets 1/30 in f1.
 [[midasm_hook]]
 address = 0x82674D5C   # lwz r29,68(r3) (sub_82674D48: r31 = the piece's simulation, just loaded)

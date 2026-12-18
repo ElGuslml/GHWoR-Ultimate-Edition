@@ -1,4 +1,4 @@
-// ghwor - the song's lyrics on screen while playing an instrument (ghwor_show_lyrics; docs/lyrics.md).
+// ghwor - the song's lyrics on screen while playing an instrument (ghwor_show_lyrics; docs/technical/lyrics.md).
 //
 // The game has a lyrics-only highway it never switches on. start_gem_scroller, with the global g_backup_vocals_enabled
 // (0 on the disc) and at most three players, calls AddBackupVocalsHighway (sub_8217C140) with the first player's

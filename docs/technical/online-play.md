@@ -17,7 +17,7 @@ In the launcher, open **Settings > Online** and turn **Online play** on, on ever
 - Steam shows the game as Spacewar (app 480).
 - Steam carries the game's traffic between the players through its relays, so no port needs to be opened.
 
-The options are the same as GH Metallica's (its `docs/online-play.md`): `online_play`, `online_steam`, `online_host`,
+The options are the same as GH Metallica's (its `docs/technical/online-play.md`): `online_play`, `online_steam`, `online_host`,
 `online_port`, `online_upnp` and `online_xuid`, written to `ghwor_options.toml`.
 
 ## In the game

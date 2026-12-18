@@ -93,7 +93,7 @@ inline constexpr bool kNativeXRendererDefault = true;
 // page's AMD FSR 3.1 and NVIDIA DLSS. The game's split render stays on with them (src/options.cpp, as on the console)
 // and they run once a pair of frames, the view paused in the stage's frame and finished in the band's, at the whole
 // scene's copy before the screen effects (NativeXRenderer's D159; each camera cut starts their history again,
-// src/camera_cuts.cpp, D158). Played in a song (2026-11-10, docs/native-x-renderer-ghwor.md's DLAA, DLSS and FSR 3.1):
+// src/camera_cuts.cpp, D158). Played in a song (2026-11-10, docs/technical/native-x-renderer-ghwor.md's DLAA, DLSS and FSR 3.1):
 // DLSS Quality and Performance at 3840x2160, the motion as smooth as SMAA's, no ghosting on the band, 60 FPS held with
 // the CNN model on an RTX A2000; DLAA and FSR 3.1 the same. Far lit windows that flickered with all of them, drawn
 // again by the bloom after the upscale point, no longer do (NativeXRenderer's D161). Before D159 DLSS needed the split
@@ -189,20 +189,20 @@ inline constexpr std::array<Language, 5> kLanguages{{
 //   stronger). GH Van Halen's ink blotches are not part of GH5's composite, nor of this game's (the same as GH5's): no
 //   switch.
 // - Display > Smoothness: the 3D scene drawn in every frame, off as on the console (the engine's split render mode off,
-//   src/split_render.cpp, docs/scene-every-frame.md).
-// - Graphics > Upscaling, two for DLSS, DLAA and FSR 3.1 (docs/native-x-renderer-ghwor.md), each shown only where it
+//   src/split_render.cpp, docs/technical/scene-every-frame.md).
+// - Graphics > Upscaling, two for DLSS, DLAA and FSR 3.1 (docs/technical/native-x-renderer-ghwor.md), each shown only where it
 //   does something: the upscaler's view ended after the bloom and the depth of field, which are then drawn at its input
 //   size (src/native_x_renderer_ghwor.cpp's ghwor_upscale_after_effects; also the 3D scene drawn smaller, NativeXRenderer's
 //   D174), and NativeXRenderer's DLSS evaluation one frame late (its D164, native_x_renderer_upscale_late, DLSS's
 //   upscaling modes only, not DLAA), which evens out the two kinds of frame the split render alternates. The two are
 //   independent of each other: src/options.cpp logs what the second does with and without the first.
 // - Game > Starting the game: GH Metallica's boot videos shortened (the logos ended once the game has loaded, the intro
-//   movie not played; src/intro.cpp, docs/fixes-from-gh-metallica.md).
+//   movie not played; src/intro.cpp, docs/technical/fixes-from-gh-metallica.md).
 // - Mods > Sound: Guitar Hero World Tour's Star Power sound, the player's instrument through World Tour's echo, reverb
-//   and high pass while their Star Power is on (src/star_power_reverb.cpp, docs/star-power-reverb.md).
+//   and high pass while their Star Power is on (src/star_power_reverb.cpp, docs/technical/star-power-reverb.md).
 // - Mods > Tools: the game's debug menu (src/debug_menu.cpp), before the launcher's Debug keys.
 // - Mods > Stage (launcher 3.29): the crowd, hidden during songs by the game's own soundcheck cheat (src/mods.cpp,
-//   docs/mods.md). Mods > Sound: the whammy bar's bend of a held sustain, on as on the console (src/mods.cpp).
+//   docs/technical/mods.md). Mods > Sound: the whammy bar's bend of a held sustain, on as on the console (src/mods.cpp).
 // - Launcher 3.30's Mods tab (Gustavo's "mods-galeria" mockup): Sound in the mockup's order, the whammy's sound first,
 //   then World Tour's Star Power sound, then the track lowered on a miss (on as on the console; its volume under it).
 // - Launcher 3.32: Mods > Highway's notes at the console's speed whatever the perspective (off as on the console; under
@@ -246,7 +246,7 @@ inline constexpr std::array<Toggle, 22> kToggles{{
 // highway's size (40-120 % by 5, Gustavo's steps), its width at the same height (50-120 % by 5), its length in time (the console's highway continued
 // in its own perspective, the notes seen earlier at the same speed: 100, 125, 150, 170 %), its perspective (25-150 % of
 // the console's compression by 25: flatter or steeper) and its look (the original, or the community's black highway),
-// each a change of the game's script data when it starts (src/mods.cpp, docs/mods.md). Mods > Sound: how much of the
+// each a change of the game's script data when it starts (src/mods.cpp, docs/technical/mods.md). Mods > Sound: how much of the
 // player's instrument track stays on a miss (0-100 % by 10, Gustavo's steps; 0 = muted as on the console). Their titles, hints, help and the styles'
 // names are game.cpp's (GameTexts::choices, choice_help, choice_values).
 inline constexpr const char* kHighwayScales[] = {"40",  "45",  "50",  "55",  "60",  "65",  "70",  "75",  "80",
@@ -273,7 +273,7 @@ inline constexpr const char* kLyricsSizes[] = {"50", "75", "100", "125"};
 inline constexpr const char* kDofStrengths[] = {"0", "25", "50", "75", "100"};
 inline constexpr const char* kMotionBlurStrengths[] = {"0", "25", "50", "75", "100", "150", "200"};
 // GXNova (2026-12-13): Customize > Hit window, how guitar and bass notes are judged (src/hit_engine.cpp,
-// docs/hit-engine.md, local_docs/154): a preset, Default (WoR's own, its window placed around the note), Casual and
+// docs/technical/hit-engine.md, local_docs/154): a preset, Default (WoR's own, its window placed around the note), Casual and
 // Precise (YARG's Casual and Precision) or Custom, and the rows it governs (kPresetValues). The switches are rows of two
 // values ("false", "true") so that they come in this order with the others. 2026-12-15 (Gustavo: too many of them, some
 // undoing others): three window types, the size only with those that use it, half of the window before the note always,
@@ -371,14 +371,14 @@ inline constexpr HighwayAssets kHighwayAssets{
 
 // --- Downloadable content ---
 
-// The DLC page (page_dlc.cpp, dlc.h; docs/dlc.md): the player's DLC folder, its packages read by the game where they
+// The DLC page (page_dlc.cpp, dlc.h; docs/technical/dlc.md): the player's DLC folder, its packages read by the game where they
 // are (SDK change 80, content_packages.txt); packages extracted by launchers before 3.16 still read. Checked with a
 // collection of 191 packages on a hard disk (154 for this game) and a Guitar Hero 5 package: its songs show in
 // Quickplay+.
 inline constexpr bool kHasDlcPage = true;
 inline constexpr DlcMode kDlcMode = DlcMode::kFolder;
 
-// Which packages the game reads (docs/dlc.md; GH5Recomp's local_docs/20). Its script 5A4B6A0C resolves every content
+// Which packages the game reads (docs/technical/dlc.md; GH5Recomp's local_docs/20). Its script 5A4B6A0C resolves every content
 // folder by a manifest, as Guitar Hero 5: a package is known by the QBKey of its display name (sub_823B0A48; its first
 // 42 characters, XCONTENT's length: the community's packs with longer names carry the manifest of the first 42, "All
 // Nightmare Long - GHWT" and "Free Bird Wii Edition") and must carry "cmanifest_<key>.pak.xen", be named in another
@@ -388,14 +388,14 @@ inline constexpr DlcRule kDlcRule{.manifest_prefix = "cmanifest_",
                                   .name_length = 42,
                                   .known_names = kDlcDiscNames,
                                   .foreign = DlcForeign::kDamaged};
-// The content index of every package (RecompLauncher's dlc_index.h; local_docs/159, docs/dlc.md): the game loads the
+// The content index of every package (RecompLauncher's dlc_index.h; local_docs/159, docs/technical/dlc.md): the game loads the
 // song lists of one package only, the one whose cdl<N>.pak has the highest number, so before each Play the launcher
 // merges every package's into its own (DLC folder\gxnova-dlc-index, cdl2147483647).
 inline constexpr bool kDlcIndex = true;
 
 // --- Mod packs ---
 
-// The Mods tab's Packs section (RecompLauncher next, mod_packs.h; docs/mods.md): the players' mods as folders of
+// The Mods tab's Packs section (RecompLauncher next, mod_packs.h; docs/technical/mods.md): the players' mods as folders of
 // files in <user data>\Mods, each switched on or off, a pack with patches made from the player's own game files when it
 // is switched on. The game mounts the packs on over its files (src/startup.cpp's ConfigureModPacks, the SDK's
 // game_data_overlays).
@@ -495,7 +495,7 @@ inline constexpr int kMicrophoneGainDefault = -12;
 
 // A controller or the keyboard playing drums (launcher 3.19.1, the Instrument row): the SDK's gamepad_device_subtypes
 // gives it XInput's drum kit subtype, 8. This game has GH Metallica's and GH5's code for it
-// (docs/fixes-from-gh-metallica.md): sub_823CF718 makes a drum kit the game's type 11 (and remembers its capability
+// (docs/technical/fixes-from-gh-metallica.md): sub_823CF718 makes a drum kit the game's type 11 (and remembers its capability
 // flags' bit 0 as 128 at +120 of the controller port), src/drums.cpp turns 11 into 10 (Guitar Hero's five lanes) at its
 // first state read unless that flag is set (the game itself only while the kit held the left stick's click, a Guitar
 // Hero kit's sign, so every other kit played on four lanes), and the script function UseFourLaneHighway (sub_8217F7F0 ->
@@ -510,7 +510,7 @@ inline constexpr bool kHasFourLaneDrums = true;
 // --- Online ---
 
 // Settings > Online (launcher 3.20): online play between friends (the SDK's online_play, its changes 89-103 and 106),
-// through Steam (rexsteam.exe; kOnlineByAddress stays false, as in GH Metallica). docs/online-play.md.
+// through Steam (rexsteam.exe; kOnlineByAddress stays false, as in GH Metallica). docs/technical/online-play.md.
 inline constexpr bool kHasOnline = true;
 
 // --- The controls in the game's words ---

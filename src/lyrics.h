@@ -1,4 +1,4 @@
-// ghwor - the song's lyrics on screen while playing an instrument (src/lyrics.cpp, docs/lyrics.md).
+// ghwor - the song's lyrics on screen while playing an instrument (src/lyrics.cpp, docs/technical/lyrics.md).
 
 #pragma once
 

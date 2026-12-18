@@ -1,4 +1,4 @@
-# The in-game highway menu (src/ingame_menu.cpp, docs/ingame-menu.md).
+# The in-game highway menu (src/ingame_menu.cpp, docs/technical/ingame-menu.md).
 
 # UpdateGemPositions' work on a player's highway object (r3; +4 its player, +56 its gems): the gems already on the
 # highway keep the lane they were made on (their start and end at +0x403C .. +0x703C, their sizes at +0x803C ..

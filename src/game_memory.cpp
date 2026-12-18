@@ -1,4 +1,4 @@
-// The game's memory: more room than the console had (docs/game-memory.md, local_docs/119).
+// The game's memory: more room than the console had (docs/technical/game-memory.md, local_docs/119).
 //
 // The engine takes all of its memory at the boot as one block: the memory manager's init (sub_82392A08) asks
 // sub_820D0430 for 372 MiB, takes 12 MiB off and allocates the rest, 360 MiB, with XPhysicalAlloc. Every heap is a

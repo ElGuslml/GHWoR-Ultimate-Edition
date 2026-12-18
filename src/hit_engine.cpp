@@ -1,4 +1,4 @@
-// ghwor - how the game judges a guitar's or bass's notes, by preset (docs/hit-engine.md, local_docs/153, 154): Default
+// ghwor - how the game judges a guitar's or bass's notes, by preset (docs/technical/hit-engine.md, local_docs/153, 154): Default
 // (WoR), Casual, Precise (YARG's Casual and Precision) or Custom, ghwor.hit_preset; Custom takes each value from its
 // own setting. All in sub_82180BA0, a player's input in each frame.
 //

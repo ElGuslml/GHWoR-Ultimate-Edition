@@ -1,5 +1,5 @@
 // ghwor - the hit window drawn on the note highway, as Clone Hero's "Show Hit Window" (ghwor.hit_window_band, off;
-// docs/hit-engine.md, local_docs/160).
+// docs/technical/hit-engine.md, local_docs/160).
 //
 // A gray band under the notes, from where a note is when its window opens to where it is when the window closes: the
 // engine's own window (src/hit_engine.cpp) of the next note to hit, so with a dynamic window it shrinks and grows with

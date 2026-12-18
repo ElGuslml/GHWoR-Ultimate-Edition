@@ -1,4 +1,4 @@
-// The render thread does not leave a scene with its lighting job unfinished (docs/lighting-job.md).
+// The render thread does not leave a scene with its lighting job unfinished (docs/technical/lighting-job.md).
 //
 // Stage 3 of a scene's render stages (sub_82554A40) queues the lighting job sub_82648B08 (job group 365, through
 // sub_826492B0), and stage 9 (sub_82554D60 -> sub_825F14C8) waits for the group and draws the light volume the job

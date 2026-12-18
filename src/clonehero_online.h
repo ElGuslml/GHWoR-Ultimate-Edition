@@ -1,5 +1,5 @@
 // ghwor - the player's own songs (src/clonehero_songs.cpp) in online play: those everyone has, matched by their notes
-// (docs/own-songs-online.md).
+// (docs/technical/own-songs-online.md).
 #pragma once
 
 namespace clonehero_online {

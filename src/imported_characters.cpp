@@ -1514,7 +1514,7 @@ bool ReadScriptsFile(const std::string& data, std::vector<qb::Script>& scripts, 
 // The imported songs' folders (RecompLauncher's kImportedSongsPrefix, "imported-songs-<game>", in the downloadable
 // content folder <user data>\0000000000000000\41560883\00000002): their manifests' names as the game asks for a
 // folder's ("cmanifest_%x.pak", the key of its display name: the folder's name in lower case, any other character than
-// a letter or a digit an underscore, cut at 42; docs/dlc.md), for imported_resolve_song_folders (src/imported_scripts.cpp).
+// a letter or a digit an underscore, cut at 42; docs/technical/dlc.md), for imported_resolve_song_folders (src/imported_scripts.cpp).
 // The imported songs' content folders (imported-songs-<game>), with their names in lower case.
 std::vector<std::pair<std::filesystem::path, std::string>> ImportedSongFolders() {
   std::vector<std::pair<std::filesystem::path, std::string>> folders;

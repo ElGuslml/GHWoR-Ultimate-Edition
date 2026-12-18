@@ -1,4 +1,4 @@
-# The game's memory: more room than the console had (src/game_memory.cpp, docs/game-memory.md, local_docs/119).
+# The game's memory: more room than the console had (src/game_memory.cpp, docs/technical/game-memory.md, local_docs/119).
 # The game's block (360 MiB on the console, allocated at the boot with XPhysicalAlloc) gets
 # ghwor_memory_region_extra_mb more.
 [[midasm_hook]]

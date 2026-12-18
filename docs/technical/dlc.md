@@ -52,7 +52,7 @@ reads it if the key is in the content index on its disc (815 keys in 399 entries
 Guitar Hero 5's DLC and Death Magnetic among them: `launcher/dlc_disc_names.h`), in a manifest of another package, or
 if the package carries `cmanifest_<key>.pak.xen`. The Megadeth Track Pack has no `cmanifest`; the disc's index names
 it. A folder it cannot resolve it reports damaged ("Content package %a is damaged or unreadable"). In Guitar Hero 5,
-where the same check turns off every DLC, a player's packages of another game did that (GH5Recomp's `docs/dlc.md`).
+where the same check turns off every DLC, a player's packages of another game did that (GH5Recomp's `docs/technical/dlc.md`).
 
 GH Warriors of Rock Launcher 3.15.0 checks each installed package the same way (`kDlcRule` in `launcher/game.h`) and
 turns off the ones the game cannot resolve: their folders move to `userdata\0000000000000000\41560883\Disabled DLC`,

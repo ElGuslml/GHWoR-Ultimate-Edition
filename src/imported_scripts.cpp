@@ -350,7 +350,7 @@ if ( <imported_create_items> = 1 ))qb";
 // From Quickplay+'s first entry (main_menu_select_quickplay while quickplay_did_first_time_in is 0; no from_main_menu)
 // the game's own list without ours, as the lobby's GH WoR list: each row is a character_selection_item, one of the
 // game's 96 WindowElements, and every imported profile (songs' and kits' variants too) passed display_character_logic,
-// so a library of ~90 profiles ran the pool out and crashed (docs/quickplay-first-entry.md, local_docs/156).
+// so a library of ~90 profiles ran the pool out and crashed (docs/technical/quickplay-first-entry.md, local_docs/156).
 constexpr std::string_view kCreatorList = R"qb(// Imported characters (imported_creator_*): the level's own profiles.
 if GotParam struct{from_main_menu}
     imported_creator_list profile_list = <profile_list>
@@ -1576,7 +1576,7 @@ void PatchSceneSwap(Text& t) {
 }
 
 
-// --- The guitar's open notes, as the bass's (docs/clone-hero-notes.md) -----------------------------------------------
+// --- The guitar's open notes, as the bass's (docs/technical/clone-hero-notes.md) -----------------------------------------------
 // The game's own guitar charts have no open note: its flames while one is held are the bass's only, and its wave on a
 // hit takes the drum kick's orange.
 void PatchOpenWhammy(Text& t) {

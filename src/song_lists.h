@@ -1,5 +1,5 @@
 // ghwor - the song list sorted by source: the player's own songs (the Clone Hero and Rock Band sources) under a red row
-// per list, the playlist they are in (local_docs/150 and 159, docs/song-list-lists.md).
+// per list, the playlist they are in (local_docs/150 and 159, docs/technical/song-list-lists.md).
 #pragma once
 
 #include <cstdint>

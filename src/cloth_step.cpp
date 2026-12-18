@@ -1,4 +1,4 @@
-// Cloth steps by the real time since its last step (docs/cloth-step.md).
+// Cloth steps by the real time since its last step (docs/technical/cloth-step.md).
 //
 // WoR moves its characters' hair and clothes with vertex cloth (.clt, local_docs/90). Each piece's step is a job
 // (sub_825F7A88 queues sub_82674D48), run when the character's animation tree marks the frame (sub_82459CB8: its

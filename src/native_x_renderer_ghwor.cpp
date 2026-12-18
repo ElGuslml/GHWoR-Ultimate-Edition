@@ -8,7 +8,7 @@
 // layout is GH5's up to the vertex declaration (the dirty masks, the constants, the register shadow, the fence and the
 // flags at the same offsets, each used as often in both libraries); from it on every field is 168 bytes later, the
 // draw state at the end 176 to 212. The resource objects are GH5's. Every address and offset here, with its evidence,
-// is in docs/native-x-renderer-ghwor.md. The hooks only run the original function unless a NativeXRenderer feature
+// is in docs/technical/native-x-renderer-ghwor.md. The hooks only run the original function unless a NativeXRenderer feature
 // is on (--native_x_renderer_trace, --native_x_renderer_verify, --native_x_renderer).
 
 #include "native_x_renderer_ghwor.h"

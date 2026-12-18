@@ -1,4 +1,4 @@
-// ghwor - the song list sorted with a leading "The" counted (docs/song-list-order.md).
+// ghwor - the song list sorted with a leading "The" counted (docs/technical/song-list-order.md).
 //
 // The game sorts the song list's texts (titles, artists) in sub_820F97D8: both texts in capitals, a leading "THE "
 // skipped (the wide string at 0x820015EC), then a leading "(" skipped, then compared. The alphabetical headers

@@ -1,5 +1,5 @@
 // ghwor - notes the game's own charts hardly use, hit as Clone Hero hits them (ghwor_clonehero_notes, on;
-// docs/clone-hero-notes.md, local_docs/132 section 19). sub_82180BA0 is a player's input in each frame.
+// docs/technical/clone-hero-notes.md, local_docs/132 section 19). sub_82180BA0 is a player's input in each frame.
 //
 // - Chords in a tap phrase. A phrase takes the frets held as their highest one (sub_821802E0, 0x82181520: a tap is hit
 //   with lower frets still held), which no chord ever is, and in a phrase a chord reads nothing else, not even a strum

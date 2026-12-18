@@ -1,5 +1,5 @@
 // ghwor - the strike line's and the rails' effects at the highway's scale (ghwor_highway_scale, src/mods.cpp;
-// docs/mods.md, local_docs/54).
+// docs/technical/mods.md, local_docs/54).
 //
 // The highway scale shrinks or grows highway_guitar1, so everything the game places and sizes by the position table
 // follows it. The effects have fixed sizes of their own:

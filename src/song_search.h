@@ -1,5 +1,5 @@
 // ghwor - the song list's search (blue, Quickplay+): the list filtered to the songs whose chosen field has every word
-// typed (local_docs/150, docs/song-search.md).
+// typed (local_docs/150, docs/technical/song-search.md).
 #pragma once
 
 #include <cstdint>

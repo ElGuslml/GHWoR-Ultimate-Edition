@@ -41,7 +41,7 @@
 // calibration screen (mock_highway_restart shuts the song player down, SongAudioDeInit, before each of its resets to 0;
 // its settings test loads a stream after its reset to -3 s and starts as any song).
 // Every song's start is logged with or without the option ("[song sync]": the clock against the stream's start at
-// SAP_Play, and what the rules did), and its end with the clock's report (src/song_clock.cpp). docs/song-sync.md;
+// SAP_Play, and what the rules did), and its end with the clock's report (src/song_clock.cpp). docs/technical/song-sync.md;
 // local_docs/61, 62, 63.
 
 #include "framerate.h"

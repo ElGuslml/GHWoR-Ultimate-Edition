@@ -267,4 +267,4 @@ The values that sound right can stay in `ghwor.toml`; World Tour's are 0 and fal
   took "bass, multiplayer, flag already on" (the bass's echo and short reverb). The guitar and the drums are not
   affected: their two presets are the same.
 - Three more effects in FMOD's mix, which runs on its own thread; `audio_keep_time` lines in the log would show a PC
-  that cannot keep up (`docs/audio-crackling.md`).
+  that cannot keep up (`docs/technical/audio-crackling.md`).

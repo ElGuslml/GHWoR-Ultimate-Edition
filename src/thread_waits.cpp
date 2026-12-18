@@ -20,7 +20,7 @@
 //
 // Sleeping in slices still woke each waiting thread thousands of times a second, and each wake costs the kernel a
 // timer and a context switch: in a song the waiting threads spent more time in the kernel than in the game. So the
-// waits that can are smarter (GH Metallica's docs/fixes-from-gh-metallica.md):
+// waits that can are smarter (GH Metallica's docs/technical/fixes-from-gh-metallica.md):
 // - A job worker with an empty queue blocks on the job event itself, which the game pulses (NtPulseEvent) when it
 //   queues a job: it wakes at once for a job instead of within a slice, and otherwise once a millisecond. The event is
 //   a manual-reset one, so each pulse woke every waiting worker for one job; the job queue's pulse now wakes one

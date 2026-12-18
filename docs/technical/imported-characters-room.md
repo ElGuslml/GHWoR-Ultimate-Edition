@@ -12,7 +12,7 @@ drawing rows at about 187 in one level, and the Rocker Creator crashed when it o
   `agora_output_checksums`, which no script calls.
 - A menu level of a few hundred rows runs out of the UI's fixed pools. In the lobby that is `CSpriteElement` (768).
   In the creator each row holds one of the game's 96 `WindowElement`s, and the crash at 188 rows was that pool
-  (`lr=82581DD8`; corrected 2026-12-14, `docs/quickplay-first-entry.md`). `Small Pool(016)` (4,000) and
+  (`lr=82581DD8`; corrected 2026-12-14, `docs/technical/quickplay-first-entry.md`). `Small Pool(016)` (4,000) and
   `Small Pool(028)` (3,000) were full as well.
 
 **Fix.**
