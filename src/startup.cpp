@@ -494,6 +494,14 @@ rex::Result<void> SetDefaults(rex::SettingsRegistry& registry) {
     set_path("app.log_root", data / "logs");
     set_path("app.config_file", data / GAME_CONFIG);
   }
+#if GHWOR_WITH_PROFILES
+  // Started by RecompLauncher (with or without the game's file): it reads the unlocks (src/achievements_mirror.cpp) and
+  // shows its own card for each, so the SDK's card is left out (SDK change next-10); the list (F7) stays. ghwor.toml or
+  // the command line can turn it on again.
+  if (gxnova::UnderRecompLauncher()) {
+    set("ui.achievement_toasts", "false");
+  }
+#endif
   const std::u8string game_root = DefaultGameRoot().generic_u8string();
   set("title.game_root", std::string_view(reinterpret_cast<const char*>(game_root.data()), game_root.size()));
   for (const Default& entry : kDefaults) {

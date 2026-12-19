@@ -100,7 +100,8 @@ void Watch(rex::kernel::TitleRuntime& title) {
     g_to = fs::absolute(user_root, ec) / "recomplauncher" / "achievements" / kUnlockFile;
     Sync();
   }
-  REXLOG_INFO("[achievements] RecompLauncher's copy: {} -> {}", g_from.string(), g_to.string());
+  REXLOG_INFO("[achievements] RecompLauncher's copy: {} -> {}; the SDK's card at each unlock {}", g_from.string(),
+              g_to.string(), SettingValue<bool>("ui.achievement_toasts", true) ? "on" : "off (RecompLauncher shows its own)");
   // The SDK calls it on the unlocking thread, once the unlock is saved: a file of a few hundred bytes copied.
   g_listener = title.GetAchievementManager().RegisterUnlockCallback([](const rex::xam::AchievementEvent& event) {
     std::lock_guard lock(g_mutex);

@@ -64,6 +64,10 @@ installation migrated to the profiles kept its own stale copy in `userdata\achie
 - GXNova renames the stale copy `41560883.toml.migrated` after the migration, and at its start for an installation
   migrated before (`profiles::SetAsideOldUnlocks`).
 
+Started by RecompLauncher (with or without the file) the SDK's own card at each unlock is off (`ui.achievement_toasts =
+false`, SDK change next-10; the list, F7, stays): RecompLauncher shows its own card for every unlock it reads, and both
+were shown. `ui.achievement_toasts = true` in `ghwor.toml` brings it back.
+
 The Recomp Achievements library (instant toasts, Ranked unlocks) can use the same unlock callback: not done yet.
 
 ## `recomplauncher.json`
