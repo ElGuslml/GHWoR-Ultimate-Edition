@@ -6,6 +6,7 @@
 #include <rex/settings_registry.h>
 
 #include <filesystem>
+#include <string>
 
 namespace ghwor {
 
@@ -13,6 +14,14 @@ namespace ghwor {
 // layout) if it holds the game, otherwise the repository's assets/ (GHWOR_DEFAULT_GAME_ROOT, set in CMake); if neither
 // does, assets/ next to the executable, so the "files not found" message names that folder.
 std::filesystem::path DefaultGameRoot();
+
+// RecompLauncher's data folder for the game when it started the game with its recomplauncher.json (gxnova_mode.h,
+// RECOMPLAUNCHER_DATA); empty standalone, where the game keeps everything next to its program as it always did.
+std::filesystem::path DataFolder();
+// The launcher's options file (GAME_OPTIONS): next to the program, or in DataFolder.
+std::filesystem::path OptionsPath();
+// Who started the game, for the log: "standalone", "RecompLauncher, its data in ...".
+std::string ModeText();
 
 // The settings this game needs, on the SDK's title layer (GhworApp::OnConfigure): built in, so they do not depend on a
 // file that can go missing; ghwor.toml, the launcher's ghwor_options.toml and the command line override each of them.

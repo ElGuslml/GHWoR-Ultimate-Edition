@@ -83,6 +83,7 @@ set(GHWOR_HOST_SOURCES
     src/split_render.cpp
     src/star_power_reverb.cpp
     src/startup.cpp
+    src/achievements_mirror.cpp
     src/thread_waits.cpp
     src/timer.cpp
     src/widescreen.cpp

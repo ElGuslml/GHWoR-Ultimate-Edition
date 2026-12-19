@@ -1,0 +1,132 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "GHWoR: Ultimate Edition",
+  "repo": "ElGuslml/GHWoR-Ultimate-Edition",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your copy of Guitar Hero: Warriors of Rock for Xbox 360 (USA): its disc image (.iso), or its folder with default.xex.",
+      "help": "The game's files are copied from it once (about 5.9 GB); you can delete your copy afterwards.",
+      "formats": [{ "type": "file", "extensions": ["iso"] }, { "type": "folder" }],
+      "check": { "ids": ["41560883"] }
+    }
+  ],
+  "prepare": {
+    "program": ["GHWoRRecomp.exe"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "The game's files from your copy, and its shaders",
+    "done": ["{install}/assets/default.xex", "{data}/gxnova_prepared.toml"],
+    "keeps_copy": true
+  },
+  "start": { "program": ["GHWoRRecomp.exe"] },
+  "config": [
+    {
+      "id": "main",
+      "format": "toml",
+      "file": [{ "path": "{data}/ghwor_options.toml" }]
+    }
+  ],
+  "saves": ["{data}/profile_store"],
+  "folders": {
+    "game": [{ "path": "{install}/assets" }],
+    "logs": [{ "path": "{data}/logs" }],
+    "mods": [{ "path": "{data}/userdata/Mods" }],
+    "userdata": [{ "path": "{data}/userdata" }]
+  },
+  "actions": [
+    { "id": "mods", "label": "Open Mods Folder", "help": "Mod packs: each in a folder of its own. Switch them on in GXNova Launcher (Customize > Packs).", "open": "mods" },
+    { "id": "logs", "label": "Open Logs", "help": "The game's and the launcher's logs, for a bug report.", "open": "logs" },
+    { "id": "cache", "label": "Shader cache", "help": "The shaders compiled for your graphics card. Clearing it only helps if the picture looks wrong after a driver update; they are compiled again before the next song.", "clear": "userdata/cache" }
+  ],
+  "groups": [{ "id": "Graphics" }, { "id": "Game" }],
+  "settings": [
+    {
+      "id": "window", "label": "Window", "group": "Graphics",
+      "help": "Fullscreen fills your screen and lets you switch apps quickly. Exclusive gives the game the screen to itself. Windowed: its size is chosen in GXNova Launcher.",
+      "choices": [
+        { "label": "Fullscreen", "set": { "fullscreen": "true", "fullscreen_exclusive": "false" } },
+        { "label": "Exclusive", "set": { "fullscreen": "true", "fullscreen_exclusive": "true" } },
+        { "label": "Windowed", "set": { "fullscreen": "false" } }
+      ],
+      "defaults": { "fullscreen": "true", "fullscreen_exclusive": "false" }
+    },
+    {
+      "id": "frame_rate", "label": "Frame rate", "group": "Graphics",
+      "help": "60 is the console's. Above it the game runs smoother; songs, notes and the music stay in time.",
+      "choices": [
+        { "label": "60 FPS", "set": { "ghwor_frame_rate": "60" } },
+        { "label": "72 FPS", "set": { "ghwor_frame_rate": "72" } },
+        { "label": "75 FPS", "set": { "ghwor_frame_rate": "75" } },
+        { "label": "90 FPS", "set": { "ghwor_frame_rate": "90" } },
+        { "label": "100 FPS", "set": { "ghwor_frame_rate": "100" } },
+        { "label": "120 FPS", "set": { "ghwor_frame_rate": "120" } },
+        { "label": "144 FPS", "set": { "ghwor_frame_rate": "144" } },
+        { "label": "160 FPS", "set": { "ghwor_frame_rate": "160" } },
+        { "label": "165 FPS", "set": { "ghwor_frame_rate": "165" } },
+        { "label": "240 FPS", "set": { "ghwor_frame_rate": "240" } },
+        { "label": "300 FPS (experimental)", "set": { "ghwor_frame_rate": "300" } },
+        { "label": "360 FPS (experimental)", "set": { "ghwor_frame_rate": "360" } },
+        { "label": "480 FPS (experimental)", "set": { "ghwor_frame_rate": "480" } },
+        { "label": "Unlimited (experimental)", "set": { "ghwor_frame_rate": "1000" } }
+      ],
+      "defaults": { "ghwor_frame_rate": "60" }
+    },
+    {
+      "id": "vsync", "label": "V-Sync", "group": "Graphics",
+      "help": "On waits for your screen's refresh: no tearing. With it on, the game runs at most at your screen's rate.",
+      "choices": [
+        { "label": "On", "set": { "native_x_renderer_present_mode": "\"vsync\"" } },
+        { "label": "Off", "set": { "native_x_renderer_present_mode": "\"immediate\"" } }
+      ],
+      "defaults": { "native_x_renderer_present_mode": "\"vsync\"" }
+    },
+    {
+      "id": "resolution", "label": "Internal resolution", "group": "Graphics",
+      "help": "What the game draws at. 720p is the console's own. With DLSS, DLAA or FSR 3.1 below, the upscaler decides it.",
+      "choices": [
+        { "label": "Your screen's", "set": { "native_x_renderer_resolution_scale": "0" } },
+        { "label": "720p", "set": { "native_x_renderer_resolution_scale": "1" } },
+        { "label": "1080p", "set": { "native_x_renderer_resolution_scale": "1.5" } },
+        { "label": "1440p", "set": { "native_x_renderer_resolution_scale": "2" } },
+        { "label": "4K", "set": { "native_x_renderer_resolution_scale": "3" } }
+      ],
+      "defaults": { "native_x_renderer_resolution_scale": "0" }
+    },
+    {
+      "id": "antialiasing", "label": "Antialiasing", "group": "Graphics",
+      "help": "SMAA smooths edges on any card. DLAA and DLSS need an NVIDIA RTX card; FSR 3.1 works on any. More choices in GXNova Launcher (Settings > Graphics).",
+      "choices": [
+        { "label": "Off", "set": { "native_x_renderer_antialiasing": "\"off\"" } },
+        { "label": "FXAA", "set": { "native_x_renderer_antialiasing": "\"fxaa\"" } },
+        { "label": "SMAA", "set": { "native_x_renderer_antialiasing": "\"smaa\"" } },
+        { "label": "DLAA", "set": { "native_x_renderer_antialiasing": "\"dlaa\"" } },
+        { "label": "DLSS Quality", "set": { "native_x_renderer_antialiasing": "\"dlss_quality\"" } },
+        { "label": "DLSS Performance", "set": { "native_x_renderer_antialiasing": "\"dlss_performance\"" } },
+        { "label": "FSR 3.1 Quality", "set": { "native_x_renderer_antialiasing": "\"fsr_quality\"" } },
+        { "label": "FSR 3.1 Performance", "set": { "native_x_renderer_antialiasing": "\"fsr_performance\"" } }
+      ],
+      "defaults": { "native_x_renderer_antialiasing": "\"smaa\"" }
+    },
+    {
+      "id": "language", "label": "Language", "group": "Game",
+      "help": "The game's language: its menus and texts.",
+      "choices": [
+        { "label": "English", "set": { "user_language": "1" } },
+        { "label": "Deutsch", "set": { "user_language": "3" } },
+        { "label": "Français", "set": { "user_language": "4" } },
+        { "label": "Español", "set": { "user_language": "5" } },
+        { "label": "Italiano", "set": { "user_language": "6" } }
+      ],
+      "defaults": { "user_language": "1" }
+    }
+  ],
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.3" } },
+    "minimum": {
+      "os": "Windows 10 or 11, 64-bit",
+      "gpu": "A graphics card with up-to-date drivers that support Vulkan (almost any card from the last ten years)"
+    },
+    "notes": "Needs the Microsoft Visual C++ Redistributable (most PCs already have it): https://aka.ms/vs/17/release/vc_redist.x64.exe"
+  }
+}

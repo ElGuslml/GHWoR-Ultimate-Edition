@@ -288,6 +288,11 @@ class Settings final : public rex::SettingOwner {
               "The render thread does not move on to the next scene while the lighting job it queued for this "
               "one has not run: a late lighting job read the next scene (a wrong light volume for a frame, or "
               "the game ending on a scene without one). false = the game's own behaviour");
+  // src/achievements_mirror.cpp
+  REX_SETTING(bool, recomplauncher_achievements, true,
+              "A copy of the current profile's achievement unlocks, kept up to date while the game runs, in "
+              "<user data>/recomplauncher/achievements, where RecompLauncher looks for them (the profile's own "
+              "file is too deep for it); false = no copy");
   // src/matchmaking.cpp
   REX_SETTING(i32, online_host_wait, 3,
               "Online play: the seconds the game's matchmaking hosts a match waiting for players who are not "

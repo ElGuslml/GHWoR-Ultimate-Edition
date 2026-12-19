@@ -18,6 +18,10 @@
 </p>
 
 <p align="center">
+  <a href="https://recomplauncher.com/game/ghworrecomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+</p>
+
+<p align="center">
   🎸 <b>Play Guitar Hero: Warriors of Rock on your PC, natively.</b><br>
   The Xbox 360 game (2010), recompiled to run directly on Windows. No emulator to set up.<br>
   Sharp graphics, wide screens, high frame rates, your instruments, and the songs, bands and stages of the other
