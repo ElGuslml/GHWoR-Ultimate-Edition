@@ -56,6 +56,7 @@
 #include "imported_venues.h"
 #include "qb_script.h"
 #include "song_sources.h"
+#include "custom_settings.h"
 
 
 
@@ -1919,6 +1920,7 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   need += 6 * 20 + 16;  // ghwor_jump_source, _page, _from, _to, _depth, _stack
   need += 7 * 20;       // ghwor_menu_hide, _action, _paused, _lyrics_x, _y, _scale, ghwor_lyrics_highway_id
   need += 4 * 20 + 8 + 12 * 16 + 2048;  // the search's globals and texts (SongSearchTexts)
+  need += custom_settings::GlobalsBytes();  // Custom Settings (src/custom_settings.cpp)
   const uint32_t block = memory->SystemHeapAlloc(need);
   if (!block) return 0;
   Arena arena(base, block, need);
@@ -1957,6 +1959,8 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
       REXLOG_WARN("[song search] the search's globals not made");
     }
   }
+  // "Custom Settings" in the song's options (src/custom_settings.cpp; our ghwor_cs_*).
+  custom_settings::SetGlobals(base, arena);
   {
     std::vector<uint32_t> strings;
     for (const std::string& m : manifests) strings.push_back(GuestString(base, arena, m));

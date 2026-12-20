@@ -126,6 +126,11 @@ class Settings final : public rex::SettingOwner {
               "Notes the game's own charts hardly use are hit as in Clone Hero: chords in a tap phrase, and a note "
               "on a lower fret than a sustain still held; false = as on the console (neither can be hit)");
   // src/lyrics.cpp
+  // src/custom_settings.cpp
+  REX_SETTING(bool, custom_settings, true,
+              "\"Custom Settings\" in the song list's options, in place of \"Download Similar Songs\": the "
+              "modifiers and the song's speed for the whole band, chosen without going back to the lobby "
+              "(local_docs/174). false = the game's own options");
   REX_SETTING(bool, show_lyrics, false,
               "The song's lyrics on screen while playing an instrument, with no singer in the band and at most "
               "three players (the game's own lyrics-only highway, never switched on in its release)");

@@ -1503,8 +1503,34 @@ void PatchSongListCreate(Text& t) {
   t.Insert(Need(t.Find(kMoreInfo), kMoreInfo), "ghwor_song_search_reset");
 }
 
+// --- Custom Settings (src/custom_settings.cpp, local_docs/174; our scripts ghwor_cs_* in kCustomSettingsScripts) ----
+// The panel's pages of our types are ours (ghwor_cs_panel), and the song's options are our list (ghwor_cs_main_array:
+// the game's with our item after "Play Song" and without "Download Similar Songs").
+void PatchCustomSettingsPanel(Text& t) {
+  constexpr std::string_view kFirst =
+      "if ( ( <type> = main ) OR ( <type> = playlist ) OR ( <type> = display ) OR ( <type> = music_store ) )";
+  t.Insert(Need(t.Find(kFirst), kFirst),
+           "if ( ( <type> = ghwor_custom ) OR ( <type> = ghwor_custom_modifiers ) OR ( <type> = ghwor_custom_speed ) )\n"
+           "ghwor_cs_panel type = <type>\nreturn\nendif");
+  constexpr std::string_view kExtend = "ExtendCrc <type> \"_songlist_options\" out = options_array";
+  t.Insert(Need(t.Find(kExtend), kExtend) + 1,
+           "if ( ( <type> = main ) AND ( $ghwor_cs_on = 1 ) )\n"
+           "ghwor_cs_main_array\n"
+           "options_array = ghwor_cs_main_options\n"
+           "endif");
+}
+
+// The song's options' flags are read by position for the first items (Play Song, Star Challenges, Add, Remove): ours
+// is the second, always allowed there (its own option_boolean_script hides it online with others).
+void PatchCustomSettingsFlags(Text& t) {
+  constexpr std::string_view kFlags = "<song_options_bool_array> = [ 1 1 ]";
+  t.Insert(Need(t.Find(kFlags), kFlags) + 1,
+           "if ( $ghwor_cs_on = 1 )\n<song_options_bool_array> = [ 1 1 1 ]\nendif");
+}
+
 void PatchOptionsMenu(Text& t) {
   PatchSearchPanel(t);
+  PatchCustomSettingsPanel(t);
   PatchJumpMenu(t);
 }
 
@@ -1693,6 +1719,8 @@ constexpr Patcher kPatchers[] = {
     {"songlist_create_default_user_control_helpers", PatchSongListHelpers, true},
     {"songlist_options_setup_menu", PatchOptionsSetup, true},
     {"songlist_create", PatchSongListCreate, true},
+    // Custom Settings (local_docs/174).
+    {"ui_create_songlist_options", PatchCustomSettingsFlags, true},
 };
 
 // "Elige un rockero" by game (local_docs/87 "The rocker menu by game"): the games (GH WoR first, its list the game's
@@ -3965,6 +3993,274 @@ endif
 endscript
 )qb";
 
+// "Custom Settings" (src/custom_settings.cpp, local_docs/174): the song's options' second item and its pages, types of
+// the options panel (songlist_options_go_to_menu) as the search's. Each page sets its own title and its own Back
+// (after songlist_options_setup_menu's). A row's value is changed by green in turn, its text set again in place (the
+// panel's selected child). The modifiers are the game's cheats (guitar_hero_cheats, their own texts) and All Strums;
+// their values and the speed are kept in ghwor_cs_values, ghwor_cs_all_strums and ghwor_cs_speed until the game
+// closes (applied to the band in later steps of local_docs/174).
+constexpr std::string_view kCustomSettingsScripts = R"qb(
+// The song's options: the game's main_songlist_options with ours after Play Song, without Download Similar Songs.
+script ghwor_cs_main_array
+out = [ ]
+GetArraySize ( $main_songlist_options )
+n = <array_size>
+i = 0
+begin
+    item = ( ( $main_songlist_options ) [ <i> ] )
+    if NOT ( ( <item> . pad_choose_script ) = songlist_main_options_download_similar )
+        AddArrayElement array = <out> element = <item>
+        out = <array>
+    endif
+    if ( <i> = 0 )
+        AddArrayElement array = <out> element = { text = ( ( $ghwor_cs_texts ) . entry ) pad_choose_script = ghwor_cs_open option_boolean_script = ghwor_cs_allowed }
+        out = <array>
+    endif
+    i = ( <i> + 1 )
+repeat <n>
+Change ghwor_cs_main_options = <out>
+endscript
+
+// Not online with someone else (each machine would play its own modifiers).
+script ghwor_cs_allowed
+if NOT InInternetMode
+    return struct{true}
+endif
+GetNumPlayersInGame struct{remote}
+if ( <num_players> > 0 )
+    return struct{false}
+endif
+if bl_does_have_remote_party_connections
+    return struct{false}
+endif
+return struct{true}
+endscript
+
+script ghwor_cs_open
+songlist_options_go_to_menu type = ghwor_custom
+endscript
+
+// A row of the panel.
+script ghwor_cs_add
+if NOT GotParam struct{params}
+    params = { }
+endif
+if GotParam struct{icon}
+    songlist_options_add_item { text = <text> text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_unfocus_rgba ) pad_choose_script = <choose> pad_choose_params = <params> icon = <icon> icon_first = 0 }
+else
+    songlist_options_add_item { text = <text> text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_unfocus_rgba ) pad_choose_script = <choose> pad_choose_params = <params> }
+endif
+endscript
+
+// The selected row's text set again.
+script ghwor_cs_set_row_text
+songlist_options_vmenu : GetSingleTag struct{tag_selected_index}
+GetScreenElementChildren struct{id=songlist_options_vmenu}
+if GotParam struct{children}
+    ( <children> [ <tag_selected_index> ] ) : SE_SetProps menurow_txt_item_text = <text>
+endif
+endscript
+
+// A page shown again with the row `index` focused (a value that changed others').
+script ghwor_cs_refresh
+songlist_options_go_to_menu type = <type> use_back_index = 1 back_index = <index>
+endscript
+
+// The page of a type.
+script ghwor_cs_panel
+texts = ( $ghwor_cs_texts )
+count = 0
+if ( <type> = ghwor_custom )
+    songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . title )
+    songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back songlist_options_go_to_menu params = { type = main use_back_index = 1 back_index = 1 } } ] replace_handlers
+    ghwor_cs_add text = ( <texts> . modifiers ) choose = songlist_options_go_to_menu params = { type = ghwor_custom_modifiers }
+    FormatText textname = speed_text ( <texts> . speed ) a = ( $ghwor_cs_speed ) b = "%"
+    ghwor_cs_add text = <speed_text> choose = ghwor_cs_open_speed
+    count = 2
+elseif ( <type> = ghwor_custom_modifiers )
+    songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . modifiers_title )
+    songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back songlist_options_go_to_menu params = { type = ghwor_custom use_back_index = 1 back_index = 0 } } ] replace_handlers
+    names = [ "allHOPOs" "AlwaysSlide" "ghwor_all_strums" "MirrorGems" "RandomGems" "Invincible" "Hyperspeed" "AutoKick" "FreeDrum" "PerformanceMode" "FocusMode" "HUDFreeMode" "AirInstruments" "InvisibleCharacters" "ColorShuffle" ]
+    GetArraySize <names>
+    n = <array_size>
+    i = 0
+    begin
+        name = ( <names> [ <i> ] )
+        ghwor_cs_modifier_text name = <name>
+        if GotParam struct{text}
+            ghwor_cs_add text = <text> choose = ghwor_cs_modifier_next params = { name = <name> }
+            count = ( <count> + 1 )
+            RemoveParameter struct{text}
+        endif
+        i = ( <i> + 1 )
+    repeat <n>
+    ghwor_cs_add text = ( <texts> . reset ) choose = ghwor_cs_modifiers_off
+    count = ( <count> + 1 )
+elseif ( <type> = ghwor_custom_speed )
+    songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . speed_title )
+    songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back songlist_options_go_to_menu params = { type = ghwor_custom use_back_index = 1 back_index = 1 } } ] replace_handlers
+    percent = 50
+    begin
+        FormatText textname = text ( <texts> . percent ) a = <percent> b = "%"
+        if ( <percent> = ( $ghwor_cs_speed ) )
+            ghwor_cs_add text = <text> choose = ghwor_cs_set_speed params = { percent = <percent> } icon = Options_Controller_Check
+        else
+            ghwor_cs_add text = <text> choose = ghwor_cs_set_speed params = { percent = <percent> }
+        endif
+        percent = ( <percent> + 5 )
+        count = ( <count> + 1 )
+    repeat 21
+endif
+generic_scrollbar_wgt_set_resolution id = songlist_options_scrollbar_wgt num_elements = <count>
+endscript
+
+// guitar_hero_cheats' entry named `name` (-1 none).
+script ghwor_cs_cheat_index
+GetArraySize ( $guitar_hero_cheats )
+i = 0
+begin
+    if ( ( $guitar_hero_cheats [ <i> ] . name ) = <name> )
+        return index = <i>
+    endif
+    i = ( <i> + 1 )
+repeat <array_size>
+return index = -1
+endscript
+
+// A modifier's row: the game's own text of its value (no text: the game has no such cheat).
+script ghwor_cs_modifier_text
+if ( <name> = "ghwor_all_strums" )
+    if ( $ghwor_cs_all_strums = 1 )
+        return text = ( ( $ghwor_cs_texts ) . all_strums_on )
+    endif
+    return text = ( ( $ghwor_cs_texts ) . all_strums_off )
+endif
+ghwor_cs_cheat_index name = <name>
+if ( <index> < 0 )
+    return
+endif
+options = ( $guitar_hero_cheats [ <index> ] . options )
+value = ( ( $ghwor_cs_values ) [ <index> ] )
+return text = ( ( <options> [ <value> ] ) . text )
+endscript
+
+// A modifier's value. All HOPOs, All Taps and All Strums exclude each other: one turned on turns the others off,
+// and the page is shown again.
+script ghwor_cs_modifier_set
+if ( <name> = "ghwor_all_strums" )
+    Change ghwor_cs_all_strums = <value>
+else
+    ghwor_cs_cheat_index name = <name>
+    if ( <index> >= 0 )
+        SetArrayElement ArrayName = ghwor_cs_values GlobalArray index = <index> newvalue = <value>
+    endif
+endif
+endscript
+
+script ghwor_cs_modifier_value
+if ( <name> = "ghwor_all_strums" )
+    return value = ( $ghwor_cs_all_strums )
+endif
+ghwor_cs_cheat_index name = <name>
+if ( <index> < 0 )
+    return value = 0
+endif
+return value = ( ( $ghwor_cs_values ) [ <index> ] )
+endscript
+
+script ghwor_cs_modifier_next
+ghwor_cs_modifier_value name = <name>
+if ( <name> = "ghwor_all_strums" )
+    count = 2
+else
+    ghwor_cs_cheat_index name = <name>
+    GetArraySize ( $guitar_hero_cheats [ <index> ] . options )
+    count = <array_size>
+endif
+value = ( <value> + 1 )
+if ( <value> >= <count> )
+    value = 0
+endif
+ghwor_cs_modifier_set name = <name> value = <value>
+if ( <value> = 0 )
+    UI_SFX struct{menustate=setlist,uitype=ToggleOff}
+else
+    UI_SFX struct{menustate=setlist,uitype=ToggleOn}
+endif
+others = 0
+if ( <value> = 1 )
+    group = [ "allHOPOs" "AlwaysSlide" "ghwor_all_strums" ]
+    j = 0
+    begin
+        other = ( <group> [ <j> ] )
+        if ( <other> = <name> )
+            in_group = 1
+        endif
+        j = ( <j> + 1 )
+    repeat 3
+    if GotParam struct{in_group}
+        j = 0
+        begin
+            other = ( <group> [ <j> ] )
+            if NOT ( <other> = <name> )
+                ghwor_cs_modifier_value name = <other>
+                if ( <value> = 1 )
+                    ghwor_cs_modifier_set name = <other> value = 0
+                    others = 1
+                endif
+            endif
+            j = ( <j> + 1 )
+        repeat 3
+    endif
+endif
+if ( <others> = 1 )
+    songlist_options_vmenu : GetSingleTag struct{tag_selected_index}
+    ghwor_cs_refresh type = ghwor_custom_modifiers index = <tag_selected_index>
+else
+    ghwor_cs_modifier_text name = <name>
+    ghwor_cs_set_row_text text = <text>
+endif
+endscript
+
+script ghwor_cs_modifiers_off
+GetArraySize ( $ghwor_cs_values )
+i = 0
+begin
+    SetArrayElement ArrayName = ghwor_cs_values GlobalArray index = <i> newvalue = 0
+    i = ( <i> + 1 )
+repeat <array_size>
+Change ghwor_cs_all_strums = 0
+UI_SFX struct{menustate=setlist,uitype=ToggleOff}
+songlist_options_vmenu : GetSingleTag struct{tag_selected_index}
+ghwor_cs_refresh type = ghwor_custom_modifiers index = <tag_selected_index>
+endscript
+
+// The speed's page with the speed chosen focused.
+script ghwor_cs_open_speed
+songlist_options_go_to_menu type = ghwor_custom_speed
+index = 0
+percent = 50
+begin
+    if ( <percent> = ( $ghwor_cs_speed ) )
+        break
+    endif
+    percent = ( <percent> + 5 )
+    index = ( <index> + 1 )
+repeat 21
+if ( <index> > 20 )
+    index = 10
+endif
+wait struct{3,gameframes}
+LaunchEvent struct{type=unfocus,target=songlist_options_vmenu}
+LaunchEvent type = focus target = songlist_options_vmenu data = { child_index = <index> }
+endscript
+
+script ghwor_cs_set_speed
+Change ghwor_cs_speed = <percent>
+songlist_options_go_to_menu type = ghwor_custom use_back_index = 1 back_index = 1
+endscript
+)qb";
+
 constexpr std::string_view kSongScripts = R"qb(
 // BandManager_UnhideInstrument by a name no game has: a community song calls it to give a member back the instrument
 // BandManager_HideInstrument took (El Noa Noa's bassist after his verse; local_docs/159). Without it the instrument
@@ -4459,6 +4755,7 @@ bool CompileOwn(std::vector<qb::Script>& out, std::string* error, bool with_impo
   if (!qb::CompileFile(kOnlineScripts, out, error)) return false;
   if (!qb::CompileFile(kSongScripts, out, error)) return false;
   if (!qb::CompileFile(kSongListScripts, out, error)) return false;
+  if (!qb::CompileFile(kCustomSettingsScripts, out, error)) return false;
   if (!with_imports) return true;
   return qb::CompileFile(kOwnScripts, out, error) && qb::CompileFile(kBandScripts, out, error) &&
          qb::CompileFile(kVenueScripts, out, error);

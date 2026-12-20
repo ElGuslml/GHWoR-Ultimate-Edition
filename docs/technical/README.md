@@ -23,6 +23,7 @@ the symptom, the cause, the fix and how to turn the fix off, so that you can che
 | [The song list's order: "The" counts](song-list-order.md) | Changed: titles and artists beginning with "The" sorted under T, as Gustavo asked; `ghwor_songlist_ignore_the` gives back the console's order; fixed: the crash sorting by title or artist when one starts with an accented letter or an inverted mark |
 | [The song list: the player's own lists](song-list-lists.md) | Added: Clone Hero and Rock Band under a row for each list, the jump menu by list (pages of 50); `ghwor.song_lists` |
 | [The song list's search](song-search.md) | Added: blue in Quickplay+ searches by song, artist, album, charter or genre |
+| [Custom Settings in the song list](custom-settings.md) | In progress: the song's options open the modifiers and the song's speed; the menus built, nothing applied to the song yet |
 | [Hair and clothes above 60 FPS](cloth-step.md) | Fixed (`ghwor_cloth_real_time`, on), measured: each cloth piece steps by the real time since its last step; at 160 FPS it had stepped 33 ms every 12 ms |
 | [The drum kit's cymbals during the drummer's capture clips](drum-kit-during-clips.md) | Fixed (with `ghwor_imported_song_drummer_mocap`), seen in a screenshot: in imported GH Metallica songs the kit's hits move the cymbals during Lars's clips too |
 | [Crackling in songs on slower PCs](audio-crackling.md) | Fixed in the SDK (change 82): the audio callback's spacing counted from its start, so a slower CPU keeps up |
