@@ -190,6 +190,10 @@ constexpr Default kDefaults[] = {
     {"hid.sdl.guitar_ps3_protocol", "true"},
     // An Xbox 360 guitar reads its whammy bar half pressed until the bar first moves: at rest until then.
     {"hid.sdl.guitar_whammy_rest", "true"},
+    // The controllers read 1000 times a second on a thread of their own (SDK change next-11), each change timed as it
+    // is read. Step 0 of reading input apart from the frame rate (local_docs/181): for now it only measures what reading
+    // once a frame loses ([input timing] lines in the log every 30 s of play); the game's input is the same.
+    {"hid.sdl.poll_rate_hz", "1000"},
     // A controller or the keyboard playing guitar: the whammy bar at rest while the right stick is centred (or its keys
     // are up), and pressed as far as the stick goes from the centre, on either side. The stick's own value, 0 at rest,
     // is the bar held about half way for the game (GH Metallica's engine: its bar rests at -0.76 of the axis).
