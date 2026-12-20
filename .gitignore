@@ -24,3 +24,6 @@ CLAUDE.local.md
 local_docs/
 
 *.log
+
+# macOS Finder metadata
+.DS_Store

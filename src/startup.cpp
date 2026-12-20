@@ -26,6 +26,16 @@
 #endif
 #include <windows.h>
 #endif
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#include <spawn.h>
+#include <sys/sysctl.h>
+#include <sys/wait.h>
+
+#include <chrono>
+
+extern char** environ;
+#endif
 
 #include "project.h"
 #if GHWOR_WITH_PROFILES
@@ -391,6 +401,19 @@ constexpr Default kDefaults[] = {
     // cap): the game's memory block grows past the console's 360 MiB (ghwor.memory_region_extra_mb, src/game_memory.cpp)
     // and the imported characters, venues and songs fill it. 480 = the SDK default.
     {"runtime.title_memory_mb", "0"},
+#ifdef __APPLE__
+    // macOS: full screen in the display's own pixels (the SDK's native mode, 2560x1664 on a MacBook Air's panel). In
+    // a borderless window the game draws at the desktop's size, which is a scaled mode by default (3420x2146 at
+    // "looks like" 1710x1112: 1.7 times the panel's pixels, scaled down again by the compositor).
+    {"ui.fullscreen_exclusive", "true"},
+    // The game's 16:9 image with bars on a MacBook's 16:10 panel (as in The Beatles: Rock Band's port, Gustavo's
+    // choice there): filling it narrows the cameras and stretches the 2D screens 15 % taller.
+    {"native_x_renderer.fill_screen", "false"},
+    // No launcher on macOS yet: the keyboard plays guitar (its keys above) and NativeXRenderer draws; ghwor.toml or
+    // the command line can turn either off.
+    {"hid.mnk_mode", "true"},
+    {"native_x_renderer.enabled", "true"},
+#endif
 };
 
 uint32_t Crc32(const std::vector<char>& data) {
@@ -427,7 +450,30 @@ std::wstring Hex32(uint32_t value) {
 
 }  // namespace
 
+#ifdef __APPLE__
+// A macOS alert (CoreFoundation's, before the game's window exists) with `title` and `text`, waiting for OK.
+void ShowNotice(const std::string& title, const std::string& text) {
+  auto cf = [](const std::string& s) {
+    return CFStringCreateWithBytes(nullptr, reinterpret_cast<const UInt8*>(s.data()), CFIndex(s.size()),
+                                   kCFStringEncodingUTF8, false);
+  };
+  CFStringRef cf_title = cf(title), cf_text = cf(text);
+  CFOptionFlags answer = 0;
+  CFUserNotificationDisplayAlert(0, kCFUserNotificationStopAlertLevel, nullptr, nullptr, nullptr, cf_title, cf_text,
+                                 nullptr, nullptr, nullptr, &answer);
+  CFRelease(cf_title);
+  CFRelease(cf_text);
+}
+#endif
+
 std::filesystem::path DefaultGameRoot() {
+#ifdef __APPLE__
+  // macOS: in GHWoRRecomp.app (Contents/MacOS), the game files are in assets/ beside the .app, as the zip has them
+  // (nothing is written into a signed bundle, and the game's files are not shipped).
+  if (rex::platform::IsPackagedApp()) {
+    return rex::platform::GetExecutableFolder().parent_path().parent_path().parent_path() / "assets";
+  }
+#endif
   std::filesystem::path next_to_exe = rex::platform::GetExecutableFolder() / "assets";
   if (std::filesystem::exists(next_to_exe / GAME_XEX)) {
     return next_to_exe;
@@ -435,7 +481,7 @@ std::filesystem::path DefaultGameRoot() {
   // The repository's assets\, for a development build run from the repository only: a package or an installation
   // uses its own (the launcher extracts the game there), even on the machine that built it.
   std::filesystem::path repository = GHWOR_DEFAULT_GAME_ROOT;
-  if (InsideRepository(rex::platform::GetExecutableFolder(), repository) &&
+  if (!repository.empty() && InsideRepository(rex::platform::GetExecutableFolder(), repository) &&
       std::filesystem::exists(repository / GAME_XEX)) {
     return repository;
   }
@@ -628,6 +674,10 @@ bool CheckGameFiles(const std::filesystem::path& game_root) {
                 L"Copy the files of your " GAME_TITLE " (Xbox 360) disc into:\n" +
                     game_root.wstring() + L"\n\nso that this file exists:\n" + exe.wstring(),
                 MB_OK | MB_ICONERROR);
+#elif defined(__APPLE__)
+    ShowNotice(GAME_TITLE ": game files not found",
+               "Copy the files of your " GAME_TITLE " (Xbox 360) disc into:\n" + game_root.string() +
+                   "\n\nso that this file exists:\n" + exe.string());
 #endif
     return false;
   }
@@ -647,6 +697,111 @@ bool CheckGameFiles(const std::filesystem::path& game_root) {
   return answer == IDYES;
 #else
   return true;
+#endif
+}
+
+void PreparePipelinesIfNeeded(const std::filesystem::path& cache_root) {
+#if defined(__APPLE__)
+  namespace fs = std::filesystem;
+  if (!SettingValue<bool>("native_x_renderer.enabled", false) || cache_root.empty()) return;
+  const fs::path exe = rex::platform::GetExecutablePath();
+  const fs::path list = rex::platform::IsPackagedApp()
+                            ? exe.parent_path().parent_path() / "Resources" / "41560883.pipelines.list"
+                            : exe.parent_path() / "41560883.pipelines.list";
+  const fs::path base = cache_root / "native_x_renderer" / "41560883";
+  std::error_code error;
+  if (!fs::exists(list, error)) return;  // no list: the game compiles at its draws, as before
+
+  // "<size> <last write time>", as NativeXRenderer writes it in the stamp (its tools.cpp FileIdentity).
+  auto identity = [](const fs::path& path) -> std::string {
+    std::error_code e;
+    const uint64_t size = fs::file_size(path, e);
+    if (e) return {};
+    const auto time = fs::last_write_time(path, e);
+    if (e) return {};
+    return std::to_string(size) + " " + std::to_string(int64_t(time.time_since_epoch().count()));
+  };
+  // The macOS build: a new one may bring a new Metal compiler, whose caches start over.
+  auto os_version = []() -> std::string {
+    char build[64] = {};
+    size_t size = sizeof(build);
+    return sysctlbyname("kern.osversion", build, &size, nullptr, 0) == 0 ? std::string(build) : std::string();
+  };
+  fs::path os_stamp = base;
+  os_stamp += ".prepared.macos";
+  auto needed = [&]() -> std::string {
+    fs::path stamp_path = base;
+    stamp_path += ".prepared";
+    std::ifstream stamp(stamp_path);
+    std::string line;
+    if (!stamp || !std::getline(stamp, line) || line != "native_x_renderer prepared 1") return "not prepared yet";
+    bool list_named = false;
+    while (std::getline(stamp, line)) {
+      std::istringstream fields(line);
+      std::string kind, size, time, name;
+      fields >> kind;
+      if (kind != "file") continue;
+      fields >> size >> time;
+      std::getline(fields >> std::ws, name);
+      const fs::path file = name == list.filename().string() ? list : exe.parent_path() / name;
+      if (identity(file) != size + " " + time) return name + " changed";
+      list_named |= file == list;
+    }
+    if (!list_named) return "the pipeline list was not prepared";
+    std::ifstream os(os_stamp);
+    std::string prepared_on;
+    std::getline(os, prepared_on);
+    if (prepared_on != os_version()) return "macOS changed";
+    return {};
+  };
+  const std::string reason = needed();
+  if (reason.empty()) return;
+
+  fs::path progress = base;
+  progress += ".progress";
+  const std::string prepare = "--native_x_renderer_prepare_pipelines=" + progress.string();
+  const std::string exe_text = exe.string();
+  char* argv[] = {const_cast<char*>(exe_text.c_str()), const_cast<char*>("--native_x_renderer=true"),
+                  const_cast<char*>(prepare.c_str()), nullptr};
+  REXLOG_INFO("[startup] compiling the pipeline list before the game ({}): {}", reason, list.string());
+  // A notice while it runs (no window yet): taken away when it ends.
+  CFStringRef header = CFSTR(GAME_TITLE);
+  CFStringRef message = CFSTR("Compiling the game's shaders for this Mac. This takes about half a minute, the first "
+                              "time only (and after an update); the game opens when it is done.");
+  const void* keys[] = {kCFUserNotificationAlertHeaderKey, kCFUserNotificationAlertMessageKey};
+  const void* values[] = {header, message};
+  CFDictionaryRef contents = CFDictionaryCreate(nullptr, keys, values, 2, &kCFTypeDictionaryKeyCallBacks,
+                                                &kCFTypeDictionaryValueCallBacks);
+  SInt32 notice_error = 0;
+  CFUserNotificationRef notice =
+      CFUserNotificationCreate(nullptr, 0, kCFUserNotificationNoteAlertLevel, &notice_error, contents);
+  CFRelease(contents);
+  struct NoticeGone {
+    CFUserNotificationRef notice;
+    ~NoticeGone() {
+      if (notice) {
+        CFUserNotificationCancel(notice);
+        CFRelease(notice);
+      }
+    }
+  } notice_gone{notice};
+  const auto start = std::chrono::steady_clock::now();
+  pid_t child = 0;
+  int status = 0;
+  if (posix_spawn(&child, exe_text.c_str(), nullptr, nullptr, argv, environ) != 0 ||
+      waitpid(child, &status, 0) != child) {
+    REXLOG_WARN("[startup] the pipeline preparation could not run: the game compiles at its draws");
+    return;
+  }
+  const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+    REXLOG_WARN("[startup] the pipeline preparation ended with status {} after {:.1f} s", status, seconds);
+    return;
+  }
+  std::ofstream(os_stamp, std::ios::trunc) << os_version() << '\n';
+  REXLOG_INFO("[startup] pipeline list compiled in {:.1f} s", seconds);
+#else
+  (void)cache_root;
 #endif
 }
 

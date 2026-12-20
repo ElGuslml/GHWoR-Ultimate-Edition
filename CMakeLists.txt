@@ -6,6 +6,11 @@
 
 cmake_minimum_required(VERSION 3.25)
 project(ghwor LANGUAGES C CXX)
+# macOS: DiligentCore (NativeXRenderer) compiles Objective-C++ sources, a language CMake wants enabled in the top
+# directory of every target that links them.
+if(APPLE)
+    enable_language(OBJC OBJCXX)
+endif()
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,6 +20,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # any x86-64-v2 CPU.
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
     add_compile_options(-march=x86-64-v2)
+endif()
+
+# macOS: the sources' paths (__FILE__ in DiligentCore's and FFmpeg's messages and asserts) relative to the repository
+# in every target, the SDK's included: a player's copy names no folder of the machine that built it (its home folder,
+# the user's name).
+if(APPLE)
+    add_compile_options("-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=")
 endif()
 
 # Build the SDK from the submodule.
@@ -92,9 +104,15 @@ add_library(ghwor_common OBJECT ${GHWOR_HOST_SOURCES})
 rexglue_setup_host_library(ghwor_common)
 # toml++ (the SDK's copy): src/options.cpp reads the launcher's options file key by key.
 target_link_libraries(ghwor_common PRIVATE tomlplusplus)
-# Game files: assets/ next to GHWoRRecomp.exe (release layout) or, if absent, the repository's assets/.
+# Game files: assets/ next to GHWoRRecomp.exe (release layout) or, if absent, the repository's assets/. The repository's
+# is for a development build run from the repository; a macOS release build (the .app, which finds them beside itself)
+# names none.
+set(GHWOR_REPOSITORY_ASSETS "${CMAKE_CURRENT_SOURCE_DIR}/assets")
+if(APPLE AND CMAKE_BUILD_TYPE STREQUAL "Release")
+    set(GHWOR_REPOSITORY_ASSETS "")
+endif()
 target_compile_definitions(ghwor_common PRIVATE
-    GHWOR_DEFAULT_GAME_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/assets")
+    GHWOR_DEFAULT_GAME_ROOT="${GHWOR_REPOSITORY_ASSETS}")
 
 if(WIN32)
     add_executable(ghwor WIN32 src/main.cpp)
@@ -156,6 +174,12 @@ if(WIN32)
     recomp_launcher_add_profiles(ghwor_common SDK_DIR "${REXSDK_DIR}")
     target_compile_definitions(ghwor_common PRIVATE GHWOR_WITH_PROFILES=1)
     # The audio files of the player's own songs (src/clonehero_audio.cpp; the launcher's audio_file.h).
+    recomp_launcher_audio()
+    target_link_libraries(ghwor_common PRIVATE recomp_launcher_audio)
+endif()
+# macOS (no launcher there yet): the audio of the player's own songs, the launcher's portable part.
+if(APPLE)
+    include("${RECOMP_LAUNCHER_DIR}/RecompLauncher.cmake")
     recomp_launcher_audio()
     target_link_libraries(ghwor_common PRIVATE recomp_launcher_audio)
 endif()

@@ -73,6 +73,8 @@ class GhworApp : public rex::app::TitleApp {
       return {};
     }
     ghwor::ConfigureModPacks(REX_SETTINGS(), ghwor::SettingValue<std::filesystem::path>("app.user_root", {}));
+    // macOS: the launcher's "Compiling shaders" done here, before the window opens (src/startup.cpp).
+    ghwor::PreparePipelinesIfNeeded(ghwor::SettingValue<std::filesystem::path>("app.cache_root", {}));
     return rex::app::TitleApp::GetRequirements();
   }
 

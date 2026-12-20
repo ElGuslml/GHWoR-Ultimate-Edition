@@ -267,7 +267,11 @@ class LibraryProvider final : public fs::IFileSystemProvider {
       if (last) {
         entry.size = size;
         entry.open = [host, size]() -> std::unique_ptr<fs::IFileReader> {
+#ifdef _WIN32
           std::FILE* file = _wfopen(host.c_str(), L"rb");
+#else
+          std::FILE* file = std::fopen(host.c_str(), "rb");
+#endif
           if (!file) return nullptr;
           return std::make_unique<HostReader>(file, size);
         };
@@ -384,7 +388,11 @@ class LibraryProvider final : public fs::IFileSystemProvider {
     rex::Result<size_t> Read(std::span<uint8_t> buffer, uint64_t offset) override {
       std::lock_guard lock(mutex_);
       if (offset >= size_) return size_t(0);
+#ifdef _WIN32
       if (_fseeki64(file_, int64_t(offset), SEEK_SET) != 0) {
+#else
+      if (fseeko(file_, off_t(offset), SEEK_SET) != 0) {
+#endif
         return rex::Err<size_t>(fs::BuildError(fs::FileSystemError::kIO, "seek failed"));
       }
       return std::fread(buffer.data(), 1, buffer.size(), file_);

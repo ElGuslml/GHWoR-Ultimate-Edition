@@ -39,6 +39,13 @@ bool CheckGameFiles(const std::filesystem::path& game_root);
 // saves into it, the saves stay in the user data folder. From GhworApp::OnInit, before the title loads.
 void ConfigureProfile(const std::filesystem::path& user_root);
 
+// macOS (no launcher there yet): the launcher's "Compiling shaders" done by the game itself. When NativeXRenderer draws
+// and its preparation stamp (<cache_root>/native_x_renderer/41560883.prepared) does not name this executable, the
+// pipeline list and this macOS version, the executable runs itself in its tool mode
+// (--native_x_renderer_prepare_pipelines) and waits, with a notice: at the first start and after an update. From
+// GhworApp::GetRequirements, every setting read, before any driver starts. Elsewhere nothing.
+void PreparePipelinesIfNeeded(const std::filesystem::path& cache_root);
+
 // The mod packs the launcher switched on (its Mods tab's Packs section, docs/technical/mods.md): the files\ folder of each pack
 // <user_root>\Mods\enabled.txt names, in its order, as the SDK's title.game_overlays (a later one's file wins), locked by
 // the game's code; the list, even empty, wins over a game_overlays of ghwor.toml or of a REX_ environment variable.
