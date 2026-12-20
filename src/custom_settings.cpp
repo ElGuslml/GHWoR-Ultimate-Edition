@@ -1,4 +1,14 @@
-// ghwor - "Custom Settings" in the song list's options: the scripts' globals (custom_settings.h, local_docs/174).
+// ghwor - "Custom Settings" in the song list's options: the scripts' globals and All Strums (custom_settings.h,
+// local_docs/174, docs/technical/custom-settings.md).
+//
+// The game's own modifiers (guitar_hero_cheats) are set where the game keeps them: a player's in its player info, the
+// band's in a global (the scripts call the game's cheat_set_playerinfo_or_global, as its lobby does). The song reads
+// them from there, and the lobby's Extras show the same values. All Strums is ours: ghwor_cs_all_strums, one value
+// per player (1-8), read here by two hooks:
+// - sub_82192858 builds each note; its HOPO flag (allHOPOs' too) goes to sub_82191E38 in r10: 0 for the player's
+//   guitar and bass notes.
+// - sub_82188388 says whether a time is in the player's tap phrases (the input logic asks it, and All Taps answers
+//   yes): no for that player.
 
 #include "custom_settings.h"
 
@@ -6,6 +16,7 @@
 #include "settings.h"
 
 #include <rex/logging/log_category.h>
+#include <rex/ppc/context.h>
 
 #include <utility>
 #include <vector>
@@ -14,9 +25,14 @@ namespace {
 
 using namespace guest_qb;
 
+constexpr uint32_t kMaxPlayers = 8;
+const uint32_t kAllStrumsKey = QbKey("ghwor_cs_all_strums");
+const uint32_t kGuitar = QbKey("guitar");
+const uint32_t kBass = QbKey("bass");
+
 // The texts in the game's language (kernel.user_language: 3 German, 4 French, 5 Spanish, 6 Italian, else English).
 // The modifiers' own rows are the game's texts (guitar_hero_cheats' options, "All HOPOs: On"); All Strums is ours.
-// speed and percent are FormatText formats: %a the percentage, %b the sign.
+// speed, percent and player are FormatText formats (%a a number, %b the sign or the instrument).
 std::vector<std::pair<const char*, const char*>> Texts() {
   switch (ghwor::SettingValue<uint32_t>("kernel.user_language", 1)) {
     case 3:
@@ -24,39 +40,52 @@ std::vector<std::pair<const char*, const char*>> Texts() {
               {"modifiers", "Modifikatoren >"}, {"modifiers_title", "MODIFIKATOREN"},
               {"speed", "Songtempo: %a %b >"}, {"speed_title", "SONGTEMPO"}, {"percent", "%a %b"},
               {"all_strums_off", "Alles anschlagen: Aus"}, {"all_strums_on", "Alles anschlagen: An"},
-              {"reset", "Alle ausschalten"}};
+              {"reset", "Alle ausschalten"}, {"band", "Spieler: Ganze Band"}, {"player", "Spieler %a (%b)"},
+              {"guitar", "Gitarre"}, {"bass", "Bass"}, {"drum", "Schlagzeug"}, {"vocals", "Gesang"},
+              {"band_rows", "F\xC3\xBCr die ganze Band:"}};
     case 4:
       return {{"entry", "Param\xC3\xA8tres personnalis\xC3\xA9s >"}, {"title", "PARAM\xC3\x88TRES PERSONNALIS\xC3\x89S"},
               {"modifiers", "Modificateurs >"}, {"modifiers_title", "MODIFICATEURS"},
               {"speed", "Vitesse de la chanson : %a %b >"}, {"speed_title", "VITESSE DE LA CHANSON"},
               {"percent", "%a %b"}, {"all_strums_off", "Tout gratt\xC3\xA9 : D\xC3\xA9sactiv\xC3\xA9"},
-              {"all_strums_on", "Tout gratt\xC3\xA9 : Activ\xC3\xA9"}, {"reset", "Tout d\xC3\xA9sactiver"}};
+              {"all_strums_on", "Tout gratt\xC3\xA9 : Activ\xC3\xA9"}, {"reset", "Tout d\xC3\xA9sactiver"},
+              {"band", "Joueur : Tout le groupe"}, {"player", "Joueur %a (%b)"}, {"guitar", "Guitare"},
+              {"bass", "Basse"}, {"drum", "Batterie"}, {"vocals", "Chant"}, {"band_rows", "Pour tout le groupe :"}};
     case 5:
       return {{"entry", "Ajustes personalizados >"}, {"title", "AJUSTES PERSONALIZADOS"},
               {"modifiers", "Modificadores >"}, {"modifiers_title", "MODIFICADORES"},
               {"speed", "Velocidad de la canci\xC3\xB3n: %a %b >"}, {"speed_title", "VELOCIDAD DE LA CANCI\xC3\x93N"},
               {"percent", "%a %b"}, {"all_strums_off", "Todo rasgueado: Desactivado"},
-              {"all_strums_on", "Todo rasgueado: Activado"}, {"reset", "Desactivar todos"}};
+              {"all_strums_on", "Todo rasgueado: Activado"}, {"reset", "Desactivar todos"},
+              {"band", "Jugador: Toda la banda"}, {"player", "Jugador %a (%b)"}, {"guitar", "Guitarra"},
+              {"bass", "Bajo"}, {"drum", "Bater\xC3\xAD" "a"}, {"vocals", "Voz"}, {"band_rows", "Para toda la banda:"}};
     case 6:
       return {{"entry", "Impostazioni personalizzate >"}, {"title", "IMPOSTAZIONI PERSONALIZZATE"},
               {"modifiers", "Modificatori >"}, {"modifiers_title", "MODIFICATORI"},
               {"speed", "Velocit\xC3\xA0 del brano: %a %b >"}, {"speed_title", "VELOCIT\xC3\x80 DEL BRANO"},
               {"percent", "%a %b"}, {"all_strums_off", "Tutto pennato: Disattivato"},
-              {"all_strums_on", "Tutto pennato: Attivato"}, {"reset", "Disattiva tutti"}};
+              {"all_strums_on", "Tutto pennato: Attivato"}, {"reset", "Disattiva tutti"},
+              {"band", "Giocatore: Tutta la band"}, {"player", "Giocatore %a (%b)"}, {"guitar", "Chitarra"},
+              {"bass", "Basso"}, {"drum", "Batteria"}, {"vocals", "Voce"}, {"band_rows", "Per tutta la band:"}};
     default:
       return {{"entry", "Custom Settings >"}, {"title", "CUSTOM SETTINGS"},
               {"modifiers", "Modifiers >"}, {"modifiers_title", "MODIFIERS"},
               {"speed", "Song Speed: %a %b >"}, {"speed_title", "SONG SPEED"}, {"percent", "%a %b"},
               {"all_strums_off", "All Strums: Off"}, {"all_strums_on", "All Strums: On"},
-              {"reset", "Turn All Off"}};
+              {"reset", "Turn All Off"}, {"band", "Player: Whole Band"}, {"player", "Player %a (%b)"},
+              {"guitar", "Guitar"}, {"bass", "Bass"}, {"drum", "Drums"}, {"vocals", "Vocals"},
+              {"band_rows", "For the whole band:"}};
   }
 }
 
-// guitar_hero_cheats' entries (19 in the game as it ships; ghwor_cs_values holds one value each).
-uint32_t CheatCount(const uint8_t* base) {
-  const uint32_t cheats = GlobalArray(base, "guitar_hero_cheats");
-  const uint32_t n = cheats ? L32(base, cheats + 4) : 0;
-  return n && n <= 64 ? n : 19;
+// Whether player `player` (1-8) has All Strums on.
+bool AllStrums(const uint8_t* base, uint32_t player) {
+  if (!base || player < 1 || player > kMaxPlayers) return false;
+  const uint32_t node = GlobalNode(base, kAllStrumsKey);
+  if (!node || base[node + 2] != kTypeArray) return false;
+  const uint32_t array = L32(base, node + 12);
+  if (!array || L32(base, array + 4) < kMaxPlayers) return false;
+  return L32(base, L32(base, array + 8) + 4 * (player - 1)) != 0;
 }
 
 }  // namespace
@@ -64,31 +93,46 @@ uint32_t CheatCount(const uint8_t* base) {
 namespace custom_settings {
 
 uint32_t GlobalsBytes() {
-  // 7 globals, the texts' struct (10 components and their texts), the values' array (64 at most).
-  return 7 * 20 + 8 + 10 * 16 + 10 * 96 + 12 + 64 * 4;
+  // 6 globals, the texts' struct (17 components and their texts), the All Strums array (8 values).
+  return 6 * 20 + 8 + 17 * 16 + 17 * 96 + 12 + kMaxPlayers * 4;
 }
 
 bool SetGlobals(uint8_t* base, Arena& arena) {
   StructBuilder texts(base, arena);
   for (const auto& [key, text] : Texts()) texts.Add(QbKey(key), kTypeWideString, GuestWideString(base, arena, text));
-  const std::vector<uint32_t> values(CheatCount(base), 0);
+  const std::vector<uint32_t> strums(kMaxPlayers, 0);
   const bool on = ghwor::GetSettings().custom_settings.Get();
   const bool ok = !arena.failed() &&
                   SetGlobal(base, arena, QbKey("ghwor_cs_on"), kTypeInteger, on ? 1 : 0) &&
                   SetGlobal(base, arena, QbKey("ghwor_cs_texts"), kTypeStruct, texts.address()) &&
-                  SetGlobal(base, arena, QbKey("ghwor_cs_values"), kTypeArray,
-                            MakeArray(base, arena, kTypeInteger, values, 0)) &&
-                  SetGlobal(base, arena, QbKey("ghwor_cs_all_strums"), kTypeInteger, 0) &&
+                  SetGlobal(base, arena, kAllStrumsKey, kTypeArray, MakeArray(base, arena, kTypeInteger, strums, 0)) &&
+                  SetGlobal(base, arena, QbKey("ghwor_cs_player"), kTypeInteger, 0) &&
                   SetGlobal(base, arena, QbKey("ghwor_cs_speed"), kTypeInteger, 100) &&
                   SetGlobal(base, arena, QbKey("ghwor_cs_main_options"), kTypeArray,
                             MakeArray(base, arena, kTypeStruct, {}, 0x00010000));
   if (!ok) {
     REXLOG_WARN("[custom settings] the globals not made: the song's options as the game's");
   } else {
-    REXLOG_INFO("[custom settings] {} in the song's options ({} modifiers of the game)", on ? "on" : "off",
-                values.size());
+    REXLOG_INFO("[custom settings] {} in the song's options", on ? "on" : "off");
   }
   return ok;
 }
 
 }  // namespace custom_settings
+
+// [[midasm_hook]] 0x821933A4 (sub_82192858, a note about to be made: r10 its HOPO flag, r23 the part, [r1 + 492] the
+// player): no HOPO for a guitar or bass player with All Strums.
+void GHWoRAllStrumsHopoHook(PPCRegister& r1, PPCRegister& r10, PPCRegister& r23) {
+  if (r10.u32 == 0 || (r23.u32 != kGuitar && r23.u32 != kBass)) return;
+  const uint8_t* base = GuestBase();
+  if (base && AllStrums(base, L32(base, r1.u32 + 492))) r10.u64 = 0;
+}
+
+// [[midasm_hook]] 0x82188388 (sub_82188388's entry: r3 the player's object, its number at +4): true = returns r3 = 0,
+// no tap phrase, for a player with All Strums.
+bool GHWoRAllStrumsTapHook(PPCRegister& r3) {
+  const uint8_t* base = GuestBase();
+  if (!base || r3.u32 < 0x1000 || !AllStrums(base, L32(base, r3.u32 + 4))) return false;
+  r3.u64 = 0;
+  return true;
+}

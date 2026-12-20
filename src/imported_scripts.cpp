@@ -3996,9 +3996,12 @@ endscript
 // "Custom Settings" (src/custom_settings.cpp, local_docs/174): the song's options' second item and its pages, types of
 // the options panel (songlist_options_go_to_menu) as the search's. Each page sets its own title and its own Back
 // (after songlist_options_setup_menu's). A row's value is changed by green in turn, its text set again in place (the
-// panel's selected child). The modifiers are the game's cheats (guitar_hero_cheats, their own texts) and All Strums;
-// their values and the speed are kept in ghwor_cs_values, ghwor_cs_all_strums and ghwor_cs_speed until the game
-// closes (applied to the band in later steps of local_docs/174).
+// panel's selected child). The modifiers are the game's cheats (guitar_hero_cheats, their own texts), set where the
+// game keeps them (cheat_set_playerinfo_or_global, as its lobby), so the song plays them; All Strums is ours
+// (ghwor_cs_all_strums, one value per player, read by src/custom_settings.cpp's hooks). The page's first row chooses
+// whose modifiers the rows below it show and change: the whole band (ghwor_cs_player 0; a row shows the first player's
+// value and sets everyone's it applies to) or one player; a row only for the instruments it applies to. Then the
+// band's own modifiers (the game keeps them in globals). The speed is kept in ghwor_cs_speed.
 constexpr std::string_view kCustomSettingsScripts = R"qb(
 // The song's options: the game's main_songlist_options with ours after Play Song, without Download Similar Songs.
 script ghwor_cs_main_array
@@ -4040,12 +4043,14 @@ script ghwor_cs_open
 songlist_options_go_to_menu type = ghwor_custom
 endscript
 
-// A row of the panel.
+// A row of the panel (not_focusable: a group's title).
 script ghwor_cs_add
 if NOT GotParam struct{params}
     params = { }
 endif
-if GotParam struct{icon}
+if GotParam struct{not_focusable}
+    songlist_options_add_item { text = <text> text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_invalid_rgba ) pad_choose_script = nullscript pad_choose_params = <params> not_focusable }
+elseif GotParam struct{icon}
     songlist_options_add_item { text = <text> text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_unfocus_rgba ) pad_choose_script = <choose> pad_choose_params = <params> icon = <icon> icon_first = 0 }
 else
     songlist_options_add_item { text = <text> text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_unfocus_rgba ) pad_choose_script = <choose> pad_choose_params = <params> }
@@ -4061,9 +4066,354 @@ if GotParam struct{children}
 endif
 endscript
 
-// A page shown again with the row `index` focused (a value that changed others').
+// A page drawn again with the row `index` focused (songlist_options_go_to_menu's way back, without its sound).
 script ghwor_cs_refresh
-songlist_options_go_to_menu type = <type> use_back_index = 1 back_index = <index>
+DestroyScreenElement struct{id=songlist_options_vmenu,preserve_parent}
+SetScreenElementLock struct{id=songlist_options_vmenu,off}
+SetScreenElementLock struct{id=songlist_options_vmenu,on}
+songlist_options_setup_menu type = <type>
+songlist_options_create_default_user_control_helpers struct{no_green_button=0}
+LaunchEvent struct{type=focus,target=songlist_options_vmenu,data={child_index=0}}
+wait struct{3,gameframes}
+LaunchEvent struct{type=unfocus,target=songlist_options_vmenu}
+LaunchEvent type = focus target = songlist_options_vmenu data = { child_index = <index> }
+endscript
+
+// The modifiers' rows: a player's (the instruments they apply to), then the band's.
+script ghwor_cs_rows
+rows = [ ]
+AddArrayElement array = <rows> element = { name = "allHOPOs" parts = [ guitar bass ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "AlwaysSlide" parts = [ guitar bass ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "ghwor_all_strums" parts = [ guitar bass ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "MirrorGems" parts = [ guitar bass drum ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "RandomGems" parts = [ guitar bass drum ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "ColorShuffle" parts = [ guitar bass drum ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "Hyperspeed" parts = [ guitar bass drum vocals ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "AutoKick" parts = [ drum ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "FreeDrum" parts = [ drum ] }
+rows = <array>
+return rows = <rows> band = [ "Invincible" "PerformanceMode" "FocusMode" "HUDFreeMode" "AirInstruments" "InvisibleCharacters" ]
+endscript
+
+// The local players in the game.
+script ghwor_cs_players
+players = [ ]
+GetNumPlayersInGame struct{local}
+if ( <num_players> > 0 )
+    GetFirstPlayer struct{local}
+    begin
+        AddArrayElement array = <players> element = <player>
+        players = <array>
+        GetNextPlayer player = <player> local
+    repeat <num_players>
+endif
+return players = <players>
+endscript
+
+// Whether `part` is among `parts`.
+script ghwor_cs_has
+GetArraySize <parts>
+i = 0
+begin
+    if ( ( <parts> [ <i> ] ) = <part> )
+        return has = 1
+    endif
+    i = ( <i> + 1 )
+repeat <array_size>
+return has = 0
+endscript
+
+// The players a row changes: the one chosen, or the whole band's, whose instrument is among `parts`.
+script ghwor_cs_targets
+ghwor_cs_players
+targets = [ ]
+GetArraySize <players>
+n = <array_size>
+if ( <n> > 0 )
+    i = 0
+    begin
+        p = ( <players> [ <i> ] )
+        if ( ( $ghwor_cs_player = 0 ) OR ( $ghwor_cs_player = <p> ) )
+            GetPlayerInfo <p> part
+            ghwor_cs_has parts = <parts> part = <part>
+            if ( <has> = 1 )
+                AddArrayElement array = <targets> element = <p>
+                targets = <array>
+            endif
+        endif
+        i = ( <i> + 1 )
+    repeat <n>
+endif
+return targets = <targets>
+endscript
+
+// The first row's text: the whole band, or "Player N (instrument)".
+script ghwor_cs_target_text
+texts = ( $ghwor_cs_texts )
+p = ( $ghwor_cs_player )
+if ( <p> = 0 )
+    return text = ( <texts> . band )
+endif
+GetPlayerInfo <p> part
+if ( <part> = guitar )
+    instrument = ( <texts> . guitar )
+elseif ( <part> = bass )
+    instrument = ( <texts> . bass )
+elseif ( <part> = drum )
+    instrument = ( <texts> . drum )
+else
+    instrument = ( <texts> . vocals )
+endif
+FormatText textname = text ( <texts> . player ) a = <p> b = <instrument>
+return text = <text>
+endscript
+
+// The first row chosen: the next player, after the last the whole band.
+script ghwor_cs_next_player
+ghwor_cs_players
+GetArraySize <players>
+n = <array_size>
+next = 0
+if ( <n> > 0 )
+    if ( $ghwor_cs_player = 0 )
+        next = ( <players> [ 0 ] )
+    else
+        i = 0
+        begin
+            if ( ( <players> [ <i> ] ) = ( $ghwor_cs_player ) )
+                if ( ( <i> + 1 ) < <n> )
+                    next = ( <players> [ ( <i> + 1 ) ] )
+                endif
+                break
+            endif
+            i = ( <i> + 1 )
+        repeat <n>
+    endif
+endif
+Change ghwor_cs_player = <next>
+UI_SFX struct{menustate=setlist,uitype=ScrollDown}
+ghwor_cs_refresh type = ghwor_custom_modifiers index = 0
+endscript
+
+// guitar_hero_cheats' entry named `name` (-1 none).
+script ghwor_cs_cheat_index
+GetArraySize ( $guitar_hero_cheats )
+i = 0
+begin
+    if ( ( $guitar_hero_cheats [ <i> ] . name ) = <name> )
+        return index = <i>
+    endif
+    i = ( <i> + 1 )
+repeat <array_size>
+return index = -1
+endscript
+
+// A modifier's state for a player (the option's index), and how many states it has (0: the game has no such cheat).
+script ghwor_cs_state
+if ( <name> = "ghwor_all_strums" )
+    return state = ( ( $ghwor_cs_all_strums ) [ ( <player> - 1 ) ] ) states = 2
+endif
+ghwor_cs_cheat_index name = <name>
+if ( <index> < 0 )
+    return state = 0 states = 0
+endif
+options = ( ( $guitar_hero_cheats [ <index> ] ) . options )
+global = ( ( <options> [ 0 ] ) . globals )
+location = ( ( <global> [ 0 ] ) . location )
+variable = ( ( <global> [ 0 ] ) . set )
+if ( <location> = playerinfo )
+    GetPlayerInfo <player> <variable>
+    state = ( <...> . <variable> )
+else
+    state = ( $ <variable> )
+endif
+GetArraySize <options>
+if NOT ( ( <state> >= 0 ) AND ( <state> < <array_size> ) )
+    state = 0
+endif
+return state = <state> states = <array_size>
+endscript
+
+script ghwor_cs_set_state
+if ( <name> = "ghwor_all_strums" )
+    SetArrayElement ArrayName = ghwor_cs_all_strums GlobalArray index = ( <player> - 1 ) newvalue = <state>
+    return
+endif
+ghwor_cs_cheat_index name = <name>
+if ( <index> >= 0 )
+    cheat_set_playerinfo_or_global cheat_index = <index> state_index = <state> player = <player>
+endif
+endscript
+
+// A row's text: the game's own text of the state (All Strums': ours).
+script ghwor_cs_row_text
+if ( <name> = "ghwor_all_strums" )
+    if ( <state> = 1 )
+        return text = ( ( $ghwor_cs_texts ) . all_strums_on )
+    endif
+    return text = ( ( $ghwor_cs_texts ) . all_strums_off )
+endif
+ghwor_cs_cheat_index name = <name>
+return text = ( ( ( ( $guitar_hero_cheats [ <index> ] ) . options ) [ <state> ] ) . text )
+endscript
+
+// A modifier's next state, for its players (the band's: player 1, the game's own global). All HOPOs, All Taps and
+// All Strums exclude each other: one turned on turns the others off for the same players, and the page is drawn again.
+script ghwor_cs_row_next
+if GotParam struct{band}
+    targets = [ 1 ]
+else
+    ghwor_cs_targets parts = <parts>
+endif
+GetArraySize <targets>
+n = <array_size>
+if ( <n> = 0 )
+    return
+endif
+ghwor_cs_state name = <name> player = ( <targets> [ 0 ] )
+if ( <states> = 0 )
+    return
+endif
+new_state = ( <state> + 1 )
+if ( <new_state> >= <states> )
+    new_state = 0
+endif
+others = 0
+i = 0
+begin
+    target = ( <targets> [ <i> ] )
+    ghwor_cs_set_state name = <name> player = <target> state = <new_state>
+    if ( ( <new_state> = 1 ) AND ( ( <name> = "allHOPOs" ) OR ( <name> = "AlwaysSlide" ) OR ( <name> = "ghwor_all_strums" ) ) )
+        group = [ "allHOPOs" "AlwaysSlide" "ghwor_all_strums" ]
+        j = 0
+        begin
+            other = ( <group> [ <j> ] )
+            if NOT ( <other> = <name> )
+                ghwor_cs_state name = <other> player = <target>
+                if ( <state> = 1 )
+                    ghwor_cs_set_state name = <other> player = <target> state = 0
+                    others = 1
+                endif
+            endif
+            j = ( <j> + 1 )
+        repeat 3
+    endif
+    i = ( <i> + 1 )
+repeat <n>
+if ( <new_state> = 0 )
+    UI_SFX struct{menustate=setlist,uitype=ToggleOff}
+else
+    UI_SFX struct{menustate=setlist,uitype=ToggleOn}
+endif
+if ( <others> = 1 )
+    songlist_options_vmenu : GetSingleTag struct{tag_selected_index}
+    ghwor_cs_refresh type = ghwor_custom_modifiers index = <tag_selected_index>
+else
+    ghwor_cs_row_text name = <name> state = <new_state>
+    ghwor_cs_set_row_text text = <text>
+endif
+endscript
+
+// Every modifier off, every player's and the band's.
+script ghwor_cs_modifiers_off
+ghwor_cs_rows
+ghwor_cs_players
+GetArraySize <rows>
+num_rows = <array_size>
+GetArraySize <players>
+num_players = <array_size>
+if ( <num_players> > 0 )
+    i = 0
+    begin
+        p = ( <players> [ <i> ] )
+        r = 0
+        begin
+            ghwor_cs_set_state name = ( ( <rows> [ <r> ] ) . name ) player = <p> state = 0
+            r = ( <r> + 1 )
+        repeat <num_rows>
+        i = ( <i> + 1 )
+    repeat <num_players>
+endif
+GetArraySize <band>
+num_band = <array_size>
+r = 0
+begin
+    ghwor_cs_set_state name = ( <band> [ <r> ] ) player = 1 state = 0
+    r = ( <r> + 1 )
+repeat <num_band>
+UI_SFX struct{menustate=setlist,uitype=ToggleOff}
+songlist_options_vmenu : GetSingleTag struct{tag_selected_index}
+ghwor_cs_refresh type = ghwor_custom_modifiers index = <tag_selected_index>
+endscript
+
+// The modifiers' page.
+script ghwor_cs_modifiers_page
+texts = ( $ghwor_cs_texts )
+ghwor_cs_players
+// a player no longer in the game: the whole band
+if NOT ( $ghwor_cs_player = 0 )
+    keep = 0
+    GetArraySize <players>
+    if ( <array_size> > 0 )
+        i = 0
+        begin
+            if ( ( <players> [ <i> ] ) = ( $ghwor_cs_player ) )
+                keep = 1
+            endif
+            i = ( <i> + 1 )
+        repeat <array_size>
+    endif
+    if ( <keep> = 0 )
+        Change ghwor_cs_player = 0
+    endif
+endif
+ghwor_cs_target_text
+ghwor_cs_add text = <text> choose = ghwor_cs_next_player
+count = 1
+ghwor_cs_rows
+GetArraySize <rows>
+num_rows = <array_size>
+r = 0
+begin
+    row = ( <rows> [ <r> ] )
+    ghwor_cs_targets parts = ( <row> . parts )
+    GetArraySize <targets>
+    if ( <array_size> > 0 )
+        ghwor_cs_state name = ( <row> . name ) player = ( <targets> [ 0 ] )
+        if ( <states> > 0 )
+            ghwor_cs_row_text name = ( <row> . name ) state = <state>
+            ghwor_cs_add text = <text> choose = ghwor_cs_row_next params = { name = ( <row> . name ) parts = ( <row> . parts ) }
+            count = ( <count> + 1 )
+        endif
+    endif
+    r = ( <r> + 1 )
+repeat <num_rows>
+ghwor_cs_add text = ( <texts> . band_rows ) not_focusable
+count = ( <count> + 1 )
+GetArraySize <band>
+num_band = <array_size>
+r = 0
+begin
+    name = ( <band> [ <r> ] )
+    ghwor_cs_state name = <name> player = 1
+    if ( <states> > 0 )
+        ghwor_cs_row_text name = <name> state = <state>
+        ghwor_cs_add text = <text> choose = ghwor_cs_row_next params = { name = <name> band = 1 }
+        count = ( <count> + 1 )
+    endif
+    r = ( <r> + 1 )
+repeat <num_band>
+ghwor_cs_add text = ( <texts> . reset ) choose = ghwor_cs_modifiers_off
+count = ( <count> + 1 )
+return count = <count>
 endscript
 
 // The page of a type.
@@ -4080,22 +4430,7 @@ if ( <type> = ghwor_custom )
 elseif ( <type> = ghwor_custom_modifiers )
     songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . modifiers_title )
     songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back songlist_options_go_to_menu params = { type = ghwor_custom use_back_index = 1 back_index = 0 } } ] replace_handlers
-    names = [ "allHOPOs" "AlwaysSlide" "ghwor_all_strums" "MirrorGems" "RandomGems" "Invincible" "Hyperspeed" "AutoKick" "FreeDrum" "PerformanceMode" "FocusMode" "HUDFreeMode" "AirInstruments" "InvisibleCharacters" "ColorShuffle" ]
-    GetArraySize <names>
-    n = <array_size>
-    i = 0
-    begin
-        name = ( <names> [ <i> ] )
-        ghwor_cs_modifier_text name = <name>
-        if GotParam struct{text}
-            ghwor_cs_add text = <text> choose = ghwor_cs_modifier_next params = { name = <name> }
-            count = ( <count> + 1 )
-            RemoveParameter struct{text}
-        endif
-        i = ( <i> + 1 )
-    repeat <n>
-    ghwor_cs_add text = ( <texts> . reset ) choose = ghwor_cs_modifiers_off
-    count = ( <count> + 1 )
+    ghwor_cs_modifiers_page
 elseif ( <type> = ghwor_custom_speed )
     songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . speed_title )
     songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back songlist_options_go_to_menu params = { type = ghwor_custom use_back_index = 1 back_index = 1 } } ] replace_handlers
@@ -4112,127 +4447,6 @@ elseif ( <type> = ghwor_custom_speed )
     repeat 21
 endif
 generic_scrollbar_wgt_set_resolution id = songlist_options_scrollbar_wgt num_elements = <count>
-endscript
-
-// guitar_hero_cheats' entry named `name` (-1 none).
-script ghwor_cs_cheat_index
-GetArraySize ( $guitar_hero_cheats )
-i = 0
-begin
-    if ( ( $guitar_hero_cheats [ <i> ] . name ) = <name> )
-        return index = <i>
-    endif
-    i = ( <i> + 1 )
-repeat <array_size>
-return index = -1
-endscript
-
-// A modifier's row: the game's own text of its value (no text: the game has no such cheat).
-script ghwor_cs_modifier_text
-if ( <name> = "ghwor_all_strums" )
-    if ( $ghwor_cs_all_strums = 1 )
-        return text = ( ( $ghwor_cs_texts ) . all_strums_on )
-    endif
-    return text = ( ( $ghwor_cs_texts ) . all_strums_off )
-endif
-ghwor_cs_cheat_index name = <name>
-if ( <index> < 0 )
-    return
-endif
-options = ( $guitar_hero_cheats [ <index> ] . options )
-value = ( ( $ghwor_cs_values ) [ <index> ] )
-return text = ( ( <options> [ <value> ] ) . text )
-endscript
-
-// A modifier's value. All HOPOs, All Taps and All Strums exclude each other: one turned on turns the others off,
-// and the page is shown again.
-script ghwor_cs_modifier_set
-if ( <name> = "ghwor_all_strums" )
-    Change ghwor_cs_all_strums = <value>
-else
-    ghwor_cs_cheat_index name = <name>
-    if ( <index> >= 0 )
-        SetArrayElement ArrayName = ghwor_cs_values GlobalArray index = <index> newvalue = <value>
-    endif
-endif
-endscript
-
-script ghwor_cs_modifier_value
-if ( <name> = "ghwor_all_strums" )
-    return value = ( $ghwor_cs_all_strums )
-endif
-ghwor_cs_cheat_index name = <name>
-if ( <index> < 0 )
-    return value = 0
-endif
-return value = ( ( $ghwor_cs_values ) [ <index> ] )
-endscript
-
-script ghwor_cs_modifier_next
-ghwor_cs_modifier_value name = <name>
-if ( <name> = "ghwor_all_strums" )
-    count = 2
-else
-    ghwor_cs_cheat_index name = <name>
-    GetArraySize ( $guitar_hero_cheats [ <index> ] . options )
-    count = <array_size>
-endif
-value = ( <value> + 1 )
-if ( <value> >= <count> )
-    value = 0
-endif
-ghwor_cs_modifier_set name = <name> value = <value>
-if ( <value> = 0 )
-    UI_SFX struct{menustate=setlist,uitype=ToggleOff}
-else
-    UI_SFX struct{menustate=setlist,uitype=ToggleOn}
-endif
-others = 0
-if ( <value> = 1 )
-    group = [ "allHOPOs" "AlwaysSlide" "ghwor_all_strums" ]
-    j = 0
-    begin
-        other = ( <group> [ <j> ] )
-        if ( <other> = <name> )
-            in_group = 1
-        endif
-        j = ( <j> + 1 )
-    repeat 3
-    if GotParam struct{in_group}
-        j = 0
-        begin
-            other = ( <group> [ <j> ] )
-            if NOT ( <other> = <name> )
-                ghwor_cs_modifier_value name = <other>
-                if ( <value> = 1 )
-                    ghwor_cs_modifier_set name = <other> value = 0
-                    others = 1
-                endif
-            endif
-            j = ( <j> + 1 )
-        repeat 3
-    endif
-endif
-if ( <others> = 1 )
-    songlist_options_vmenu : GetSingleTag struct{tag_selected_index}
-    ghwor_cs_refresh type = ghwor_custom_modifiers index = <tag_selected_index>
-else
-    ghwor_cs_modifier_text name = <name>
-    ghwor_cs_set_row_text text = <text>
-endif
-endscript
-
-script ghwor_cs_modifiers_off
-GetArraySize ( $ghwor_cs_values )
-i = 0
-begin
-    SetArrayElement ArrayName = ghwor_cs_values GlobalArray index = <i> newvalue = 0
-    i = ( <i> + 1 )
-repeat <array_size>
-Change ghwor_cs_all_strums = 0
-UI_SFX struct{menustate=setlist,uitype=ToggleOff}
-songlist_options_vmenu : GetSingleTag struct{tag_selected_index}
-ghwor_cs_refresh type = ghwor_custom_modifiers index = <tag_selected_index>
 endscript
 
 // The speed's page with the speed chosen focused.

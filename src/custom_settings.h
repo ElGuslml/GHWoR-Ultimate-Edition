@@ -3,8 +3,8 @@
 // The song's options (main_songlist_options) get an item of ours after "Play Song", in place of "Download Similar
 // Songs" (the store is not here). It opens pages of the options panel of our own types, as the search's
 // (src/song_search.cpp): ghwor_custom (the list of pages), ghwor_custom_modifiers (the game's cheats and All Strums,
-// for the whole band), ghwor_custom_speed (the song's speed, 50-150 %). The scripts are src/imported_scripts.cpp's
-// ghwor_cs_*; their data are the globals made here.
+// for the whole band or one player), ghwor_custom_speed (the song's speed, 50-150 %). The scripts are
+// src/imported_scripts.cpp's ghwor_cs_*; their data are the globals made here; All Strums's hooks are in the .cpp.
 #pragma once
 
 #include <cstdint>
@@ -18,9 +18,9 @@ namespace custom_settings {
 // The guest memory SetGlobals needs.
 uint32_t GlobalsBytes();
 
-// The scripts' globals: ghwor_cs_on (the item shown), ghwor_cs_texts (in the game's language), ghwor_cs_values (one
-// value per guitar_hero_cheats entry, all 0), ghwor_cs_all_strums (0), ghwor_cs_speed (100), ghwor_cs_main_options
-// (the item list the panel shows, made again at each opening). The values last until the game closes.
+// The scripts' globals: ghwor_cs_on (the item shown), ghwor_cs_texts (in the game's language), ghwor_cs_all_strums
+// (one value per player, 1-8: 0), ghwor_cs_player (whose modifiers the page shows: 0 the whole band), ghwor_cs_speed
+// (100), ghwor_cs_main_options (the item list the panel shows, made again at each opening).
 bool SetGlobals(uint8_t* base, guest_qb::Arena& arena);
 
 }  // namespace custom_settings

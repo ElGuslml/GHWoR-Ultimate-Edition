@@ -2,17 +2,23 @@
 
 **What.** A song chosen in the song list (green) offers **Custom Settings >** second, after Play Song, in place of
 "Download Similar Songs" (which opened the store). It opens two pages:
-- **Modifiers**: the game's own cheats, with the game's texts (All HOPOs, All Taps, Mirror Mode, Note Shuffle, No
-  Fail, Hyperspeed, Auto Kick, Freedrum, Performance Mode, Focus Mode, HUD Free Mode, Air Instruments, Invisible
-  Rockers, Color Shuffle), plus All Strums, and "Turn All Off". All HOPOs, All Taps and All Strums exclude each other.
+- **Modifiers**: the first row chooses whose: the whole band or one player. Then that player's instrument's own: All
+  HOPOs, All Taps, All Strums, Mirror Mode, Note Shuffle, Color Shuffle, Hyperspeed (guitar and bass); Mirror, Note
+  Shuffle, Color Shuffle, Hyperspeed, Auto Kick, Freedrum (drums); Hyperspeed (vocals). Then the band's: No Fail,
+  Performance Mode, Focus Mode, HUD Free Mode, Air Instruments, Invisible Rockers. "Turn All Off" at the end. All HOPOs,
+  All Taps and All Strums exclude each other. The texts are the game's own (All Strums is ours).
 - **Song Speed**: 50 % to 150 %, by 5.
 
-The choices last until the game closes. Online with another player the item is hidden. **In progress:** the menus
-are built; the modifiers and the speed do not change the song yet.
+Online with another player the item is hidden. The game's modifiers are set where the game itself keeps them (as its
+lobby's Extras do, which then show the same values), so the song plays them; the game's rule stays (with most of them
+the score is not saved). They are not written into the save. All Strums is ours: the player's notes are neither HOPOs
+nor taps. **In progress:** the song's speed does not change the song yet.
 
 **How.** The panel is the game's own song-options panel; its pages are types of our own, drawn by our scripts
 (`src/imported_scripts.cpp`: `ghwor_cs_*`, and the game's `songlist_options_create_menu_options` and
 `ui_create_songlist_options`, whose first four items' flags are read by position). Their data and texts are globals
-made at the start (`src/custom_settings.cpp`).
+made at the start (`src/custom_settings.cpp`). All Strums: two hooks (`hooks/custom_settings.toml`): each note's HOPO
+flag cleared where the game builds the notes (`sub_82192858`), and the player's tap phrases answered as none
+(`sub_82188388`).
 
 **Turn it off.** `ghwor.custom_settings = false` in `ghwor.toml`: the game's own song options.

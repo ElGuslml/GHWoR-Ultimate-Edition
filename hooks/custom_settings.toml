@@ -1,0 +1,17 @@
+# Custom Settings' All Strums (src/custom_settings.cpp, docs/technical/custom-settings.md, local_docs/174): a player's
+# guitar and bass notes never HOPOs nor taps.
+
+# sub_82192858 builds a note: its HOPO flag ([r1 + 212], allHOPOs' too) handed to sub_82191E38 in r10. r23 is the part,
+# [r1 + 492] the player.
+[[midasm_hook]]
+address = 0x821933A4   # lwz r4,264(r1), after lwz r10,212(r1)
+name = "GHWoRAllStrumsHopoHook"
+registers = ["r1", "r10", "r23"]
+
+# sub_82188388: whether a time is in one of the player's tap phrases (the input logic, sub_82180BA0, twice, and two
+# other callers). r3 the player's object, its number at +4: 0 (not a tap) for a player with All Strums.
+[[midasm_hook]]
+address = 0x82188388   # mflr r12 (the entry)
+name = "GHWoRAllStrumsTapHook"
+registers = ["r3"]
+return_on_true = true
