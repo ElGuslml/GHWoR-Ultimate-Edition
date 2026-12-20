@@ -438,8 +438,17 @@ void PatchLobbyAccept(Text& t) {
 // Online with someone else they are locked: every player would need the venue (the lists, Party Play's and the random
 // choices leave it out, band_lobby_pick_default_venue takes a venue of the game's). Alone in a lobby with online play
 // on (an internet session too) they stay (imported_online_with_others).
+//
+// A venue of the game switched off in the launcher (ghwor_venues_off, src/venues.cpp) is locked: gone from the lobby's
+// list, Party Play's pause menu and every venue the game picks itself. Always, with or without anything imported.
 void PatchVenueUnlocked(Text& t) {
   constexpr std::string_view kDebug = "if NOT StructureContains structure = ( $LevelZones . <venue> ) debug_only";
+  t.Insert(Need(t.Find(kDebug), kDebug),
+           "// The game's venues switched off in the launcher (src/venues.cpp).\n"
+           "if StructureContains structure = $ghwor_venues_off <venue>\n"
+           "    return struct{false}\n"
+           "endif");
+  if (!g_with_imports) return;
   t.Insert(Need(t.Find(kDebug), kDebug),
            "// Imported venues (src/imported_venues.cpp): unlocked, with no tag in the save; never online with others.\n"
            "if StructureContains structure = $imported_venue_ids <venue>\n"
@@ -1814,7 +1823,7 @@ constexpr Patcher kPatchers[] = {
     {"GuitarEvent_SongWon", PatchRestore},
     {"GuitarEvent_SongFailed", PatchRestore},
     {"ui_destroy_gameplay", PatchDestroyGameplay, true},
-    {"is_venue_unlocked", PatchVenueUnlocked},
+    {"is_venue_unlocked", PatchVenueUnlocked, true},
     {"is_moment_flag_enabled", PatchMomentFlag},
     {"band_lobby_build_select_venue_submenu", PatchVenueMenu},
     {"create_crowd_models", PatchCrowdModels},

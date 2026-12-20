@@ -417,6 +417,28 @@ inline constexpr bool kCharacterImport = true;
 // counts against it.
 inline constexpr int kCharacterImportMaxLooks = 1024;
 
+// Customize > Stage, the game's own venues (src/venues.cpp, local_docs/179 step 2): a switch each, those switched off
+// gone from the band lobby's venue list, Party Play's pause menu and every venue the game picks itself (the start's,
+// the lobby's default, the random ones). The LevelZones keys of LevelZoneArray's entries without debug_only; their
+// names are the same in every language.
+inline constexpr GameVenue kGameVenues[] = {
+    {"load_z_punkstage", "CBGB's"},
+    {"load_z_riothouse", "Metallic Lab"},
+    {"load_z_houseband", "Infernal Hall"},
+    {"load_z_mansionstudio", "Paramourn Manor"},
+    {"load_z_modular", "Rush - 2112"},
+    {"load_z_epicstage", "Thorn Fortress"},
+    {"load_z_festival", "Razorback Forest"},
+    {"load_z_barbarian", "Serpent's Stronghold"},
+    {"load_z_egypt", "The Stage of Kings"},
+    {"load_z_finalbattle", "The Monument"},
+    {"load_z_credits", "Beast Dethroned"},
+    {"load_z_visualizer", "Wormhole"},
+    {"load_z_cube", "Hypersphere"},
+};
+inline constexpr const char* kGameVenuesName = "GH WoR";
+inline constexpr const char* kGameVenuesOffCvar = "ghwor_venues_off";
+
 // NativeXRenderer's pipeline list (its D129, pipelines.h): Play first runs the game's --native_x_renderer_prepare_pipelines
 // ("Compiling shaders") when the executable, the list (<TITLEID>.pipelines.list beside it) or the graphics driver
 // changed since the last time. On when the game's NativeXRenderer profile names its shader files.

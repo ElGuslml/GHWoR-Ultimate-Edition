@@ -216,6 +216,9 @@ std::vector<std::string> SwitchedOff() { return IdList(ghwor::GetSettings().impo
 
 }  // namespace
 
+// The venues the last Register added (Added()).
+int g_added = 0;
+
 // Every registered imported venue's zone key: the asset context its pak's files are registered in (GHWoRZoneSkeletonHook).
 std::vector<uint32_t> g_zone_contexts;
 
@@ -481,8 +484,11 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
     REXLOG_INFO("[imported venues] {} of {} venues added{}", added, venues.size(),
                 switched_off ? " (" + std::to_string(switched_off) + " switched off in the launcher)" : "");
   }
+  g_added = added;
   return added;
 }
+
+int Added() { return g_added; }
 
 }  // namespace imported_venues
 

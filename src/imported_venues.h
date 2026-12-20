@@ -21,4 +21,7 @@ bool Present(rex::filesystem::IFileSystem* fs);
 // our scripts could not be made (then our scripts must not be loaded).
 int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISystemHeap* memory);
 
+// The venues the last Register added (0 before it).
+int Added();
+
 }  // namespace imported_venues

@@ -50,6 +50,8 @@ In **Customize → Gameplay**:
 - **Sounds:** the whammy's sound effect, World Tour's Star Power echo, and how much of your instrument you still hear
   when you miss a note.
 
-In **Customize → Stage**, you can hide the crowd during songs.
+In **Customize → Stage**, you can hide the crowd during songs, and switch off any of the game's own stages under
+**GH WoR**: it is gone from the lobby's and Party Play's stage list, and the game never picks it by itself. The Quest
+keeps all of them.
 
 **Next:** [controls](controls.md) · [graphics and performance](graphics-and-performance.md)

@@ -260,6 +260,11 @@ class Settings final : public rex::SettingOwner {
               "Load the venues the launcher imported from other Guitar Hero games (data\\zones\\"
               "imported_venues_<game>.txt and their zone paks): the band lobby's venue menu lists them by game. "
               "false = not loaded");
+  REX_SETTING(std::string, venues_off, "",
+              "The game's own venues left out (the launcher's Customize > Stage, GH WoR): their LevelZones keys "
+              "(load_z_punkstage, ...), separated by |. Gone from the band lobby's venue list, Party Play's pause "
+              "menu and every venue the game picks by itself (the start's, the lobby's default, the random ones). "
+              "The Quest and a venue another player picks online are not changed");
   REX_SETTING(std::string, imported_venues_off, "",
               "The imported venues left out of the game (the launcher's switches): their ids in the "
               "definitions (load_z_vegas, ...), separated by |");
