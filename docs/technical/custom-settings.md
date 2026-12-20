@@ -21,4 +21,9 @@ made at the start (`src/custom_settings.cpp`). All Strums: two hooks (`hooks/cus
 flag cleared where the game builds the notes (`sub_82192858`), and the player's tap phrases answered as none
 (`sub_82188388`).
 
+**Online play on, alone.** The game plays no cheat in a network game, and with online play on every band lobby is one,
+a player alone too: its cheats' own checks read "not a network game" when nobody else is in the game (11 hooks, the
+cheats' gates only). A song's end no longer turns off the cheats not unlocked with the game's codes while Custom
+Settings is on.
+
 **Turn it off.** `ghwor.custom_settings = false` in `ghwor.toml`: the game's own song options.

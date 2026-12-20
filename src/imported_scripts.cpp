@@ -1423,6 +1423,9 @@ void PatchMoodOverride(Text& t) {
 void PatchInitPlayers(Text& t) {
   constexpr std::string_view kSong = "get_current_songs_struct";
   t.Insert(Need(t.Find(kSong), kSong),
+           "// Custom Settings (local_docs/174): whether this song is played with nobody else (the game's cheats then\n"
+           "// played with online play on: src/custom_settings.cpp).\n"
+           "ghwor_cs_local_check\n"
            "// The player's own songs (local_docs/138): whether this one's drums have four lanes.\n"
            "Playlist_GetCurrentSong\n"
            "four_lanes = 0\n"
@@ -1518,6 +1521,14 @@ void PatchCustomSettingsPanel(Text& t) {
            "ghwor_cs_main_array\n"
            "options_array = ghwor_cs_main_options\n"
            "endif");
+}
+
+// A song's end turns off every cheat its players have not unlocked with the game's codes (invalidate_globaltags,
+// from kill_gem_scroller): with Custom Settings on they are chosen in the song list, unlocked or not, and stay.
+void PatchCustomSettingsLocked(Text& t) {
+  constexpr std::string_view kOff = "cheat_turnoffalllocked";
+  const size_t i = Need(t.Find(kOff), kOff);
+  t[i] = "if NOT ( $ghwor_cs_on = 1 )\ncheat_turnoffalllocked\nendif";
 }
 
 // The song's options' flags are read by position for the first items (Play Song, Star Challenges, Add, Remove): ours
@@ -1721,6 +1732,7 @@ constexpr Patcher kPatchers[] = {
     {"songlist_create", PatchSongListCreate, true},
     // Custom Settings (local_docs/174).
     {"ui_create_songlist_options", PatchCustomSettingsFlags, true},
+    {"invalidate_globaltags", PatchCustomSettingsLocked, true},
 };
 
 // "Elige un rockero" by game (local_docs/87 "The rocker menu by game"): the games (GH WoR first, its list the game's
@@ -4041,6 +4053,17 @@ endscript
 
 script ghwor_cs_open
 songlist_options_go_to_menu type = ghwor_custom
+endscript
+
+// At each song's start (our guitar_support_init_players): nobody else in the game, Custom Settings on.
+script ghwor_cs_local_check
+local = 0
+if ( $ghwor_cs_on = 1 )
+    if ghwor_cs_allowed
+        local = 1
+    endif
+endif
+Change ghwor_cs_local = <local>
 endscript
 
 // A row of the panel (not_focusable: a group's title).

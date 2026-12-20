@@ -9,6 +9,10 @@
 //   guitar and bass notes.
 // - sub_82188388 says whether a time is in the player's tap phrases (the input logic asks it, and All Taps answers
 //   yes): no for that player.
+//
+// The game plays no cheat in a network game (is_network_game). With online play on every band lobby is one, a player
+// alone too, so the cheats' own checks read 0 when nobody else is in the game (ghwor_cs_local, set at each song's
+// start by our guitar_support_init_players).
 
 #include "custom_settings.h"
 
@@ -27,6 +31,7 @@ using namespace guest_qb;
 
 constexpr uint32_t kMaxPlayers = 8;
 const uint32_t kAllStrumsKey = QbKey("ghwor_cs_all_strums");
+const uint32_t kLocalKey = QbKey("ghwor_cs_local");
 const uint32_t kGuitar = QbKey("guitar");
 const uint32_t kBass = QbKey("bass");
 
@@ -88,13 +93,22 @@ bool AllStrums(const uint8_t* base, uint32_t player) {
   return L32(base, L32(base, array + 8) + 4 * (player - 1)) != 0;
 }
 
+// Whether this song is played with nobody else (ghwor_cs_local, set by our guitar_support_init_players at each song's
+// start: Custom Settings on and no remote player).
+bool LocalGame() {
+  const uint8_t* base = GuestBase();
+  if (!base) return false;
+  const uint32_t node = GlobalNode(base, kLocalKey);
+  return node && base[node + 2] == kTypeInteger && L32(base, node + 12) == 1;
+}
+
 }  // namespace
 
 namespace custom_settings {
 
 uint32_t GlobalsBytes() {
-  // 6 globals, the texts' struct (17 components and their texts), the All Strums array (8 values).
-  return 6 * 20 + 8 + 17 * 16 + 17 * 96 + 12 + kMaxPlayers * 4;
+  // 7 globals, the texts' struct (17 components and their texts), the All Strums array (8 values).
+  return 7 * 20 + 8 + 17 * 16 + 17 * 96 + 12 + kMaxPlayers * 4;
 }
 
 bool SetGlobals(uint8_t* base, Arena& arena) {
@@ -107,6 +121,7 @@ bool SetGlobals(uint8_t* base, Arena& arena) {
                   SetGlobal(base, arena, QbKey("ghwor_cs_texts"), kTypeStruct, texts.address()) &&
                   SetGlobal(base, arena, kAllStrumsKey, kTypeArray, MakeArray(base, arena, kTypeInteger, strums, 0)) &&
                   SetGlobal(base, arena, QbKey("ghwor_cs_player"), kTypeInteger, 0) &&
+                  SetGlobal(base, arena, kLocalKey, kTypeInteger, 0) &&
                   SetGlobal(base, arena, QbKey("ghwor_cs_speed"), kTypeInteger, 100) &&
                   SetGlobal(base, arena, QbKey("ghwor_cs_main_options"), kTypeArray,
                             MakeArray(base, arena, kTypeStruct, {}, 0x00010000));
@@ -135,4 +150,16 @@ bool GHWoRAllStrumsTapHook(PPCRegister& r3) {
   if (!base || r3.u32 < 0x1000 || !AllStrums(base, L32(base, r3.u32 + 4))) return false;
   r3.u64 = 0;
   return true;
+}
+
+// [[midasm_hook]]s after the game's cheats read is_network_game (r3, hooks/custom_settings.toml): 0 in a game with
+// nobody else. With online play on every band lobby is an internet session and is_network_game is 1 even alone, so
+// the game's own cheats (Custom Settings' and its lobby's Extras) were never played.
+void GHWoRCustomLocalGameHook(PPCRegister& r3) {
+  if (r3.u32 == 1 && LocalGame()) r3.u64 = 0;
+}
+
+// The same in the input logic, where the C copy of is_network_game is loaded into r11 (All Taps).
+void GHWoRCustomLocalGameR11Hook(PPCRegister& r11) {
+  if (r11.u32 == 1 && LocalGame()) r11.u64 = 0;
 }

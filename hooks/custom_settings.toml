@@ -15,3 +15,65 @@ address = 0x82188388   # mflr r12 (the entry)
 name = "GHWoRAllStrumsTapHook"
 registers = ["r3"]
 return_on_true = true
+
+# The game's cheats are not played in a network game (is_network_game, read through sub_8239DCF8; 1 also with online play
+# on and nobody else, as every band lobby is then an internet session). With nobody else (ghwor_cs_local, set at each
+# song's start) the cheats' own checks read 0. Only these, each a cheat's gate (`cmpwi cr6,r3,1` after the read):
+# sub_82192858, the note builder: Free Drum's early return, All HOPOs, Note Shuffle, Mirror.
+[[midasm_hook]]
+address = 0x8219292C
+name = "GHWoRCustomLocalGameHook"
+registers = ["r3"]
+
+[[midasm_hook]]
+address = 0x82192AE4
+name = "GHWoRCustomLocalGameHook"
+registers = ["r3"]
+
+[[midasm_hook]]
+address = 0x82192B80
+name = "GHWoRCustomLocalGameHook"
+registers = ["r3"]
+
+[[midasm_hook]]
+address = 0x82192DE8
+name = "GHWoRCustomLocalGameHook"
+registers = ["r3"]
+
+# Free Drum (sub_82173010, sub_82170478, sub_8219EE78), Auto Kick (sub_82172080), the highway's taps under All Taps
+# (sub_821A07A8: mr r27,r3 after it).
+[[midasm_hook]]
+address = 0x82173158
+name = "GHWoRCustomLocalGameHook"
+registers = ["r3"]
+
+[[midasm_hook]]
+address = 0x821704B0
+name = "GHWoRCustomLocalGameHook"
+registers = ["r3"]
+
+[[midasm_hook]]
+address = 0x8219EEF8
+name = "GHWoRCustomLocalGameHook"
+registers = ["r3"]
+
+[[midasm_hook]]
+address = 0x82172184
+name = "GHWoRCustomLocalGameHook"
+registers = ["r3"]
+
+[[midasm_hook]]
+address = 0x821A0A38
+name = "GHWoRCustomLocalGameHook"
+registers = ["r3"]
+
+# All Taps in the input logic (sub_82180BA0): the C copy of is_network_game (0x828B1FBC) just loaded into r11.
+[[midasm_hook]]
+address = 0x82180F80   # cmpwi cr6,r11,1 after lwz r11,8124(r11)
+name = "GHWoRCustomLocalGameR11Hook"
+registers = ["r11"]
+
+[[midasm_hook]]
+address = 0x82181A14   # cmpwi cr6,r11,1 after lwz r11,8124(r11)
+name = "GHWoRCustomLocalGameR11Hook"
+registers = ["r11"]
