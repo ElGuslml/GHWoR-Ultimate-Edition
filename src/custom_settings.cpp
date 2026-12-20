@@ -235,6 +235,8 @@ void GHWoRCustomLocalGameR11Hook(PPCRegister& r11) {
   if (r11.u32 == 1 && LocalGame()) r11.u64 = 0;
 }
 
+constexpr uint32_t kPitchShifterPitchDesc = 0x82848F18;  // FMOD_DSP_PARAMETERDESC "Pitch": float min, max, default
+
 // [[midasm_hook]]s at the song audio player's three practice checks (hooks/custom_settings.toml, local_docs/174 "The
 // pitch"): `cmpwi cr6,r3,1` after its mode is read (sub_820D13A8, +3132 of the player's state; 1 is practice), each
 // followed by a test of the speed (+3684) against 1. At a speed but 1 in practice the player makes a pitch shifter
@@ -245,8 +247,16 @@ void GHWoRSongSpeedPitchHook(PPCRegister& r3, PPCRegister& state) {
   if (r3.u32 == 1) return;
   static const bool on = ghwor::GetSettings().speed_keep_pitch.Get();
   if (!on) return;
-  const uint8_t* base = GuestBase();
+  uint8_t* base = GuestBase();
   if (!base || state.u32 < 0x1000) return;
+  // FMOD's pitch shifter takes a pitch from 0.5 to 2.0 (its parameter's description, "Pitch" at 0x82848F18 in .data:
+  // min, max, default), so above 200 % its 1 / speed stopped at 0.5 and the pitch rose again. Its own code (a phase
+  // vocoder, sub_8232A810 stores the value as it comes) takes any factor: the description's minimum is lowered once.
+  static bool range_set = false;
+  if (!range_set) {
+    range_set = true;
+    if (L32(base, kPitchShifterPitchDesc) == 0x3F000000) S32(base, kPitchShifterPitchDesc, 0x3DCCCCCD);  // 0.5 -> 0.1
+  }
   uint32_t bits = L32(base, state.u32 + 3684);
   float speed;
   std::memcpy(&speed, &bits, 4);

@@ -4723,9 +4723,13 @@ elseif ( <type> = ghwor_custom_speed )
         else
             ghwor_cs_add text = <text> choose = ghwor_cs_set_speed params = { percent = <percent> }
         endif
-        percent = ( <percent> + 5 )
+        if ( <percent> < 200 )
+            percent = ( <percent> + 5 )
+        else
+            percent = ( <percent> + 25 )
+        endif
         count = ( <count> + 1 )
-    repeat 31
+    repeat 43
 endif
 generic_scrollbar_wgt_set_resolution id = songlist_options_scrollbar_wgt num_elements = <count>
 endscript
@@ -4739,10 +4743,14 @@ begin
     if ( <percent> = ( $ghwor_cs_speed ) )
         break
     endif
-    percent = ( <percent> + 5 )
+    if ( <percent> < 200 )
+        percent = ( <percent> + 5 )
+    else
+        percent = ( <percent> + 25 )
+    endif
     index = ( <index> + 1 )
-repeat 31
-if ( <index> > 30 )
+repeat 43
+if ( <index> > 42 )
     index = 10
 endif
 wait struct{3,gameframes}

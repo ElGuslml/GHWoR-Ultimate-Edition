@@ -133,7 +133,7 @@ class Settings final : public rex::SettingOwner {
               "(local_docs/174). false = the game's own options");
   REX_SETTING(bool, speed_keep_pitch, true,
               "Custom Settings' song speed keeps the music's pitch: the song's streams go through the game's own "
-              "pitch shifter, as practice's slow speeds do (50-200 %). false = the pitch rises and falls with the "
+              "pitch shifter, as practice's slow speeds do (50-500 %). false = the pitch rises and falls with the "
               "speed");
   REX_SETTING(bool, show_lyrics, false,
               "The song's lyrics on screen while playing an instrument, with no singer in the band and at most "

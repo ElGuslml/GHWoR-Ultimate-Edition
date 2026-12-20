@@ -3,8 +3,9 @@
 // The song's options (main_songlist_options) get an item of ours after "Play Song", in place of "Download Similar
 // Songs" (the store is not here). It opens pages of the options panel of our own types, as the search's
 // (src/song_search.cpp): ghwor_custom (the list of pages), ghwor_custom_modifiers (the game's cheats and All Strums,
-// for the whole band or one player), ghwor_custom_speed (the song's speed, 50-200 %). The scripts are
-// src/imported_scripts.cpp's ghwor_cs_*; their data are the globals made here; All Strums's hooks are in the .cpp.
+// for the whole band or one player), ghwor_custom_speed (the song's speed, 50-200 % by 5, then to 500 % by 25). The
+// scripts are src/imported_scripts.cpp's ghwor_cs_*; their data are the globals made here; All Strums's hooks are in
+// the .cpp.
 #pragma once
 
 #include <cstdint>
