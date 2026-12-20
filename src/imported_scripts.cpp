@@ -223,8 +223,18 @@ void PatchChangeBand(Text& t) {
 }
 
 // The players' own characters back once the song is over: won, failed, or left (and at the next apply).
+// Whether the imports' scripts are loaded too (PatchedScripts' with_imports).
+bool g_with_imports = true;
+
 void PatchRestore(Text& t) {
   t.Insert(1, "// Imported characters (imported_band_apply): the players' own characters back.\nimported_band_restore");
+}
+
+// ui_destroy_gameplay, the song left: the characters back (with imports), and Custom Settings' song speed back to 1
+// for the menus behind it (ghwor_cs_speed_reset, local_docs/174 step 4).
+void PatchDestroyGameplay(Text& t) {
+  t.Insert(1, "ghwor_cs_speed_reset");
+  if (g_with_imports) PatchRestore(t);
 }
 
 // persistent_band_get_correct_vocals_character: for a singer the game plays (a part no one plays, and the song says
@@ -1207,7 +1217,6 @@ void PatchCameraPrefix(Text& t) {
 // instrument_part_sets has no vocals_and_guitar (only guitar_and_vocals, the guitarist with a mic of parts_with_mic).
 // The patches below make that mode work again and give it, in Quickplay, to the vocalist of an imported song whose
 // capture's singer plays a guitar ($imported_vocalist_guitar_songs, from the converter's songs.txt).
-bool g_with_imports = true;
 
 // create_band_member: vocals_and_guitar built as GH5 built it, a guitar with a mic (guitar_and_vocals), its strings
 // made as a guitar's. A song whose singer plays a bass ($imported_vocalist_guitar_now 2: Lemmy in Ace of Spades,
@@ -1433,6 +1442,7 @@ void PatchInitPlayers(Text& t) {
            "// Custom Settings (local_docs/174): whether this song is played with nobody else (the game's cheats then\n"
            "// played with online play on: src/custom_settings.cpp).\n"
            "ghwor_cs_local_check\n"
+           "ghwor_cs_speed_apply\n"
            "// The player's own songs (local_docs/138): whether this one's drums have four lanes.\n"
            "Playlist_GetCurrentSong\n"
            "four_lanes = 0\n"
@@ -1529,6 +1539,12 @@ void PatchCustomSettingsPanel(Text& t) {
            "ghwor_cs_main_array\n"
            "options_array = ghwor_cs_main_options\n"
            "endif");
+}
+
+// IsBandCheating: a song at another speed than 100 % is not saved (Gustavo: its scores go to a scoreboard of our own,
+// local_docs/168 7.1), as with the game's cheats.
+void PatchBandCheating(Text& t) {
+  t.Insert(1, "if NOT ( $current_speedfactor = 1.0 )\n    return struct{true}\nendif");
 }
 
 // A song's end turns off every cheat its players have not unlocked with the game's codes (invalidate_globaltags,
@@ -1692,7 +1708,7 @@ constexpr Patcher kPatchers[] = {
     {"band_lobby_select_rocker", PatchLobbyAccept},
     {"GuitarEvent_SongWon", PatchRestore},
     {"GuitarEvent_SongFailed", PatchRestore},
-    {"ui_destroy_gameplay", PatchRestore},
+    {"ui_destroy_gameplay", PatchDestroyGameplay, true},
     {"is_venue_unlocked", PatchVenueUnlocked},
     {"is_moment_flag_enabled", PatchMomentFlag},
     {"band_lobby_build_select_venue_submenu", PatchVenueMenu},
@@ -1741,6 +1757,7 @@ constexpr Patcher kPatchers[] = {
     // Custom Settings (local_docs/174).
     {"ui_create_songlist_options", PatchCustomSettingsFlags, true},
     {"invalidate_globaltags", PatchCustomSettingsLocked, true},
+    {"IsBandCheating", PatchBandCheating, true},
 };
 
 // "Elige un rockero" by game (local_docs/87 "The rocker menu by game"): the games (GH WoR first, its list the game's
@@ -4131,6 +4148,36 @@ endscript
 
 script ghwor_cs_open
 songlist_options_go_to_menu type = ghwor_custom
+endscript
+
+// The song's speed (local_docs/174 step 4) at each song's start (our guitar_support_init_players, before
+// SongAudioInit and start_gem_scroller's setslomo read it): Custom Settings' in Quickplay+ and Party Play with nobody
+// else, 1 in the other modes; practice sets its own.
+script ghwor_cs_speed_apply
+if ( $game_mode = practice )
+    return
+endif
+speed = 1.0
+if ( ( $game_mode = quickplay ) OR ( $game_mode = freeplay ) )
+    if ( $ghwor_cs_on = 1 )
+        if ghwor_cs_allowed
+            speed = ( ( $ghwor_cs_speed ) / 100.0 )
+        endif
+    endif
+endif
+Change current_speedfactor = <speed>
+endscript
+
+// The song left (our ui_destroy_gameplay): speed 1 again, the scene too (a song quit in the middle left it at the song's
+// speed; the song's end sets its own).
+script ghwor_cs_speed_reset
+if ( $game_mode = practice )
+    return
+endif
+if NOT ( $current_speedfactor = 1.0 )
+    Change current_speedfactor = 1.0
+    setslomo struct{1.0}
+endif
 endscript
 
 // At each song's start (our guitar_support_init_players): nobody else in the game, Custom Settings on.

@@ -7,7 +7,9 @@
   Shuffle, Color Shuffle, Hyperspeed, Auto Kick, Freedrum (drums); Hyperspeed (vocals). Then the band's: No Fail,
   Performance Mode, Focus Mode, HUD Free Mode, Air Instruments, Invisible Rockers. "Turn All Off" at the end. All HOPOs,
   All Taps and All Strums exclude each other. The texts are the game's own (All Strums is ours).
-- **Song Speed**: 50 % to 150 %, by 5.
+- **Song Speed**: 50 % to 150 %, by 5: the game's own song speed (practice's), in Quickplay+ and Party Play with
+  nobody else; the music, the scene and the notes at that speed, the hit windows the same in real time. At any speed
+  but 100 % the score is not saved.
 - **Special Characters** (with imported songs' bands or guests): who gets a song's band (everyone, bots only, nobody),
   each game's band look (GH Metallica: normal, 80s, zombie, off; GH Van Halen: normal, young, off), each game's guests
   (on, off) and Alex Van Halen's kit (1-5). They play from the next song, and are written into the launcher's options
@@ -16,7 +18,7 @@
 Online with another player the item is hidden. The game's modifiers are set where the game itself keeps them (as its
 lobby's Extras do, which then show the same values), so the song plays them; the game's rule stays (with most of them
 the score is not saved). They are not written into the save. All Strums is ours: the player's notes are neither HOPOs
-nor taps. **In progress:** the song's speed does not change the song yet.
+nor taps.
 
 **How.** The panel is the game's own song-options panel; its pages are types of our own, drawn by our scripts
 (`src/imported_scripts.cpp`: `ghwor_cs_*`, and the game's `songlist_options_create_menu_options` and
