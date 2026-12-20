@@ -4725,7 +4725,7 @@ elseif ( <type> = ghwor_custom_speed )
         endif
         percent = ( <percent> + 5 )
         count = ( <count> + 1 )
-    repeat 21
+    repeat 31
 endif
 generic_scrollbar_wgt_set_resolution id = songlist_options_scrollbar_wgt num_elements = <count>
 endscript
@@ -4741,8 +4741,8 @@ begin
     endif
     percent = ( <percent> + 5 )
     index = ( <index> + 1 )
-repeat 21
-if ( <index> > 20 )
+repeat 31
+if ( <index> > 30 )
     index = 10
 endif
 wait struct{3,gameframes}

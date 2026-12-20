@@ -23,6 +23,7 @@
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
+#include <cstring>
 #include <map>
 #include <string>
 #include <utility>
@@ -232,4 +233,22 @@ void GHWoRCustomLocalGameHook(PPCRegister& r3) {
 // The same in the input logic, where the C copy of is_network_game is loaded into r11 (All Taps).
 void GHWoRCustomLocalGameR11Hook(PPCRegister& r11) {
   if (r11.u32 == 1 && LocalGame()) r11.u64 = 0;
+}
+
+// [[midasm_hook]]s at the song audio player's three practice checks (hooks/custom_settings.toml, local_docs/174 "The
+// pitch"): `cmpwi cr6,r3,1` after its mode is read (sub_820D13A8, +3132 of the player's state; 1 is practice), each
+// followed by a test of the speed (+3684) against 1. At a speed but 1 in practice the player makes a pitch shifter
+// (effect type 8, at +76), puts the song's streams through it instead of their busses, and sets its pitch to 1 /
+// speed. Only practice changes current_speedfactor besides Custom Settings, so a speed but 1 in another mode is
+// ours: it reads as practice there, and the music keeps its pitch. `state` is the player's state (+1824).
+void GHWoRSongSpeedPitchHook(PPCRegister& r3, PPCRegister& state) {
+  if (r3.u32 == 1) return;
+  static const bool on = ghwor::GetSettings().speed_keep_pitch.Get();
+  if (!on) return;
+  const uint8_t* base = GuestBase();
+  if (!base || state.u32 < 0x1000) return;
+  uint32_t bits = L32(base, state.u32 + 3684);
+  float speed;
+  std::memcpy(&speed, &bits, 4);
+  if (speed > 0.0f && speed != 1.0f) r3.u64 = 1;
 }

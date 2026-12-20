@@ -77,3 +77,22 @@ registers = ["r11"]
 address = 0x82181A14   # cmpwi cr6,r11,1 after lwz r11,8124(r11)
 name = "GHWoRCustomLocalGameR11Hook"
 registers = ["r11"]
+
+# The song's speed keeps the music's pitch (GHWoRSongSpeedPitchHook, ghwor_speed_keep_pitch): the song audio player's
+# practice checks, `cmpwi cr6,r3,1` after its mode is read (sub_820D13A8), each followed by a test of the speed against
+# 1. sub_820D7D68 (the song's load): the pitch shifter made at +76; the streams put through it (no busses).
+[[midasm_hook]]
+address = 0x820D7E24
+name = "GHWoRSongSpeedPitchHook"
+registers = ["r3", "r30"]
+
+[[midasm_hook]]
+address = 0x820D7EA0
+name = "GHWoRSongSpeedPitchHook"
+registers = ["r3", "r30"]
+
+# sub_820D8548 (the streams' start): the shifter's pitch set to 1 / speed (sub_820D6DC8).
+[[midasm_hook]]
+address = 0x820D85A8
+name = "GHWoRSongSpeedPitchHook"
+registers = ["r3", "r26"]
