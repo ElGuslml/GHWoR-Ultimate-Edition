@@ -110,6 +110,40 @@ std::vector<std::pair<const char*, const char*>> Texts() {
   }
 }
 
+// The calibration screen's orange pill (local_docs/179 step 1, src/imported_scripts.cpp "The calibration's range"):
+// the step with the orange fret held. Capitals, as the game's pills. Not Custom Settings', made here with its texts.
+const char* CalibrationStepText() {
+  switch (ghwor::SettingValue<uint32_t>("kernel.user_language", 1)) {
+    case 3:
+      return "HALTEN: 10-MS-SCHRITTE";
+    case 4:
+      return "MAINTENIR : PAS DE 10 MS";
+    case 5:
+      return "MANTENER: SALTOS DE 10 MS";
+    case 6:
+      return "TIENI PREMUTO: PASSI DI 10 MS";
+    default:
+      return "HOLD: 10 MS STEPS";
+  }
+}
+
+// The main menu's red pill (src/imported_scripts.cpp "The main menu's quit pill"): B quits there (the SDK's quit
+// prompt, src/quit_prompt.cpp). Capitals, as the game's pills. Not Custom Settings', made here with its texts.
+const char* QuitText() {
+  switch (ghwor::SettingValue<uint32_t>("kernel.user_language", 1)) {
+    case 3:
+      return "SPIEL BEENDEN";
+    case 4:
+      return "QUITTER LE JEU";
+    case 5:
+      return "SALIR DEL JUEGO";
+    case 6:
+      return "ESCI DAL GIOCO";
+    default:
+      return "QUIT GAME";
+  }
+}
+
 // Whether player `player` (1-8) has All Strums on.
 bool AllStrums(const uint8_t* base, uint32_t player) {
   if (!base || player < 1 || player > kMaxPlayers) return false;
@@ -135,7 +169,8 @@ namespace custom_settings {
 
 uint32_t GlobalsBytes() {
   // 8 globals, the texts' struct (32 components and their texts), the All Strums array (8 values).
-  return 8 * 20 + 8 + 32 * 16 + 32 * 112 + 12 + kMaxPlayers * 4;
+  // And the calibration screen's step text and the main menu's quit pill (two globals with their texts, a flag).
+  return 8 * 20 + 8 + 32 * 16 + 32 * 112 + 12 + kMaxPlayers * 4 + 3 * 20 + 2 * 112;
 }
 
 bool SetGlobals(uint8_t* base, Arena& arena) {
@@ -152,7 +187,13 @@ bool SetGlobals(uint8_t* base, Arena& arena) {
                   SetGlobal(base, arena, QbKey("ghwor_cs_save"), kTypeInteger, 0) &&
                   SetGlobal(base, arena, QbKey("ghwor_cs_speed"), kTypeInteger, 100) &&
                   SetGlobal(base, arena, QbKey("ghwor_cs_main_options"), kTypeArray,
-                            MakeArray(base, arena, kTypeStruct, {}, 0x00010000));
+                            MakeArray(base, arena, kTypeStruct, {}, 0x00010000)) &&
+                  SetGlobal(base, arena, QbKey("ghwor_calibration_step_text"), kTypeWideString,
+                            GuestWideString(base, arena, CalibrationStepText())) &&
+                  SetGlobal(base, arena, QbKey("ghwor_quit_pill"), kTypeInteger,
+                            ghwor::SettingValue<bool>("ui.quit_prompt", true) ? 1 : 0) &&
+                  SetGlobal(base, arena, QbKey("ghwor_quit_text"), kTypeWideString,
+                            GuestWideString(base, arena, QuitText()));
   if (!ok) {
     REXLOG_WARN("[custom settings] the globals not made: the song's options as the game's");
   } else {

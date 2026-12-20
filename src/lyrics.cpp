@@ -9,14 +9,15 @@
 // Here: the global made 1 when the option is on, and the places where the game's code needs help:
 // - it reads the "backup_vocal" chart, which no song has: the game looks its phrases up, misses and crashes (seen in
 //   "Again", 2026-12-13). The lead vocals' chart ("vocal") in its place;
-// - nobody to attach it to (the game would leak the object), a singer in the band (who has the lyrics already), or one
-//   of the player's own songs without a vocals chart (no lyrics): not made;
+// - nobody to attach it to (the game would leak the object), a singer in the band (who has the lyrics already), one
+//   of the player's own songs without a vocals chart (no lyrics), or the calibration screen: not made;
 // - its message handler (sub_821B17B8) writes through the player's struct for some messages, and this highway has no
 //   player: those two left out for it.
 
 #include "lyrics.h"
 
 #include "clonehero_songs.h"
+#include "guest_qb.h"
 #include "script_globals.h"
 #include "settings.h"
 
@@ -102,6 +103,13 @@ uint32_t Load32(const uint8_t* base, uint32_t address) {
 // Why this song gets no lyrics highway; null = it does.
 const char* LeftOut(const uint8_t* base) {
   static const uint32_t vocals = ghwor::script::QbKey("vocals");
+  // The calibration screen plays its highway through start_gem_scroller too (calibrate_lag_enabled = 1), with the
+  // calibration song's notes: its lyrics ran there as if a song played (Gustavo, 2026-12-20).
+  static const uint32_t calibrating = ghwor::script::QbKey("calibrate_lag_enabled");
+  const uint32_t node = guest_qb::GlobalNode(base, calibrating);
+  if (node && base[node + 2] == guest_qb::kTypeInteger && Load32(base, node + 12) == 1) {
+    return "the calibration screen";
+  }
   const uint32_t array = Load32(base, kPlayerArray);
   const int32_t count = std::min(int32_t(Load32(base, kPlayerCount)), 16);
   int players = 0;

@@ -26,13 +26,17 @@ Press **Play** on the launcher's Home page. The very first time, the launcher pr
 graphics card ("Compiling shaders"), so that songs don't stutter later. It only takes a moment, and happens again only
 after an update.
 
-When you quit the game, the launcher comes back.
+In the main menu, the red button (B) quits the game: the red **QUIT GAME** hint at the bottom shows it. When you quit,
+the launcher comes back.
 
 ## 🎯 Calibrate once
 
 In the game's options, run the audio and video calibration once. It makes the notes match what you hear on your own
 speakers or headphones. Do it again if you change your audio device or turn on **Low latency audio**
 (**Settings → Audio**).
+
+Both values go from -1000 to +1000 ms. Hold the orange fret while you strum up or down to move 10 ms at a time (LB on a
+controller).
 
 ## 🔄 Updates
 

@@ -1667,6 +1667,111 @@ void PatchSpecialFace(Text& t) {
   t[Need(t.Find(kLoop), kLoop)] = "obj_spawnscriptnow facial_anim_loop params = { blend_duration = 0.25 }";
 }
 
+// --- The calibration's range (docs/technical/calibration-range.md, local_docs/179 step 1) ----------------------------
+// The game keeps the audio calibration in 0..200 ms and the video one in -200..0 (stored negative, shown positive), in
+// its scripts only: the arrows' two scripts and the automatic calibration's average (and a developers' override,
+// override_audio_lag / _video_lag, clamped to 200 in setup_user_option_tags: never set, left alone). The save holds the
+// value as it is and get_lag_values applies it without a bound. Both now -1000..+1000; held orange (a
+// controller's LB) + strum up / down moves 10 ms a step (ghwor_calibration_step). The value is clamped to the range,
+// and a step that changes nothing still returns as the game's did.
+
+// Replaces `count` lines from the line that Is `first` (each checked) with `text`.
+void ReplaceLines(Text& t, std::initializer_list<std::string_view> lines, std::string_view text) {
+  const std::string_view first = *lines.begin();
+  const size_t i = Need(t.Find(first), first);
+  size_t k = 0;
+  for (std::string_view line : lines) {
+    if (!t.Is(i + k, line)) throw Missing{std::string(line)};
+    ++k;
+  }
+  t[i] = std::string(text);
+  for (size_t j = 1; j < k; ++j) t[i + j] = "";
+}
+
+// The menu's arrows (the values on the calibration screen before they are saved).
+void PatchCalibrationMenu(Text& t) {
+  constexpr std::string_view kStart = "should_return = 0";
+  t.Insert(Need(t.Find(kStart), kStart),
+           "ghwor_calibration_step device_num = <device_num> change_val = <change_val>");
+  ReplaceLines(t, {"if ( <video_offset> > 0 )", "should_return = 1", "endif", "if ( <video_offset> < -200 )",
+                   "should_return = 1", "endif"},
+               "if ( <video_offset> > 1000 )\nvideo_offset = 1000\nendif\n"
+               "if ( <video_offset> < -1000 )\nvideo_offset = -1000\nendif\n"
+               "if ( <video_offset> = <temp_video_offset> )\nshould_return = 1\nendif");
+  ReplaceLines(t, {"if ( <audio_offset> < 0 )", "should_return = 1", "endif", "if ( <audio_offset> > 200 )",
+                   "should_return = 1", "endif"},
+               "if ( <audio_offset> < -1000 )\naudio_offset = -1000\nendif\n"
+               "if ( <audio_offset> > 1000 )\naudio_offset = 1000\nendif\n"
+               "if ( <audio_offset> = <temp_audio_offset> )\nshould_return = 1\nendif");
+}
+
+// The arrows while the highway plays (adjusting the video lag against the notes, the audio lag against the beeps).
+void PatchCalibrationHighway(Text& t) {
+  constexpr std::string_view kVideo = "if ( $calibrate_highway_gameplay_state = video )";
+  t.Insert(Need(t.Find(kVideo), kVideo),
+           "ghwor_calibration_step device_num = <device_num> change_val = <change_val>");
+  ReplaceLines(t, {"if ( <video_offset> < -200 OR <video_offset> > 0 )"},
+               "if ( <video_offset> < -1000 )\nvideo_offset = -1000\nendif\n"
+               "if ( <video_offset> > 1000 )\nvideo_offset = 1000\nendif\n"
+               "if ( <video_offset> = $calibrate_highway_video_offset )");
+  ReplaceLines(t, {"if ( <audio_offset> < 0 OR <audio_offset> > 200 )"},
+               "if ( <audio_offset> < -1000 )\naudio_offset = -1000\nendif\n"
+               "if ( <audio_offset> > 1000 )\naudio_offset = 1000\nendif\n"
+               "if ( <audio_offset> = $current_calibrate_audio_lag )");
+}
+
+// The automatic calibration (the notes strummed): the average was taken as 0 below the threshold (every negative
+// one too) and at most 200. Now 0 only within the threshold either way, and -1000..1000.
+void PatchCalibrationAverage(Text& t) {
+  ReplaceLines(t, {"if ( <avg> < $calibrate_lag_min_threshold )", "avg = 0", "endif", "if ( <avg> > 200 )",
+                   "avg = 200", "endif"},
+               "if ( <avg> < $calibrate_lag_min_threshold )\n"
+               "if ( <avg> > ( 0 - $calibrate_lag_min_threshold ) )\navg = 0\nendif\nendif\n"
+               "if ( <avg> > 1000 )\navg = 1000\nendif\n"
+               "if ( <avg> < -1000 )\navg = -1000\nendif");
+}
+
+// The button helpers: an orange pill ("Hold: 10 ms steps", ghwor_calibration_step_text, src/custom_settings.cpp) where
+// the arrows change a value: the menu's value focused (add_back_pill), the audio lag against the beeps, the video lag
+// against the notes (editing).
+void PatchCalibrationHelpers(Text& t) {
+  constexpr std::string_view kPill =
+      "add_user_control_helper override_parent = <parent> text = ( $ghwor_calibration_step_text ) button = orange";
+  constexpr std::string_view kBack = "add_user_control_helper override_parent = <parent> text = qs'AF4D5DD2' button = red";
+  const size_t back = Need(t.Find(kBack), kBack);
+  t.Insert(back + 1, kPill);
+  constexpr std::string_view kStrum =
+      "add_user_control_helper override_parent = <parent> text = qs'8E935177' button = strumbar";
+  for (const std::string_view state : {"elseif ( $calibrate_highway_state = audio )",
+                                       "elseif ( $calibrate_highway_state = editing )"}) {
+    const size_t at = Need(t.Find(state), state);
+    if (!t.Is(at + 1, kStrum)) throw Missing{std::string(kStrum)};
+    t.Insert(at + 2, kPill);
+  }
+}
+
+// --- The main menu's quit pill (local_docs/179) ----------------------------------------------------------------------
+// B quits from the main menu (the SDK's quit prompt, src/quit_prompt.cpp) and nothing said so: a red pill "Quit Game"
+// (ghwor_quit_text, five languages, src/custom_settings.cpp) after the main menu's yellow Party Play pill, in the five
+// scripts that put the main menu's pills up: ui_create_mainmenu_spawned (the menu made), main_menu_add_control_helpers,
+// and the friends' feed's news_feed_fix_main_menu_button_helpers, news_feed_signin_change_cleanup and
+// ff_cleanup_expanded_view. Not with ui.quit_prompt = false (ghwor_quit_pill 0).
+void PatchQuitPill(Text& t) {
+  constexpr std::string_view kYellow =
+      "add_user_control_helper struct{text=qs'8A778398',button=yellow,z=100,all_buttons}";
+  size_t from = 0;
+  int found = 0;
+  while (const auto at = t.Find(kYellow, from)) {
+    t.Insert(*at + 1,
+             "if ( $ghwor_quit_pill = 1 )\n"
+             "add_user_control_helper text = ( $ghwor_quit_text ) button = red z = 100 all_buttons\n"
+             "endif");
+    from = *at + 2;
+    ++found;
+  }
+  if (!found) throw Missing{std::string(kYellow)};
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -1758,6 +1863,17 @@ constexpr Patcher kPatchers[] = {
     {"ui_create_songlist_options", PatchCustomSettingsFlags, true},
     {"invalidate_globaltags", PatchCustomSettingsLocked, true},
     {"IsBandCheating", PatchBandCheating, true},
+    // The calibration's range (local_docs/179 step 1).
+    {"ui_calibrate_lag_change", PatchCalibrationMenu, true},
+    {"calibrate_highway_change_lag", PatchCalibrationHighway, true},
+    {"calibrate_lag_calc_avg", PatchCalibrationAverage, true},
+    {"calibrate_highway_setup_button_helpers", PatchCalibrationHelpers, true},
+    // The main menu's quit pill (local_docs/179).
+    {"ui_create_mainmenu_spawned", PatchQuitPill, true},
+    {"main_menu_add_control_helpers", PatchQuitPill, true},
+    {"news_feed_fix_main_menu_button_helpers", PatchQuitPill, true},
+    {"news_feed_signin_change_cleanup", PatchQuitPill, true},
+    {"ff_cleanup_expanded_view", PatchQuitPill, true},
 };
 
 // "Elige un rockero" by game (local_docs/87 "The rocker menu by game"): the games (GH WoR first, its list the game's
@@ -4100,6 +4216,22 @@ endif
 endscript
 )qb";
 
+// The calibration's step (local_docs/179 step 1): 10 ms while the orange fret is held on the device calibrating
+// (GetHeldPattern's bit 1: green 65536, red 4096, yellow 256, blue 16, orange 1; a controller's LB, the keyboard's
+// orange key), else the game's 1 ms.
+constexpr std::string_view kCalibrationScripts = R"qb(
+script ghwor_calibration_step
+RequireParams struct{[n:change_val],all}
+if GotParam struct{device_num}
+    GetHeldPattern controller = <device_num>
+    if ( <hold_pattern> AND 1 )
+        return change_val = ( <change_val> * 10 )
+    endif
+endif
+return change_val = <change_val>
+endscript
+)qb";
+
 // "Custom Settings" (src/custom_settings.cpp, local_docs/174): the song's options' second item and its pages, types of
 // the options panel (songlist_options_go_to_menu) as the search's. Each page sets its own title and its own Back
 // (after songlist_options_setup_menu's). A row's value is changed by green in turn, its text set again in place (the
@@ -5266,6 +5398,7 @@ bool CompileOwn(std::vector<qb::Script>& out, std::string* error, bool with_impo
   if (!qb::CompileFile(kSongScripts, out, error)) return false;
   if (!qb::CompileFile(kSongListScripts, out, error)) return false;
   if (!qb::CompileFile(kCustomSettingsScripts, out, error)) return false;
+  if (!qb::CompileFile(kCalibrationScripts, out, error)) return false;
   if (!with_imports) return true;
   return qb::CompileFile(kOwnScripts, out, error) && qb::CompileFile(kBandScripts, out, error) &&
          qb::CompileFile(kVenueScripts, out, error);
