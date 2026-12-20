@@ -3,6 +3,8 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
+#include <string>
 
 namespace rex::ui {
 class IUISystem;
@@ -21,6 +23,10 @@ void SetPauseHidden(bool hidden);
 // Asks the watcher for an action on the game's thread at its next frame: 1 the highways made again
 // (ghwor_menu_remake_highways), 2 the lyrics' size.
 void RequestAction(int action);
+
+// Values written into the launcher's options file (each key's line in place, a TOML value as text: "\"on\""), as the
+// panel's: Custom Settings' choices in the song list (src/custom_settings.cpp).
+void SaveOptions(std::map<std::string, std::string> values);
 
 // Once a frame on the game's main thread (GHWoRMainFrameHook): the panel's changes of the highway's shape and look
 // made in the script globals, then the highways made again.

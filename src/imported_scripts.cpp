@@ -1347,6 +1347,13 @@ void PatchMomentsBand(Text& t) {
            "// Imported songs (local_docs/118): their clips are made for any band.\n"
            "if StructureContains structure = $imported_default_band_songs <current_song>\n"
            "    band = default_band\n"
+           "endif\n"
+           "// A guest's song while its game's guests are on (local_docs/126 \"A\", 174 step 3).\n"
+           "if ScriptExists struct{imported_band_song_on}\n"
+           "    imported_band_song_on song = <current_song>\n"
+           "    if ( ( <on> = 1 ) AND ( <guest> = 1 ) )\n"
+           "        band = default_band\n"
+           "    endif\n"
            "endif");
 }
 
@@ -1513,7 +1520,8 @@ void PatchCustomSettingsPanel(Text& t) {
   constexpr std::string_view kFirst =
       "if ( ( <type> = main ) OR ( <type> = playlist ) OR ( <type> = display ) OR ( <type> = music_store ) )";
   t.Insert(Need(t.Find(kFirst), kFirst),
-           "if ( ( <type> = ghwor_custom ) OR ( <type> = ghwor_custom_modifiers ) OR ( <type> = ghwor_custom_speed ) )\n"
+           "if ( ( <type> = ghwor_custom ) OR ( <type> = ghwor_custom_modifiers ) OR ( <type> = ghwor_custom_speed ) OR "
+           "( <type> = ghwor_custom_characters ) )\n"
            "ghwor_cs_panel type = <type>\nreturn\nendif");
   constexpr std::string_view kExtend = "ExtendCrc <type> \"_songlist_options\" out = options_array";
   t.Insert(Need(t.Find(kExtend), kExtend) + 1,
@@ -2408,6 +2416,57 @@ endscript
 // The songs' bands (local_docs/94 section 5; the data from src/imported_characters.cpp's SetSongBands). Written in the
 // game's own forms; the players' characters are set as the band lobby sets them (set_chosen_character_id), not stored.
 constexpr std::string_view kBandScripts = R"qb(
+// Whether an entry of $imported_song_bands plays now (local_docs/174 step 3): a guest's while its game's guests are
+// on ($imported_guests_now_<game>), a band's while its game's band is in the entry's look
+// ($imported_band_look_now_<game>). Custom Settings changes them in game.
+script imported_band_entry_on
+FormatText checksumname = guests_now "imported_guests_now_%s" s = ( <band> . game )
+FormatText checksumname = look_now "imported_band_look_now_%s" s = ( <band> . game )
+if StructureContains structure = <band> guest
+    if GlobalExists name = <guests_now>
+        if ( ( $ <guests_now> ) = 1 )
+            return on = 1
+        endif
+    endif
+    return on = 0
+endif
+if GlobalExists name = <look_now>
+    if ( ( $ <look_now> ) = ( <band> . look ) )
+        return on = 1
+    endif
+endif
+return on = 0
+endscript
+
+// A song a [song] block names ($imported_band_songs): whether its band or guests play now (on), and its singer
+// with a guitar (singer: 1 a guitar, 2 a bass) and whether it is a guest's song (guest).
+script imported_band_song_on
+if NOT GlobalExists name = imported_band_songs
+    return on = 0 singer = 0 guest = 0
+endif
+if NOT StructureContains structure = ( $imported_band_songs ) <song>
+    return on = 0 singer = 0 guest = 0
+endif
+flags = ( ( $imported_band_songs ) . <song> )
+on = 0
+if ( ( <flags> . guest ) = 1 )
+    FormatText checksumname = guests_now "imported_guests_now_%s" s = ( <flags> . game )
+    if GlobalExists name = <guests_now>
+        if ( ( $ <guests_now> ) = 1 )
+            on = 1
+        endif
+    endif
+else
+    FormatText checksumname = look_now "imported_band_look_now_%s" s = ( <flags> . game )
+    if GlobalExists name = <look_now>
+        if NOT ( ( $ <look_now> ) = off )
+            on = 1
+        endif
+    endif
+endif
+return on = <on> singer = ( <flags> . singer ) guest = ( <flags> . guest )
+endscript
+
 // Called at change_band_for_song's end outside career. In Quickplay+ off the network, a song of $imported_song_bands
 // (its name or its title and artist) gets its band: each part's player the member of that part ($imported_auto_assign: bots, the
 // parts no one plays; all, every part); a guitarist with the song's guitar is a profile of its own (the C++'s variant).
@@ -2416,7 +2475,8 @@ imported_band_restore
 if ( $imported_auto_assign = off )
     return
 endif
-if ( $is_network_game = 1 )
+// online with someone else (with online play on, alone is an internet session too: local_docs/174)
+if NOT ghwor_cs_allowed
     return
 endif
 gamemode_gettype
@@ -2444,24 +2504,31 @@ num_songs = <array_size>
 if ( <num_songs> = 0 )
     return
 endif
+// the song's band in its game's look now, or its guests while they are on (imported_band_entry_on)
 found = 0
 i = 0
 begin
     band = ( <songs> [ <i> ] )
+    match = 0
     if StructureContains structure = <band> song
         if ( <current_song> = ( <band> . song ) )
-            found = 1
-            break
+            match = 1
         endif
     endif
     if ( <keys> = 1 )
         if StructureContains structure = <band> title
             if ( ( <song_struct> . title ) = ( <band> . title ) )
                 if ( ( <song_struct> . artist ) = ( <band> . artist ) )
-                    found = 1
-                    break
+                    match = 1
                 endif
             endif
+        endif
+    endif
+    if ( <match> = 1 )
+        imported_band_entry_on band = <band>
+        if ( <on> = 1 )
+            found = 1
+            break
         endif
     endif
     i = ( <i> + 1 )
@@ -2543,7 +2610,7 @@ endscript
 script imported_kit_apply
 Change imported_kit_notes_now = 0
 Change imported_kit_cymbal_4_now = 0
-if ( $is_network_game = 1 )
+if NOT ghwor_cs_allowed
     return
 endif
 Playlist_GetCurrentSong
@@ -2575,6 +2642,17 @@ begin
         endif
         if StructureContains structure = <kits> <look>
             variant = ( <kits> . <look> )
+            // a look whose kit is chosen (Alex's, $imported_kit_now_ghvh: Custom Settings changes it)
+            if StructureContains structure = ( $imported_kit_choices ) <look>
+                choices = ( ( $imported_kit_choices ) . <look> )
+                GetArraySize <choices>
+                k = ( ( $imported_kit_now_ghvh ) - 1 )
+                if ( ( <k> >= 0 ) AND ( <k> < <array_size> ) )
+                    if NOT ( ( <choices> [ <k> ] ) = none )
+                        variant = ( <choices> [ <k> ] )
+                    endif
+                endif
+            endif
             venue_kits = ( $imported_kit_venue_variants )
             if StructureContains structure = <venue_kits> <look>
                 per_venue = ( <venue_kits> . <look> )
@@ -4439,6 +4517,127 @@ count = ( <count> + 1 )
 return count = <count>
 endscript
 
+// Special Characters (local_docs/174 step 3): who gets a song's band ($imported_auto_assign), each game's band look,
+// its guests and Alex's kit ($ghwor_cs_character_rows, the C++'s). They play from the next song on
+// (imported_band_apply, imported_kit_apply) and are written into the launcher's options file ($ghwor_cs_save,
+// src/custom_settings.cpp).
+script ghwor_cs_who_text
+texts = ( $ghwor_cs_texts )
+who = ( $imported_auto_assign )
+if ( <who> = bots )
+    value = ( <texts> . who_bots )
+elseif ( <who> = off )
+    value = ( <texts> . who_off )
+else
+    value = ( <texts> . who_all )
+endif
+FormatText textname = text ( <texts> . who ) a = <value>
+return text = <text>
+endscript
+
+script ghwor_cs_who_next
+who = ( $imported_auto_assign )
+if ( <who> = all )
+    next = bots
+elseif ( <who> = bots )
+    next = off
+else
+    next = all
+endif
+Change imported_auto_assign = <next>
+Change ghwor_cs_save = 1
+UI_SFX struct{menustate=setlist,uitype=ScrollDown}
+ghwor_cs_who_text
+ghwor_cs_set_row_text text = <text>
+endscript
+
+script ghwor_cs_character_text
+texts = ( $ghwor_cs_texts )
+game = ( <row> . game )
+kind = ( <row> . kind )
+if ( <kind> = band )
+    FormatText checksumname = look_now "imported_band_look_now_%s" s = <game>
+    look = ( $ <look_now> )
+    if ( <look> = normal )
+        value = ( <texts> . v_normal )
+    elseif ( <look> = alternate )
+        if ( <game> = "ghm" )
+            value = ( <texts> . v_80s )
+        else
+            value = ( <texts> . v_young )
+        endif
+    elseif ( <look> = zombie )
+        value = ( <texts> . v_zombie )
+    else
+        value = ( <texts> . v_off )
+    endif
+    FormatText textname = text ( <texts> . band_row ) a = ( <row> . name ) b = <value>
+elseif ( <kind> = guests )
+    FormatText checksumname = guests_now "imported_guests_now_%s" s = <game>
+    if ( ( $ <guests_now> ) = 1 )
+        value = ( <texts> . v_on )
+    else
+        value = ( <texts> . v_off )
+    endif
+    FormatText textname = text ( <texts> . guests_row ) a = ( <row> . name ) b = <value>
+else
+    FormatText textname = text ( <texts> . kit_row ) a = ( $imported_kit_now_ghvh )
+endif
+return text = <text>
+endscript
+
+script ghwor_cs_character_next
+game = ( <row> . game )
+kind = ( <row> . kind )
+if ( <kind> = band )
+    FormatText checksumname = look_now "imported_band_look_now_%s" s = <game>
+    look = ( $ <look_now> )
+    if ( <look> = off )
+        next = normal
+    elseif ( <look> = normal )
+        next = alternate
+    elseif ( ( <look> = alternate ) AND ( <game> = "ghm" ) )
+        next = zombie
+    else
+        next = off
+    endif
+    Change globalname = <look_now> newvalue = <next>
+elseif ( <kind> = guests )
+    FormatText checksumname = guests_now "imported_guests_now_%s" s = <game>
+    Change globalname = <guests_now> newvalue = ( 1 - ( $ <guests_now> ) )
+else
+    kit = ( ( $imported_kit_now_ghvh ) + 1 )
+    if ( <kit> > 5 )
+        kit = 1
+    endif
+    Change imported_kit_now_ghvh = <kit>
+endif
+Change ghwor_cs_save = 1
+UI_SFX struct{menustate=setlist,uitype=ScrollDown}
+ghwor_cs_character_text row = <row>
+ghwor_cs_set_row_text text = <text>
+endscript
+
+script ghwor_cs_characters_page
+ghwor_cs_who_text
+ghwor_cs_add text = <text> choose = ghwor_cs_who_next
+count = 1
+rows = ( $ghwor_cs_character_rows )
+GetArraySize <rows>
+n = <array_size>
+if ( <n> > 0 )
+    i = 0
+    begin
+        row = ( <rows> [ <i> ] )
+        ghwor_cs_character_text row = <row>
+        ghwor_cs_add text = <text> choose = ghwor_cs_character_next params = { row = <row> }
+        count = ( <count> + 1 )
+        i = ( <i> + 1 )
+    repeat <n>
+endif
+return count = <count>
+endscript
+
 // The page of a type.
 script ghwor_cs_panel
 texts = ( $ghwor_cs_texts )
@@ -4450,10 +4649,22 @@ if ( <type> = ghwor_custom )
     FormatText textname = speed_text ( <texts> . speed ) a = ( $ghwor_cs_speed ) b = "%"
     ghwor_cs_add text = <speed_text> choose = ghwor_cs_open_speed
     count = 2
+    // the songs' bands and guests, with imported characters that have them (src/imported_characters.cpp)
+    if GlobalExists name = ghwor_cs_character_rows
+        GetArraySize ( $ghwor_cs_character_rows )
+        if ( <array_size> > 0 )
+            ghwor_cs_add text = ( <texts> . chars ) choose = songlist_options_go_to_menu params = { type = ghwor_custom_characters }
+            count = 3
+        endif
+    endif
 elseif ( <type> = ghwor_custom_modifiers )
     songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . modifiers_title )
     songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back songlist_options_go_to_menu params = { type = ghwor_custom use_back_index = 1 back_index = 0 } } ] replace_handlers
     ghwor_cs_modifiers_page
+elseif ( <type> = ghwor_custom_characters )
+    songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . chars_title )
+    songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back songlist_options_go_to_menu params = { type = ghwor_custom use_back_index = 1 back_index = 2 } } ] replace_handlers
+    ghwor_cs_characters_page
 elseif ( <type> = ghwor_custom_speed )
     songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . speed_title )
     songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back songlist_options_go_to_menu params = { type = ghwor_custom use_back_index = 1 back_index = 1 } } ] replace_handlers
@@ -4797,6 +5008,13 @@ endif
 // 1 a guitar, 2 a bass (the converter's vocalist_bass).
 if StructureContains structure = $imported_vocalist_guitar_songs <song>
     Change imported_vocalist_guitar_now = ( $imported_vocalist_guitar_songs . <song> )
+endif
+// a [song] block's singer with a guitar while its game's band or guests are on (local_docs/174 step 3)
+if ScriptExists struct{imported_band_song_on}
+    imported_band_song_on song = <song>
+    if ( ( <on> = 1 ) AND ( <singer> > 0 ) )
+        Change imported_vocalist_guitar_now = <singer>
+    endif
 endif
 endscript
 

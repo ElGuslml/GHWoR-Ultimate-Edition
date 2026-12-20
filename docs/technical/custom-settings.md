@@ -8,6 +8,10 @@
   Performance Mode, Focus Mode, HUD Free Mode, Air Instruments, Invisible Rockers. "Turn All Off" at the end. All HOPOs,
   All Taps and All Strums exclude each other. The texts are the game's own (All Strums is ours).
 - **Song Speed**: 50 % to 150 %, by 5.
+- **Special Characters** (with imported songs' bands or guests): who gets a song's band (everyone, bots only, nobody),
+  each game's band look (GH Metallica: normal, 80s, zombie, off; GH Van Halen: normal, young, off), each game's guests
+  (on, off) and Alex Van Halen's kit (1-5). They play from the next song, and are written into the launcher's options
+  file at once.
 
 Online with another player the item is hidden. The game's modifiers are set where the game itself keeps them (as its
 lobby's Extras do, which then show the same values), so the song plays them; the game's rule stays (with most of them
@@ -20,6 +24,11 @@ nor taps. **In progress:** the song's speed does not change the song yet.
 made at the start (`src/custom_settings.cpp`). All Strums: two hooks (`hooks/custom_settings.toml`): each note's HOPO
 flag cleared where the game builds the notes (`sub_82192858`), and the player's tap phrases answered as none
 (`sub_82188388`).
+
+**The songs' bands in game.** Every band a song can get is made at the start (each look, the guests'), and our
+`imported_band_apply` takes the one the values name at each song; before, only the launcher's choice was made.
+Online play on, alone, the songs' bands, Alex's kits and the in-game highway menu now work too (they waited for no
+network game, and with online play on every band lobby is one).
 
 **Online play on, alone.** The game plays no cheat in a network game, and with online play on every band lobby is one,
 a player alone too: its cheats' own checks read "not a network game" when nobody else is in the game (11 hooks, the

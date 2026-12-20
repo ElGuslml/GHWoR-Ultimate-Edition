@@ -23,4 +23,8 @@ uint32_t GlobalsBytes();
 // (100), ghwor_cs_main_options (the item list the panel shows, made again at each opening).
 bool SetGlobals(uint8_t* base, guest_qb::Arena& arena);
 
+// Once a frame on the game's main thread (GHWoRMainFrameHook): Special Characters' choices written into the launcher's
+// options file once the scripts ask ($ghwor_cs_save).
+void OnMainFrame();
+
 }  // namespace custom_settings

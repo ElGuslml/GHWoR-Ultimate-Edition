@@ -17,11 +17,14 @@
 #include "custom_settings.h"
 
 #include "guest_qb.h"
+#include "ingame_menu.h"
 #include "settings.h"
 
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
+#include <map>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -47,7 +50,11 @@ std::vector<std::pair<const char*, const char*>> Texts() {
               {"all_strums_off", "Alles anschlagen: Aus"}, {"all_strums_on", "Alles anschlagen: An"},
               {"reset", "Alle ausschalten"}, {"band", "Spieler: Ganze Band"}, {"player", "Spieler %a (%b)"},
               {"guitar", "Gitarre"}, {"bass", "Bass"}, {"drum", "Schlagzeug"}, {"vocals", "Gesang"},
-              {"band_rows", "F\xC3\xBCr die ganze Band:"}};
+              {"band_rows", "F\xC3\xBCr die ganze Band:"},
+              {"chars", "Besondere Charaktere >"}, {"chars_title", "BESONDERE CHARAKTERE"}, {"who", "Wer sie spielt: %a"},
+              {"who_all", "Alle"}, {"who_bots", "Nur Bots"}, {"who_off", "Niemand"}, {"band_row", "Band von %a: %b"},
+              {"guests_row", "G\xC3\xA4ste von %a: %b"}, {"kit_row", "Alex' Schlagzeug: %a"}, {"v_off", "Aus"},
+              {"v_on", "An"}, {"v_normal", "Normal"}, {"v_80s", "80er"}, {"v_young", "Jung"}, {"v_zombie", "Zombie"}};
     case 4:
       return {{"entry", "Param\xC3\xA8tres personnalis\xC3\xA9s >"}, {"title", "PARAM\xC3\x88TRES PERSONNALIS\xC3\x89S"},
               {"modifiers", "Modificateurs >"}, {"modifiers_title", "MODIFICATEURS"},
@@ -55,7 +62,12 @@ std::vector<std::pair<const char*, const char*>> Texts() {
               {"percent", "%a %b"}, {"all_strums_off", "Tout gratt\xC3\xA9 : D\xC3\xA9sactiv\xC3\xA9"},
               {"all_strums_on", "Tout gratt\xC3\xA9 : Activ\xC3\xA9"}, {"reset", "Tout d\xC3\xA9sactiver"},
               {"band", "Joueur : Tout le groupe"}, {"player", "Joueur %a (%b)"}, {"guitar", "Guitare"},
-              {"bass", "Basse"}, {"drum", "Batterie"}, {"vocals", "Chant"}, {"band_rows", "Pour tout le groupe :"}};
+              {"bass", "Basse"}, {"drum", "Batterie"}, {"vocals", "Chant"}, {"band_rows", "Pour tout le groupe :"},
+              {"chars", "Personnages sp\xC3\xA9" "ciaux >"}, {"chars_title", "PERSONNAGES SP\xC3\x89" "CIAUX"},
+              {"who", "Qui les joue : %a"}, {"who_all", "Tout le monde"}, {"who_bots", "Bots seulement"},
+              {"who_off", "Personne"}, {"band_row", "Groupe de %a : %b"}, {"guests_row", "Invit\xC3\xA9s de %a : %b"},
+              {"kit_row", "Batterie d'Alex : %a"}, {"v_off", "D\xC3\xA9sactiv\xC3\xA9"}, {"v_on", "Activ\xC3\xA9"},
+              {"v_normal", "Normal"}, {"v_80s", "Ann\xC3\xA9" "es 80"}, {"v_young", "Jeune"}, {"v_zombie", "Zombie"}};
     case 5:
       return {{"entry", "Ajustes personalizados >"}, {"title", "AJUSTES PERSONALIZADOS"},
               {"modifiers", "Modificadores >"}, {"modifiers_title", "MODIFICADORES"},
@@ -63,7 +75,12 @@ std::vector<std::pair<const char*, const char*>> Texts() {
               {"percent", "%a %b"}, {"all_strums_off", "Todo rasgueado: Desactivado"},
               {"all_strums_on", "Todo rasgueado: Activado"}, {"reset", "Desactivar todos"},
               {"band", "Jugador: Toda la banda"}, {"player", "Jugador %a (%b)"}, {"guitar", "Guitarra"},
-              {"bass", "Bajo"}, {"drum", "Bater\xC3\xAD" "a"}, {"vocals", "Voz"}, {"band_rows", "Para toda la banda:"}};
+              {"bass", "Bajo"}, {"drum", "Bater\xC3\xAD" "a"}, {"vocals", "Voz"}, {"band_rows", "Para toda la banda:"},
+              {"chars", "Personajes especiales >"}, {"chars_title", "PERSONAJES ESPECIALES"}, {"who", "Qui\xC3\xA9n los usa: %a"},
+              {"who_all", "Todos"}, {"who_bots", "Solo bots"}, {"who_off", "Nadie"}, {"band_row", "Banda de %a: %b"},
+              {"guests_row", "Invitados de %a: %b"}, {"kit_row", "Kit de Alex: %a"}, {"v_off", "Desactivado"},
+              {"v_on", "Activado"}, {"v_normal", "Normal"}, {"v_80s", "A\xC3\xB1os 80"}, {"v_young", "Joven"},
+              {"v_zombie", "Zombi"}};
     case 6:
       return {{"entry", "Impostazioni personalizzate >"}, {"title", "IMPOSTAZIONI PERSONALIZZATE"},
               {"modifiers", "Modificatori >"}, {"modifiers_title", "MODIFICATORI"},
@@ -71,7 +88,12 @@ std::vector<std::pair<const char*, const char*>> Texts() {
               {"percent", "%a %b"}, {"all_strums_off", "Tutto pennato: Disattivato"},
               {"all_strums_on", "Tutto pennato: Attivato"}, {"reset", "Disattiva tutti"},
               {"band", "Giocatore: Tutta la band"}, {"player", "Giocatore %a (%b)"}, {"guitar", "Chitarra"},
-              {"bass", "Basso"}, {"drum", "Batteria"}, {"vocals", "Voce"}, {"band_rows", "Per tutta la band:"}};
+              {"bass", "Basso"}, {"drum", "Batteria"}, {"vocals", "Voce"}, {"band_rows", "Per tutta la band:"},
+              {"chars", "Personaggi speciali >"}, {"chars_title", "PERSONAGGI SPECIALI"}, {"who", "Chi li usa: %a"},
+              {"who_all", "Tutti"}, {"who_bots", "Solo bot"}, {"who_off", "Nessuno"}, {"band_row", "Band di %a: %b"},
+              {"guests_row", "Ospiti di %a: %b"}, {"kit_row", "Batteria di Alex: %a"}, {"v_off", "Disattivato"},
+              {"v_on", "Attivato"}, {"v_normal", "Normale"}, {"v_80s", "Anni '80"}, {"v_young", "Giovane"},
+              {"v_zombie", "Zombie"}};
     default:
       return {{"entry", "Custom Settings >"}, {"title", "CUSTOM SETTINGS"},
               {"modifiers", "Modifiers >"}, {"modifiers_title", "MODIFIERS"},
@@ -79,7 +101,11 @@ std::vector<std::pair<const char*, const char*>> Texts() {
               {"all_strums_off", "All Strums: Off"}, {"all_strums_on", "All Strums: On"},
               {"reset", "Turn All Off"}, {"band", "Player: Whole Band"}, {"player", "Player %a (%b)"},
               {"guitar", "Guitar"}, {"bass", "Bass"}, {"drum", "Drums"}, {"vocals", "Vocals"},
-              {"band_rows", "For the whole band:"}};
+              {"band_rows", "For the whole band:"},
+              {"chars", "Special Characters >"}, {"chars_title", "SPECIAL CHARACTERS"}, {"who", "Who plays them: %a"},
+              {"who_all", "Everyone"}, {"who_bots", "Bots only"}, {"who_off", "Nobody"}, {"band_row", "%a band: %b"},
+              {"guests_row", "%a guests: %b"}, {"kit_row", "Alex's kit: %a"}, {"v_off", "Off"}, {"v_on", "On"},
+              {"v_normal", "Normal"}, {"v_80s", "80s"}, {"v_young", "Young"}, {"v_zombie", "Zombie"}};
   }
 }
 
@@ -107,8 +133,8 @@ bool LocalGame() {
 namespace custom_settings {
 
 uint32_t GlobalsBytes() {
-  // 7 globals, the texts' struct (17 components and their texts), the All Strums array (8 values).
-  return 7 * 20 + 8 + 17 * 16 + 17 * 96 + 12 + kMaxPlayers * 4;
+  // 8 globals, the texts' struct (32 components and their texts), the All Strums array (8 values).
+  return 8 * 20 + 8 + 32 * 16 + 32 * 112 + 12 + kMaxPlayers * 4;
 }
 
 bool SetGlobals(uint8_t* base, Arena& arena) {
@@ -122,6 +148,7 @@ bool SetGlobals(uint8_t* base, Arena& arena) {
                   SetGlobal(base, arena, kAllStrumsKey, kTypeArray, MakeArray(base, arena, kTypeInteger, strums, 0)) &&
                   SetGlobal(base, arena, QbKey("ghwor_cs_player"), kTypeInteger, 0) &&
                   SetGlobal(base, arena, kLocalKey, kTypeInteger, 0) &&
+                  SetGlobal(base, arena, QbKey("ghwor_cs_save"), kTypeInteger, 0) &&
                   SetGlobal(base, arena, QbKey("ghwor_cs_speed"), kTypeInteger, 100) &&
                   SetGlobal(base, arena, QbKey("ghwor_cs_main_options"), kTypeArray,
                             MakeArray(base, arena, kTypeStruct, {}, 0x00010000));
@@ -131,6 +158,49 @@ bool SetGlobals(uint8_t* base, Arena& arena) {
     REXLOG_INFO("[custom settings] {} in the song's options", on ? "on" : "off");
   }
   return ok;
+}
+
+// Special Characters' choices (our scripts set $ghwor_cs_save = 1 after one): written into the launcher's options
+// file under its names, so the launcher shows them after the game and the next start begins with them.
+void OnMainFrame() {
+  uint8_t* base = GuestBase();
+  if (!base) return;
+  const uint32_t save = GlobalNode(base, QbKey("ghwor_cs_save"));
+  if (!save || L32(base, save + 12) != 1) return;
+  S32(base, save + 12, 0);
+  std::map<std::string, std::string> values;
+  auto name_of = [&](const char* global, std::initializer_list<const char*> names) -> std::string {
+    const uint32_t node = GlobalNode(base, QbKey(global));
+    if (!node || base[node + 2] != kTypeName) return "";
+    for (const char* n : names) {
+      if (L32(base, node + 12) == QbKey(n)) return n;
+    }
+    return "";
+  };
+  auto int_of = [&](const char* global, int32_t& out) {
+    const uint32_t node = GlobalNode(base, QbKey(global));
+    if (!node || base[node + 2] != kTypeInteger) return false;
+    out = int32_t(L32(base, node + 12));
+    return true;
+  };
+  for (const char* game : {"ghm", "ghvh"}) {
+    const std::string look = name_of((std::string("imported_band_look_now_") + game).c_str(),
+                                     {"off", "normal", "alternate", "zombie"});
+    if (!look.empty()) values[std::string("imported_band_look_") + game] = "\"" + look + "\"";
+  }
+  for (const char* game : {"gh3", "gha", "ghwt", "ghm", "gh5", "bh"}) {
+    int32_t on = 0;
+    if (int_of((std::string("imported_guests_now_") + game).c_str(), on)) {
+      values[std::string("imported_guests_") + game] = on == 1 ? "\"on\"" : "\"off\"";
+    }
+  }
+  int32_t kit = 0;
+  if (int_of("imported_kit_now_ghvh", kit) && kit >= 1 && kit <= 5) {
+    values["imported_kit_ghvh"] = "\"" + std::to_string(kit) + "\"";
+  }
+  const std::string who = name_of("imported_auto_assign", {"all", "bots", "off"});
+  if (!who.empty()) values["ghwor_auto_assign_characters"] = "\"" + who + "\"";
+  if (!values.empty()) ghwor::ingame_menu::SaveOptions(std::move(values));
 }
 
 }  // namespace custom_settings

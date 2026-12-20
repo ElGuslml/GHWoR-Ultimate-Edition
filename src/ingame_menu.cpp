@@ -207,9 +207,12 @@ std::string Quoted(const std::string& value) {
   return out + "\"";
 }
 
-void SaveChanges() {
-  if (g_changed.empty() || g_options_path.empty()) return;
-  std::map<std::string, std::string> changed = std::exchange(g_changed, {});
+// One writer at a time: the panel's (the UI thread) and Custom Settings' (the game's main thread, SaveOptions).
+std::mutex g_write_mutex;
+
+void WriteOptions(std::map<std::string, std::string> changed) {
+  if (changed.empty() || g_options_path.empty()) return;
+  std::lock_guard lock(g_write_mutex);
   const std::filesystem::path& path = g_options_path;
   std::string text;
   if (std::ifstream in(path, std::ios::binary); in) {
@@ -227,7 +230,8 @@ void SaveChanges() {
   }
   std::string summary;
   for (const auto& [key, value] : changed) {
-    const std::string sdk_name = "ghwor." + key.substr(std::string_view("ghwor_").size());
+    const std::string sdk_name =
+        key.rfind("ghwor_", 0) == 0 ? "ghwor." + key.substr(std::string_view("ghwor_").size()) : key;
     bool found = false;
     bool top_level = true;
     for (std::string& line : lines) {
@@ -273,6 +277,8 @@ void SaveChanges() {
   }
   REXLOG_INFO("[ingame menu] {}: {}", path.filename().string(), summary);
 }
+
+void SaveChanges() { WriteOptions(std::exchange(g_changed, {})); }
 
 // --- Applying.
 
@@ -559,9 +565,13 @@ void Closed() {
   SaveChanges();
 }
 
-// Where BACK opens the menu: a song's pause showing (our watcher's $ghwor_menu_paused), not in a song online (the
-// song does not stop there). The input thread, with the input lock held: guest memory only.
-bool PauseShown() { return GetInt("ghwor_menu_paused") == 1 && GetInt("is_network_game") == 0; }
+// Where BACK opens the menu: a song's pause showing (our watcher's $ghwor_menu_paused), not in a song online with
+// someone else (the song does not stop there). With online play on every band lobby is a network game, a player alone
+// too: $ghwor_cs_local (src/custom_settings.cpp, set at each song's start) says nobody else is in it. The input thread,
+// with the input lock held: guest memory only.
+bool PauseShown() {
+  return GetInt("ghwor_menu_paused") == 1 && (GetInt("is_network_game") == 0 || GetInt("ghwor_cs_local") == 1);
+}
 
 }  // namespace
 
@@ -643,6 +653,8 @@ Lanes PosTableLanes(const uint8_t* base, uint32_t player) {
 }
 
 }  // namespace
+
+void SaveOptions(std::map<std::string, std::string> values) { WriteOptions(std::move(values)); }
 
 void OnMainFrame() {
   const int64_t due = g_apply_due.load(std::memory_order_acquire);
