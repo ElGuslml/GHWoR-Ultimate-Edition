@@ -29,6 +29,7 @@
 
 #include "project.h"
 #if GHWOR_WITH_PROFILES
+#include "gxnova_mode.h"    // the launcher's modes: standalone or started by RecompLauncher
 #include "profile_store.h"  // RecompLauncher's (recomp_launcher_add_profiles in CMakeLists.txt)
 #endif
 
@@ -443,6 +444,29 @@ std::filesystem::path DefaultGameRoot() {
   return next_to_exe;
 }
 
+std::filesystem::path DataFolder() {
+#if GHWOR_WITH_PROFILES
+  return gxnova::DataFolder();
+#else
+  return {};
+#endif
+}
+
+std::filesystem::path OptionsPath() {
+  const std::filesystem::path data = DataFolder();
+  return (data.empty() ? rex::platform::GetExecutableFolder() : data) / GAME_OPTIONS;
+}
+
+std::string ModeText() {
+#if GHWOR_WITH_PROFILES
+  std::string text = gxnova::ModeName(gxnova::CurrentMode());
+  if (!gxnova::DataFolder().empty()) text += ", its data in " + gxnova::DataFolder().string();
+  return text;
+#else
+  return "standalone";
+#endif
+}
+
 rex::Result<void> SetDefaults(rex::SettingsRegistry& registry) {
   // A driver's setting (gpu.d3d12.*, gpu.xenos.*) registers when its driver starts, after this: the registry keeps the
   // value until then. A value the registry refuses is logged; the SDK's default stays.
@@ -458,6 +482,26 @@ rex::Result<void> SetDefaults(rex::SettingsRegistry& registry) {
   // %APPDATA%\ghwor when that folder cannot be written (for example under Program Files). The caches follow it
   // (app.cache_root's default is {app.user_root}/cache).
   set("app.user_root", "{app.root}/userdata");
+  // Started by RecompLauncher with the game's recomplauncher.json: everything the game writes goes into the folder it
+  // gives (RECOMPLAUNCHER_DATA; its rules: nothing written outside the game's folder and that one). The same layout,
+  // under it: userdata\ (the caches follow it), logs\, ghwor.toml (the launcher's options: OptionsPath).
+  if (const std::filesystem::path data = DataFolder(); !data.empty()) {
+    auto set_path = [&set](std::string_view name, const std::filesystem::path& path) {
+      const std::u8string text = path.generic_u8string();
+      set(name, std::string_view(reinterpret_cast<const char*>(text.data()), text.size()));
+    };
+    set_path("app.user_root", data / "userdata");
+    set_path("app.log_root", data / "logs");
+    set_path("app.config_file", data / GAME_CONFIG);
+  }
+#if GHWOR_WITH_PROFILES
+  // Started by RecompLauncher (with or without the game's file): it reads the unlocks (src/achievements_mirror.cpp) and
+  // shows its own card for each, so the SDK's card is left out (SDK change next-10); the list (F7) stays. ghwor.toml or
+  // the command line can turn it on again.
+  if (gxnova::UnderRecompLauncher()) {
+    set("ui.achievement_toasts", "false");
+  }
+#endif
   const std::u8string game_root = DefaultGameRoot().generic_u8string();
   set("title.game_root", std::string_view(reinterpret_cast<const char*>(game_root.data()), game_root.size()));
   for (const Default& entry : kDefaults) {

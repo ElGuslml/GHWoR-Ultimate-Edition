@@ -12,6 +12,7 @@
 
 #include "dlc_disc_names.h"
 #include "game_types.h"
+#include "gxnova_mode.h"
 #include "project.h"
 #include "version.h"
 
@@ -78,6 +79,13 @@ inline constexpr int kFrameHeight = GAME_FRAME_HEIGHT;
 // repository is still private (the check fails until it is public, and the releases made then are found).
 inline constexpr const char* kReleasesApi = "https://api.github.com/repos/ElGuslml/GHWoR-Ultimate-Edition/releases?per_page=20";
 inline constexpr const char* kReleasesPage = "https://github.com/ElGuslml/GHWoR-Ultimate-Edition/releases";
+
+// --- GXNova's modules (gxnova_mode.h) ---
+
+// Where each of the launcher's modules runs: standalone (the game from its releases), or started by RecompLauncher
+// (with or without the game's recomplauncher.json). RecompLauncher's rules: no self-update and no administrator under
+// it; with the game's file, its Easy Setup (the --prepare step) and its save backups in place of the launcher's.
+inline constexpr gxnova::ModuleTable kModules = gxnova::kDefaultModules;
 
 // --- The game's own options (a cvar each; empty: the game has no such option, and the launcher no row) ---
 

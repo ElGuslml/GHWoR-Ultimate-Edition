@@ -39,6 +39,18 @@ speakers or headphones. Do it again if you change your audio device or turn on *
 The launcher checks for new versions and offers to install them (**Settings → Updates**). You can also get the betas
 there, or go back to an older version. Your saves are backed up before.
 
+## 🚀 With RecompLauncher
+
+You can also get the game from [RecompLauncher](https://recomplauncher.com/game/ghworrecomp). There you choose your ISO
+(or the folder with `default.xex`), it sets the game up and keeps it updated, and it backs your saves up after each
+session. Press Play and GXNova Launcher opens as always, for your DLC, imports, custom songs and settings; its own
+updates and save backups are left to RecompLauncher.
+
+Everything the game makes then lives in RecompLauncher's folder for it (`recompdata` inside the game's folder), with
+profiles of its own. Already played the game from this folder before? GXNova offers to bring your settings, DLC, mods,
+imports and profiles in (or **Settings → Saves → Bring my data from before**). Started again from its own program, the
+same folder uses the data of before.
+
 ## 📁 Where things are
 
 Everything lives in the game's folder:

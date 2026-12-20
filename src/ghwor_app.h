@@ -19,6 +19,7 @@
 
 #include "generated/default/ghwor_init.h"
 
+#include "achievements_mirror.h"
 #include "clonehero_online.h"
 #include "clonehero_songs.h"
 #include "keyboard.h"
@@ -48,7 +49,7 @@ class GhworApp : public rex::app::TitleApp {
     REX_TRY_VOID(native_x_renderer::RegisterSettings(settings));
     native_x_renderer::SetProfile(ghwor::NativeXRendererProfile());
     REX_TRY_VOID(ghwor::SetDefaults(settings));
-    ghwor::LoadLauncherOptions(settings, rex::platform::GetExecutableFolder() / GAME_OPTIONS);
+    ghwor::LoadLauncherOptions(settings, ghwor::OptionsPath());
     return rex::Ok();
   }
 
@@ -87,6 +88,7 @@ class GhworApp : public rex::app::TitleApp {
       rex::app::RequestShutdown(code);
       return rex::Ok();
     }
+    REXLOG_INFO("[startup] Started {}", ghwor::ModeText());
     REXLOG_INFO("[startup] Game files: {}", game_root.string());
     const std::filesystem::path user_root = ghwor::SettingValue<std::filesystem::path>("app.user_root", {});
     REXLOG_INFO("[startup] User data: {}", user_root.string());
@@ -102,7 +104,7 @@ class GhworApp : public rex::app::TitleApp {
     // BACK in a song's pause opens the note highway's menu; what it changes goes into the launcher's options file
     // (src/ingame_menu.cpp). The SDK's dialogs in this game's accent (the launcher's palette).
     GetUI().GetStyle().dialog.accent = rex::ui::Color::FromRGB8(0xF26B3A);
-    ghwor::ingame_menu::Register(GetUI(), rex::platform::GetExecutableFolder() / GAME_OPTIONS);
+    ghwor::ingame_menu::Register(GetUI(), ghwor::OptionsPath());
     // The keyboard as a guitar and the controllers' layouts, before the guest starts: the hooks ask the input system
     // (src/keyboard.cpp, src/controller_layout.cpp, src/players.cpp).
     ghwor::InitializeKeyboard(GetInput());
@@ -134,14 +136,24 @@ class GhworApp : public rex::app::TitleApp {
     return rex::app::TitleApp::CreateGameSource();
   }
 
+  // The title loaded (its achievement unlocks too), the guest not started: the profile's unlocks copied where
+  // RecompLauncher looks for them, and again at each unlock (src/achievements_mirror.cpp).
+  rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
+    REX_TRY_VOID(rex::app::TitleApp::OnTitleLaunch(title));
+    ghwor::achievements_mirror::Watch(title);
+    return rex::Ok();
+  }
+
   // The game ended on its own (the SDK then asks whether to restart it or quit).
   void OnTitleExit(rex::kernel::TitleExitReason reason) override {
+    ghwor::achievements_mirror::Stop();
     REXLOG_INFO("[ghwor] Title exited: {}", rex::kernel::GetTitleExitReasonName(reason));
     rex::app::TitleApp::OnTitleExit(reason);
   }
 
   void OnShutdown() override {
     clonehero_online::Stop();
+    ghwor::achievements_mirror::Stop();
     menu_bars_guard_ = {};
     menu_bars_.reset();
     rex::app::TitleApp::OnShutdown();
