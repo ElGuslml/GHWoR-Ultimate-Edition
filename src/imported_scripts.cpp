@@ -516,6 +516,42 @@ void PatchVenueMenu(Text& t) {
   t.Insert(Need(t.Find(kState), kState), kVenueWorBack);
 }
 
+// --- freeplay_pause_generate_entries_venue, create_freeplay_menu (Party Play's venue menu by game) -------------------
+// Party Play's pause menu (Options > Venue) listed LevelZoneArray only, which has no imported venue: Gustavo saw two
+// venues there, the two his profile's Quest had unlocked, while the lobby had every imported one (local_docs/191).
+// With imported venues it opens our games level (kVenueScripts' ghwor_freeplay_venue_*); wor_list is the game's list.
+constexpr std::string_view kFreeplayVenueGames = R"qb(// Imported venues (local_docs/191): the games level first, as the lobby's.
+if NOT GotParam struct{wor_list}
+    if NOT imported_online_with_others
+        if imported_venue_menu_has_games
+            ghwor_freeplay_venue_games player = <player>
+            return menu_focus_idx = <menu_focus_idx> menu_entries = <menu_entries>
+        endif
+    endif
+endif)qb";
+
+void PatchFreeplayVenueMenu(Text& t) { t.Insert(1, kFreeplayVenueGames); }
+
+// The game scrolls the menu (seven entries or more) and places it for that only in its venue state: our levels too.
+constexpr std::string_view kFreeplayVenueStates = R"qb(// Our venue levels (local_docs/191) scroll as the game's venue list.
+<venue_menu> = 0
+if ( <menu_state> = venue )
+    <venue_menu> = 1
+elseif ( <menu_state> = ghwor_venue_wor )
+    <venue_menu> = 1
+elseif ( <menu_state> = ghwor_venue_list )
+    <venue_menu> = 1
+endif)qb";
+
+void PatchFreeplayMenu(Text& t) {
+  constexpr std::string_view kScroll =
+      "if ( <menu_state> = venue AND <num_menu_entries> >= <min_entries_for_scrolling> )";
+  constexpr std::string_view kPlace = "if ( <menu_state> = venue )";
+  t[Need(t.Find(kScroll), kScroll)] = "if ( <venue_menu> = 1 AND <num_menu_entries> >= <min_entries_for_scrolling> )";
+  t[Need(t.Find(kPlace), kPlace)] = "if ( <venue_menu> = 1 )";
+  t.Insert(1, kFreeplayVenueStates);
+}
+
 // --- create_crowd_models (the imported venues' 2D crowd) -------------------------------------------------------------
 // The impostor crowd's layout is a global config (WoR: 4 peds rendered side by side into a 1024x512 base); a venue of
 // another game has billboards whose texture coordinates address its own game's layout (GH5's 8 peds of a 1536 base),
@@ -1893,6 +1929,8 @@ constexpr Patcher kPatchers[] = {
     {"is_venue_unlocked", PatchVenueUnlocked, true},
     {"is_moment_flag_enabled", PatchMomentFlag},
     {"band_lobby_build_select_venue_submenu", PatchVenueMenu},
+    {"freeplay_pause_generate_entries_venue", PatchFreeplayVenueMenu},
+    {"create_freeplay_menu", PatchFreeplayMenu},
     {"create_crowd_models", PatchCrowdModels},
     {"Transition_SelectTransition", PatchTransitionSelect},
     {"band_lobby_VenueText", PatchVenueText},
@@ -3670,6 +3708,119 @@ elseif ( <nearer> = drummer_stage )
     return imported_type = drummer_closeup
 endif
 return imported_type = none
+endscript
+
+// Party Play's venue menu by game (local_docs/191): its pause menu's Venue lists "GH WoR" and the games with imported
+// venues, as the lobby's (imported_build_venue_games), each a level of its own. Two states of ours in the game's
+// freeplay_menu_states (generate_entries_script, as its venue state); our push keeps the game's index in the player's
+// menu stack (tags of the player's highway HUD, freeplay_get_menu_state_stack), so each player has their own.
+
+// The games level (our freeplay_pause_generate_entries_venue): the current venue's game focused.
+script ghwor_freeplay_venue_games
+RequireParams struct{[n:player],all}
+current_venue = ( $current_level )
+games = ( ( $imported_venue_menu ) . games )
+array = [ ]
+AddArrayElement {
+    array = <array>
+    element = {
+        text = ( ( $imported_venue_menu ) . wor_text )
+        scr = ghwor_freeplay_venue_push
+        params = { state = ghwor_venue_wor game_index = -1 }
+    }
+}
+focus = 0
+GetArraySize <games>
+num_games = <array_size>
+i = 0
+begin
+    game = ( <games> [ <i> ] )
+    if imported_venue_in_game game = <game> venue = <current_venue>
+        focus = ( <i> + 1 )
+    endif
+    AddArrayElement {
+        array = <array>
+        element = {
+            text = ( <game> . text )
+            scr = ghwor_freeplay_venue_push
+            params = { state = ghwor_venue_list game_index = <i> }
+        }
+    }
+    i = ( <i> + 1 )
+repeat <num_games>
+return menu_focus_idx = <focus> menu_entries = <array>
+endscript
+
+// freeplay_menu_push, the game's index kept in the new entry of the stack (four entries: base, options, venue, a game).
+script ghwor_freeplay_venue_push
+RequireParams struct{[n:player,state,game_index],all}
+if NOT StructureContains structure = $freeplay_menu_states ghwor_venue_list
+    states = ( $freeplay_menu_states )
+    AddParam structure_name = states name = ghwor_venue_wor value = { generate_entries_script = ghwor_freeplay_venue_wor }
+    AddParam structure_name = states name = ghwor_venue_list value = { generate_entries_script = ghwor_freeplay_venue_list }
+    Change freeplay_menu_states = <states>
+endif
+freeplay_get_menu_state_stack player = <player>
+GetArraySize <freeplay_menu_state_stack>
+if ( <freeplay_menu_state_stack_top> >= <array_size> )
+    return
+endif
+destroy_freeplay_menu player = <player>
+if GotParam struct{focus_idx}
+    current_state = ( <freeplay_menu_state_stack> [ ( <freeplay_menu_state_stack_top> - 1 ) ] . state )
+    SetArrayElement ArrayName = freeplay_menu_state_stack index = ( <freeplay_menu_state_stack_top> - 1 ) newvalue = { state = <current_state> focus_idx = <focus_idx> }
+endif
+SetArrayElement ArrayName = freeplay_menu_state_stack index = <freeplay_menu_state_stack_top> newvalue = { state = <state> game_index = <game_index> }
+freeplay_menu_state_stack_top = ( <freeplay_menu_state_stack_top> + 1 )
+freeplay_set_menu_state_stack player = <player> {
+    freeplay_menu_state_stack = <freeplay_menu_state_stack>
+    freeplay_menu_state_stack_top = <freeplay_menu_state_stack_top>
+}
+create_freeplay_menu player = <player> menu_state = <state>
+endscript
+
+// "GH WoR": the game's own list (its venues unlocked and switched on).
+script ghwor_freeplay_venue_wor
+RequireParams struct{[n:player],all}
+freeplay_pause_generate_entries_venue player = <player> wor_list
+return menu_focus_idx = <menu_focus_idx> menu_entries = <menu_entries>
+endscript
+
+// A game's venues; choosing one is the game's own change (freeplay_change_venue: the song again in that venue).
+script ghwor_freeplay_venue_list
+RequireParams struct{[n:player],all}
+freeplay_get_menu_state_stack player = <player>
+game_index = ( ( <freeplay_menu_state_stack> [ ( <freeplay_menu_state_stack_top> - 1 ) ] ) . game_index )
+games = ( ( $imported_venue_menu ) . games )
+venues = ( ( <games> [ <game_index> ] ) . venues )
+current_venue = ( $current_level )
+focus = 0
+array = [ ]
+GetArraySize <venues>
+num_venues = <array_size>
+i = 0
+begin
+    venue = ( <venues> [ <i> ] )
+    venue_id = ( <venue> . id )
+    if ( <venue_id> = <current_venue> )
+        focus = <i>
+    endif
+    venue_text = ( <venue> . text )
+    // An encore entry (local_docs/110): "<title> (Encore)", as in the lobby.
+    if StructureContains structure = <venue> encore
+        FormatText textname = venue_text qs"%a %b" a = <venue_text> b = "(Encore)"
+    endif
+    AddArrayElement {
+        array = <array>
+        element = {
+            text = <venue_text>
+            scr = freeplay_change_venue
+            params = { zone = <venue_id> }
+        }
+    }
+    i = ( <i> + 1 )
+repeat <num_venues>
+return menu_focus_idx = <focus> menu_entries = <array>
 endscript
 )qb";
 

@@ -50,8 +50,9 @@ working with what you imported before.
   lets you give them other instruments.
 - **Band members:** in the lobby, your card's **Band Lineup** chooses the drummer, the singer and the bassist the game
   plays.
-- **Stages:** in the lobby, **Venue**, sorted by game. Stages with an encore are listed twice: as they start, and with
-  their encore (Tushino with the S&M orchestra, for example).
+- **Stages:** in the lobby, **Venue**, sorted by game, and in Party Play's pause menu (**Options → Venue**), sorted the
+  same way. Stages with an encore are listed twice: as they start, and with their encore (Tushino with the S&M
+  orchestra, for example).
 - **Highways:** in the launcher's highway gallery (**Customize → Highway**).
 
 ## ⚙️ Options
