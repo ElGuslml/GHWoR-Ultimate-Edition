@@ -3362,7 +3362,10 @@ endscript
 // A camera request in an imported venue (called by our CameraCuts_SetArrayPrefix with its prefix, type and name;
 // returns them): the venue's own cameras only (local_docs/107).
 //   - imported_venue_own_cameras: a member's mocap cameras (the _c01 / _c02 of whatever the member plays), made for
-//     their own game's stage, become the venue's shots (the member's close-up or stage shot at random). Only the
+//     their own game's stage, become the venue's shots (the member's close-up or stage shot at random). Not in GH5's
+//     and Band Hero's venues (imported_venue_member_camera_zones), whose own games play these cameras there with the
+//     same loops: replacing them took a fifth of their songs' shots away (7 Things; local_docs/183). There only a
+//     capture member's camera its clip has no anim for is replaced, as in WoR's own venues. Only the
 //     song's own camera notes: during a transition (Transition_Play's current_playing_transition, none in a song) the
 //     game's cameras stay (local_docs/107). Not the moments (a clip's own cameras, Moment01-10, which only a clip
 //     played in this song makes valid: Bohemian Rhapsody's, Kung Fu Fighting's; local_docs/130), nor an imported
@@ -3418,6 +3421,10 @@ endif
 if ( <imported_song_cameras> = 1 )
     if imported_camera_is_capture name = <imported_name>
         imported_song_cameras = 0
+    elseif StructureContains structure = $imported_venue_member_camera_zones <imported_zone>
+        if NOT imported_camera_without_capture name = <imported_name>
+            imported_song_cameras = 0
+        endif
     endif
 endif
 if ( <imported_song_cameras> = 1 )

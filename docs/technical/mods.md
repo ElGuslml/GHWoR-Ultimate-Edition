@@ -228,8 +228,9 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
   - a type the venue names only is taken by its name;
   - the rest goes to the next nearer shot.
   `Cameras_NonStandardCloseups` (a member at another instrument) stays WoR's, as in WoR's own venues.
-- **Only the venue's cameras** (always on): each member's mocap cameras (the `_c01` / `_c02` of whatever the member
-  plays) were made for their own game's stage. They become the venue's close-up or stage shot of the same member.
+- **Only the venue's cameras** (always on; not in GH5's and Band Hero's venues, below): each member's mocap cameras
+  (the `_c01` / `_c02` of whatever the member plays) were made for their own game's stage. They become the venue's
+  close-up or stage shot of the same member.
   This applies only to the song's own camera notes. A transition's cameras stay, for example the celebration after a
   song. An imported song's motion capture cameras stay too: GH Van Halen's and GH Metallica's songs with their own
   capture (those whose song list entry names a `mocap_anim_pak`, the community's GH Van Halen export among them) and
@@ -239,8 +240,12 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
 - **The band moments' cameras are never replaced** (2026-12-09). A moment camera is a clip's own camera, animated on
   the members' start nodes, and only a clip played in the song makes it valid. Replacing them took away every song's
   special shots in an imported venue, for example Kung Fu Fighting's.
+- **GH5's and Band Hero's venues keep the members' mocap cameras** (`imported_venue_member_camera_zones`,
+  `src/imported_venues.cpp`). Those games play them there with the same loops and cameras as WoR. Replacing them took
+  away about a fifth of their songs' shots, a third of 7 Things'. Only one is still replaced: a capture member's
+  camera that the clip has no animation for, as in WoR's own venues.
 - **Turning it off:** there is no launcher row. `ghwor_imported_venue_own_cameras = false` in `ghwor.toml` brings the
-  members' mocap cameras back. The missing-camera rule has no switch.
+  members' mocap cameras back in every imported venue. The missing-camera rule has no switch.
 
 ## Imported venues: the band moments that need room
 

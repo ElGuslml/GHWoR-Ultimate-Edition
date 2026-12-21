@@ -263,11 +263,11 @@ class Settings final : public rex::SettingOwner {
               "false = it starts with its stage as after the encore (restartencore, the transition GH5 plays "
               "for a song after the encore)");
   REX_SETTING(bool, imported_venue_own_cameras, true,
-              "In an imported venue the songs' own animated cameras (the mocap and band moment cameras, "
-              "made for their own game's stage) become the venue's own shots of the same band member (or its "
-              "stage shots for a moment): only the venue's cameras are used. The transitions' cameras stay "
-              "(the song outro's celebration). false = the songs' animated cameras as in WoR's venues (a "
-              "camera the venue lacks is the venue's nearest shot either way)");
+              "In an imported venue the band members' animated cameras (made for their own game's stage) "
+              "become the venue's own shots of the same member. Not in GH5's and Band Hero's venues, whose "
+              "games play them there; a band moment's and a transition's cameras stay everywhere. false = "
+              "the animated cameras in every imported venue, as in WoR's own (a camera the venue lacks is "
+              "the venue's nearest shot either way)");
   REX_SETTING(bool, imported_venues, true,
               "Load the venues the launcher imported from other Guitar Hero games (data\\zones\\"
               "imported_venues_<game>.txt and their zone paks): the band lobby's venue menu lists them by game. "

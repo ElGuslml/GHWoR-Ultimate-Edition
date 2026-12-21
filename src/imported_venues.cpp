@@ -80,6 +80,8 @@
 //   imported_venue_own_cameras  1 (ghwor_imported_venue_own_cameras): our CameraCuts_SetArrayPrefix gives the songs'
 //                        animated cameras (mocap, moments) the venue's own shots too; a camera the venue lacks is
 //                        its nearest own shot either way, never WoR's default_cameras_* (local_docs/107)
+//   imported_venue_member_camera_zones  {<zone> = 1, ...}: GH5's and Band Hero's venues, where the members' mocap
+//                        cameras play as the song asks, as in their own games (local_docs/183)
 //   imported_crowd_peds  {crowd1 = 1 .. crowd16 = 1}: our create_crowd_models makes g_crowd_members the config's
 //                        2D peds (crowd1..crowdN) and the 3D crowd's members (crowd_control animates that list; WoR's
 //                        lists 4 2D peds, and GH5's config's peds 5-8 stood in their bind pose)
@@ -267,6 +269,7 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
   StructBuilder no_tone_map(base, arena);
   StructBuilder colors(base, arena);
   StructBuilder selective_bloom(base, arena);
+  StructBuilder member_camera_zones(base, arena);
   StructBuilder jumbotrons(base, arena);
   StructBuilder encore_streams(base, arena);
   // The 2D crowd's peds by name (crowd1 .. crowd16) for our create_crowd_models' rebuild of g_crowd_members
@@ -347,6 +350,8 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
     if (v.Get("visualizer") == "1") visualizer_zones.Add(QbKey(zone), kTypeInteger, 1);
     // World Tour's bloom only takes the bloom-flagged objects (GHWoRSelectiveBloomHook below).
     if (v.Get("game") == "ghwt") selective_bloom.Add(QbKey(zone), kTypeInteger, 1);
+    // GH5 and Band Hero play the members' mocap cameras in these venues (our imported_camera_request).
+    if (v.Get("game") == "gh5" || v.Get("game") == "bh") member_camera_zones.Add(QbKey(zone), kTypeInteger, 1);
     zones.Add(QbKey(zone), kTypeInteger, 1);
     g_zone_contexts.push_back(QbKey(zone));
     if (v.Get("encore_stream") == "1") encore_streams.Add(QbKey(zone), kTypeInteger, 1);
@@ -476,6 +481,8 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
                  ghwor::GetSettings().imported_encore_intro.Get() ? 1 : 0) ||
       !SetGlobal(base, arena, QbKey("imported_venue_own_cameras"), kTypeInteger,
                  ghwor::GetSettings().imported_venue_own_cameras.Get() ? 1 : 0) ||
+      !SetGlobal(base, arena, QbKey("imported_venue_member_camera_zones"), kTypeStruct,
+                 member_camera_zones.address()) ||
       !SetGlobal(base, arena, QbKey("imported_crowd_peds"), kTypeStruct, crowd_peds.address())) {
     REXLOG_WARN("[imported venues] the data for our scripts not made");
     return -1;
