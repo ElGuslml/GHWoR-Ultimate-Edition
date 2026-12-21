@@ -800,6 +800,13 @@ void PatchZoneCompare(Text& t) {
   t.Insert(Need(t.Find(kCompare), kCompare), kSameZoneEntry);
 }
 
+// start_gem_scroller: the music not started yet (the lyrics' display waits for it, below), and the zone's compare.
+void PatchGemScrollerStart(Text& t) {
+  t.Insert(1, "// The music not started yet: the lyrics' display stays hidden until it does (local_docs/191).\n"
+              "Change ghwor_music_started = 0");
+  if (g_with_imports) PatchZoneCompare(t);
+}
+
 // The band lobby's venue line shows LevelZones' title: an encore entry's gets " (Encore)" as the venue menu's does.
 void PatchVenueText(Text& t) {
   constexpr std::string_view kReturn = "return text_params = { a = <venue> }";
@@ -1707,14 +1714,34 @@ void PatchOptionsDestroy(Text& t) {
 
 // --- backup_vocals_create_highway: the lyrics on screen (src/lyrics.cpp) ----------------------------------------------
 // Their size chosen: the display scaled and placed again, before anything is put in it.
+//
+// start_gem_scroller makes the display before the band's intro, and it shows the first phrase at once: the phrase sat
+// on screen through the intro (Gustavo, 2026-12-21). Made before the music starts, it is made hidden;
+// begin_song_after_intro brings it in when the music starts (PatchMusicStart).
 void PatchLyricsSize(Text& t) {
   const std::string line = ghwor::lyrics::SizeLine();
   constexpr std::string_view kAlias =
       "<backup_vocals_highway_id> : Desc_ResolveAlias name = alias_note_scale param = lyrics_container";
   const size_t at = Need(t.Find(kAlias), kAlias);
+  t.Insert(at, "// Hidden until the music starts (local_docs/191).\n"
+               "if ( $ghwor_music_started = 0 )\n"
+               "    <backup_vocals_highway_id> : SE_SetProps alpha = 0\n"
+               "endif");
   // Its id kept for the in-game menu (ghwor_menu_pause_watch's action 2: the size changed in a song).
   t.Insert(at, "Change ghwor_lyrics_highway_id = <backup_vocals_highway_id>");
   if (!line.empty()) t.Insert(at, line);
+}
+
+// begin_song_after_intro: the music has started (SongAudioPlay); the lyrics' display fades in over a second.
+void PatchMusicStart(Text& t) {
+  constexpr std::string_view kPlay = "SongAudioPlay";
+  t.Insert(Need(t.Find(kPlay), kPlay) + 1,
+           "// The music has started: the lyrics' display, hidden until now, fades in (local_docs/191).\n"
+           "Change ghwor_music_started = 1\n"
+           "<lyrics_id> = ( $ghwor_lyrics_highway_id )\n"
+           "if ScreenElementExists id = <lyrics_id>\n"
+           "    <lyrics_id> : SE_SetProps alpha = 1 time = 1.0\n"
+           "endif");
 }
 
 // setup_highway: the hit window's band (src/hit_window_band.cpp), made with the highway's picture, when it is on.
@@ -1891,6 +1918,7 @@ struct Patcher {
 };
 constexpr Patcher kPatchers[] = {
     {"backup_vocals_create_highway", PatchLyricsSize, true},
+    {"begin_song_after_intro", PatchMusicStart, true},
     {"ui_create_pausemenu", PatchPauseMenu, true},
     {"setup_highway", PatchSetupHighway, true},
     {"scene_swap_do", PatchSceneSwap, true},
@@ -1935,7 +1963,7 @@ constexpr Patcher kPatchers[] = {
     {"Transition_SelectTransition", PatchTransitionSelect},
     {"band_lobby_VenueText", PatchVenueText},
     {"Load_Venue", PatchLoadVenue},
-    {"start_gem_scroller", PatchZoneCompare},
+    {"start_gem_scroller", PatchGemScrollerStart, true},
     {"ensure_current_venue_is_loaded", PatchZoneCompare},
     {"Progression_SetProgressionNodeFlags", PatchProgressionFlags},
     {"Transition_Play", PatchTransitionPlay},
