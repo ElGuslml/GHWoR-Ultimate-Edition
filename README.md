@@ -294,14 +294,17 @@ More Xbox 360 classics running natively: [ElGus Recomps](https://github.com/ElGu
 - 🧠 **GHnostalgic:** your deep knowledge of the game helped me fix bugs I didn't even know were there. Thank you so
   much for everything you shared! 🔍
 - 🔥 **shreddingvegeta:** thank you for your contributions! You taught me to think even harder and squeeze every last
-  drop out of the game. Infinite thanks! 🤘
+  drop out of the game. And thank you for your help with Eddie Van Halen's drill in (Oh) Pretty Woman: your fix showed
+  the way to have it in the guitarist's hand at the right moments. Infinite thanks! 🤘
 - 💛 **LaCuevaDelZen:** thank you for your support, for testing the game and for encouraging me to keep going. Without
   your words and your community, this recompilation would not exist. A huge hug! 🫂
 - 🎶 **Jazzverso:** thank you for testing the game for hours and hours! Your huge library of custom songs uncovered
   bugs that only happened in customs, and showed me the game could be taken to the next level. 🚀
 - 🎛️ **[AletheiaXeno](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues/19):** thank you for your fix for guitars on a
   Raphnet adapter! Without your comment on GitHub I wouldn't have known the bug existed, and you left the way to the
-  solution already paved. 🛠️
+  solution already paved. And thank you for the achievements in RecompLauncher: you
+  found why it didn't see them and how to fix it
+  ([#24](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues/24)). 🛠️
 - 🎬 **brlAnelsnow:** for showing me that people without a technical background can still achieve wonderful things.
   Congratulations on your AnimationStudio, and keep it going: you have my full support! 👏
 - ⚡ [LuisText](https://github.com/LuisText), for contributions that made the game run faster.
