@@ -578,6 +578,8 @@ Man's singer plays his acoustic (with "Banda en sus canciones" on).
   guitar; the same in WoR's map and venues). The importer had written a stand-in there, as Activision's GH Metallica
   import did, which hid those shots and once put a camera under the drum kit. They are kept now; a member's mocap camera
   its clip has no animation for still goes to the member's own shot. Songs imported again.
+- **Eddie's drill.** In Intruder / (Oh) Pretty Woman whoever plays guitar holds GH Van Halen's drill while the clips
+  put it in his hand (imported with the instruments; [song-props.md](song-props.md)). Instruments imported again.
 
 In a song with Alex's capture he plays one of his own five kits (imported with the characters): in GH Van Halen's
 imported venues the kit that venue gave him there; elsewhere the one chosen in Mods > Characters ("Alex's drum kit",

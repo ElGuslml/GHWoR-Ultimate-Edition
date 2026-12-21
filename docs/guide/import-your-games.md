@@ -17,7 +17,8 @@ all mixed with the game's own. Any band, on any stage, playing any song.
 | Band Hero | ✅ | ✅ | ✅ | ✅ | |
 
 Songs come with their band, their motion capture and their camera shots. Guest artists (Ozzy, Kurt Cobain, Johnny Cash,
-Lemmy...) play their own songs.
+Lemmy...) play their own songs. In Van Halen's "(Oh) Pretty Woman" your guitarist picks up Eddie's drill, as in Van
+Halen's own game (import its instruments to have it).
 
 ## 💿 What you need
 

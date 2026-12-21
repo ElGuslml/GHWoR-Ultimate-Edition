@@ -1217,6 +1217,62 @@ void PatchCameraPrefix(Text& t) {
            "imported_camera_request prefix = <prefix> type = <type> name = <name>");
 }
 
+// --- a song's prop in a band member's hand (local_docs/182; our scripts imported_song_prop_* in kBandScripts) ---------
+// GH Van Halen's drill in Intruder / (Oh) Pretty Woman ([song_prop], src/imported_characters.cpp SetSongProps): whoever
+// plays guitar there is built with it in the microphone slot (set_parts_with_mic gives every player a microphone, so
+// create_band_member builds a guitarist as guitar_and_vocals and persistent_band_setup_new_character hides the
+// microphone), tagged with it, and shows it while the song's clips put the drill in the right hand.
+constexpr std::string_view kPropLook = "imported_song_prop_look player = <player> profile_struct = <profile_struct>";
+
+// persistent_band_refresh_changed_character: the member compared with what is built for this song (its prop), so it
+// is built again when a song with a prop comes or goes, and not again for nothing.
+void PatchPropRefreshChanged(Text& t) {
+  constexpr std::string_view kCompare = "if StructureContains struct{structure=profile_struct,appearance}";
+  t.Insert(Need(t.Find(kCompare), kCompare),
+           "// Imported characters (local_docs/182): the song's prop in the hand of the part that holds it.\n" +
+               std::string(kPropLook));
+}
+
+// persistent_band_refresh_character: the model built with the song's prop, in both its paths.
+void PatchPropRefresh(Text& t) {
+  constexpr std::string_view kRequest = "if NOT cas_queue_add_request {";
+  const size_t first = Need(t.Find(kRequest), kRequest);
+  const size_t second = Need(t.Find(kRequest, first + 1), kRequest);
+  t.Insert(second, std::string(kPropLook));
+  t.Insert(first, "// Imported characters (local_docs/182): the song's prop in the hand of the part that holds it.\n" +
+                      std::string(kPropLook));
+}
+
+// create_band_member: the member tagged with the prop it was built with.
+void PatchPropTag(Text& t) {
+  constexpr std::string_view kOrient = "<name> : obj_setorientation Quat = <Quat>";
+  t.Insert(Need(t.Find(kOrient), kOrient) + 1,
+           "// Imported characters (local_docs/182): the song's prop this member was built with.\n"
+           "imported_song_prop_tag name = <name> profile_struct = <profile_struct>");
+}
+
+// handle_moment_anim_blending (a clip starts on a member; the C spawns it at each clip): the prop's watch.
+void PatchPropClipStart(Text& t) {
+  constexpr std::string_view kId = "Obj_GetID";
+  t.Insert(Need(t.Find(kId), kId) + 1,
+           "// Imported characters (local_docs/182): a song's prop shown while it is in the hand.\n"
+           "imported_song_prop_start");
+}
+
+// band_member_start_anims (a song's setup), play_win_anims_foreach, play_lose_anims_foreach: the prop hidden.
+void PatchPropSongStart(Text& t) {
+  constexpr std::string_view kTeleport = "<name> : obj_teleport";
+  t.Insert(Need(t.Find(kTeleport), kTeleport) + 1,
+           "// Imported characters (local_docs/182): a song's prop hidden until the clips put it in the hand.\n"
+           "imported_song_prop_hide name = <name>");
+}
+void PatchPropSongEnd(Text& t) {
+  constexpr std::string_view kExists = "if CompositeObjectExists name = <checksum>";
+  t.Insert(Need(t.Find(kExists), kExists) + 1,
+           "// Imported characters (local_docs/182): a song's prop hidden at the song's end.\n"
+           "imported_song_prop_hide name = <checksum>");
+}
+
 // --- the singer with a guitar (local_docs/108 section 14; our scripts in kSongScripts) ------------------------------
 // GH Metallica's band capture has James sing and play the guitar. GH5 had such a singer for its career bands with
 // vocalist_has_guitar (Johnny Cash, Kurt Cobain, Matt Bellamy, Santana; Band Hero's Taylor Swift): change_band_for_song
@@ -1256,7 +1312,10 @@ void PatchBandMember(Text& t);
 
 void PatchCreateBandMember(Text& t) {
   PatchSingerGuitarBuild(t);
-  if (g_with_imports) PatchBandMember(t);
+  if (g_with_imports) {
+    PatchBandMember(t);
+    PatchPropTag(t);
+  }
 }
 
 // persistent_band_setup_new_character: the singer with a guitar keeps the mic (every other part but vocals hides it).
@@ -1306,6 +1365,7 @@ void PatchSingerRefreshChanged(Text& t) {
   t.Insert(Need(t.Find(kData), kData),
            "// Imported songs (local_docs/108): a singer with a guitar is stored as a guitar with a mic.\n"
            "imported_vocalist_guitar_part player = <player> part = <part> built");
+  if (g_with_imports) PatchPropRefreshChanged(t);
 }
 
 // persistent_band_refresh_character: the vocalist's part vocals_and_guitar (and a mic) in both its paths: the
@@ -1318,6 +1378,7 @@ void PatchSingerRefresh(Text& t) {
            "// Imported songs (local_docs/108): the vocalist of a song whose singer plays a guitar.\n" +
                std::string(kHook));
   t.Insert(Need(t.Find(kOverride), kOverride), std::string(kHook));
+  if (g_with_imports) PatchPropRefresh(t);
 }
 
 // CameraCuts_StartCallback: the camera a cut takes (camparams) locked to WoR's lock target for a member's mocap camera
@@ -1397,6 +1458,12 @@ void PatchDrummerMomentBlend(Text& t) {
 void PatchEndMomentAnim(Text& t) {
   constexpr std::string_view kKill = "obj_killspawnedscript struct{name=handle_drummer_moment_anim_blending}";
   t.Insert(Need(t.Find(kKill), kKill) + 1, std::string(kDrummerClipTag));
+  if (g_with_imports) {
+    constexpr std::string_view kId = "Obj_GetID";
+    t.Insert(Need(t.Find(kId), kId) + 1,
+             "// Imported characters (local_docs/182): a song's prop hidden at its clip's end.\n"
+             "imported_song_prop_end");
+  }
 }
 
 // hold_drumkit_piece: WoR's hit on each drummer through imported_kit_wor_hit, which leaves it during a drummer's
@@ -1841,6 +1908,10 @@ constexpr Patcher kPatchers[] = {
     {"determine_if_moments_should_play", PatchMomentsBand, true},
     {"handle_drummer_moment_anim_blending", PatchDrummerMomentBlend, true},
     {"end_moment_anim", PatchEndMomentAnim, true},
+    {"handle_moment_anim_blending", PatchPropClipStart},
+    {"band_member_start_anims", PatchPropSongStart},
+    {"play_win_anims_foreach", PatchPropSongEnd},
+    {"play_lose_anims_foreach", PatchPropSongEnd},
     {"hold_drumkit_piece", PatchHoldDrumkitPiece, true},
     {"Default_Kit_anims", PatchDefaultKitAnims, true},
     {"Downloads_EnumContent", PatchDownloadsEnum, true},
@@ -2854,6 +2925,168 @@ if StructureContains structure = <saved> <key>
     endif
 endif
 return struct{false}
+endscript
+
+// --- a song's prop in a band member's hand (local_docs/182; src/imported_characters.cpp SetSongProps) ----------------
+// GH Van Halen's drill in Intruder / (Oh) Pretty Woman: whoever plays the [song_prop]'s part in that song is built with
+// the prop in the microphone slot (every guitarist and bassist has a hidden microphone), tagged with it, and shows it
+// while the song's clips put the prop's bone in the hand. No animation is changed.
+
+// persistent_band_refresh_character / _changed_character: <profile_struct> with the song's prop in the microphone slot
+// when <player> plays the part that holds it. Not in the band lobby or the Rocker Creator, in Quest or Party Play
+// (freeplay builds no band again between songs), nor online with someone else.
+script imported_song_prop_look
+if NOT GotParam struct{profile_struct}
+    return
+endif
+if ( ( $in_band_lobby = 1 ) OR ( $is_in_cas = 1 ) )
+    return
+endif
+gamemode_gettype
+if ( ( <type> = career ) OR ( <type> = freeplay ) )
+    return
+endif
+if imported_online_with_others
+    return
+endif
+Playlist_GetCurrentSong
+if NOT StructureContains structure = $imported_song_props <current_song>
+    return
+endif
+imported_prop = ( $imported_song_props . <current_song> )
+GetPlayerInfo <player> part
+if NOT ( <part> = ( <imported_prop> . part ) )
+    return
+endif
+if NOT StructureContains structure = <profile_struct> appearance
+    return
+endif
+imported_look = ( <profile_struct> . appearance )
+imported_mic = { desc_id = ( <imported_prop> . prop ) }
+return profile_struct = { <profile_struct> appearance = { <imported_look> CAS_Mic = <imported_mic> } }
+endscript
+
+// create_band_member: band member <name> tagged with the song's prop it was built with (imported_song_prop), or none.
+script imported_song_prop_tag
+imported_tag = none
+if GotParam struct{profile_struct}
+    if StructureContains structure = <profile_struct> appearance
+        imported_look = ( <profile_struct> . appearance )
+        if StructureContains structure = <imported_look> CAS_Mic
+            imported_mic = ( <imported_look> . CAS_Mic )
+            if StructureContains structure = <imported_mic> desc_id
+                imported_desc = ( <imported_mic> . desc_id )
+                if StructureContains structure = $imported_song_prop_ids <imported_desc>
+                    imported_tag = <imported_desc>
+                endif
+            endif
+        endif
+    endif
+endif
+<name> : SetTags imported_song_prop = <imported_tag>
+endscript
+
+// handle_moment_anim_blending (a clip starts on a band member; the member's script): a member built with this song's
+// prop watches its hand while the clip plays.
+script imported_song_prop_start
+if NOT GetSingleTag struct{imported_song_prop}
+    return
+endif
+if ( <imported_song_prop> = none )
+    return
+endif
+Playlist_GetCurrentSong
+if NOT StructureContains structure = $imported_song_props <current_song>
+    return
+endif
+imported_prop = ( $imported_song_props . <current_song> )
+if NOT ( ( <imported_prop> . prop ) = <imported_song_prop> )
+    return
+endif
+obj_killspawnedscript struct{name=imported_song_prop_watch}
+obj_spawnscriptnow struct{imported_song_prop_watch}
+endscript
+
+// The member's prop shown while its bone is within the song's distance of the hand that holds it (the drill: 0.19 m
+// from the right hand's target while Eddie holds it, 0.5 to 4 m while the clip has it set down; local_docs/182). Ends
+// with the clip (end_moment_anim), the song's end (the win and lose anims), the band lobby or the Rocker Creator.
+script imported_song_prop_watch
+Playlist_GetCurrentSong
+if NOT StructureContains structure = $imported_song_props <current_song>
+    return
+endif
+imported_prop = ( $imported_song_props . <current_song> )
+imported_shown = 2
+begin
+    if ( ( $in_band_lobby = 1 ) OR ( $is_in_cas = 1 ) )
+        hide_mic_microphone
+        return
+    endif
+    imported_want = 0
+    imported_check = 1
+    if ( $cheat_airinstruments = 1 )
+        imported_check = 0
+    endif
+    // Not while a transition plays (the band's intro before the song, its outro): its clips are WoR's own animations,
+    // whose strum layer puts the prop's bone by the hand (local_docs/182 section 7). Nor before the music starts.
+    if NOT ( $current_playing_transition = none )
+        imported_check = 0
+    endif
+    GetSongTimeMs
+    if ( <time> < 0.0 )
+        imported_check = 0
+    endif
+    if ( <imported_check> = 1 )
+        obj_getboneposition Bone = ( <imported_prop> . bone )
+        imported_px = <x>
+        imported_py = <y>
+        imported_pz = <z>
+        obj_getboneposition Bone = ( <imported_prop> . hand )
+        imported_dx = ( <imported_px> - <x> )
+        imported_dy = ( <imported_py> - <y> )
+        imported_dz = ( <imported_pz> - <z> )
+        imported_d2 = ( ( ( <imported_dx> * <imported_dx> ) + ( <imported_dy> * <imported_dy> ) ) + ( <imported_dz> * <imported_dz> ) )
+        if ( <imported_d2> < ( <imported_prop> . distance2 ) )
+            imported_want = 1
+        endif
+    endif
+    if NOT ( <imported_want> = <imported_shown> )
+        imported_shown = <imported_want>
+        if ( <imported_shown> = 1 )
+            show_mic_microphone
+        else
+            hide_mic_microphone
+        endif
+    endif
+    wait struct{1,gameframe}
+repeat
+endscript
+
+// end_moment_anim (a clip's end; the member's script): its watch ends and the prop hides.
+script imported_song_prop_end
+if NOT GetSingleTag struct{imported_song_prop}
+    return
+endif
+if ( <imported_song_prop> = none )
+    return
+endif
+obj_killspawnedscript struct{name=imported_song_prop_watch}
+hide_mic_microphone
+endscript
+
+// band_member_start_anims (a song's setup, a retry too) and the win and lose anims: member <name>'s prop hidden.
+script imported_song_prop_hide
+if NOT CompositeObjectExists name = <name>
+    return
+endif
+if NOT <name> : GetSingleTag struct{imported_song_prop}
+    return
+endif
+if ( <imported_song_prop> = none )
+    return
+endif
+<name> : obj_killspawnedscript struct{name=imported_song_prop_watch}
+<name> : hide_mic_microphone
 endscript
 
 )qb";

@@ -217,7 +217,8 @@ void ReadDefinitions(rex::filesystem::IFileSystem* fs, const std::string& archiv
     if (line.front() == '[') {
       const std::string section = line.size() > 2 && line.back() == ']' ? line.substr(1, line.size() - 2) : "";
       in_block = section == "character" || section == "instrument" || section == "instrument_preset" ||
-                 section == "instrument_parent" || section == "global" || section == "song";
+                 section == "instrument_parent" || section == "global" || section == "song" ||
+                 section == "song_prop";
       if (in_block) out.push_back({section, {}});
       continue;
     }
@@ -1427,6 +1428,73 @@ bool SetSongBands(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::ve
   return ok;
 }
 
+// --- the songs' props ------------------------------------------------------------------------------------------------
+//
+// [song_prop] blocks (local_docs/182, the launcher's WtProp): a prop a song's capture puts in a band member's hand (GH Van
+// Halen's drill in Intruder / (Oh) Pretty Woman), a hidden part of the microphone slot (CAS_Mic: WoR builds every
+// guitarist and bassist with a microphone it keeps hidden) that a pack's [instrument] added. Whoever plays the block's
+// part in that song is built with it, and it is shown while the prop's bone is within `distance` of the hand's during
+// the song's clips (imported_song_prop_*, src/imported_scripts.cpp). Our scripts' data:
+//   imported_song_props     {<song> = {part, prop (the CAS_Mic part), bone (the prop's), hand (the bone that holds
+//                           it), distance2 (metres squared)}}
+//   imported_song_prop_ids  {<prop> = 1, ...}: the props, for a band member's tag (create_band_member)
+bool SetSongProps(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::vector<Character>& props) {
+  const uint32_t size = 1024 + 256 * uint32_t(props.size());
+  const uint32_t block = memory->SystemHeapAlloc(size);
+  if (!block) return false;
+  Arena arena(base, block, size);
+  const uint32_t k_desc = QbKey("desc_id");
+  std::set<uint32_t> mics;
+  if (const uint32_t array = GlobalArray(base, "CAS_Mic")) {
+    for (uint32_t e : ArrayStructs(base, array)) {
+      const uint32_t c = Component(base, e, k_desc);
+      if (c) mics.insert(L32(base, c + 8));
+    }
+  }
+  StructBuilder songs(base, arena), ids(base, arena);
+  std::set<uint32_t> songs_done, ids_done;
+  const bool on = ghwor::GetSettings().imported_song_props.Get();
+  if (!on && !props.empty()) {
+    REXLOG_INFO("[imported characters] the songs' props off (ghwor_imported_song_props = false)");
+  }
+  for (const Character& p : props) {
+    if (!on) break;
+    const std::string song = p.Get("song"), prop = p.Get("prop");
+    if (song.empty() || prop.empty() || p.Get("bone").empty() || p.Get("hand").empty()) {
+      REXLOG_WARN("[imported characters] a song's prop left out: no song, prop, bone or hand");
+      continue;
+    }
+    if (!mics.count(QbKey(prop))) {
+      REXLOG_WARN("[imported characters] the prop '{}' of {} left out: not among the game's microphones (its pack's "
+                  "instruments switched off or not imported)",
+                  prop, song);
+      continue;
+    }
+    if (!songs_done.insert(QbKey(song)).second) continue;
+    float distance = std::strtof(p.Get("distance").c_str(), nullptr);
+    if (!(distance > 0.0f && distance < 5.0f)) distance = 0.3f;
+    const float distance2 = distance * distance;
+    uint32_t bits;
+    std::memcpy(&bits, &distance2, 4);
+    StructBuilder e(base, arena);
+    e.Add(QbKey("part"), kTypeName, QbKey(p.Get("part").empty() ? std::string("guitar") : p.Get("part")));
+    e.Add(QbKey("prop"), kTypeName, QbKey(prop));
+    e.Add(QbKey("bone"), kTypeName, QbKey(p.Get("bone")));
+    e.Add(QbKey("hand"), kTypeName, QbKey(p.Get("hand")));
+    e.Add(QbKey("distance2"), kTypeFloat, bits);
+    songs.Add(QbKey(song), kTypeStruct, e.address());
+    if (ids_done.insert(QbKey(prop)).second) ids.Add(QbKey(prop), kTypeInteger, 1);
+  }
+  const bool ok = !arena.failed() &&
+                  SetGlobal(base, arena, QbKey("imported_song_props"), kTypeStruct, songs.address()) &&
+                  SetGlobal(base, arena, QbKey("imported_song_prop_ids"), kTypeStruct, ids.address());
+  if (ok && !songs_done.empty()) {
+    REXLOG_INFO("[imported characters] {} songs with a prop in a band member's hand (shown while it is held)",
+                songs_done.size());
+  }
+  return ok;
+}
+
 // The characters a page of "Elige un rockero" / the Rocker Creator lists (SetRockerMenu).
 constexpr size_t kRockerPageSize = 50;
 
@@ -2279,13 +2347,15 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
     return;
   }
   // The instruments and their presets (any pack's), apart from the characters.
-  std::vector<Character> instrument_parts, instrument_presets, instrument_parents, instrument_globals, songs;
+  std::vector<Character> instrument_parts, instrument_presets, instrument_parents, instrument_globals, songs,
+      song_props;
   for (const Character& c : characters) {
     if (c.section == "instrument") instrument_parts.push_back(c);
     if (c.section == "instrument_preset") instrument_presets.push_back(c);
     if (c.section == "instrument_parent") instrument_parents.push_back(c);
     if (c.section == "global") instrument_globals.push_back(c);
     if (c.section == "song") songs.push_back(c);
+    if (c.section == "song_prop") song_props.push_back(c);
   }
   // The presets the player switched off in the launcher (imported_instruments_off): not added (their parts stay,
   // unseen: no preset names them).
@@ -2361,6 +2431,7 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   if (!SetScriptData(base, memory, aliases, profiles) || !SetRockerMenu(base, memory, menu) ||
       !imported_edits::SetScriptData(base, memory) ||
       !SetSongBands(base, memory, songs, characters, definitions, menu, variants, !kits.choices.empty()) ||
+      !SetSongProps(base, memory, song_props) ||
       !SetKitVariants(base, memory, kits, menu) ||
       imported_venues::Register(fs, base, memory) < 0) {
     REXLOG_WARN("[imported characters] the data for our scripts not made: our scripts not loaded");

@@ -27,6 +27,7 @@ the symptom, the cause, the fix and how to turn the fix off, so that you can che
 | [The song list: the player's own lists](song-list-lists.md) | Added: Clone Hero and Rock Band under a row for each list, the jump menu by list (pages of 50); `ghwor.song_lists` |
 | [The song list's search](song-search.md) | Added: blue in Quickplay+ searches by song, artist, album, charter or genre |
 | [Custom Settings in the song list](custom-settings.md) | In progress: the song's options open the modifiers (each player's or the whole band's, the game's own plus All Strums, applied), the special characters (the songs' bands, guests and Alex's kit, chosen in game) and the song's speed (the game's own, practice's) |
+| [Eddie's drill in Intruder / (Oh) Pretty Woman](song-props.md) | Built, his test to come: the drill in the hand of whoever plays guitar, shown only while the song's clips put it there (based on shreddingvegeta's fix) |
 | [Hair and clothes above 60 FPS](cloth-step.md) | Fixed (`ghwor_cloth_real_time`, on), measured: each cloth piece steps by the real time since its last step; at 160 FPS it had stepped 33 ms every 12 ms |
 | [The drum kit's cymbals during the drummer's capture clips](drum-kit-during-clips.md) | Fixed (with `ghwor_imported_song_drummer_mocap`), seen in a screenshot: in imported GH Metallica songs the kit's hits move the cymbals during Lars's clips too |
 | [Crackling in songs on slower PCs](audio-crackling.md) | Fixed in the SDK (change 82): the audio callback's spacing counted from its start, so a slower CPU keeps up |

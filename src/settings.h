@@ -228,6 +228,11 @@ class Settings final : public rex::SettingOwner {
               "imported from their discs carry their animations in the song pak, and their old-format clips "
               "(startnodes, anims, arms) are played in WoR's format. false = the clips are skipped and the band "
               "plays its loops, as with the official imports");
+  REX_SETTING(bool, imported_song_props, true,
+              "A prop a song's capture puts in a band member's hand (local_docs/182): GH Van Halen's drill in "
+              "Intruder / (Oh) Pretty Woman, imported with its instruments, given to whoever plays guitar there "
+              "(in the microphone slot) and shown while the clips put it in the hand. false = no prop, the "
+              "guitarist built as in any song");
   // src/imported_venues.cpp
   REX_SETTING(i32, imported_venue_brightness_bh, 100,
               "The brightness of the venues imported from Band Hero, in percent (80-200; 100 = as converted): a "
