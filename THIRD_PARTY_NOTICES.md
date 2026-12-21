@@ -123,7 +123,7 @@ The audio of the player's own songs is decoded, in the launcher and in `GHWoRRec
 
 ## The sounds of custom songs' lyrics
 
-- **The CMU Pronouncing Dictionary** (`recomp_launcher/guitar_hero/lip_words.bin`, in the launcher):
+- **The CMU Pronouncing Dictionary** (`recomp_launcher/modules/guitar_hero/lip_words.bin`, in the launcher):
   https://github.com/cmusphinx/cmudict, BSD 2-Clause. The launcher reads the lyrics' words with it to move the singer's
   mouth. Its notice:
 

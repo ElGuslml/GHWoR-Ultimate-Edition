@@ -11,7 +11,7 @@ a library of Clone Hero songs had 16 over 8,192 (up to 19,630).
 
 **Fix.** The launcher's converter keeps a part's notes to 8,191 a section (one under, in case the game adds an entry of
 its own) and leaves out the star power phrases and tap spans that start after the last kept note
-(`recomp_launcher/guitar_hero/clonehero_import.cpp`, `CapNotes`). Such a song plays its first 8,191 notes; the rest of
+(`recomp_launcher/modules/guitar_hero/clonehero_import.cpp`, `CapNotes`). Such a song plays its first 8,191 notes; the rest of
 it plays without notes. The beat lines have no such limit (an 80-minute album's 11,460 load). Converter version 8:
 the next scan converts every song again.
 
