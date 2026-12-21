@@ -24,6 +24,16 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, cloth_real_time, true,
               "Hair and clothes (cloth) step by the real time since their last step instead of a fixed 1/30 s: "
               "above 60 FPS they moved faster than real time. false = the game's own fixed step");
+  REX_SETTING(bool, cloth_follows_cuts, true,
+              "Hair and clothes go along when an animation clip starts or ends and the character jumps to another "
+              "pose, instead of being pulled over and bouncing; each step also moves them for its own length, not "
+              "the last one's. false = as the game does it (the two cloth_imported_* settings do nothing then)");
+  REX_SETTING(i32, cloth_imported_weight, 160,
+              "The weight of the imported characters' hair and clothes, in percent of their files' gravity (0-400): "
+              "160 is about what most of WoR's own have (-9.8 against the files' -6)");
+  REX_SETTING(f64, cloth_imported_damping, 3.0,
+              "How fast a swing of the imported characters' hair and clothes dies out, per second (0-60; 0 = as the "
+              "game, which never slows one down)");
   // src/clonehero_songs.cpp
   REX_SETTING(bool, clonehero_songs, true,
               "Clone Hero songs from the player's folders (the launcher's library, <user data>\\clonehero\\"
