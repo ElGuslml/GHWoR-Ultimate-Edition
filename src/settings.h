@@ -131,6 +131,9 @@ class Settings final : public rex::SettingOwner {
               "\"Custom Settings\" in the song list's options, in place of \"Download Similar Songs\": the "
               "modifiers and the song's speed for the whole band, chosen without going back to the lobby "
               "(local_docs/174). false = the game's own options");
+  REX_SETTING(bool, cheats_keep_sustains, true,
+              "Mirror and Note Shuffle on guitar and bass keep the sustained notes: the game's note builder set every "
+              "sustain's end to 1 (no tail) for most notes when either cheat is on. false = as the game does");
   REX_SETTING(bool, speed_keep_pitch, true,
               "Custom Settings' song speed keeps the music's pitch: the song's streams go through the game's own "
               "pitch shifter, as practice's slow speeds do (50-500 %). false = the pitch rises and falls with the "

@@ -96,3 +96,13 @@ registers = ["r3", "r30"]
 address = 0x820D85A8
 name = "GHWoRSongSpeedPitchHook"
 registers = ["r3", "r26"]
+# Mirror and Note Shuffle keep the sustains (src/custom_settings.cpp, local_docs/177): the note builder sub_82192858
+# sets every fret's sustain end to 1 under either cheat when a lane has no time of its own (most notes).
+[[midasm_hook]]
+address = 0x82192F04   # li r11,1 (Mirror, guitar and bass: the lanes just given r25; the ends set to 1 next)
+name = "GHWoRCheatsKeepSustainsHook"
+jump_address_on_true = 0x82192F50
+[[midasm_hook]]
+address = 0x82192C94   # cmpwi cr6,r3,0 (Note Shuffle: the lanes just given r25; the ends set to 1 next)
+name = "GHWoRCheatsKeepSustainsHook"
+jump_address_on_true = 0x82192CF8

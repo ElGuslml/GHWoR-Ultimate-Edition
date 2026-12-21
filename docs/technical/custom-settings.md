@@ -46,4 +46,9 @@ the venue's EQ do not apply then). FMOD's pitch shifter takes a pitch from 0.5 t
 (enough to 200 %); the hook lowers that minimum to 0.1 once, so above 200 % its 1 / speed is kept (the shifter's own
 code takes any factor). `ghwor.speed_keep_pitch = false`: the pitch rises and falls with the speed.
 
+**Mirror and Note Shuffle keep the sustains.** With either cheat the game's note builder (`sub_82192858`) set every
+fret's sustain end to 1 for most notes on guitar and bass (any note with a lane of no time), so a sustained note had no
+tail. Two hooks keep the ends (`ghwor.cheats_keep_sustains`, on); the mirroring and the shuffle are the game's. While
+such a note is held any fret counts, as the game makes its lanes for both cheats (`local_docs/177`).
+
 **Turn it off.** `ghwor.custom_settings = false` in `ghwor.toml`: the game's own song options.

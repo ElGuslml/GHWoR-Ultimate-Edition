@@ -303,3 +303,14 @@ void GHWoRSongSpeedPitchHook(PPCRegister& r3, PPCRegister& state) {
   std::memcpy(&speed, &bits, 4);
   if (speed > 0.0f && speed != 1.0f) r3.u64 = 1;
 }
+
+// [[midasm_hook]]s in the note builder sub_82192858 (hooks/custom_settings.toml, local_docs/177): for guitar and bass,
+// Mirror (0x82192F04) and Note Shuffle (0x82192C94) first give every lane the note's whole time (r22, r21, r20, r16,
+// r19 = r25) when any lane had none, then set each fret's sustain end ([r1+192..208], 0 = no fret) to 1: a sustained
+// note keeps its gem and loses its tail (a probe: Sudden Death's first note, yellow ending at 3329, became 1). True =
+// the ends are kept (the jump to the code after them); the lanes, the swap or rotation and every other step as the
+// game's.
+bool GHWoRCheatsKeepSustainsHook() {
+  static const bool on = ghwor::GetSettings().cheats_keep_sustains.Get();
+  return on;
+}
