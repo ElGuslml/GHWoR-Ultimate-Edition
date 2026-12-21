@@ -224,6 +224,11 @@ int g_added = 0;
 // Every registered imported venue's zone key: the asset context its pak's files are registered in (GHWoRZoneSkeletonHook).
 std::vector<uint32_t> g_zone_contexts;
 
+// The entries (LevelZones keys, the "(Encore)" ones too) of the venues whose lights of the light group None the converter
+// made imported_none (the World Tour-era games'), each with the key of its zone's cameras array, a global only while the
+// zone is loaded (GHWoRPropLightGroupHook below).
+std::map<uint32_t, uint32_t> g_none_group_levels;
+
 bool Present(rex::filesystem::IFileSystem* fs) {
   if (!fs || !ghwor::GetSettings().imported_venues.Get()) return false;
   for (const auto& [game, text] : kGames) {
@@ -235,6 +240,7 @@ bool Present(rex::filesystem::IFileSystem* fs) {
 int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISystemHeap* memory) {
   std::vector<Venue> venues;
   g_zone_contexts.clear();
+  g_none_group_levels.clear();
   if (fs && ghwor::GetSettings().imported_venues.Get()) {
     for (const auto& [game, text] : kGames) ReadDefinitions(fs, game, venues);
   }
@@ -354,6 +360,9 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
     if (v.Get("game") == "gh5" || v.Get("game") == "bh") member_camera_zones.Add(QbKey(zone), kTypeInteger, 1);
     zones.Add(QbKey(zone), kTypeInteger, 1);
     g_zone_contexts.push_back(QbKey(zone));
+    if (const std::string& game = v.Get("game"); game == "ghwt" || game == "ghm" || game == "ghvh" || game == "ghsh") {
+      g_none_group_levels[QbKey(id)] = g_none_group_levels[QbKey(id + "_encore")] = QbKey(zone + "_cameras");
+    }
     if (v.Get("encore_stream") == "1") encore_streams.Add(QbKey(zone), kTypeInteger, 1);
     if (v.Get("tone_map") == "none") {
       no_tone_map.Add(QbKey(zone), kTypeInteger, 1);
@@ -677,6 +686,66 @@ void GHWoRZoneSkeletonHook(PPCRegister& r4, PPCRegister& r5) {
     REXLOG_INFO("[imported venues] skeleton {:08X} looked up in its venue's asset context {:08X} (a struct of WoR's "
                 "names it without one)", name, zone);
   }
+}
+
+// --- the venue props' light group (local_docs/184) -------------------------------------------------------------------
+// A venue's own props (Ozzfest's tentacle, Strutter's Farm's Ferris wheel, AT&T Park's balls, ...) are gameobjects lit
+// by the light group of their profile, and most profiles say lightgroup = none. The World Tour-era games' lights of that
+// group are imported_none in a converted zone (in WoR a light of the group none lights everything, local_docs/104), and
+// so are the zone's nodes, but these profiles are WoR's own globals (Profile_Ven_*_Obj: WoR still carries World Tour's)
+// or a struct of the zone the converter left: the props reached no light and were drawn black, their textures right
+// (ghwor_wttex_frame8826 e1388, frame27050 e162: every light constant 0). The globals cannot be changed for good: WoR's
+// own Z_EpicStage and Z_Modular use the cauldron's.
+//
+// The Model component reads the groups from the object's parameters (its node and profile) with sub_8250DCE8 into a list
+// on its stack, twice: as the model is made (sub_8247E4D8) and as the object is set up again (sub_8247EFC8). There, for a
+// venue prop (object_type = stage) while one of those venues is loaded, the group none becomes imported_none.
+namespace {
+std::atomic<uint32_t> g_prop_lights_logged{0};
+
+bool NoneGroupVenueLoaded(const uint8_t* base) {
+  static const uint32_t loaded_level = guest_qb::QbKey("imported_loaded_level");
+  const uint32_t node = guest_qb::GlobalNode(base, loaded_level);
+  if (!node) return false;
+  const auto it = imported_venues::g_none_group_levels.find(guest_qb::L32(base, node + 12));
+  return it != imported_venues::g_none_group_levels.end() && guest_qb::GlobalNode(base, it->second) != 0;
+}
+
+void PropLightGroups(uint32_t list, uint32_t count, uint32_t params) {
+  if (imported_venues::g_none_group_levels.empty() || !list || !params || !count || count > 32 ||
+      !ghwor::GetSettings().imported_venue_prop_lights.Get()) {
+    return;
+  }
+  static const uint32_t none = guest_qb::QbKey("none"), imported_none = guest_qb::QbKey("imported_none"),
+                        object_type = guest_qb::QbKey("object_type"), stage = guest_qb::QbKey("stage"),
+                        name = guest_qb::QbKey("name");
+  uint8_t* base = guest_qb::GuestBase();
+  if (!base) return;
+  bool any = false;
+  for (uint32_t i = 0; i < count; ++i) any |= guest_qb::L32(base, list + i * 4) == none;
+  if (!any) return;
+  const uint32_t type = guest_qb::Component(base, params, object_type);
+  if (!type || guest_qb::L32(base, type + 8) != stage || !NoneGroupVenueLoaded(base)) return;
+  for (uint32_t i = 0; i < count; ++i) {
+    if (guest_qb::L32(base, list + i * 4) == none) guest_qb::S32(base, list + i * 4, imported_none);
+  }
+  if (g_prop_lights_logged.fetch_add(1, std::memory_order_relaxed) < 48) {
+    const uint32_t node = guest_qb::Component(base, params, name);
+    REXLOG_INFO("[imported venues] prop {:08X} lit by its venue's lights (the light group none made imported_none)",
+                node ? guest_qb::L32(base, node + 8) : 0);
+  }
+}
+}  // namespace
+
+// [[midasm_hook]] 0x8247E528 (sub_8247E4D8, after bl sub_8250DCE8): the list at r1 + 208, r3 = its count, r26 = the
+// object's parameters.
+void GHWoRPropLightGroupHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r26) {
+  PropLightGroups(r1.u32 + 208, r3.u32, r26.u32);
+}
+
+// [[midasm_hook]] 0x8247F08C (sub_8247EFC8, bl sub_8260E5D8): r4 = the list, r5 = its count, r30 = the parameters.
+void GHWoRPropLightGroupAgainHook(PPCRegister& r4, PPCRegister& r5, PPCRegister& r30) {
+  PropLightGroups(r4.u32, r5.u32, r30.u32);
 }
 
 // --- World Tour's bloom (local_docs/168 section 14) -----------------------------------------------------------------

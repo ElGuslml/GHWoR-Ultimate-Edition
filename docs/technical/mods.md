@@ -247,6 +247,22 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
 - **Turning it off:** there is no launcher row. `ghwor_imported_venue_own_cameras = false` in `ghwor.toml` brings the
   members' mocap cameras back in every imported venue. The missing-camera rule has no switch.
 
+## Imported venues: black props
+
+- **Symptom:** in venues from GH World Tour some encore props were black shapes: the octopus's arms at Ozzfest, the
+  Ferris wheel at Strutter's Farm. The props of nine more World Tour venues, one of GH Metallica's (Hammersmith Apollo's
+  hand) and one of GH Van Halen's (Holland's Frankenstrat) have the same cause.
+- **Cause:** their textures were right, but no light reached them. An object is lit by the lights of its light group. The
+  importer renames these games' group `none` to `imported_none`, because in WoR a light of the group `none` lights
+  everything. The props take their group from their profile, and for World Tour's props that is one of WoR's own data
+  (`Profile_Ven_*_Obj`), which still said `none`.
+- **Fix** (`src/imported_venues.cpp`, `GHWoRPropLightGroupHook` and `GHWoRPropLightGroupAgainHook`): when the game reads
+  the light groups of a venue prop (`object_type = stage`) while one of these venues is loaded, `none` becomes
+  `imported_none`. WoR's own venues are left alone (two of them use the same cauldron as Will Heilm's Keep). No new
+  import is needed.
+- **Turning it off:** there is no launcher row. `ghwor_imported_venue_prop_lights = false` in `ghwor.toml`.
+- **State:** seen in the game at Ozzfest and Strutter's Farm.
+
 ## Imported venues: the band moments that need room
 
 - **Symptom:** some of WoR's songs lost their special scenes in an imported venue, though they played in WoR's own

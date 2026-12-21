@@ -268,6 +268,11 @@ class Settings final : public rex::SettingOwner {
               "games play them there; a band moment's and a transition's cameras stay everywhere. false = "
               "the animated cameras in every imported venue, as in WoR's own (a camera the venue lacks is "
               "the venue's nearest shot either way)");
+  REX_SETTING(bool, imported_venue_prop_lights, true,
+              "A prop of a venue imported from GH World Tour, GH Metallica, GH Smash Hits or GH Van Halen (Ozzfest's "
+              "tentacle, Strutter's Farm's Ferris wheel) whose profile names the light group none is lit by the "
+              "venue's lights of that group, as in its own game; false = black, as no light of the converted "
+              "venue is in it");
   REX_SETTING(bool, imported_venues, true,
               "Load the venues the launcher imported from other Guitar Hero games (data\\zones\\"
               "imported_venues_<game>.txt and their zone paks): the band lobby's venue menu lists them by game. "
