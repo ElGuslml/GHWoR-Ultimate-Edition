@@ -52,6 +52,12 @@ highways' scaling, the highway's geometry, and a cheat.
 - **The effects** have sizes of their own, scaled one by one: the sprites and particle systems the scripts make (Star
   Power, band moments, revival, the Quest characters' flaming rails, the open note's wave: `src/highway_effects.cpp`),
   a hit's burst (`NoteFX`), a sustain's flash, and the sparks' particle definitions.
+- **The kick's wave floating up (issue #29):** at any scale but 100 % the drums' kick wave rose higher and higher
+  through a song, at 60 FPS as at 144. A script can hand an effect the same params at every call (the wave's friction is
+  a vector at one address of the game's image), and the scale was applied where the values were: 1.1 times again at
+  each kick (its friction 10, 11, 12.1 ... 38 by the fifteenth). Each value changed is now remembered with what it was,
+  and scaled from that once (`StoreOnce`); measured at 110 %: the friction stays 11 and the speed 0.275 over 350
+  waves, and the wave stays on the strike line as at 100 %.
 - **Why not the game's multiplayer scaling:** the first version changed the one-player row of `highway_scale_chart`. That
   cuts the far end off and narrows the highway again: at 40 % the strike line was 24 % of its width and the gems were
   stretched.
