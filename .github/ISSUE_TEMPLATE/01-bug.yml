@@ -1,0 +1,59 @@
+name: Bug
+description: Something in the game or the launcher doesn't work as it should.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it! You can write in English or Spanish. *Puedes escribir en inglés o en español.*
+
+        Crashes and freezes, performance and audio problems, and controllers have their own templates.
+        Please don't attach game files (ISO, `default.xex`, paks).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: What you saw, and what you expected to see.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: Where in the game or the launcher, and what you did. Name the song, venue or character if it matters.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The launcher shows it.
+      placeholder: "2.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: renderer
+    attributes:
+      label: Renderer
+      description: "Settings > Graphics > Renderer. If something looks wrong, please try the other one too."
+      options:
+        - NativeXRenderer (default)
+        - Xenos
+        - It happens with both
+        - Not sure / it doesn't matter here
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
+      description: |
+        Drag the files here. From the `logs` folder next to the game (`recompdata\logs` if you play from
+        RecompLauncher): the latest `ghwor_NNN.log` (the highest number), and `launcher_NNN.log` if the problem is in
+        the launcher. Logs contain folder paths, which may include your Windows user name.
+    validations:
+      required: true

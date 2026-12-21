@@ -1,0 +1,71 @@
+name: Performance or audio
+description: Stutters, low frame rate, or sound that cuts, crackles, plays slow or drifts from the notes.
+title: "[Performance] "
+labels: ["performance"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it! You can write in English or Spanish. *Puedes escribir en inglés o en español.*
+
+        Play a song or two while it happens, then close the game and send that log. If the notes only look early or
+        late against the music, run the game's calibration first.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What do you notice?
+      multiple: true
+      options:
+        - Stutters or hitches
+        - Low frame rate
+        - The sound cuts, crackles or mutes
+        - The music plays slow or distorted
+        - The music and the notes drift apart
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Describe it
+      description: Where it happens (menus, a song, a venue), how often, and since when.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The launcher shows it.
+      placeholder: "2.1.0"
+    validations:
+      required: true
+  - type: input
+    id: pc
+    attributes:
+      label: Your PC
+      description: CPU, graphics card (and its driver), RAM and Windows version.
+      placeholder: "i5-12400, RTX 3060 (driver 560.94), 16 GB, Windows 11"
+    validations:
+      required: true
+  - type: input
+    id: display
+    attributes:
+      label: Display and settings
+      description: Resolution, refresh rate, FPS limit, V-Sync and renderer.
+      placeholder: "1920x1080 at 144 Hz, 144 FPS, V-Sync on, NativeXRenderer"
+    validations:
+      required: true
+  - type: input
+    id: audio
+    attributes:
+      label: What you listen with
+      description: Monitor's HDMI, headphones, speakers, Bluetooth, audio interface...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Drag the files here. From the `logs` folder next to the game (`recompdata\logs` if you play from
+        RecompLauncher): the `ghwor_NNN.log` of the session where it happened. It stores no sound. Logs contain folder
+        paths, which may include your Windows user name. A video helps too.
+    validations:
+      required: true
