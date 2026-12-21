@@ -653,6 +653,25 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
   return int(g_songs.size());
 }
 
+bool SongTextOf(uint32_t key, SongText& out) {
+  std::lock_guard lock(g_mutex);
+  if (!g_keys.contains(key)) return false;
+  for (const Song& song : g_songs) {
+    if (QbKey(song.id) != key) continue;
+    out.title = song.Get("title");
+    out.artist = song.Get("artist");
+    out.album = song.Get("album");
+    out.year = song.Get("year");
+    out.genre = song.Get("genre");
+    out.playlist = song.Get("playlist");
+    out.charter = song.Get("charter");
+    const std::string folder = song.Get("folder");
+    out.folder = std::filesystem::path(std::u8string(folder.begin(), folder.end()));
+    return true;
+  }
+  return false;
+}
+
 }  // namespace clonehero_songs
 
 using namespace clonehero_songs;

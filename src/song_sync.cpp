@@ -46,6 +46,7 @@
 
 #include "framerate.h"
 #include "song_clock.h"
+#include "streamer.h"
 
 #include "settings.h"
 #include <rex/logging/log_category.h>
@@ -157,6 +158,7 @@ void GHWoRSongPlayHook() {
     return;
   }
   ghwor::SongClockSongStarted();
+  ghwor::streamer::SongStarted();
   uint8_t* base = GuestBase();
   if (!base) {
     return;
@@ -183,6 +185,7 @@ void GHWoRSongStopHook() {
   EndWaiting();
   ghwor::SongClockSongEnded();
   ghwor::FrameBlanksSongEnded();
+  ghwor::streamer::SongEnded();
 }
 
 // [[midasm_hook]] 0x820D4000 (the entry of SAP_Unload, sub_820D4000).
@@ -190,6 +193,7 @@ void GHWoRSongUnloadHook() {
   EndWaiting();
   ghwor::SongClockSongEnded();
   ghwor::FrameBlanksSongEnded();
+  ghwor::streamer::SongEnded();
 }
 
 // [[midasm_hook]] 0x820D4488 (the entry of SAP_DeInit, sub_820D4488).
@@ -197,6 +201,7 @@ void GHWoRSongDeInitHook() {
   EndWaiting();
   ghwor::SongClockSongEnded();
   ghwor::FrameBlanksSongEnded();
+  ghwor::streamer::SongEnded();
 }
 
 // [[midasm_hook]] 0x820D395C (SAP_UnPause, sub_820D38E8: "bl 0x820D78D8", the stream unpaused).

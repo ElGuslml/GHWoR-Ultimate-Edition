@@ -417,6 +417,10 @@ inline constexpr bool kCharacterImport = true;
 // counts against it.
 inline constexpr int kCharacterImportMaxLooks = 1024;
 
+// Settings > General's streamer mode (src/streamer.cpp, docs/technical/streamer-mode.md): <user data>\streamer\
+// currentsong.txt, by default the song, the artist and the charter, a line each.
+inline constexpr StreamerMode kStreamer{"ghwor_streamer", "ghwor_streamer_format", "%s%n%a%n%c", "streamer"};
+
 // Customize > Stage, the game's own venues (src/venues.cpp, local_docs/179 step 2): a switch each, those switched off
 // gone from the band lobby's venue list, Party Play's pause menu and every venue the game picks itself (the start's,
 // the lobby's default, the random ones). The LevelZones keys of LevelZoneArray's entries without debug_only; their

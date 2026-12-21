@@ -38,6 +38,13 @@ speakers or headphones. Do it again if you change your audio device or turn on *
 Both values go from -1000 to +1000 ms. Hold the orange fret while you strum up or down to move 10 ms at a time (LB on a
 controller).
 
+## 🎥 Streaming
+
+Turn on **Settings → General → Streamer mode** and the game writes the song you are playing to `currentsong.txt` (the
+row under it opens its folder). In OBS, add a **Text** source with "Read from file" pointing at it.
+It is empty between songs. The **Text** row sets what it says, with placeholders (`%s` song, `%a` artist,
+`%c` charter, `%n` new line, and more), plus `%i` for the path of the song's cover.
+
 ## 🔄 Updates
 
 The launcher checks for new versions and offers to install them (**Settings → Updates**). You can also get the betas

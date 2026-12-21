@@ -260,6 +260,12 @@ class Settings final : public rex::SettingOwner {
               "Load the venues the launcher imported from other Guitar Hero games (data\\zones\\"
               "imported_venues_<game>.txt and their zone paks): the band lobby's venue menu lists them by game. "
               "false = not loaded");
+  REX_SETTING(bool, streamer, false,
+              "Streamer mode: the song playing written to <user data>\\streamer\\currentsong.txt for OBS (a Text source "
+              "reading the file); emptied between songs");
+  REX_SETTING(std::string, streamer_format, "%s%n%a%n%c",
+              "Streamer mode's text: %s the song, %a the artist, %b the album, "
+              "%y the year, %g the genre, %p the playlist, %c the charter, %i the cover picture's path, %n a new line");
   REX_SETTING(std::string, venues_off, "",
               "The game's own venues left out (the launcher's Customize > Stage, GH WoR): their LevelZones keys "
               "(load_z_punkstage, ...), separated by |. Gone from the band lobby's venue list, Party Play's pause "

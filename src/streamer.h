@@ -1,0 +1,16 @@
+// ghwor - streamer mode: the song playing written to a text file for OBS
+// (docs/technical/streamer-mode.md, local_docs/180).
+#pragma once
+
+namespace ghwor::streamer {
+
+// The game started: the file emptied (a song of the last session is not shown). OnTitleLaunch.
+void Start();
+
+// The music of a song starts (SAP_Play, src/song_sync.cpp; the game's main thread): its texts written.
+void SongStarted();
+
+// The music stopped, unloaded or the song player shut down (src/song_sync.cpp): the file emptied.
+void SongEnded();
+
+}  // namespace ghwor::streamer
