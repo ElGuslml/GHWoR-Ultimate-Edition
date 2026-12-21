@@ -1,7 +1,7 @@
 # The sound cutting in songs on processors without FMA3
 
 **Status: fixed in the SDK (change `next-14`), on branch `fix/audio-fma`, 2026-12-21.** Measured on the developer's PC
-with the C runtime's FMA3 switched off; the players' PCs are still to confirm it.
+with the C runtime's FMA3 switched off, and confirmed by a player on an i7-2600.
 
 ## Symptom
 
