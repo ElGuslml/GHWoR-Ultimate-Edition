@@ -36,7 +36,11 @@ those games comes with this project, and the launcher only reads your copy.
 5. Press **Play**. The game reads what you imported when it starts.
 
 A game's switch turns all of its content on or off without deleting it. **Delete** removes the import; **Import
-again** makes it anew (after an update that improves the importer, for example).
+again** makes it anew.
+
+When a new launcher improves what it imports, that game says **Update** (with what changed: characters, instruments,
+stages, highways or songs), and the DLC tab shows a dot. Press **Import again** to have it; until then the game keeps
+working with what you imported before.
 
 ## 🎵 Finding it in the game
 

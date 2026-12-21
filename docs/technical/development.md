@@ -90,6 +90,12 @@ shortcuts of players from before use it, and the launchers up to 1.2.0 refuse an
 ships it. `installer/ghwor.iss` is its Inno Setup installer. The icon is `res/icon.svg` and `res/icon_small.svg`;
 `res/make_icon.mjs` builds `res/icon.ico` from them, and `installer/make_images.ps1` the installer's images.
 
+**The importers' versions** (`recomp_launcher/guitar_hero/import_versions.cpp`): a number per source game and kind
+(characters, instruments, venues, highways, songs), 1 as launcher 4.0.0 shipped them. Each import records its numbers
+(`import_versions.txt` in the pack and in the songs' folder; none counts as 1), and DLC > Import marks a game whose
+number is lower. **A change to an importer that players only get by importing again raises its number in `kBumps`**, in
+the same change, and its `CHANGELOG.md` entry says which kind to import again.
+
 ## How the SDK is modified
 
 `thirdparty/rexglue-sdk` is [ElGuslml/rexglue-sdk](https://github.com/ElGuslml/rexglue-sdk), branch `main`: the
