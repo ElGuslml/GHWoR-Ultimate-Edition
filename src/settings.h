@@ -330,6 +330,19 @@ class Settings final : public rex::SettingOwner {
               "Shorten the videos at the game's start: the logos (played while the game loads) end as soon as the "
               "game has loaded, and the intro movie after them is not played: the autosave notice and the main "
               "menu right after the loading; false = as on the console");
+  // src/settings_menu.cpp
+  REX_SETTING(bool, settings_menu, true,
+              "The launcher's settings inside the game: START + BACK held for a second (F1 on the keyboard, an item in "
+              "the game's Options) opens a menu over the whole window; a song is paused first. START then reaches the game "
+              "0.12 s later, as it waits for BACK. false = none of it");
+  // src/player_slots.cpp
+  REX_SETTING(bool, player_slots, false,
+              "The players join on the main menu: four places at its bottom, the first the profile's, the next free "
+              "one taken with START on another controller; they come into the band lobby and Party Play with the "
+              "first, who alone drives the main menu; BACK held for a second opens a player's own panel (their hit "
+              "window and highway picture, a guest's name among the launcher's profiles; to leave, the first too, "
+              "whose place and profile the next START takes; the keyboard as another player). false = as on the "
+              "console, on the game's own screens");
   // src/lighting_job.cpp
   REX_SETTING(bool, lighting_job_wait, true,
               "The render thread does not move on to the next scene while the lighting job it queued for this "

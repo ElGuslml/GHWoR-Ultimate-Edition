@@ -26,7 +26,16 @@ Also in **Customize → Highway**:
 ## ⏸️ Change it in the middle of a song
 
 Pause a song and press **Back** (a guitar's Star Power button, the keyboard's Backspace): a panel opens with the
-highway's options, and the paused highway changes as you go. Your choices are saved for the launcher too.
+highway's options, and the paused highway changes as you go. Your choices are saved for the launcher too. With
+[players on the main menu](controls.md#-playing-together) on, the picture you choose there is only yours.
+
+## 🛠️ The settings, without leaving the game
+
+Hold **Start + Back** for a second, anywhere in the game (or press **F1**, or go to the game's **Options → Ultimate Edition**).
+A menu opens with the highway, the gameplay, the songs' bands and the graphics; in a song, the game pauses first. Each option says
+whether it applies at once, from the next song or the next time you open the game. The launcher shows your changes too.
+A small reminder stays in the top right corner of the menus. During a song the highway is not in this menu: pause and press
+**Back** instead.
 
 ## 🎯 The hit window
 

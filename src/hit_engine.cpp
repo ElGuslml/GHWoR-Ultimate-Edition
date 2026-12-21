@@ -48,6 +48,10 @@
 //   from being hit without a strum until it is hit or missed. Never the chart's first note, never a fret let go, never a
 //   fret pressed with none held. The
 //   game only counts such candidates (allowable_hammer_on_fails is read and dropped).
+// - Each player's own preset (ghwor.player_slots, src/player_choices.cpp): a config for each user, chosen as a player's
+//   frame begins (Select: the hit window's hook, the frets' read and the sustain's frame, all on the game's main thread,
+//   one player after another); everything after it in that frame is that player's. The two values the game keeps once
+//   for everybody (strum_before_forming, form_before_strumming) are written in each player's frame before it reads them.
 // - The infinite front-end is src/gameplay.cpp's, its value from the preset. With it a note is hit without a strum
 //   only as the first note in the window (YARG's rule), unless the streak is broken: the game lets a hammer-on hit a
 //   later note and counts the ones before it missed (0x82181B54), which the front-end's made-up fret changes turned
@@ -56,6 +60,7 @@
 #include "hit_engine.h"
 
 #include "guest_qb.h"
+#include "player_choices.h"
 #include "settings.h"
 
 #include <rex/kernel/thread_state.h>
@@ -173,10 +178,11 @@ Window WindowNamed(const std::string& name) {
   return Window::kWor;
 }
 
-Config Resolve() {
+// `own`: a player's preset, empty for the launcher's. Custom's values are the launcher's for everyone.
+Config Resolve(const std::string& own) {
   const ghwor::Settings& s = ghwor::GetSettings();
   Config c;
-  c.name = s.hit_preset.Get();
+  c.name = own.empty() ? s.hit_preset.Get() : own;
   if (c.name == "casual") {
     c.window = Window::kFixed;
     c.max_ms = 140;
@@ -232,24 +238,51 @@ const char* WindowText(Window w) {
   return "";
 }
 
-// The settings, read again every few seconds (a later in-game menu may change them).
-const Config& Current() {
-  static Config config = Resolve();
-  static uint32_t calls = 0;
-  static bool logged = false;
-  if (++calls % 1024 == 0) {
-    Config next = Resolve();
-    logged = logged && next.name == config.name && next.window == config.window && next.max_ms == config.max_ms &&
-             next.min_ms == config.min_ms && next.strum_ms == config.strum_ms &&
-             next.no_note_ms == config.no_note_ms && next.hopo_ms == config.hopo_ms && next.punish == config.punish &&
-             next.anti_ghost == config.anti_ghost && next.front_end == config.front_end &&
-             next.centered == config.centered && next.strum_frets_now == config.strum_frets_now;
-    config = std::move(next);
+// Each user's (0-3), and at kUsers a player's without a controller here: the launcher's.
+struct UserConfig {
+  Config config = Resolve({});
+  bool logged = false;
+};
+constexpr uint32_t kUsers = ghwor::player_choices::kUsers;
+std::array<UserConfig, kUsers + 1>& Configs() {
+  static std::array<UserConfig, kUsers + 1> configs;
+  return configs;
+}
+// The user whose player's frame this is (Select).
+uint32_t g_user = kUsers;
+
+bool Same(const Config& a, const Config& b) {
+  return a.name == b.name && a.window == b.window && a.max_ms == b.max_ms && a.min_ms == b.min_ms &&
+         a.strum_ms == b.strum_ms && a.no_note_ms == b.no_note_ms && a.hopo_ms == b.hopo_ms &&
+         a.punish == b.punish && a.anti_ghost == b.anti_ghost && a.front_end == b.front_end &&
+         a.front_end_third == b.front_end_third && a.centered == b.centered &&
+         a.strum_frets_now == b.strum_frets_now;
+}
+
+// The player whose frame begins; the settings read again every few seconds (the players' choices as they change).
+void Select(uint32_t player) {
+  const uint8_t* base = Base();
+  g_user = base && player ? ghwor::player_choices::UserOfPlayer(Load32(base, player + 4)) : kUsers;
+  static uint32_t calls = 0, generation = 0;
+  const uint32_t now = ghwor::player_choices::Generation();
+  if (++calls % 1024 != 0 && now == generation) return;
+  generation = now;
+  for (uint32_t user = 0; user <= kUsers; ++user) {
+    UserConfig& current = Configs()[user];
+    Config next = Resolve(ghwor::player_choices::HitPreset(user));
+    current.logged = current.logged && Same(next, current.config);
+    current.config = std::move(next);
   }
-  if (!logged) {
-    logged = true;
-    REXLOG_INFO("[hit engine] preset {}: window {}{}, strum leniency {} ms ({} ms with no note in the window){}, "
+}
+
+const Config& Current() {
+  UserConfig& current = Configs()[g_user];
+  const Config& config = current.config;
+  if (!current.logged) {
+    current.logged = true;
+    REXLOG_INFO("[hit engine] {}preset {}: window {}{}, strum leniency {} ms ({} ms with no note in the window){}, "
                 "HOPO leniency {}, anti-ghosting {}, infinite front-end {}{}{}",
+                ghwor::player_choices::On() && g_user < kUsers ? std::format("player {}'s ", g_user + 1) : "",
                 config.name, WindowText(config.window),
                 config.window == Window::kFixed || config.window == Window::kYarg
                     ? std::format(" ({} ms{})", config.max_ms,
@@ -484,6 +517,7 @@ std::array<SustainSeen, 9> g_sustain_seen{};
 void OnSustainFrame(uint32_t /*held*/, uint32_t player) {
   const uint8_t* base = Base();
   if (!base || !player) return;
+  Select(player);
   const uint32_t number = Load32(base, player + 4);
   if (number >= 1 && number <= 8) g_sustain_seen[number] = {Load32(base, player + kSustaining) & kFrets, g_player_ms};
 }
@@ -583,12 +617,15 @@ void GHWoRHitWindowHook(PPCRegister& r1, PPCRegister& r20, PPCRegister& r27, PPC
   g_lead_ms = kWorCheckTimeEarly * 1000.0;
   uint8_t* base = Base();
   if (!base || !r27.u32) return;
+  Select(r27.u32);
   const Config& c = Current();
   g_speed = 1.0;
   StoreF(base, kStrumBeforeForming, float(c.strum_ms / 1000.0));
-  // Casual, Precise and Custom: a strum takes the frets of its own frame only. The other presets get the script's value back
-  // when sub_82187600 caches it again at the next song's start.
-  if (c.strum_frets_now) StoreF(base, kFormBeforeStrumming, 0.0f);
+  // Casual, Precise and Custom: a strum takes the frets of its own frame only; the others, of the script's value, which
+  // sub_82187600 caches again at each song's start: kept from there for a player on Default beside one who is not.
+  static float form_before_strumming = 0.0f;
+  if (const float cached = LoadF(base, kFormBeforeStrumming); cached != 0.0f) form_before_strumming = cached;
+  StoreF(base, kFormBeforeStrumming, c.strum_frets_now ? 0.0f : form_before_strumming);
   const uint32_t table = Load32(base, kPlayerTable);
   const uint32_t number = Load32(base, r27.u32 + 4);
   if (!table || number < 1 || number > 8) return;
@@ -921,6 +958,7 @@ void GHWoRBotStrumHook(PPCRegister& r1, PPCRegister& r27) {
 // them only in the input logic's frets (0x82181104) cut Sudden Death's first chord: the hit took its pattern from what
 // was read here (local_docs/177, ghwor_1848 against the game's bot in ghwor_1850).
 void GHWoRBotFretsHook(PPCRegister& r1, PPCRegister& r31) {
+  Select(r31.u32);
   const Config& c = Current();
   if (!c.strict || !r31.u32) return;
   uint8_t* base = Base();

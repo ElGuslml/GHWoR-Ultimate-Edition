@@ -50,20 +50,16 @@ static_assert(kKickRing == 0x32910AD1 && kKickFourLanes == 0x1508AEA0 && kKickFi
 constexpr uint8_t kTypeName = 13;
 
 bool HitBurst() {
-  static const bool on = ghwor::GetSettings().fx_hit_burst.Get();
-  return on;
+  return ghwor::GetSettings().fx_hit_burst.Get();
 }
 bool StarPowerBurst() {
-  static const bool on = ghwor::GetSettings().fx_star_power_burst.Get();
-  return on;
+  return ghwor::GetSettings().fx_star_power_burst.Get();
 }
 bool Sustain() {
-  static const bool on = ghwor::GetSettings().fx_sustain.Get();
-  return on;
+  return ghwor::GetSettings().fx_sustain.Get();
 }
 bool OpenNote() {
-  static const bool on = ghwor::GetSettings().fx_open_note.Get();
-  return on;
+  return ghwor::GetSettings().fx_open_note.Get();
 }
 
 uint8_t* Base() {

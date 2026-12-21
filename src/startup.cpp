@@ -305,6 +305,10 @@ constexpr Default kDefaults[] = {
     // loaded, and the intro movie after them is not played: the autosave notice and the main menu right after the loading.
     // false = as on the console.
     {"ghwor.skip_intro", "false"},
+    // The launcher's settings inside the game (src/settings_menu.cpp, docs/technical/settings-menu.md).
+    {"ghwor.settings_menu", "true"},
+    // The other players join at the bottom of the main menu (src/player_slots.cpp, docs/technical/player-slots.md).
+    {"ghwor.player_slots", "false"},
     // The online menus as on the PlayStation 3, as online play here is through Steam (src/online_text.cpp): "FIND ONLINE
     // PLAYERS" and the band lobby's other texts that name Xbox LIVE in the game's PS3 words (in the game's language), and
     // no Xbox LIVE Party item in Options (the console's party chat); with online play, no question about Facebook and

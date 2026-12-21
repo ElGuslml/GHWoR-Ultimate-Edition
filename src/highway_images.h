@@ -2,6 +2,10 @@
 
 #pragma once
 
+#include <cstdint>
+#include <string>
+#include <vector>
+
 namespace ghwor::highway {
 
 // The picture chosen in the launcher (or a random one), asked of NativeXRenderer once at the start.
@@ -11,5 +15,14 @@ void Configure();
 void Reconfigure();
 // While the in-game menu makes the highways again: GeneratePosTable is no new song (no new random picture).
 void HoldSong(bool hold);
+
+// The file names of ghwor.highway_folder's pictures, those switched off in the launcher left out, by name.
+std::vector<std::string> FolderPictures();
+// A picture's path (UTF-8), empty for one that is no file (none, "<original>", "<random>").
+std::string PicturePath(const std::string& file);
+// With ghwor.player_slots each player's highway has a picture of its own (src/player_choices.cpp): the one a user
+// (0-3) sees now, a file name or empty for the game's own; and every highway's chosen again, as a choice changed.
+std::string PictureOf(uint32_t user);
+void RefreshPlayers();
 
 }  // namespace ghwor::highway
