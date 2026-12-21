@@ -35,6 +35,9 @@ In the game's options, run the audio and video calibration once. It makes the no
 speakers or headphones. Do it again if you change your audio device or turn on **Low latency audio**
 (**Settings → Audio**).
 
+You can also set both values by hand on that screen, up to 1000 ms either way. Hold the orange fret to move 10 ms at a
+time.
+
 Both values go from -1000 to +1000 ms. Hold the orange fret while you strum up or down to move 10 ms at a time (LB on a
 controller).
 

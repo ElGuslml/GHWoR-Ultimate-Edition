@@ -43,6 +43,17 @@ In **Customize → Hit window**, choose how the game judges your notes:
 - **Center the window on the buttons** (Default only) judges a note as it crosses the buttons. Casual, Precise and
   Custom are always centered.
 
+## 🎛️ Custom Settings: modifiers and song speed
+
+In Quickplay+, press green on a song and choose **Custom Settings**:
+- **Modifiers**, for the whole band or for one player: All HOPOs, All Taps, All Strums, Mirror Mode, the shuffles,
+  Hyperspeed, Auto Kick, No Fail and more. **Turn All Off** is at the end.
+- **Song Speed**, from 50 % to 500 %. The music keeps its pitch.
+- **Special Characters:** who plays the imported games' songs: their bands, their looks and their guests.
+
+With most modifiers, or at any speed but 100 %, the score is not saved. Your choices stay until you
+close the game. The entry is hidden while you play online with someone.
+
 ## 🎮 Gameplay
 
 In **Customize → Gameplay**:

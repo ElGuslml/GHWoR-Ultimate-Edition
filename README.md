@@ -163,6 +163,8 @@ the game's own songs have it:
   middle of a song (press **Back** in the pause menu).
 - 🎯 **The hit window you like:** Warriors of Rock's own, **Casual**, **Precise** or your own values, and the window
   drawn on the highway.
+- 🎛️ **Custom Settings for each song:** modifiers for one player or the whole band (All Taps, All Strums, Mirror,
+  Hyperspeed...), and the song's speed from 50 % to 500 % with its pitch kept.
 - 🎤 **Lyrics on screen** while you play guitar, bass or drums, karaoke style.
 
 <table>
@@ -188,6 +190,7 @@ the game's own songs have it:
   ([how it works](docs/guide/online.md)).
 - 🏆 **All 50 achievements**, 👤 **profiles** shared by all the ElGus Recomps launchers, and 💾 **automatic backups**
   of your saves.
+- 🎥 **Streamer mode:** the song you are playing in a text file for OBS.
 - 📦 **Mod packs** from the community, each with its own switch.
 - 🌍 **Five languages:** English, French, German, Italian and Spanish, in the game and the launcher.
 - 🔄 **Automatic updates.**
