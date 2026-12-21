@@ -350,7 +350,7 @@ constexpr Default kDefaults[] = {
     {"ghwor.sustain_leniency_ms", "0"},
     // How guitar and bass notes are judged (src/hit_engine.cpp, docs/technical/hit-engine.md): "wor" (the game's own, its hit
     // window placed around the note: on the console a window shortened by close notes closed before the note),
-    // "casual", "precise" (YARG's presets) or "custom" (the settings below, and the infinite front-end).
+    // "casual", "precise" or "custom" (Casual's rules with the settings below).
     {"ghwor.hit_preset", "wor"},
     {"ghwor.hit_window", "wor"},
     {"ghwor.hit_window_ms", "140"},
@@ -359,7 +359,7 @@ constexpr Default kDefaults[] = {
     {"ghwor.strum_miss_overstrum", "false"},
     {"ghwor.anti_ghosting", "false"},
     // Infinite front-end (src/gameplay.cpp), with hit_preset "custom": HOPOs and taps fretted before they reach the hit
-    // window count as they enter it, as in Clone Hero and YARG; a miss or an overstrum clears it. false = as on the
+    // window count as they enter it, as in YARG; a miss or an overstrum clears it. false = as on the
     // console. The other presets set their own.
     {"ghwor.infinite_front_end", "false"},
     // The hit window centered where a note crosses the buttons, with any preset (src/hit_engine.cpp). false = the game's:
@@ -372,7 +372,7 @@ constexpr Default kDefaults[] = {
     // lyrics-only highway, which it never switches on. false = as on the console.
     {"ghwor.show_lyrics", "false"},
     {"ghwor.lyrics_size", "100"},
-    // Chords in a tap phrase, and notes on a lower fret than a sustain still held, are hit as in Clone Hero
+    // Chords in a tap phrase, and notes on a lower fret than a sustain still held, can be hit
     // (src/clonehero_notes.cpp); false = as on the console, where neither can be hit.
     {"ghwor.clonehero_notes", "true"},
     // With others online, the player's own songs that all of them have too, matched by their notes

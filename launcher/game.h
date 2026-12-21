@@ -219,13 +219,13 @@ inline constexpr std::array<Language, 5> kLanguages{{
 //   (src/note_effects.cpp): the burst on a hit, Star Power's blue one, a sustain's sparks, an open note's and a kick's
 //   wave.
 // - Launcher 3.38: Mods > Gameplay's infinite front-end, off as on the console (src/gameplay.cpp): HOPOs and taps
-//   fretted early count as they enter the hit window, as in Clone Hero and YARG. GXNova (2026-12-13): a row of
+//   fretted early count as they enter the hit window, as in YARG. GXNova (2026-12-13): a row of
 //   Customize > Hit window's (kChoices), governed by its preset.
 // - Mods > Stage: the imported venues' (GH5's, Band Hero's) encore animation at their first song, on as in their own
 //   game's career (src/imported_venues.cpp, local_docs/95); off, their stage as after the encore from the start.
 // - Effects: the depth of field and the motion blur have no switch since GXNova (Gustavo, 2026-12-11): their
 //   strength rows below, at 0 % off (src/screen_fx.cpp, local_docs/105).
-inline constexpr std::array<Toggle, 22> kToggles{{
+inline constexpr std::array<Toggle, 21> kToggles{{
     {"ghwor_fx_bloom", true, ToggleGroup::kScreenEffects},
     {"ghwor_fx_color", true, ToggleGroup::kScreenEffects},
     {"ghwor_fx_grain", true, ToggleGroup::kScreenEffects, "ghwor_fx_color"},
@@ -247,7 +247,6 @@ inline constexpr std::array<Toggle, 22> kToggles{{
     {"ghwor_imported_encore_intro", true, ToggleGroup::kImportedVenues},
     {"ghwor_show_lyrics", false, ToggleGroup::kModsGameplay},
     {"ghwor_hit_window_band", false, ToggleGroup::kModsTiming},
-    {"ghwor_hit_window_centered", false, ToggleGroup::kModsTiming},
 }};
 
 // Rows of the game's own with several values (game_types.h's Choice, launcher 3.29): Mods > Highway, the note
@@ -266,7 +265,7 @@ inline constexpr const char* kHighwayPerspectives[] = {"25", "50", "75", "100", 
 inline constexpr const char* kHighwayStyles[] = {"original", "dark"};
 inline constexpr const char* kHighwayOpacities[] = {"100", "90", "80", "70", "60", "50", "40", "30"};
 inline constexpr const char* kMissVolumes[] = {"0", "10", "20", "30", "40", "50", "60", "70", "80", "90", "100"};
-// Launcher 3.38: Mods > Gameplay, Clone Hero's sustain drop leniency: 0 (off, as on the console) to 200 ms by 5
+// Launcher 3.38: Mods > Gameplay, the sustain drop leniency: 0 (off, as on the console) to 200 ms by 5
 // (Gustavo's steps; src/gameplay.cpp).
 inline constexpr const char* kSustainLeniencies[] = {
     "0", "5", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55", "60", "65", "70", "75", "80", "85", "90", "95", "100", "105", "110", "115", "120", "125", "130", "135", "140", "145", "150", "155", "160", "165", "170", "175", "180", "185", "190", "195", "200"};
@@ -282,19 +281,21 @@ inline constexpr const char* kDofStrengths[] = {"0", "25", "50", "75", "100"};
 inline constexpr const char* kMotionBlurStrengths[] = {"0", "25", "50", "75", "100", "150", "200"};
 // GXNova (2026-12-13): Customize > Hit window, how guitar and bass notes are judged (src/hit_engine.cpp,
 // docs/technical/hit-engine.md, local_docs/154): a preset, Default (WoR's own, its window placed around the note), Casual and
-// Precise (YARG's Casual and Precision) or Custom, and the rows it governs (kPresetValues). The switches are rows of two
-// values ("false", "true") so that they come in this order with the others. 2026-12-15 (Gustavo: too many of them, some
-// undoing others): three window types, the size only with those that use it, half of the window before the note always,
-// and the two leniencies YARG's presets never set apart (with no note, after a HOPO) the engine's own.
+// Precise or Custom, and the rows it governs (kPresetValues). The switches are rows of two values ("false", "true") so
+// that they come in this order with the others. 2026-12-15 (Gustavo: too many of them, some undoing others): three
+// window types, the size only with those that use it, half of the window before the note always. 2026-12-20
+// (local_docs/181): Casual and Precise have rules of their own (YARG's two of 2.0.0 kept in the game, not offered),
+// Custom Casual's rules with its rows, and "Center the window on the buttons" a row shown with Default only (the
+// others are always centered).
 inline constexpr const char* kHitPresets[] = {"wor", "casual", "precise", "custom"};
-inline constexpr const char* kHitWindows[] = {"wor", "fixed", "yarg"};
+inline constexpr const char* kHitWindows[] = {"wor", "fixed", "yarg", "dynamic"};
 inline constexpr const char* kHitWindowSizes[] = {"60",  "70",  "80",  "90",  "100", "110", "120", "130", "140",
                                                   "150", "160", "170", "180", "190", "200", "216", "250", "300"};
 inline constexpr const char* kHitWindowMins[] = {"20", "25", "30", "35", "40", "45", "50", "60", "70", "80", "100"};
-inline constexpr const char* kStrumLeniencies[] = {"0",  "10", "20", "25", "30", "34", "40",
-                                                   "50", "60", "70", "80", "90", "100"};
+inline constexpr const char* kStrumLeniencies[] = {"0",  "10", "20", "25", "30", "34", "40", "50",
+                                                   "60", "66", "70", "80", "84", "90", "100"};
 inline constexpr const char* kOffOn[] = {"false", "true"};
-inline constexpr std::array<Choice, 19> kChoices{{
+inline constexpr std::array<Choice, 20> kChoices{{
     {"ghwor_highway_scale", kHighwayScales, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_width", kHighwayWidths, "100", ToggleGroup::kModsHighway, " %"},
     {"ghwor_highway_length", kHighwayLengths, "100", ToggleGroup::kModsHighway, " %"},
@@ -321,11 +322,14 @@ inline constexpr std::array<Choice, 19> kChoices{{
     {"ghwor_anti_ghosting", kOffOn, "false", ToggleGroup::kModsTiming, "", false, nullptr, nullptr, "ghwor_hit_preset"},
     {"ghwor_infinite_front_end", kOffOn, "false", ToggleGroup::kModsTiming, "", false, nullptr, nullptr,
      "ghwor_hit_preset"},
+    {"ghwor_hit_window_centered", kOffOn, "false", ToggleGroup::kModsTiming, "", false, nullptr, nullptr, nullptr,
+     "ghwor_hit_preset", "wor"},
 }};
 
 // What each preset of Customize > Hit window sets (src/hit_engine.cpp's Resolve, which the game follows; Custom: the
-// rows' own values). Default: WoR's own; Casual: YARG's Casual with WoR's whole window, 216 ms (116 before the note and
-// 100 after) never shortened, a fixed one; Precise: YARG's Precision.
+// rows' own values, with Casual's rules). Default: WoR's own; Casual and Precise: docs/technical/hit-engine.md's table
+// (what the rows cannot show is in the preset's help). The infinite front-end off is, outside Default, Precise's (a
+// third of the window after a fret change).
 inline constexpr PresetValue kPresetValues[] = {
     {"ghwor_hit_preset", "wor", "ghwor_hit_window", "wor"},
     {"ghwor_hit_preset", "wor", "ghwor_strum_leniency_ms", "34"},
@@ -333,15 +337,13 @@ inline constexpr PresetValue kPresetValues[] = {
     {"ghwor_hit_preset", "wor", "ghwor_anti_ghosting", "false"},
     {"ghwor_hit_preset", "wor", "ghwor_infinite_front_end", "false"},
     {"ghwor_hit_preset", "casual", "ghwor_hit_window", "fixed"},
-    {"ghwor_hit_preset", "casual", "ghwor_hit_window_ms", "216"},
-    {"ghwor_hit_preset", "casual", "ghwor_strum_leniency_ms", "60"},
-    {"ghwor_hit_preset", "casual", "ghwor_strum_miss_overstrum", "false"},
+    {"ghwor_hit_preset", "casual", "ghwor_hit_window_ms", "140"},
+    {"ghwor_hit_preset", "casual", "ghwor_strum_leniency_ms", "84"},
+    {"ghwor_hit_preset", "casual", "ghwor_strum_miss_overstrum", "true"},
     {"ghwor_hit_preset", "casual", "ghwor_anti_ghosting", "false"},
     {"ghwor_hit_preset", "casual", "ghwor_infinite_front_end", "true"},
-    {"ghwor_hit_preset", "precise", "ghwor_hit_window", "yarg"},
-    {"ghwor_hit_preset", "precise", "ghwor_hit_window_ms", "120"},
-    {"ghwor_hit_preset", "precise", "ghwor_hit_window_min_ms", "40"},
-    {"ghwor_hit_preset", "precise", "ghwor_strum_leniency_ms", "40"},
+    {"ghwor_hit_preset", "precise", "ghwor_hit_window", "dynamic"},
+    {"ghwor_hit_preset", "precise", "ghwor_strum_leniency_ms", "66"},
     {"ghwor_hit_preset", "precise", "ghwor_strum_miss_overstrum", "true"},
     {"ghwor_hit_preset", "precise", "ghwor_anti_ghosting", "true"},
     {"ghwor_hit_preset", "precise", "ghwor_infinite_front_end", "false"},

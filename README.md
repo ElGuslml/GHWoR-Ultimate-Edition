@@ -162,7 +162,7 @@ the game's own songs have it:
 - 🛣️ **Your note highway:** your own pictures, its size, width, length and perspective, its look, even changed in the
   middle of a song (press **Back** in the pause menu).
 - 🎯 **The hit window you like:** Warriors of Rock's own, **Casual**, **Precise** or your own values, and the window
-  drawn on the highway as in Clone Hero.
+  drawn on the highway.
 - 🎤 **Lyrics on screen** while you play guitar, bass or drums, karaoke style.
 
 <table>

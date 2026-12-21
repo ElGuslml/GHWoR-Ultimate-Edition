@@ -204,7 +204,12 @@ void GHWoRSongDeInitHook() {
   ghwor::streamer::SongEnded();
 }
 
+namespace ghwor::gameplay {
+void SongUnpaused();  // src/gameplay.cpp: the sustains' grace after an unpause
+}
+
 // [[midasm_hook]] 0x820D395C (SAP_UnPause, sub_820D38E8: "bl 0x820D78D8", the stream unpaused).
 void GHWoRSongUnPauseHook() {
   EndWaiting();
+  ghwor::gameplay::SongUnpaused();
 }

@@ -8,7 +8,8 @@
   Performance Mode, Focus Mode, HUD Free Mode, Air Instruments, Invisible Rockers. "Turn All Off" at the end. All HOPOs,
   All Taps and All Strums exclude each other. The texts are the game's own (All Strums is ours).
 - **Song Speed**: 50 % to 200 % by 5, then to 500 % by 25: the game's own song speed (practice's), in Quickplay+ and Party Play with
-  nobody else; the music, the scene and the notes at that speed, the hit windows the same in real time. At any speed
+  nobody else; the music, the scene and the notes at that speed. The hit window: Default's keeps its length in real
+time (the game's); every other preset's is in the song's time (`docs/technical/hit-engine.md`). At any speed
   but 100 % the score is not saved. The music keeps its pitch (see below).
 - **Special Characters** (with imported songs' bands or guests): who gets a song's band (everyone, bots only, nobody),
   each game's band look (GH Metallica: normal, 80s, zombie, off; GH Van Halen: normal, young, off), each game's guests

@@ -7,6 +7,14 @@ namespace ghwor::hit_engine {
 
 // The infinite front-end of the preset chosen (Custom: ghwor.infinite_front_end).
 bool InfiniteFrontEnd();
+// How long after a fret change the front-end lasts, real ms (Precise's: a third of the window); 0 =
+// for ever.
+double FrontEndLimitMs();
+// Casual, Precise or Custom (src/gameplay.cpp: their 5 ms sustain drop leniency when the setting is 0).
+bool StrictRules();
+// Each sustain frame (src/gameplay.cpp, 0x8218EFC8): the frets the player sustains, for the bot (it holds
+// them under the next note).
+void OnSustainFrame(uint32_t held, uint32_t player);
 // Each frame before the hammer candidate is made (0x821814E4): the frets held now and in the last frame (player +
 // 0x180D8, before the front-end changes it), and whether the player strummed (anti-ghosting, HOPO leniency).
 void OnInputFrame(uint32_t player, uint32_t held, uint32_t last, bool strum);

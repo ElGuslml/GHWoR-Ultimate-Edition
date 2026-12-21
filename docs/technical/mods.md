@@ -83,7 +83,7 @@ highways' scaling, the highway's geometry, and a cheat.
 - Everything at the far end follows the top width: the gems' scale, the beat lines, the sustains.
 
 **Highway length:**
-- **What it does:** each note shows up that much earlier, as in Clone Hero. On Expert a note normally shows 1.5 s
+- **What it does:** each note shows up that much earlier. On Expert a note normally shows 1.5 s
   before it is played; at 150 %, 2.25 s.
 - **How the extra time is drawn:** the console's highway continues beyond its far end in its own perspective. The
   console's part stays exactly where it was (the rows of the longer time are the console's rows extended), and every
@@ -324,7 +324,7 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
 
 ## Infinite front-end (launcher 3.38; since GXNova a row of Customize > Hit window, set by its preset: [hit-engine.md](hit-engine.md))
 
-- **What it does:** as in Clone Hero and YARG, a hammer-on, pull-off or tap note fretted before it reaches the hit
+- **What it does:** as in YARG, a hammer-on, pull-off or tap note fretted before it reaches the hit
   window counts as soon as it enters it. A HOPO still needs the note before it hit; a missed note or an overstrum
   clears it, so after a miss the fret is pressed again. Strummed notes are not changed.
 - **How** (`src/gameplay.cpp`, `hooks/gameplay.toml`): a player's input in each frame (`sub_82180BA0`) makes a hammer
@@ -336,11 +336,10 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
 
 ## Sustain drop leniency (launcher 3.38, Mods > Gameplay)
 
-- **What it does:** as Clone Hero's setting of that name, a sustained note's fret let go is still held for that long.
+- **What it does:** a sustained note's fret let go is still held for that long.
   A sustain let go a moment early to reach the next note, or a fret lifted for an instant, is not dropped; pressed
   again within it, the sustain goes on; a sustain that ends within it counts as held to the end.
-- **What it costs:** while a fret is forgiven the sustain scores as if held, at most the leniency's length each time
-  (Clone Hero stops scoring until the fret returns).
+- **What it costs:** while a fret is forgiven the sustain scores as if held, at most the leniency's length each time.
 - **How** (`src/gameplay.cpp`, `hooks/gameplay.toml`): a player's sustain in each frame (`sub_8218ED00`) reads the
   frets held and then ends each sustaining fret not held and, when what is held is not the note, the whole sustain.
   At `0x8218EFC8`, before both checks, the hook adds the sustaining frets let go less than the leniency ago. The open

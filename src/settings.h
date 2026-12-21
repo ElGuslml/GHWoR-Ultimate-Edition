@@ -85,8 +85,8 @@ class Settings final : public rex::SettingOwner {
   // src/gameplay.cpp
   REX_SETTING(bool, infinite_front_end, false,
               "Custom (hit_preset): HOPOs and taps fretted before they reach the hit window count as they enter it, "
-              "as in Clone Hero and YARG (a miss clears it), the first note in the window only; false = as on the "
-              "console");
+              "a miss clears it, the first note in the window only; false = Precise's rule: only within a third of the "
+              "window after a fret change");
   REX_SETTING(i32, sustain_leniency_ms, 0,
               "Sustain drop leniency in milliseconds (0-200 by 5 in the launcher): a sustained note's fret let "
               "go is still held for that long, so letting go a moment early or lifting a fret for an instant "
@@ -94,36 +94,40 @@ class Settings final : public rex::SettingOwner {
   // src/hit_engine.cpp (docs/technical/hit-engine.md)
   REX_SETTING(std::string, hit_preset, "wor",
               "How guitar and bass notes are judged: \"wor\" (Warriors of Rock's own, its window placed around the "
-              "note), \"casual\" (YARG's Casual: the whole window, more strum and HOPO leniency, the infinite "
-              "front-end), \"precise\" (YARG's Precision: a 120-40 ms window by the notes' gaps, anti-ghosting, an "
-              "unmatched strum is an overstrum) or \"custom\" (the hit_* settings below)");
+              "note), \"casual\" (a 140 ms window centered on the buttons, 84 ms strum leniency, the infinite "
+              "front-end, an unmatched strum is an overstrum), \"precise\" (a 42-100 ms window by the notes' gaps, more "
+              "than 4 ghost frets block HOPOs) or \"custom\" (Casual's rules with the hit_* settings below). "
+              "\"yarg_casual\" and \"yarg_precise\", YARG's presets, are kept but not offered");
   REX_SETTING(std::string, hit_window, "wor",
               "Custom: the hit window. \"wor\" (the game's own: 116 ms before the note and 100 after, each side shorter "
-              "between close notes), \"fixed\" (hit_window_ms, half of it before the note) or \"yarg\" (YARG's dynamic "
-              "window, hit_window_ms to hit_window_min_ms by the gaps to the notes either side)");
+              "between close notes), \"fixed\" (hit_window_ms, half of it before the note), \"yarg\" (YARG's dynamic "
+              "window, hit_window_ms to hit_window_min_ms by the gaps to the notes either side) or \"dynamic\" "
+              "(Precise's window, 42-100 ms by the gaps)");
   REX_SETTING(i32, hit_window_ms, 140,
               "Custom, a fixed or YARG window: its whole size in milliseconds (early and late together); 216 fixed is the "
               "game's own never shortened, Casual's");
   REX_SETTING(i32, hit_window_min_ms, 40, "Custom, YARG's window: its smallest size in milliseconds");
   REX_SETTING(i32, strum_leniency_ms, 34,
-              "Custom: how long a strum waits for its frets, milliseconds (the game's own 34); half of it for a note to "
-              "enter the window when there is none, as in YARG's presets");
+              "Custom: how long a strum waits for its frets, milliseconds (the game's own 34; Casual's 84); with no "
+              "note in the window, a strum waits for one that opens within 48 ms");
   REX_SETTING(bool, strum_miss_overstrum, false,
-              "Custom: a strum that hit nothing in its leniency is an overstrum; false = as on the console (only a "
-              "strum with no note in the window is)");
+              "Custom: a strum that hit nothing in its leniency is an overstrum (not before the first "
+              "note, after the last, or while the first note in the window is a HOPO or tap and the streak lives); "
+              "false = as on the console (only a strum with no note in the window is)");
   REX_SETTING(bool, anti_ghosting, false,
-              "Custom: a wrong fret pressed above those held while a HOPO or tap is the first note in the window (a "
-              "ghost) makes that note need a strum, as in YARG; false = as on the console");
+              "Custom: Precise's anti-ghosting: with a streak, more than 4 frets pressed that the "
+              "first note in the window lacks (ghosts) make HOPOs and taps need a strum until a hit, a miss or an "
+              "overstrum; false = as on the console");
   REX_SETTING(bool, hit_window_centered, false,
-              "The hit window centered where a note crosses the buttons, for guitar and bass, with any preset; false = the "
-              "game's own, its centre 16 ms later");
+              "Default (hit_preset wor): the hit window centered where a note crosses the buttons, for guitar and bass; "
+              "false = the game's own, its centre 16 ms later. Casual, Precise and Custom are always centered");
   // src/hit_window_band.cpp
   REX_SETTING(bool, hit_window_band, false,
               "The hit window drawn on the note highway for guitar and bass, as a gray band under the notes: where a note "
               "can be hit, the next note's own window (a dynamic one changes size)");
   // src/clonehero_notes.cpp
   REX_SETTING(bool, clonehero_notes, true,
-              "Notes the game's own charts hardly use are hit as in Clone Hero: chords in a tap phrase, and a note "
+              "Notes the game's own charts hardly use can be hit: chords in a tap phrase, and a note "
               "on a lower fret than a sustain still held; false = as on the console (neither can be hit)");
   // src/lyrics.cpp
   // src/custom_settings.cpp
