@@ -458,6 +458,8 @@ rex::ui::GameMenuPage BuildPage(uint32_t language) {
   rex::ui::GameMenuPage page;
   page.eyebrow = t.eyebrow;
   page.title = t.title;
+  // Not over the highway it changes.
+  page.left = player_choices::On() && highway::AtTheRight(g_opener);
   page.subtitle = t.subtitle;
   Settings& s = GetSettings();
 

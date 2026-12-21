@@ -20,7 +20,8 @@
 - **Who plays,** a guest's first row: "Guest", or one of the launcher's other profiles. The name then shows on the card
   and in the game, and the profile keeps these choices; a guest's last until they leave. Only the name and the choices:
   saves, scores and achievements stay the first player's profile's.
-- The highway menu of a song's pause (BACK) changes the picture of whoever opened it; its other rows are everyone's.
+- The highway menu of a song's pause (BACK) changes the picture of whoever opened it; its other rows are everyone's. It opens at
+  the left when that player's highway is in the right half of the screen, so as not to cover it.
 - Only the first place's controller moves through the main menu and its Play menu: the game makes whoever chooses there
   its primary controller, and a guest cannot lead a band.
 
@@ -40,7 +41,9 @@
 are kept in `<profile>\41560883\player_choices.toml`, written when the panel closes. The guests' names go to the SDK's
 `kernel.guest_names`.
 - *The hit window.* `src/hit_engine.cpp` has a config for each user and picks it as each player's frame begins
-  ([hit-engine.md](hit-engine.md)).
+  ([hit-engine.md](hit-engine.md)), with that player's own values of the frame.
+- *Whose choices a player has:* those of the controller in their player info, or with the debug menu's bot the one it replaced
+  (`bot_original_controller`, as the game's `get_actual_controller`).
 - *The picture.* The game makes each highway a material of its own, all four with the same texture, and NativeXRenderer
   replaces a texture by its content. So each player's material is given a copy of the texture (`hooks/player_slots.toml`,
   `0x8250E660`) with one byte of its last block changed: four copies of the base level, 2 MB, made at the first song from

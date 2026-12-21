@@ -385,10 +385,14 @@ void Save(uint32_t user) {
 uint32_t UserOfPlayer(uint32_t player) {
   constexpr uint32_t kPlayerTable = 0x828BC514;  // the player infos, a pointer each
   constexpr uint32_t kController = 8;            // "controller" (sub_821F3B40 registers the fields by name)
+  constexpr uint32_t kBotPlay = 216, kBotOriginalController = 232;
   const uint8_t* base = guest_qb::GuestBase();
   const uint32_t table = base && player >= 1 && player <= 8 ? guest_qb::L32(base, kPlayerTable) : 0;
   const uint32_t info = table ? guest_qb::L32(base, table + 4 * (player - 1)) : 0;
-  return info ? std::min(guest_qb::L32(base, info + kController), kUsers) : kUsers;
+  if (!info) return kUsers;
+  // The debug menu's bot plays on a controller of its own: whose place it has, as the game's get_actual_controller.
+  const bool bot = guest_qb::L32(base, info + kBotPlay) != 0;
+  return std::min(guest_qb::L32(base, info + (bot ? kBotOriginalController : kController)), kUsers);
 }
 
 std::string NameOf(uint32_t user) {

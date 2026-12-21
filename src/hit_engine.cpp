@@ -242,6 +242,7 @@ const char* WindowText(Window w) {
 struct UserConfig {
   Config config = Resolve({});
   bool logged = false;
+  int centre_logged = 0;  // CentreShift's: 1 for the setting, 2 for a preset
 };
 constexpr uint32_t kUsers = ghwor::player_choices::kUsers;
 std::array<UserConfig, kUsers + 1>& Configs() {
@@ -250,6 +251,25 @@ std::array<UserConfig, kUsers + 1>& Configs() {
 }
 // The user whose player's frame this is (Select).
 uint32_t g_user = kUsers;
+
+// A player's frame (the hit window's hook on), kept for each: the sustain's frame and the frets' read for it come after
+// every player's input.
+struct Frame {
+  double centre_ms = 0;  // added to the reference (CentreShift)
+  double shift_ms = 0;   // taken from the reference (GHWoRHitReferenceHook)
+  // The reference's lead over the player's time: a note is on the beat at reference = its time + this, ms.
+  double lead_ms = kWorCheckTimeEarly * 1000.0;
+  // The player's time, in the notes' time (the reference less its lead), ms.
+  double player_ms = 0;
+  double reference_ms = 0;  // the reference time, ms (the game's overstrum takes it)
+  // The song's speed with a preset (1 with Default): a preset's leniencies, real time, x this in the game's clock
+  // (GHWoRHitWindowHook).
+  double speed = 1.0;
+  // The head note's whole window (song ms) and its late side, for Precise's thirds and HOPO leniency.
+  double window_ms = 140, late_ms = 70;
+};
+std::array<Frame, 9> g_frames;  // by the player's number, 0 none
+Frame* g_frame = &g_frames[0];
 
 bool Same(const Config& a, const Config& b) {
   return a.name == b.name && a.window == b.window && a.max_ms == b.max_ms && a.min_ms == b.min_ms &&
@@ -262,7 +282,9 @@ bool Same(const Config& a, const Config& b) {
 // The player whose frame begins; the settings read again every few seconds (the players' choices as they change).
 void Select(uint32_t player) {
   const uint8_t* base = Base();
-  g_user = base && player ? ghwor::player_choices::UserOfPlayer(Load32(base, player + 4)) : kUsers;
+  const uint32_t number = base && player ? Load32(base, player + 4) : 0;
+  g_user = number ? ghwor::player_choices::UserOfPlayer(number) : kUsers;
+  g_frame = &g_frames[number < g_frames.size() ? number : 0];
   static uint32_t calls = 0, generation = 0;
   const uint32_t now = ghwor::player_choices::Generation();
   if (++calls % 1024 != 0 && now == generation) return;
@@ -406,18 +428,6 @@ double DynamicWindow(double from_previous, double to_next) {
   return 0.55238 * (side(from_previous) + side(to_next)) + 42.0;
 }
 
-thread_local double g_centre_ms = 0;  // added to the reference this frame (CentreShift)
-thread_local double g_shift_ms = 0;  // taken from the reference this frame (GHWoRHitReferenceHook)
-// The reference's lead over the player's time this frame: a note is on the beat at reference = its time + this, ms.
-thread_local double g_lead_ms = kWorCheckTimeEarly * 1000.0;
-// The player's time this frame, in the notes' time (the reference less its lead), ms.
-thread_local double g_player_ms = 0;
-thread_local double g_reference_ms = 0;  // the frame's reference time, ms (the game's overstrum takes it)
-// The song's speed this frame with a preset (1 with Default): a preset's leniencies, real time, x this in the game's
-// clock (GHWoRHitWindowHook).
-thread_local double g_speed = 1.0;
-// The head note's whole window this frame (song ms) and its late side, for Precise's thirds and HOPO leniency.
-thread_local double g_window_ms = 140, g_late_ms = 70;
 
 struct PlayerState {
   uint32_t object = 0;
@@ -467,10 +477,11 @@ double CentreShift(const uint8_t* base) {
     return base[node + 2] == guest_qb::kTypeInteger ? double(int32_t(Load32(base, node + 12))) : 0.0;
   };
   const double shift = std::clamp(number(kGem) - number(kInput), -100.0, 100.0);
-  static std::atomic<int> logged{0};  // 1 logged for the setting, 2 for a preset
-  if (logged.exchange(by_preset ? 2 : 1) != (by_preset ? 2 : 1)) {
-    REXLOG_INFO("[hit engine] the window centered on the buttons: the notes judged {:.0f} ms earlier than the game's "
-                "({})", shift, by_preset ? "every preset but Default, always" : "ghwor.hit_window_centered");
+  // Once for each player: two of them may be on different presets.
+  if (std::exchange(Configs()[g_user].centre_logged, by_preset ? 2 : 1) != (by_preset ? 2 : 1)) {
+    REXLOG_INFO("[hit engine] the window centered on the buttons: {}notes judged {:.0f} ms earlier than the game's "
+                "({})", ghwor::player_choices::On() && g_user < kUsers ? std::format("player {}'s ", g_user + 1) : "the ",
+                shift, by_preset ? "every preset but Default, always" : "ghwor.hit_window_centered");
   }
   return shift;
 }
@@ -482,11 +493,11 @@ bool WaitForNote(uint32_t player, double reference_ms, double note_ms) {
   uint8_t* base = Base();
   if ((c.no_note_ms <= 0 && !c.no_note_third) || !base) return false;
   const double until_open = note_ms - reference_ms;  // a note opens as the reference reaches its time
-  const double no_note_ms = (c.no_note_third ? g_window_ms / 3 : c.no_note_ms) * g_speed;  // real time, game's clock
+  const double no_note_ms = (c.no_note_third ? g_frame->window_ms / 3 : c.no_note_ms) * g_frame->speed;  // real time, game's clock
   if (until_open > no_note_ms) return false;
   // A strum whose note opens that soon waits until the note's window closes, at most its strum leniency (Casual 84 ms,
   // Precise 66).
-  const double wait = c.strict ? std::min(until_open + g_window_ms, c.strum_ms * g_speed) : no_note_ms;
+  const double wait = c.strict ? std::min(until_open + g_frame->window_ms, c.strum_ms * g_frame->speed) : no_note_ms;
   StoreF(base, player + kPendingStrum, float(wait));
   if (g_no_note_logs.fetch_add(1) < 4) {
     REXLOG_INFO("[hit engine] a strum {:.0f} ms before the note's window waits for it (no-note leniency {:.0f} ms)",
@@ -501,7 +512,7 @@ namespace ghwor::hit_engine {
 
 bool InfiniteFrontEnd() { return Current().front_end; }
 
-double FrontEndLimitMs() { return Current().front_end_third ? g_window_ms / 3 : 0; }
+double FrontEndLimitMs() { return Current().front_end_third ? g_frame->window_ms / 3 : 0; }
 
 bool StrictRules() { return Current().strict; }
 
@@ -519,7 +530,7 @@ void OnSustainFrame(uint32_t /*held*/, uint32_t player) {
   if (!base || !player) return;
   Select(player);
   const uint32_t number = Load32(base, player + 4);
-  if (number >= 1 && number <= 8) g_sustain_seen[number] = {Load32(base, player + kSustaining) & kFrets, g_player_ms};
+  if (number >= 1 && number <= 8) g_sustain_seen[number] = {Load32(base, player + kSustaining) & kFrets, g_frame->player_ms};
 }
 
 const ShownWindow* WindowOf(uint32_t player) {
@@ -556,14 +567,14 @@ void OnInputFrame(uint32_t player, uint32_t held, uint32_t last, bool strum) {
     if ((now & kEach[i]) && !(before & kEach[i]) && real - p.released_at[i] > 25.0) p.newly |= kEach[i];
   }
   if (!strum) return;
-  p.strum_ms = g_player_ms;
+  p.strum_ms = g_frame->player_ms;
   const Config& c = Current();
-  const bool eaten = c.hopo_ms >= 0 && p.hopo_strum && g_player_ms <= p.hopo_until;
+  const bool eaten = c.hopo_ms >= 0 && p.hopo_strum && g_frame->player_ms <= p.hopo_until;
   if (!c.hopo_all) p.hopo_strum = false;  // YARG's and Precise: a HOPO leniency takes one strum
   p.strum_eaten = eaten;
   if (eaten && g_eaten_logs.fetch_add(1) < 4) {
     REXLOG_INFO("[hit engine] a strum {:.0f} ms before the HOPO leniency's end: no overstrum",
-                p.hopo_until - g_player_ms);
+                p.hopo_until - g_frame->player_ms);
   }
 }
 
@@ -582,7 +593,7 @@ void OnHit(uint32_t player, bool fretted, double note_ms, double reference_ms) {
     const Config& c = Current();
     p.hopo_strum = true;
     if (c.hopo_to_window) {
-      p.hopo_until = note_ms + g_late_ms;  // Precise: until the hit note's window closes (song time)
+      p.hopo_until = note_ms + g_frame->late_ms;  // Precise: until the hit note's window closes (song time)
     } else {
       double hopo_ms = c.hopo_ms;
       // 48 ms instead of 96 when a strum was waiting for its frets as the HOPO was hit.
@@ -590,7 +601,7 @@ void OnHit(uint32_t player, bool fretted, double note_ms, double reference_ms) {
         const uint8_t* base = Base();
         if (base && LoadF(base, player + kPendingStrum) >= 0.0f) hopo_ms = 48;
       }
-      p.hopo_until = std::max(reference_ms - g_lead_ms, note_ms) + hopo_ms * g_speed;
+      p.hopo_until = std::max(reference_ms - g_frame->lead_ms, note_ms) + hopo_ms * g_frame->speed;
     }
   }
 }
@@ -612,14 +623,14 @@ void OnMiss(uint32_t player) {
 
 void GHWoRHitWindowHook(PPCRegister& r1, PPCRegister& r20, PPCRegister& r27, PPCRegister& f28, PPCRegister& f29,
                         PPCRegister& f30, PPCRegister& f31) {
-  g_shift_ms = 0;
-  g_centre_ms = 0;
-  g_lead_ms = kWorCheckTimeEarly * 1000.0;
   uint8_t* base = Base();
-  if (!base || !r27.u32) return;
   Select(r27.u32);
+  g_frame->shift_ms = 0;
+  g_frame->centre_ms = 0;
+  g_frame->lead_ms = kWorCheckTimeEarly * 1000.0;
+  if (!base || !r27.u32) return;
   const Config& c = Current();
-  g_speed = 1.0;
+  g_frame->speed = 1.0;
   StoreF(base, kStrumBeforeForming, float(c.strum_ms / 1000.0));
   // Casual, Precise and Custom: a strum takes the frets of its own frame only; the others, of the script's value, which
   // sub_82187600 caches again at each song's start: kept from there for a player on Default beside one who is not.
@@ -633,10 +644,10 @@ void GHWoRHitWindowHook(PPCRegister& r1, PPCRegister& r20, PPCRegister& r27, PPC
   if (!info) return;
   const double full_early = LoadF(base, info + kCheckTimeEarly);
   const double full_late = LoadF(base, info + kCheckTimeLate);
-  g_lead_ms = full_early * 1000.0;  // the reference = the player's time + check_time_early + the lag offsets
+  g_frame->lead_ms = full_early * 1000.0;  // the reference = the player's time + check_time_early + the lag offsets
   ghwor::hit_engine::ShownWindow& shown = g_shown[number - 1];
-  g_centre_ms = CentreShift(base);
-  shown.input_offset = LoadF(base, r27.u32 + kReferenceOffset) - full_early * 1000.0 + g_centre_ms;
+  g_frame->centre_ms = CentreShift(base);
+  shown.input_offset = LoadF(base, r27.u32 + kReferenceOffset) - full_early * 1000.0 + g_frame->centre_ms;
   // The song's speed (practice's or Custom Settings'): the game makes check_time_* x current_speedfactor, so its window
   // keeps its length in real time. Every preset but Default: the window in the song's time (the
   // same notes in it at any speed, narrower in real time when faster), the leniencies in real time. The game counts
@@ -644,7 +655,7 @@ void GHWoRHitWindowHook(PPCRegister& r1, PPCRegister& r20, PPCRegister& r27, PPC
   // preset's leniencies are stored x speed. Default keeps the console's.
   const double speed = std::clamp(full_early / kWorCheckTimeEarly, 0.05, 50.0);
   if (c.name != "wor") {
-    g_speed = speed;
+    g_frame->speed = speed;
     StoreF(base, kStrumBeforeForming, float(c.strum_ms * speed / 1000.0));
   }
   double early = f30.f64, late = f28.f64, hammer_early = f31.f64, hammer_late = f29.f64;
@@ -694,22 +705,22 @@ void GHWoRHitWindowHook(PPCRegister& r1, PPCRegister& r20, PPCRegister& r27, PPC
       break;
     }
   }
-  g_window_ms = (early + late) * 1000.0;
-  g_late_ms = late * 1000.0;
+  g_frame->window_ms = (early + late) * 1000.0;
+  g_frame->late_ms = late * 1000.0;
   f30.f64 = double(float(early));
   f28.f64 = double(float(late));
   f31.f64 = double(float(hammer_early));
   f29.f64 = double(float(hammer_late));
-  g_shift_ms = (full_early - early) * 1000.0;
-  g_lead_ms = early * 1000.0;
+  g_frame->shift_ms = (full_early - early) * 1000.0;
+  g_frame->lead_ms = early * 1000.0;
   shown.early = early * 1000.0;
   shown.late = late * 1000.0;
 }
 
 void GHWoRHitReferenceHook(PPCRegister& f29) {
-  if (g_shift_ms != 0 || g_centre_ms != 0) f29.f64 = double(float(f29.f64 - g_shift_ms + g_centre_ms));
-  g_player_ms = f29.f64 - g_lead_ms;
-  g_reference_ms = f29.f64;
+  if (g_frame->shift_ms != 0 || g_frame->centre_ms != 0) f29.f64 = double(float(f29.f64 - g_frame->shift_ms + g_frame->centre_ms));
+  g_frame->player_ms = f29.f64 - g_frame->lead_ms;
+  g_frame->reference_ms = f29.f64;
 }
 
 void GHWoRStrumExpiredHook(PPCRegister& r1, PPCRegister& r27, PPCRegister& f7, PPCRegister& f9, PPCRegister& f29) {
@@ -907,7 +918,7 @@ bool GHWoRDoubleStrumHook(PPCRegister& r1, PPCRegister& r27) {
   {
     GuestCall call(*ctx);
     forgiven = StrumForgiven(call, base, r27.u32, c.hopo_no_overstrum);
-    if (!forgiven) call(Overstrum, base, r27.u32, 0u, 0u, 0u, g_reference_ms);
+    if (!forgiven) call(Overstrum, base, r27.u32, 0u, 0u, 0u, g_frame->reference_ms);
   }
   if (!forgiven) {
     Store32(base, r27.u32 + kLastHit, 0);  // as the game's own overstrum (0x82181DD8)
@@ -945,8 +956,8 @@ void GHWoRBotStrumHook(PPCRegister& r1, PPCRegister& r27) {
     const uint32_t note = call(GemNote, base, gems, first);
     if (note && Load32(base, note + 4) >= 14) note_ms = int32_t(Load32(base, Load32(base, note + 8)));
   }
-  const double early = g_window_ms - g_late_ms;
-  const bool inside = note_ms != INT32_MIN && g_player_ms >= note_ms - early && g_player_ms <= note_ms + g_late_ms;
+  const double early = g_frame->window_ms - g_frame->late_ms;
+  const bool inside = note_ms != INT32_MIN && g_frame->player_ms >= note_ms - early && g_frame->player_ms <= note_ms + g_frame->late_ms;
   if (inside && LoadF(base, player + kPendingStrum) < 0.0f) strum = 1;
   Store32(base, r1.u32 + 136, strum);
 }
@@ -976,8 +987,8 @@ void GHWoRBotFretsHook(PPCRegister& r1, PPCRegister& r31) {
     if (note && Load32(base, note + 4) >= 14) {
       const uint32_t data = Load32(base, note + 8);
       const int32_t note_ms = int32_t(Load32(base, data));
-      const double early = g_window_ms - g_late_ms;
-      if (g_player_ms >= note_ms - early && g_player_ms <= note_ms + g_late_ms) {
+      const double early = g_frame->window_ms - g_frame->late_ms;
+      if (g_frame->player_ms >= note_ms - early && g_frame->player_ms <= note_ms + g_frame->late_ms) {
         for (uint32_t i = 0; i < 5; ++i) {
           if (int32_t(Load32(base, data + 4 + 4 * i)) > 0) frets |= 0x10000u >> (4 * i);
         }
@@ -989,7 +1000,7 @@ void GHWoRBotFretsHook(PPCRegister& r1, PPCRegister& r31) {
   const uint32_t number = Load32(base, player + 4);
   if (number >= 1 && number <= 8) {
     const auto& seen = ghwor::hit_engine::g_sustain_seen[number];
-    if (g_player_ms - seen.at <= 40.0 * g_speed) frets |= seen.frets;
+    if (g_frame->player_ms - seen.at <= 40.0 * g_frame->speed) frets |= seen.frets;
   }
   frets |= Load32(base, player + kSustaining) & kFrets;
   Store32(base, r1.u32 + 80, frets);

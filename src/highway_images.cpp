@@ -93,6 +93,7 @@ struct State {
     std::string shown;      // the picture's file, empty the game's own
     std::string random;     // the random one of this song
     std::chrono::steady_clock::time_point random_at{};
+    std::chrono::steady_clock::time_point made_at{};  // its material, at each song's start
   };
   std::array<Player, 4> players;
   bool copies_failed = false;
@@ -376,8 +377,24 @@ uint32_t TextureForPlayer(uint32_t player, uint32_t texture) {
   if (!state.players[0].texture && !state.copies_failed) state.copies_failed = !MakeCopiesLocked(state, texture);
   if (state.copies_failed) return 0;
   UpdateObjectLocked(state.players[player - 1], texture);
+  state.players[player - 1].made_at = std::chrono::steady_clock::now();
   ShowPlayerLocked(state, player);
   return state.players[player - 1].texture;
+}
+
+bool AtTheRight(uint32_t user) {
+  State& state = TheState();
+  std::lock_guard lock(state.mutex);
+  // The song's highways are made within a moment of each other.
+  std::chrono::steady_clock::time_point last{};
+  for (const State::Player& highway : state.players) last = std::max(last, highway.made_at);
+  int count = 0, place = -1;
+  for (uint32_t player = 1; player <= state.players.size(); ++player) {
+    if (state.players[player - 1].made_at + std::chrono::seconds(3) < last || last.time_since_epoch().count() == 0) continue;
+    if (player_choices::UserOfPlayer(player) == user) place = count;
+    ++count;
+  }
+  return place >= 0 && 2 * place + 1 > count;
 }
 
 void HoldSong(bool hold) { g_hold_song = hold; }

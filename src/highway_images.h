@@ -25,4 +25,8 @@ std::string PicturePath(const std::string& file);
 std::string PictureOf(uint32_t user);
 void RefreshPlayers();
 
+// Whether a user's highway is in the right half of the screen: the highways side by side in the players' order, those
+// made for the song now. False without the players' own pictures (ghwor.player_slots).
+bool AtTheRight(uint32_t user);
+
 }  // namespace ghwor::highway
