@@ -194,6 +194,12 @@ constexpr Default kDefaults[] = {
     // is read. Step 0 of reading input apart from the frame rate (local_docs/181): for now it only measures what reading
     // once a frame loses ([input timing] lines in the log every 30 s of play); the game's input is the same.
     {"hid.sdl.poll_rate_hz", "1000"},
+    // Step 1 (SDK change next-12): a button's change within 10 ms of its last one waits, so a switch's bounce (one
+    // report: ~4 ms on a wired Xbox 360 guitar, ~8 on a wireless one, local_docs/181) never reaches the game; the first
+    // change of each press and release is not delayed. A press is held at least 17 ms (a frame at 60 FPS), so that a
+    // quick strum let go between two of the game's reads is seen.
+    {"hid.sdl.debounce_ms", "10"},
+    {"hid.sdl.min_press_ms", "17"},
     // A controller or the keyboard playing guitar: the whammy bar at rest while the right stick is centred (or its keys
     // are up), and pressed as far as the stick goes from the centre, on either side. The stick's own value, 0 at rest,
     // is the bar held about half way for the game (GH Metallica's engine: its bar rests at -0.76 of the axis).
