@@ -436,8 +436,10 @@ Medium, High, Ultra): the library's XeGTAO at the upscale point (`0x8255AD1C` fr
 crowd and the band before the screen effects; the note highway and the HUD come after it and are left as they are.
 - The game has its own, the screen effects' `AmbientOcclusion` (bit 0x800): the stage's depth at 640x360 in the split
   render's first frame, before the band is drawn, multiplied into the stage. With the library's on,
-  `src/screen_fx.cpp` takes that bit out (it would darken the stage twice); `ghwor_fx_ambient_occlusion = false` turns
-  the game's off on its own.
+  `src/screen_fx.cpp` turns it off (it would darken the stage twice); `ghwor_fx_ambient_occlusion = false` turns the
+  game's off on its own. It is drawn by its own passes (`sub_8263FEE8`: a 640x360 RG16 target, then a full-screen quad
+  on the scene), which never test the effects' flags: taking the bit out left it on until 2026-12-20, so both were
+  applied with the library's; now its passes are skipped (0.4-0.6 ms a frame on a MacBook Air M5 at 2560x1440).
 - The camera: planes 0.1 and 400 (meters) at 72 x 44.5 degrees in the Quest song, from the first of the view's draws
   that has one (the view's first draw is often a backdrop's: Gustavo's songs had 65 % of their views without AO). The
   radius is 0.5 (the profile's `ao_radius`; `native_x_renderer_ao_radius` overrides it): the folds, the corners and the

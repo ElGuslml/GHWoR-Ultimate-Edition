@@ -23,7 +23,11 @@
 //
 // The game's own ambient occlusion (AmbientOcclusion, 0x800: the stage's depth at 640x360 in the split render's first
 // frame, before the band is drawn) has a switch, and is left out while NativeXRenderer's own (native_x_renderer_ao)
-// is on.
+// is on. Unlike the other effects it is applied by its own passes, not by the composite: sub_8263FEE8 (its vtable +28
+// through sub_8252E810) computes it into a 640x360 RG16 target and draws one full-screen quad on the scene that reads
+// it, and it never tests the flags. So taking its bit out of the flags left it on (both drawn with NativeXRenderer's,
+// local_docs/179): off, its passes are skipped (REX_HOOK_RAW(sub_8263FEE8) below), 0.4-0.6 ms a frame of a MacBook
+// Air M5's GPU at 2560x1440.
 //
 // The flags only choose the composite's variants: an effect's own passes (its vtable +28, run by sub_8252F450 for
 // every instance whose type bit the scripts' global mask [0x8285904C] allows; the debug menu's engineConfig
@@ -232,6 +236,7 @@ double DofStrength() {
 REX_EXTERN(__imp__sub_8263A080);
 REX_EXTERN(__imp__sub_82639ED0);
 REX_EXTERN(__imp__sub_8263F230);
+REX_EXTERN(__imp__sub_8263FEE8);
 
 // DOF3's passes (its vtable +28 through sub_8252BBE8; r3 = its copy for this frame): the CoC, the 320x180 copy and its
 // blur. The strength is read there only on the way without the composite (the composite's gate 0x10000 off: the depth
@@ -310,4 +315,21 @@ REX_HOOK_RAW(sub_8263F230) {
     saved.ScaleFloat(blur + kCameraMotionBlurMultiplier, percent / 100.0);
   }
   __imp__sub_8263F230(ctx, base);
+}
+
+// AmbientOcclusion's own passes (its vtable +28 through sub_8252E810, r3 = its copy for this frame): the 640x360 RG16
+// occlusion and the full-screen quad that multiplies it into the scene. Off (ghwor_fx_ambient_occlusion false, or
+// NativeXRenderer's own ambient occlusion on): not run, so the scene is left as drawn.
+REX_HOOK_RAW(sub_8263FEE8) {
+  const bool off = (EffectsOff() & kAmbientOcclusion) != 0;
+  static std::atomic<int> logged{-1};
+  if (logged.exchange(off ? 1 : 0) != (off ? 1 : 0)) {
+    REXLOG_INFO("[screen fx] the game's ambient occlusion {}", off ? "off: its passes skipped (ghwor_fx_ambient_occlusion, "
+                                                                     "or NativeXRenderer's own on)"
+                                                                   : "on");
+  }
+  if (off) {
+    return;
+  }
+  __imp__sub_8263FEE8(ctx, base);
 }
