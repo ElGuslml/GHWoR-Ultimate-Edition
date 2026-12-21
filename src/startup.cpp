@@ -108,6 +108,9 @@ constexpr Default kDefaults[] = {
     // meanwhile is made up by dropping as many of its next frames: a short skip, and the music stays with the notes (the
     // SDK default, false, plays the rest of the song that much late, until a pause).
     {"apu.keep_time", "true"},
+    // The log says where a cut in the sound comes from ("[audio health]": the game's own mix, a late frame, the output),
+    // for the players' reports of short silences the log said nothing about (local_docs/178). No sound is stored.
+    {"apu.health_log", "true"},
     // GH Warriors of Rock Launcher's "Low latency audio" (Settings > Audio; audio_wasapi_exclusive, off by default) takes
     // the output device in exclusive mode, past Windows' audio engine. With it, 10 ms kept in the device's buffer and 2 of
     // the game's frames queued instead of 4: on a Focusrite Scarlett 2i2, 20 ms from the game's frame to the driver

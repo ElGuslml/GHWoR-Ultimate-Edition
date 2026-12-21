@@ -23,6 +23,10 @@ If something goes wrong, restore a backup there: your current saves are backed u
 - **"Windows protected your PC":** the programs are not signed by a company. Click **More info**, then **Run anyway**.
 - **The notes don't match the music:** run the game's audio and video calibration again (after changing your audio
   device or turning on Low latency audio).
+- **The sound cuts for an instant, crackles or mutes:** play a song or two while it happens, close the game and send us
+  the latest `ghwor_NNN.log`. Since 2.1.0 the log says where the cut comes from (the game, your PC being busy, or the
+  audio device), and it stores no sound. Tell us also what you listen with: the monitor's HDMI, headphones, Bluetooth,
+  an audio interface.
 - **The game stutters the first time something appears:** let the launcher finish "Compiling shaders" at the first
   Play.
 - **A custom song is missing:** look in **DLC → Custom → Custom songs → Can't be used**: it gives the reason.
