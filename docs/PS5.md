@@ -105,11 +105,17 @@ keyboard, which `src/ps5/ps5_keyboard.cpp` reads through `libSceKeyboard`. The k
 | Frets | 1 to 5 | Green, red, yellow, blue, orange |
 | Strum bar | Up and Down arrow (set in the CRKD CTRL app, the default is Shift and Ctrl) | Strum, up and down in the menus |
 | Whammy bar | / | Whammy, on or off |
-| Tilt, CTRL button, D-pad up | Page Down | Star Power in a song |
+| Tilt, CTRL button, D-pad up | Page Down | Star Power in a song, Back in the menus (build 16, not tested yet) |
 | D-pad left and right | Space | Star Power in a song, Back in the menus |
 | Knob pressed in | Escape | Start |
 | D-pad down | B | Start |
 | Knob left and right | Left and Right arrow | Left and right in the menus (build 7, not tested yet) |
+
+The search's on-screen keyboard (build 16, not tested yet): the strum bar and the knob move, green types, red cancels,
+yellow is a space, blue erases, orange moves the caret back, Star Power is the shift, the knob pressed in accepts. Before
+build 16 it ignored the guitar, and the knob (Escape) cancelled it. Each key pressed is in the game's log as
+`[guitar keys]`. The guitar also sends R from a control that is not known yet. Tilt, CTRL and D-pad up send one key, so
+the game cannot tell them apart: other keys can be set in the CRKD CTRL app.
 
 ## Not known or not done yet
 

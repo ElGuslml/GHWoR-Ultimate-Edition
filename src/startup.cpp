@@ -262,7 +262,13 @@ constexpr Default kDefaults[] = {
     {"hid.keybind_left_shoulder", "L"},
     {"hid.keybind_dpad_up", "Up"},
     {"hid.keybind_dpad_down", "Down"},
+#ifdef __PROSPERO__
+    // Page Down: the CRKD Les Paul's CTRL button (its Star Power button), its D-pad up and its tilt. Space: its D-pad
+    // left and right.
+    {"hid.keybind_back", "Space,Backspace,PageDown"},
+#else
     {"hid.keybind_back", "Space,Backspace"},
+#endif
 #ifdef __PROSPERO__
     // Escape: the CRKD Les Paul's knob pressed in, on dial 9. B: its D-pad down.
     {"hid.keybind_start", "Return,X,Escape,B"},

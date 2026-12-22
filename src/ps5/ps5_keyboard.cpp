@@ -9,7 +9,10 @@
 
 #include <SDL3/SDL.h>
 
+#include <rex/logging/log_category.h>
+
 #include <algorithm>
+#include <array>
 #include <bitset>
 #include <chrono>
 #include <cstdint>
@@ -53,6 +56,14 @@ SDL_Scancode Translate(size_t usage) {
 
 using Keys = std::bitset<256>;
 
+constexpr uint64_t kShortestTap = 50;  // ms, three frames
+
+// The frets, the strum bar and the whammy bar, whose presses are timed.
+bool Plays(size_t usage) {
+  return (usage >= SDL_SCANCODE_1 && usage <= SDL_SCANCODE_5) || usage == SDL_SCANCODE_UP ||
+         usage == SDL_SCANCODE_DOWN || usage == SDL_SCANCODE_SLASH;
+}
+
 Keys Held(const KeyboardData& data) {
   Keys held;
   if (data.connected == 0) {
@@ -82,6 +93,7 @@ void Run() {
   int handle = -1;
   int last_error = 0;
   Keys before;
+  std::array<uint64_t, 256> pressed_at{};  // ms, of each key's last press
   Keys logged;  // the frets and the strum bar once, every other press, to find a guitar's other controls
   for (;;) {
     if (handle < 0) {
@@ -101,7 +113,15 @@ void Run() {
       std::fprintf(stderr, "[keyboard] read 0x%08x\n", unsigned(result));
       last_error = result;
     }
-    const Keys held = result < 0 ? Keys{} : Held(data);
+    Keys held = result < 0 ? Keys{} : Held(data);
+    // A turn or a press of the knob is a tap that can end between two frames: every key but the frets, the strum bar
+    // and the whammy bar stays down for kShortestTap at least.
+    const uint64_t now = SDL_GetTicks();
+    for (size_t usage = 0; usage < held.size(); ++usage) {
+      if (before[usage] && !held[usage] && !Plays(usage) && now - pressed_at[usage] < kShortestTap) {
+        held.set(usage);
+      }
+    }
     if (held != before) {
       if (SDL_Window* window = SDL_GetKeyboardFocus()) {
         for (size_t usage = 0; usage < held.size(); ++usage) {
@@ -115,12 +135,12 @@ void Run() {
           event.key.scancode = Translate(usage);
           event.key.down = held[usage];
           SDL_PushEvent(&event);
-          const bool plays = (usage >= SDL_SCANCODE_1 && usage <= SDL_SCANCODE_5) || usage == SDL_SCANCODE_UP ||
-                             usage == SDL_SCANCODE_DOWN;
-          if (held[usage] && !(plays && logged[usage])) {
+          if (held[usage]) {
+            pressed_at[usage] = now;
+          }
+          if (held[usage] && !(Plays(usage) && logged[usage])) {
             logged.set(usage);
-            std::fprintf(stderr, "[keyboard] key %zu (%s)\n", usage,
-                         SDL_GetScancodeName(static_cast<SDL_Scancode>(usage)));
+            REXLOG_INFO("[guitar keys] {} ({})", SDL_GetScancodeName(static_cast<SDL_Scancode>(usage)), usage);
           }
         }
         before = held;
