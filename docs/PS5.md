@@ -4,6 +4,7 @@
 
 Faults found on the console:
 
+- Clone Hero songs took 25 to 58 s to load, and their previews began late (builds 15 and 16). The audio reader turns its file's buffer off, and the console's C library then seems to read a byte a call. Build 17 gives it a 64 KB buffer (`src/ps5/msvc_stdio.h`), keeps the frames decoded last, plays a song's own `preview.*` file (or all its stems) as the preview, and logs each bank's reading time. Tests: `ps5/tests/bank-reader-test.sh`, `preview-time-test.sh`. Not measured on the console yet.
 - Clone Hero songs never finished loading (builds 13 and 14): the converter writes `charts\<id>_song.pak.z` in `library.txt`, and the PS5 takes the backslash as part of the file name. Build 15 changes it to a slash when it reads the library. For build 14 the two `file=` lines on the T7 were corrected by hand (old file: `library.txt.bak-backslash-20261223`).
 - Build 1 crashed at start-up. ReXGlue's allocator returned blocks that were not aligned to the 32 bytes clang assumes on the PS5.
 - Build 2 ran too fast. The host clock counts nanoseconds, but its frequency came from `clock_getres`, which is 81 ns on the PS5: the guest clock ran 81 times too fast. Fixed in build 3.
