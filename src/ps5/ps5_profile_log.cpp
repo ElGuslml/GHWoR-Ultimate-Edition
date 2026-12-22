@@ -12,6 +12,7 @@
 #include <ucontext.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
@@ -36,7 +37,8 @@ namespace profile = rex::ps5_profile;
 std::atomic<uint64_t> g_request{0};
 std::atomic<uint64_t> g_answer{0};
 std::atomic<uint64_t> g_rip{0};
-std::atomic<uint64_t> g_caller{0};
+constexpr size_t kCallers = 3;
+std::array<std::atomic<uint64_t>, kCallers> g_callers{};
 std::atomic<uint64_t> g_cpu_ns{0};
 std::atomic<uint64_t> g_stack_top{0};
 uint64_t g_text_begin = 0;
@@ -49,24 +51,29 @@ void OnSample(int, siginfo_t*, void* context) {
   const uint64_t request = g_request.load(std::memory_order_acquire);
   const auto& machine = static_cast<const ucontext_t*>(context)->uc_mcontext;
   const uint64_t rip = uint64_t(machine.mc_rip);
-  uint64_t caller = 0;
+  std::array<uint64_t, kCallers> callers{};
   if (!InText(rip)) {
-    // In a library or the system: the first address of the program on the stack is most likely the caller.
+    // In a library or the system: the first addresses of the program on the stack are most likely the callers.
     const uint64_t sp = uint64_t(machine.mc_rsp);
     uint64_t end = g_stack_top.load(std::memory_order_relaxed);
     if (end <= sp || end - sp > (uint64_t{64} << 20)) {
       end = (sp | 0x3FFF) + 1;
     }
     const uint64_t words = std::min<uint64_t>(160, (end - sp) / 8);
-    for (uint64_t i = 0; i < words && caller == 0; ++i) {
+    size_t found = 0;
+    for (uint64_t i = 0; i < words && found < kCallers; ++i) {
       const uint64_t value = reinterpret_cast<const uint64_t*>(sp)[i];
-      caller = InText(value) ? value : 0;
+      if (InText(value)) {
+        callers[found++] = value;
+      }
     }
   }
   timespec time{};
   clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time);
   g_rip.store(rip, std::memory_order_relaxed);
-  g_caller.store(caller, std::memory_order_relaxed);
+  for (size_t i = 0; i < kCallers; ++i) {
+    g_callers[i].store(callers[i], std::memory_order_relaxed);
+  }
   g_cpu_ns.store(uint64_t(time.tv_sec) * 1000000000ull + uint64_t(time.tv_nsec), std::memory_order_relaxed);
   g_answer.store(request, std::memory_order_release);
   errno = saved_errno;
@@ -106,7 +113,8 @@ void UpdateThreads(double elapsed) {
 
 struct Samples {
   uint32_t total = 0;
-  std::map<std::pair<uint64_t, uint64_t>, uint32_t> hits;  // where, and who called when outside the program
+  // Where, and who called when outside the program.
+  std::map<std::array<uint64_t, kCallers + 1>, uint32_t> hits;
 };
 
 // The threads that used 5 % of a core or more in the last 10 s.
@@ -122,8 +130,12 @@ void SampleFor(std::chrono::seconds length, std::map<std::string, Samples>& samp
         Samples& thread = samples[entry.name];
         ++thread.total;
         const uint64_t rip = g_rip.load(std::memory_order_relaxed);
-        const uint64_t caller = g_caller.load(std::memory_order_relaxed);
-        ++thread.hits[{InText(rip) ? rip - g_text_begin : rip, caller ? caller - g_text_begin : 0}];
+        std::array<uint64_t, kCallers + 1> where{InText(rip) ? rip - g_text_begin : rip};
+        for (size_t i = 0; i < kCallers; ++i) {
+          const uint64_t caller = g_callers[i].load(std::memory_order_relaxed);
+          where[i + 1] = caller ? caller - g_text_begin : 0;
+        }
+        ++thread.hits[where];
       }
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(2));
@@ -142,8 +154,11 @@ void WriteSamples(const std::map<std::string, Samples>& samples) {
   for (const auto& [name, thread] : samples) {
     std::fprintf(file, "thread %u %s\n", thread.total, name.c_str());
     for (const auto& [where, count] : thread.hits) {
-      std::fprintf(file, "%llx %llx %u\n", static_cast<unsigned long long>(where.first),
-                   static_cast<unsigned long long>(where.second), count);
+      std::fprintf(file, "%u", count);
+      for (const uint64_t address : where) {
+        std::fprintf(file, " %llx", static_cast<unsigned long long>(address));
+      }
+      std::fputc('\n', file);
     }
   }
   std::fclose(file);
@@ -186,7 +201,7 @@ void Run() {
     const double elapsed = double(now - last);
     last = now;
 
-    char line[400];
+    char line[480];
     std::fprintf(stderr, "[profile] frames <9ms %u <13 %u <18 %u <26 %u <51 %u more %u, longest %.1f ms%s\n",
                  profile::g_frames[0].exchange(0), profile::g_frames[1].exchange(0), profile::g_frames[2].exchange(0),
                  profile::g_frames[3].exchange(0), profile::g_frames[4].exchange(0), profile::g_frames[5].exchange(0),
