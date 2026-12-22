@@ -444,6 +444,9 @@ inline constexpr GameVenue kGameVenues[] = {
 };
 inline constexpr const char* kGameVenuesName = "GH WoR";
 inline constexpr const char* kGameVenuesOffCvar = "ghwor_venues_off";
+// Who plays a song's band and guests (DLC > Import, a game's characters; the game's Custom Settings > Special
+// Characters writes it too): src/settings.h's auto_assign_characters (issue #30).
+inline constexpr const char* kAutoAssignCharactersCvar = "ghwor_auto_assign_characters";
 
 // NativeXRenderer's pipeline list (its D129, pipelines.h): Play first runs the game's --native_x_renderer_prepare_pipelines
 // ("Compiling shaders") when the executable, the list (<TITLEID>.pipelines.list beside it) or the graphics driver
