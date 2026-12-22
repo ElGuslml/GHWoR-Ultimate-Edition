@@ -244,8 +244,8 @@ Let's take GHWoR: Ultimate Edition to its full potential! 🤘
   **Share your own work only** (charts, pictures, settings, tools), never the game's files or those of the other
   Guitar Hero games.
 - 🔧 **Improve the game:** fixes and new features are welcome as pull requests ([how to contribute](CONTRIBUTING.md)).
-- 🙏 **Using this work in your own project?** Keep the license, and please credit GHWoR: Ultimate Edition and its
-  contributors with a link here ([details](CONTRIBUTING.md#-license-and-credit)).
+- 🙏 **Using this work in your own project?** It has to be open source under GPL 3.0 and credit GHWoR: Ultimate Edition
+  and its contributors with a link here ([details](CONTRIBUTING.md#-license-and-credit)).
 - 📚 **Read the docs:** [the guide](docs/guide/README.md) for players and modders, and
   [the technical notes](docs/technical/README.md) for developers: each problem found and how it was solved.
 - 💬 **Share what you make** on [Discord](https://discord.gg/XQtM5TmNs8).
@@ -342,7 +342,11 @@ If something doesn't run as well as it should, it's a bug like any other: tell u
 
 ## 📜 License
 
-MIT for this project's own code, by Gustavo Garcia and the [GHWoR: Ultimate Edition contributors](AUTHORS.md) (see
-[`LICENSE`](LICENSE)). The ReXGlue SDK and the other components keep their own
-licenses (see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)). Guitar Hero: Warriors of Rock, the other Guitar
+This project's own code is under the [GNU General Public License version 3](LICENSE) (GPL 3.0 only), by Gustavo Garcia
+and the [GHWoR: Ultimate Edition contributors](AUTHORS.md), with [two additional terms](ADDITIONAL-TERMS.md): a
+permission to combine it with the game's recompiled code and some proprietary libraries, and a credit that derived works
+must keep. Versions up to and including 2.1.0 were released under the [MIT license](licenses/MIT-up-to-2.1.0.txt).
+The launcher ([GXNova Launcher](https://github.com/ElGuslml/GXNovaLauncher)) and the renderer are under the same
+terms; the ReXGlue SDK and the other components keep their own licenses (see
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)). Guitar Hero: Warriors of Rock, the other Guitar
 Hero games, their music, their code and their assets belong to their respective owners.
