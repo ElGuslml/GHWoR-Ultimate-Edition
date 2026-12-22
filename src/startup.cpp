@@ -426,6 +426,8 @@ constexpr Default kDefaults[] = {
     {"runtime.interactive_thread_qos", "true"},
     // But the job workers on the efficiency cores (src/thread_waits.cpp; local_docs/180).
     {"ghwor.job_workers_efficiency", "true"},
+    // No 3D scene behind the menus that cover it (docs/technical/menu-scene.md): the main menu 5.5 -> 2.6 W of chip.
+    {"ghwor.menu_scene_off", "true"},
     // The command processor sleeps until the vertical blank that ends the game's wait for it, instead of asking ~100 times
     // a frame (SDK next-17; docs/technical/macos-power.md): about 2 W of ~7 on a MacBook Air M5. It lost frames before
     // NativeXRenderer's D-next-14; with it, none of 39,000 in the 13 venues.

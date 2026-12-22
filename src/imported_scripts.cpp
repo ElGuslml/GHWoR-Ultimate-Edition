@@ -1558,6 +1558,19 @@ void PatchSetupHighway(Text& t) {
 // elements while the panel is open.
 void PatchPauseMenu(Text& t) { t.Insert(1, "SpawnScriptNow ghwor_menu_pause_watch"); }
 
+// The 3D scene behind a menu that covers it is not drawn (ghwor_menu_scene_off, local_docs/184): back on before any
+// change of the menus (ui_event: the only script that gives their state machine an event), off again once the new menu
+// has settled, if it covers the scene too (our ghwor_menu_scene_settle).
+bool g_menu_scene_off = false;
+
+void PatchUiEvent(Text& t) {
+  if (!g_menu_scene_off) return;
+  constexpr std::string_view kUnpause = "ui : unpause";
+  const size_t unpause = Need(t.Find(kUnpause), kUnpause);
+  t.Insert(unpause + 2, "SpawnScriptNow ghwor_menu_scene_settle");
+  t.Insert(unpause, "ghwor_menu_scene_back");
+}
+
 // --- scene_swap_do (scripts/guitar/scene_swapping.qb): a scene name WoR does not know (local_docs/159) ---------------
 // The script knows z_Modular's scenes only (main, hypersphere, none, dream, temple, cube); for another name it asserts
 // (nothing in the retail build) and goes on to SetViewportProperties with no viewport_mask, which leaves the band
@@ -1672,6 +1685,7 @@ constexpr Patcher kPatchers[] = {
     {"is_song_downloaded", PatchSongDownloaded, true},
     {"guitar_support_init_players", PatchInitPlayers, true},
     {"create_main_menu_elements", PatchMainMenu, true},
+    {"ui_event", PatchUiEvent, true},
     {"create_visualizer", PatchCreateVisualizer},
     {"create_jumbotron", PatchCreateJumbotron},
     {"jumbotron_camera_startcallback", PatchJumbotronCallback},
@@ -3200,6 +3214,70 @@ begin
 repeat 24
 endscript
 
+// The 3D scene stops being drawn behind a menu that covers it (ghwor_menu_scene_off, local_docs/184): bg_viewport's own
+// "active", as start_gem_scroller uses it around a venue's load; the viewport keeps its last picture. Spawned by each
+// ui_event, which puts the scene back first; the wait lets the menu's art come in. A popup leaves the menu under it in
+// charge. The pause covers it only with the game frozen (online the song goes on) and without the in-game menu's panel.
+// Not looked at, so left drawn: results other than one player's in Quickplay+, and Party Play's menus.
+script ghwor_menu_scene_settle
+setscriptcannotpause
+ui_event_wait_for_safe
+wait struct{0.5,seconds}
+if ( $ghwor_menu_hide = 1 )
+    return
+endif
+ui_event_get_stack
+GetArraySize <stack>
+<num> = <array_size>
+if ( <num> = 0 )
+    return
+endif
+<i> = 0
+<found> = 0
+begin
+    if NOT StructureContains structure = ( <stack> [ <i> ] ) is_popup
+        <found> = 1
+        break
+    endif
+    <i> = ( <i> + 1 )
+repeat <num>
+if ( <found> = 0 )
+    return
+endif
+FormatText checksumname = menu "%s" s = ( <stack> [ <i> ] . base_name )
+if NOT StructureContains structure = $ghwor_menu_scene_covered <menu>
+    return
+endif
+if ( <menu> = pausemenu )
+    if NOT GameIsPaused
+        return
+    endif
+endif
+if ( <menu> = song_breakdown )
+    if NOT song_breakdown_is_single_player_game
+        return
+    endif
+    GameMode_GetType
+    if NOT ( <type> = quickplay )
+        return
+    endif
+endif
+if ui_event_exists_in_stack struct{name="freeplay"}
+    return
+endif
+Change ghwor_menu_scene_is_off = 1
+SetViewportProperties struct{viewport=bg_viewport,active=false}
+endscript
+
+// The scene drawn again, if ghwor_menu_scene_settle had stopped it.
+script ghwor_menu_scene_back
+KillSpawnedScript struct{name=ghwor_menu_scene_settle}
+if ( $ghwor_menu_scene_is_off = 1 )
+    Change ghwor_menu_scene_is_off = 0
+    SetViewportProperties struct{viewport=bg_viewport,active=true}
+endif
+endscript
+
 // The in-game menu (src/ingame_menu.cpp, local_docs/155). Spawned by the pause (ui_create_pausemenu): while the pause
 // shows, its menu, its black curtain and the buttons' helpers are hidden when the C++ sets $ghwor_menu_hide to 1 (the
 // panel opened) and shown again at 0, so the frozen highway is seen behind the panel. Runs while the game is paused.
@@ -3218,9 +3296,14 @@ begin
             if ( <hidden> = 1 )
                 <alpha> = 0.0
                 <curtain> = 0.0
+                // The highway seen behind the panel changes as its options do.
+                ghwor_menu_scene_back
             else
                 <alpha> = 1.0
                 <curtain> = ( $g_pause_curtain_max_alpha )
+                if ( $ghwor_menu_scene_on = 1 )
+                    SpawnScriptNow ghwor_menu_scene_settle
+                endif
             endif
             pause_menu_desc_id : SE_SetProps alpha = <alpha>
             if ScreenElementExists struct{id=pause_curtain}
@@ -4405,6 +4488,10 @@ endscript
 
 void SetSongMocap(bool on) {
   g_song_mocap = on;
+}
+
+void SetMenuSceneOff(bool on) {
+  g_menu_scene_off = on;
 }
 
 std::vector<std::string_view> PatchedScripts(bool with_imports) {

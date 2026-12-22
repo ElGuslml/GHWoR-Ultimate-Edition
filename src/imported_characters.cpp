@@ -1841,6 +1841,7 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   std::string error;
   const bool kit_above_clips = MoveDrumKitAboveClips(base);
   imported_scripts::SetSongMocap(ghwor::GetSettings().imported_song_mocap.Get());
+  imported_scripts::SetMenuSceneOff(ghwor::GetSettings().menu_scene_off.Get());
   for (std::string_view name : imported_scripts::PatchedScripts(with_imports)) {
     std::vector<uint8_t> body;
     qb::Script s;
@@ -1917,6 +1918,7 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
   for (const qb::Script& s : scripts) need += 12 + ((uint32_t(s.body.size()) + 3) & ~3u) + 20;
   need += 6 * 20 + 16;  // ghwor_jump_source, _page, _from, _to, _depth, _stack
+  need += 3 * 20 + 8 + 16 * uint32_t(std::size(imported_scripts::kMenusOverScene));  // ghwor_menu_scene_is_off, _on, _covered
   need += 7 * 20;       // ghwor_menu_hide, _action, _paused, _lyrics_x, _y, _scale, ghwor_lyrics_highway_id
   need += 4 * 20 + 8 + 12 * 16 + 2048;  // the search's globals and texts (SongSearchTexts)
   const uint32_t block = memory->SystemHeapAlloc(need);
@@ -1941,6 +1943,16 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
       !SetGlobal(base, arena, QbKey("ghwor_menu_lyrics_scale"), kTypeFloat, 0x3F800000) ||
       !SetGlobal(base, arena, QbKey("ghwor_lyrics_highway_id"), kTypeName, QbKey("none"))) {
     REXLOG_WARN("[ingame menu] ghwor_menu_hide not made: the pause stays shown under the panel");
+  }
+  // The 3D scene behind the menus that cover it (our ghwor_menu_scene_settle): whether it is off now, and those menus.
+  {
+    StructBuilder covered(base, arena);
+    for (std::string_view menu : imported_scripts::kMenusOverScene) covered.Add(QbKey(menu), kTypeInteger, 1);
+    if (arena.failed() || !SetGlobal(base, arena, QbKey("ghwor_menu_scene_is_off"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_menu_scene_on"), kTypeInteger, ghwor::GetSettings().menu_scene_off.Get()) ||
+        !SetGlobal(base, arena, QbKey("ghwor_menu_scene_covered"), kTypeStruct, covered.address())) {
+      REXLOG_WARN("[menu scene] its globals not made: the 3D scene stays drawn behind the menus");
+    }
   }
   // The song list's search (src/song_search.cpp; our ghwor_song_search_*): its state and its texts in the game's
   // language.

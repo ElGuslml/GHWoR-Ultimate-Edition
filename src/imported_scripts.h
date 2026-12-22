@@ -27,6 +27,19 @@ static_assert(kMaxLooks < kProfileArrays * kProfilesPerArray);
 // are patched.
 void SetSongMocap(bool on);
 
+// The 3D scene not drawn behind the menus that cover it (ghwor_menu_scene_off, local_docs/184): ui_event's part, set
+// before the patches, and those menus by their state's base_name. The first 15 share the main menu's art. Looked at with
+// the scene hidden, nothing of it shows; the pause's curtain leaves a tenth of the frozen picture.
+void SetMenuSceneOff(bool on);
+inline constexpr std::string_view kMenusOverScene[] = {
+    // The main menu's art, by their scripts (its descriptor); not all of them were opened.
+    "mainmenu", "mainmenu_play", "mainmenu_create", "options", "options_data", "options_game_setup",
+    "options_gameplay", "options_progression", "options_universal_help", "hall_of_records", "select_training",
+    "universal_help_index", "bonus_videos", "art_gallery_menu", "leaderboard_instrument",
+    "songlist", "songlist_options", "band_lobby", "unlock_tracker",
+    "song_breakdown", "qp_earned_stars", "rewards_unlocked_qp", "pausemenu",
+};
+
 // The names of the game's scripts we change: all of them with something imported (`with_imports`), else only online
 // play's (a remote rocker or venue this machine lacks), which need none of our data.
 std::vector<std::string_view> PatchedScripts(bool with_imports = true);

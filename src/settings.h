@@ -442,6 +442,11 @@ class Settings final : public rex::SettingOwner {
               "With ghwor_star_power_reverb: dB added to World Tour's send of the player's instrument into the "
               "echo and the reverb (0 = World Tour's level; +4 to +8 for more of the effect; the send stops at "
               "4x, +12 dB, the engine's limit)");
+  // src/imported_scripts.cpp
+  REX_SETTING(bool, menu_scene_off, false,
+              "The 3D scene is not drawn while a menu that covers it shows (the main menu, the lobby, the song list, "
+              "the pause, the results): about half the power there on a MacBook Air. On by default on macOS; false = "
+              "drawn all the time, as on the console");
   // src/thread_waits.cpp
   REX_SETTING(bool, job_wake_one, true,
               "With ghwor_wait_smart, a job queued wakes one waiting job worker (an auto-reset event "
