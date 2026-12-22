@@ -13,7 +13,7 @@ apply_patch() {
 }
 apply_patch "$rexsdk/thirdparty/sdl3" "$rexsdk/tools/patches/sdl-ps5.patch"
 apply_patch "$rexsdk/thirdparty/FFmpeg" "$rexsdk/tools/patches/ffmpeg-ps5.patch"
-host=$root/out/build/ps5-host build=$root/out/build/ps5
+host=${REX_HOST_BUILD:-$root/out/build/ps5-host} build=$root/out/build/ps5
 if [[ ! -f $host/build.ninja ]]; then
   cmake -S "$rexsdk" -B "$host" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-20 \
     -DCMAKE_CXX_COMPILER=clang++-20 -DCMAKE_LINKER_TYPE=LLD -DREXGLUE_ENABLE_TRACY=OFF
