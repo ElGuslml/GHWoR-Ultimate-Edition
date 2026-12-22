@@ -2,7 +2,7 @@
 # Builds the PS5 title folder. Run it in the build container (docs/PS5.md); assets/ must hold your extracted game.
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd); parent=$(dirname "$root")
-sdk=${PS5_PAYLOAD_SDK:-$parent/PS5_Vulkan/.deps/native/ps5-payload-sdk}
+sdk=${PS5_PAYLOAD_SDK:-$parent/PS5_VulkanTemplate/.deps/native/ps5-payload-sdk}
 vulkan=${PS5_VULKAN_DIR:-$parent/PS5_Vulkan}; rexsdk=${REXSDK_DIR:-$parent/rexglue-sdk}; jobs=${BUILD_JOBS:-4}
 for f in "$sdk/toolchain/prospero.cmake" "$vulkan/.deps/native/radv-release/lib/libvulkan_radeon.ps5.a" "$root/assets/default.xex"; do
   [[ -f $f ]] || { echo "missing $f" >&2; exit 2; }
