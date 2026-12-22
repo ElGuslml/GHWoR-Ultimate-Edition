@@ -41,6 +41,9 @@ endif()
 # allocations of 4 KiB pages, all small, and uses the addresses it is given: they come from the 0xA0000000 view.
 if(APPLE)
     set(REX_PHYSICAL_OFFSET_IN_CODE OFF CACHE BOOL "The SDK's option (cmake/rexglue_physical_offset.cmake)" FORCE)
+    # Vector code keeps numbers too small to be normal, which the console takes as zero: the processor's floating point mode
+    # is then never switched between scalar and vector code (7 % less of the game's CPU time; Gustavo, 2026-12-22).
+    set(REX_PPC_KEEP_DENORMALS ON CACHE BOOL "The SDK's option" FORCE)
 endif()
 add_subdirectory("${REXSDK_DIR}" rexglue-sdk)
 rexglue_project(ghwor OUTPUT_DIR generated/default)

@@ -21,6 +21,9 @@ does not need.
   small allocations there come from 0xA0000000), and calls between the game's functions go straight to them, not through
   the dynamic linker's table.
 
+- macOS only: vector code keeps numbers too small to be normal, which the console takes as zero (`REX_PPC_KEEP_DENORMALS`,
+  next-22), so the processor's floating point mode is not switched back and forth: 7 % less CPU time. No difference seen in
+  the picture; it was on in every macOS build since 2026-12-20.
 - macOS only: a Release build is optimized with a profile of the game playing two songs
   (`tools/pgo/ghwor-macos.profdata`, out of git; `GHWOR_PGO` in `CMakeLists.txt`): the compiler knows which code runs.
 
@@ -41,4 +44,5 @@ power in a venue it was made with, 5 % in two it was not. To come: a player's te
 changes too and has not been built or run with this.
 
 **To turn it off:** `non_argument_as_local = false` and `non_volatile_vectors_as_local = false` in
-`ghwor_functions.toml`, then build. For the macOS part, `REX_PHYSICAL_OFFSET_IN_CODE` in `CMakeLists.txt`.
+`ghwor_functions.toml`, then build. For the macOS part, `REX_PHYSICAL_OFFSET_IN_CODE` and
+`REX_PPC_KEEP_DENORMALS` in `CMakeLists.txt`.
