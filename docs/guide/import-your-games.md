@@ -11,7 +11,7 @@ all mixed with the game's own. Any band, on any stage, playing any song.
 | Guitar Hero: Aerosmith | | ✅ | | | ✅ |
 | Guitar Hero World Tour | ✅ | ✅ | ✅ | | ✅ |
 | Guitar Hero: Metallica | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Guitar Hero Smash Hits | ✅ | ✅ | | ✅ | |
+| Guitar Hero Smash Hits | ✅ | ✅ | ✅ | ✅ | |
 | Guitar Hero: Van Halen | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Guitar Hero 5 | ✅ | ✅ | ✅ | ✅ | |
 | Band Hero | ✅ | ✅ | ✅ | ✅ | |

@@ -162,13 +162,25 @@ the game's own songs have it:
   Guitar Hero III), the keyboard, and any microphone. Every button can be reassigned.
 - 🛣️ **Your note highway:** your own pictures, its size, width, length and perspective, its look, even changed in the
   middle of a song (press **Back** in the pause menu).
+- 🎨 **Your notes' colors:** make your own profiles, with every note, button, flame and spark in the color you like.
+- 👥 **Everyone plays their way:** the players join on the main menu, and each one has their own hit window, note colors
+  and highway picture.
 - 🎯 **The hit window you like:** Warriors of Rock's own, **Casual**, **Precise** or your own values, and the window
   drawn on the highway.
 - 🎛️ **Custom Settings for each song:** modifiers for one player or the whole band (All Taps, All Strums, Mirror,
   Hyperspeed...), and the song's speed from 50 % to 500 % with its pitch kept.
+- 🛠️ **The settings, without leaving the game:** hold **Start + Back** for a second.
 - 🎤 **Lyrics on screen** while you play guitar, bass or drums, karaoke style.
 
 <table>
+  <tr>
+    <td><img src="docs/images/players-own-highways.jpg" alt="Two players in a song, each with a highway picture of their own"></td>
+    <td><img src="docs/images/note-colors.jpg" alt="Four moments of a song with the notes in colors of a profile"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Two players, each with their own highway</sub></td>
+    <td align="center"><sub>The notes, in the colors you choose</sub></td>
+  </tr>
   <tr>
     <td><img src="docs/images/highway-menu.jpg" alt="The highway menu over a paused song: a longer, flatter highway"></td>
     <td><img src="docs/images/hit-window.jpg" alt="The hit window drawn on the highway as a gray band"></td>
@@ -186,7 +198,7 @@ the game's own songs have it:
 
 **🏠 It feels at home on PC**
 - 💿 **Downloadable content:** point the launcher at your folder of Xbox 360 packages, and their songs join the list
-  ([details](docs/technical/dlc.md)).
+  ([details](docs/technical/dlc.md)). The **Setlist Manager** sorts them by the game they come from.
 - 🌐 **Online with your friends (experimental):** the game's online modes through Steam
   ([how it works](docs/guide/online.md)).
 - 🏆 **All 50 achievements**, 👤 **profiles** shared by all the ElGus Recomps launchers, and 💾 **automatic backups**
@@ -212,7 +224,7 @@ them, and the launcher comes back when you quit the game.
 |---|---|
 | 🏠 **Home** | Start the game, and see your hours, achievements and display at a glance. |
 | 🎶 **DLC** | **Official DLC:** your folder of Xbox 360 packages. **Import:** your other Guitar Hero games. **Custom:** community characters and your Clone Hero, Rock Band and GHWT: Definitive Edition songs. **Setlist Manager:** your downloaded songs sorted by the game they come from. |
-| 🎨 **Customize** | **Highway:** pictures, shape and look, with a preview. **Gameplay:** lyrics on screen, sustain leniency, sounds. **Hit window:** presets and values. **Stage:** the crowd. **Packs:** mod packs. |
+| 🎨 **Customize** | **Highway:** pictures, shape, look and the notes' colors, with a preview. **Gameplay:** lyrics on screen, sustain leniency, sounds. **Hit window:** presets and values. **Stage:** the crowd. **Packs:** mod packs. |
 | 🎮 **Controls** | Your guitars, drum kits, controllers, keyboard and microphone: what each button does, and what each one plays. |
 | ⚙️ **Settings** | **General:** languages, the intro, online play. **Display**, **Graphics** and **Effects:** your screen, frame rate, renderer, upscaling, antialiasing, shadows, ambient occlusion and screen effects. **Audio**, **Saves** (backups) and **Updates**. |
 | 👤 **Profile** | Your picture at the top right: hours played, streaks, your games and favorite achievements. |
