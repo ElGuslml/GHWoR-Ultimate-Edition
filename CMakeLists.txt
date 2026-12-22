@@ -81,6 +81,8 @@ set(GHWOR_HOST_SOURCES
     src/settings.cpp
     src/song_clock.cpp
     src/song_lists.cpp
+    src/phone_page.cpp
+    src/phone_server.cpp
     src/song_search.cpp
     src/custom_settings.cpp
     src/venues.cpp

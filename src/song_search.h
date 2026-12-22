@@ -5,6 +5,9 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <vector>
+
+#include "phone_server.h"
 
 namespace song_search {
 
@@ -15,5 +18,8 @@ void SetCharters(std::unordered_map<uint32_t, std::string> charters);
 // reads as the number of songs that match the search the scripts set ($ghwor_song_search_text, _field). True when
 // the component was written here.
 bool OnResolve(uint8_t* base, uint32_t component);
+
+// The song list's songs for the phone page, when the game's list is another than at the last call. The game's thread.
+bool SongsIfChanged(const uint8_t* base, std::vector<ghwor::phone::Song>& songs);
 
 }  // namespace song_search

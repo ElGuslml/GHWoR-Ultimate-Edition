@@ -17,6 +17,7 @@
 // ghwor_imported_characters = false: our archives are not registered (the game as it ships).
 
 #include "settings.h"
+#include "phone_page.h"
 #include <rex/filesystem/file_system.h>
 #include <rex/ppc/hook.h>
 #include <rex/logging/log_category.h>
@@ -2109,6 +2110,16 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
         !SetGlobal(base, arena, QbKey("ghwor_song_search_on"), kTypeInteger, 0) ||
         !SetGlobal(base, arena, QbKey("ghwor_song_search_count"), kTypeInteger, 0)) {
       REXLOG_WARN("[song search] the search's globals not made");
+    }
+  }
+  // The phone page (src/phone_page.cpp; our ghwor_phone_watch): whether it is open, its line on the TV, the song asked for.
+  {
+    const std::string address = ghwor::phone_page::Address();
+    const std::string line = address.empty() ? "" : "Phone: http://" + address + "   PIN " + ghwor::phone_page::Pin();
+    if (!SetGlobal(base, arena, QbKey("ghwor_phone_on"), kTypeInteger, address.empty() ? 0 : 1) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_text"), kTypeWideString, GuestWideString(base, arena, line)) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_song"), kTypeName, QbKey("none"))) {
+      REXLOG_WARN("[phone page] its globals not made: the phone cannot start a song");
     }
   }
   // "Custom Settings" in the song's options (src/custom_settings.cpp; our ghwor_cs_*).

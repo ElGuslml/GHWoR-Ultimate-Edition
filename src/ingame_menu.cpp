@@ -17,6 +17,7 @@
 #include "ingame_menu.h"
 
 #include "guest_qb.h"
+#include "phone_page.h"
 #include "highway_images.h"
 #include "lyrics.h"
 #include "mods.h"
@@ -694,6 +695,10 @@ void Register(rex::ui::IUISystem& ui, const std::filesystem::path& options_path)
     // Neither device has a button named BACK (docs/PS5.md, the guitar's keys).
     config.card_label = "Highway settings";
     config.card_rows = {{"Guitar", "D-PAD LEFT / RIGHT"}, {"Controller", "PRESS TOUCH PAD"}};
+    if (const std::string address = phone_page::Address(); !address.empty()) {
+      config.card_rows.push_back({"Phone", address});
+      config.card_rows.push_back({"Phone PIN", phone_page::Pin()});
+    }
 #else
     config.card_label = "Highway";
 #endif

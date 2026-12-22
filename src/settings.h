@@ -325,6 +325,11 @@ class Settings final : public rex::SettingOwner {
               "Fixed-size pools built bigger, \"item size:count=new count\" separated by commas (the 204-byte "
               "items hold the songs' metadata: more than about 700 songs in one song index). Empty = as on "
               "the console");
+  // src/phone_page.cpp
+  REX_SETTING(bool, phone_page, false,
+              "A web page for a phone on the home network: search the songs, see the one playing and start one while "
+              "the song list is open. Its address and its PIN show in the song list. Not on Windows");
+  REX_SETTING(int32_t, phone_page_port, 8085, "The phone page's port, 1024 to 65535");
   // src/intro.cpp
   REX_SETTING(bool, skip_intro, false,
               "Shorten the videos at the game's start: the logos (played while the game loads) end as soon as the "

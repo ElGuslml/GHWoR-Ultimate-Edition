@@ -149,3 +149,21 @@ is that length plus 128 a chunk. The table has no checksum of a pack.
 The runtime's own menus use the same names (`rexglue-sdk/src/ui/overlay/pad_symbol.h`); a disc there has the fret's color.
 
 The boot's intro movie is off on a PS5 from build 22 (`ghwor.skip_intro`), and the logos end when the game has loaded.
+
+## The phone page
+
+`ghwor.phone_page` (on for a PS5, off elsewhere) serves a page for a phone on the home network, on port 8085
+(`ghwor.phone_page_port`), while the game runs. Step 1, in build 23: search the songs, see the one playing, start one.
+
+- `src/phone_server.cpp`: the web server and its page (`src/phone_page_html.h`). It knows nothing of the game, so it runs on a
+  Mac for tests. Plain HTTP, so the PIN is readable on the network: for a home network only.
+- `src/phone_page.cpp`: the game's side. The PIN is random, in `phone-pin.txt` in the user data. Deleting the file changes it.
+  Five wrong PINs lock the page for a minute, for every phone.
+- `ghwor_phone_watch` (`src/imported_scripts.cpp`): runs while the song list exists. It shows the address and the PIN, and starts
+  a song as the game's `songlist_play_song_shortcut` does. Only in Quickplay's song list, not online and not from a pause.
+- The log never has the PIN. The highway's card in a pause shows the address and the PIN too.
+
+One mistake in a script there stops all the song list's scripts, and the build does not find it: compile them on the Mac first
+with `qb::CompileFile` (`src/qb_script.cpp`).
+
+Next: playlists, then the settings.

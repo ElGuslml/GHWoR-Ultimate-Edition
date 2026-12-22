@@ -348,6 +348,8 @@ constexpr Default kDefaults[] = {
     // false = as on the console.
 #ifdef __PROSPERO__
     {"ghwor.skip_intro", "true"},
+    // The page for a phone (src/phone_page.cpp), asked for by the user of this port.
+    {"ghwor.phone_page", "true"},
 #else
     {"ghwor.skip_intro", "false"},
 #endif

@@ -1596,7 +1596,8 @@ void PatchSearchPanel(Text& t) {
 // exists by then).
 void PatchSongListCreate(Text& t) {
   constexpr std::string_view kMoreInfo = "Change g_songlist_show_more_info = <show_more_info>";
-  t.Insert(Need(t.Find(kMoreInfo), kMoreInfo), "ghwor_song_search_reset");
+  t.Insert(Need(t.Find(kMoreInfo), kMoreInfo),
+           "ghwor_song_search_reset\nif ( $ghwor_phone_on = 1 )\nSpawnScriptNow ghwor_phone_watch\nendif");
 }
 
 // --- Custom Settings (src/custom_settings.cpp, local_docs/174; our scripts ghwor_cs_* in kCustomSettingsScripts) ----
@@ -4369,6 +4370,83 @@ if ScreenElementExists struct{id=songlist_component}
     endif
 endif
 return kept = <kept> found = <found>
+endscript
+
+// The phone page (src/phone_page.cpp), while the song list exists: its address and PIN on the TV, and the song asked for on
+// the phone started as songlist_play_song_shortcut does. $ghwor_phone_song is read only when the list can start a song:
+// each read tells the phone that it can.
+script ghwor_phone_watch
+SetSpawnInstanceLimits struct{max=1,management=ignore_spawn_request}
+<missing> = 0
+wait struct{30,gameframe}
+begin
+    if ScreenElementExists struct{id=songlist}
+        <missing> = 0
+        <ready> = 1
+        gamemode_gettype
+        if NOT ( <type> = quickplay )
+            <ready> = 0
+        endif
+        if ( $is_network_game = 1 )
+            <ready> = 0
+        endif
+        if ScreenElementExists struct{id=songlist_options}
+            <ready> = 0
+        endif
+        if ScriptIsRunning struct{songlist_item_focus}
+            <ready> = 0
+        endif
+        if NOT ScreenElementExists struct{id=current_menu}
+            <ready> = 0
+        endif
+        if ( <ready> = 1 )
+            songlist_component : MembFunc_Songlist_UIStack_GetMode
+            if NOT ( ( <mode> = play_song ) OR ( <mode> = playlist ) )
+                <ready> = 0
+            endif
+        endif
+        if ( <ready> = 1 )
+            if NOT ScreenElementExists struct{id=ghwor_phone_line}
+                CreateScreenElement {
+                    type = TextElement
+                    id = ghwor_phone_line
+                    parent = root_window
+                    text = ( $ghwor_phone_text )
+                    font = fontgrid_title_a1
+                    scale = 0.45
+                    pos = (640.0,12.0)
+                    just = [ center top ]
+                    rgba = [ 255 255 255 255 ]
+                    z_priority = 100000
+                }
+            endif
+            <song> = ( $ghwor_phone_song )
+            if NOT ( <song> = none )
+                songlist_component : GetSingleTag struct{savegame_device}
+                get_savegame_from_controller controller = <savegame_device>
+                if IsSongSelectable song = <song> savegame = <savegame>
+                    play_band_lobby_complete_sfx
+                    songlist_clear
+                    AddArrayElement array = ( $current_playlist ) element = <song>
+                    Change current_playlist = <array>
+                    SpawnScriptNow songlist_continue
+                    wait struct{60,gameframe}
+                else
+                    UI_SFX struct{menustate=setlist,uitype=negativeselect}
+                endif
+            endif
+        endif
+    else
+        <missing> = ( <missing> + 1 )
+        if ScreenElementExists struct{id=ghwor_phone_line}
+            DestroyScreenElement struct{id=ghwor_phone_line}
+        endif
+        if ( <missing> > 60 )
+            break
+        endif
+    endif
+    wait struct{1,gameframe}
+repeat
 endscript
 
 // A new song list (its first opening, and after a song): no search. The list's component keeps its filterspec

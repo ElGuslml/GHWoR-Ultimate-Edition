@@ -210,6 +210,56 @@ bool OnResolve(uint8_t* base, uint32_t component) {
   return true;
 }
 
+bool SongsIfChanged(const uint8_t* base, std::vector<ghwor::phone::Song>& songs) {
+  static uint32_t last_source = 0, last_begin = 0, last_end = 0;
+  const uint32_t source = g_source.load(std::memory_order_acquire);
+  if (!source) return false;
+  const uint32_t begin = L32(base, source + 92), end = L32(base, source + 96);
+  if (!begin || end <= begin || (source == last_source && begin == last_begin && end == last_end)) return false;
+  last_source = source;
+  last_begin = begin;
+  last_end = end;
+  const auto text = [&](uint32_t ui, const char* key) {
+    std::u16string wide;
+    std::string out;
+    if (!TextOf(base, Component(base, ui, QbKey(key)), wide)) return out;
+    for (size_t i = 0; i < wide.size(); ++i) {
+      uint32_t c = wide[i];
+      if (c >= 0xD800 && c < 0xDC00 && i + 1 < wide.size() && wide[i + 1] >= 0xDC00 && wide[i + 1] < 0xE000) {
+        c = 0x10000 + ((c - 0xD800) << 10) + (wide[++i] - 0xDC00);
+      } else if (c >= 0xD800 && c < 0xE000) {
+        c = 0xFFFD;
+      }
+      if (c < 0x80) {
+        out += char(c);
+      } else if (c < 0x800) {
+        out += char(0xC0 | (c >> 6));
+        out += char(0x80 | (c & 63));
+      } else if (c < 0x10000) {
+        out += char(0xE0 | (c >> 12));
+        out += char(0x80 | ((c >> 6) & 63));
+        out += char(0x80 | (c & 63));
+      } else {
+        out += char(0xF0 | (c >> 18));
+        out += char(0x80 | ((c >> 12) & 63));
+        out += char(0x80 | ((c >> 6) & 63));
+        out += char(0x80 | (c & 63));
+      }
+    }
+    return out;
+  };
+  for (uint32_t e = begin; e < end; e += 8) {  // as OnResolve
+    const uint32_t ui = L32(base, e);
+    if (!ui) continue;
+    const uint32_t s = Component(base, ui, kSongSource);
+    if (s && L32(base, s + 8) == kGhTunes) continue;
+    ghwor::phone::Song song{ChecksumOf(base, ui), text(ui, "song_title"), text(ui, "song_artist"),
+                            text(ui, "song_album_title"), text(ui, "song_genre_string")};
+    if (song.id && !song.title.empty()) songs.push_back(std::move(song));
+  }
+  return true;
+}
+
 }  // namespace song_search
 
 // [[midasm_hook]] at 0x823EB128 (the entry of sub_823EB128, a song tested against a filter): r3 = the filter, at the

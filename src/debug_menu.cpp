@@ -27,6 +27,7 @@
 
 #include "settings.h"
 #include "boot_timing.h"
+#include "phone_page.h"
 #include "song_search.h"
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
@@ -159,7 +160,7 @@ void GHWoRScriptEvalLeaveHook() {
 // only the reads need the hook.
 bool GHWoRGlobalResolveHook(PPCRegister& r3) {
   // The song list's search (src/song_search.cpp): $ghwor_song_search_count, whatever else is on.
-  if (uint8_t* base = GuestBase(); base && r3.u32 && song_search::OnResolve(base, r3.u32)) {
+  if (uint8_t* base = GuestBase(); base && r3.u32 && (song_search::OnResolve(base, r3.u32) || ghwor::phone_page::OnResolve(base, r3.u32))) {
     return true;
   }
   const bool active = Active();

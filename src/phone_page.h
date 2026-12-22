@@ -1,0 +1,20 @@
+// ghwor - the phone page in the game (docs/PS5.md): the song list for src/phone_server.cpp, and the song chosen on the
+// phone started by our ghwor_phone_watch (src/imported_scripts.cpp).
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace ghwor::phone_page {
+
+// OnTitleLaunch: the server started, when ghwor.phone_page is on.
+void Start();
+// "192.168.0.10:8085" and the PIN, for the TV. Empty when the server does not run.
+std::string Address();
+std::string Pin();
+// The song playing (src/streamer.cpp), empty when it ends.
+void Playing(const std::string& title, const std::string& artist);
+// From src/debug_menu.cpp's "$name" hook: $ghwor_phone_song reads as the song asked for on the phone, once, else none.
+bool OnResolve(uint8_t* base, uint32_t component);
+
+}  // namespace ghwor::phone_page

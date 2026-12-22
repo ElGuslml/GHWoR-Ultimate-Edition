@@ -17,6 +17,7 @@
 
 #include <native_x_renderer/native_x_renderer.h>
 
+#include "phone_page.h"
 #include "streamer.h"
 #include "generated/default/ghwor_init.h"
 
@@ -150,6 +151,7 @@ class GhworApp : public rex::app::TitleApp {
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
     REX_TRY_VOID(rex::app::TitleApp::OnTitleLaunch(title));
     ghwor::achievements_mirror::Watch(title);
+    ghwor::phone_page::Start();  // the page for a phone (src/phone_page.cpp)
     ghwor::streamer::Start();  // the streamer mode's file emptied (src/streamer.cpp)
     return rex::Ok();
   }
