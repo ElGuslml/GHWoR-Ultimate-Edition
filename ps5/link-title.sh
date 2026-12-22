@@ -122,7 +122,8 @@ fi
 # Every error at once: a title link is long, and the first ones hide the rest.
 # Mesa's entry-point tables name absent functions through weak references: without a dynamic linker they stay
 # null and out of the import table (PS5_Vulkan's tools/check-vulkan-runtime.sh).
-"$sdk/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr --error-limit=0 "${radv_link_flags[@]}" \
+# LLD 20 exports them all the same (6746 of them) and has no option against it, so LLD 18 links the title.
+LLVM_CONFIG=${PS5_LINK_LLVM_CONFIG:-/usr/bin/llvm-config-18} "$sdk/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr --error-limit=0 "${radv_link_flags[@]}" \
     --no-dynamic-linker -z nodynamic-undefined-weak \
     --version-script "$native/app-symbols.map" --exclude-libs=ALL \
     -e _start -o "$work/link/llvm-pie.elf" \
