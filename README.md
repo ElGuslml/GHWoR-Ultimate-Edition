@@ -111,9 +111,10 @@ comes with this project.
   </tr>
 </table>
 
-- 🎼 **Clone Hero and Rock Band songs**, read from your folders where they are: the launcher converts the charts, the
-  audio is never copied. `.chart`, `.mid` and `.sng`, with `.ogg`, `.opus`, `.mp3` or `.wav` audio, and Rock Band's
-  Xbox 360 packages ([how to add them](docs/guide/custom-songs.md)).
+- 🎼 **Clone Hero, Rock Band and GHWT: Definitive Edition songs**, read from your folders where they are: the launcher
+  converts the charts, the audio is never copied. `.chart`, `.mid` and `.sng`, with `.ogg`, `.opus`, `.mp3` or `.wav`
+  audio, Rock Band's Xbox 360 packages, and Definitive Edition's songs with their own animations
+  ([how to add them](docs/guide/custom-songs.md)).
 - 📂 **Your playlists** as in Clone Hero, a **song search** in the game, and thousands of songs in one list.
 - 🟣 **Open notes, taps and four-lane drums** as their charts have them, and **vocals** with their lyrics, to sing with
   a microphone.
@@ -210,7 +211,7 @@ them, and the launcher comes back when you quit the game.
 | Tab | What you find there |
 |---|---|
 | 🏠 **Home** | Start the game, and see your hours, achievements and display at a glance. |
-| 🎶 **DLC** | **Official DLC:** your folder of Xbox 360 packages. **Import:** your other Guitar Hero games. **Custom:** community characters and your Clone Hero and Rock Band songs. |
+| 🎶 **DLC** | **Official DLC:** your folder of Xbox 360 packages. **Import:** your other Guitar Hero games. **Custom:** community characters and your Clone Hero, Rock Band and GHWT: Definitive Edition songs. |
 | 🎨 **Customize** | **Highway:** pictures, shape and look, with a preview. **Gameplay:** lyrics on screen, sustain leniency, sounds. **Hit window:** presets and values. **Stage:** the crowd. **Packs:** mod packs. |
 | 🎮 **Controls** | Your guitars, drum kits, controllers, keyboard and microphone: what each button does, and what each one plays. |
 | ⚙️ **Settings** | **General:** languages, the intro, online play. **Display**, **Graphics** and **Effects:** your screen, frame rate, renderer, upscaling, antialiasing, shadows, ambient occlusion and screen effects. **Audio**, **Saves** (backups) and **Updates**. |
@@ -313,6 +314,8 @@ More Xbox 360 classics running natively: [ElGus Recomps](https://github.com/ElGu
 - 🎸 [PlasticBand](https://github.com/TheNathannator/PlasticBand) (TheNathannator) and Rosalie Wanders' work on the
   Linux kernel's `hid-sony`, whose descriptions of the PS4 Rock Band guitars' reports told where their whammy bar and
   tilt are ([#23](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues/23)).
+- 🎸 The makers of the community's **Hendrix Pack for WoR**, whose charts told how Jimi Hendrix's World Tour downloads
+  have to be for Warriors of Rock.
 - 💬 **Everyone in our [Discord](https://discord.gg/XQtM5TmNs8) community**, for testing, reporting problems and
   cheering the project on.
 - The [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk), whose runtime is derived from [Xenia](https://xenia.jp).

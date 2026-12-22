@@ -75,9 +75,10 @@ when you press PLAY.
   subfolders). The game reads them from there: nothing is copied, and the other ElGus Recomps launchers can
   use the same folder. The packages are listed by the game they were made for, each with a switch; those
   the game cannot read come turned off (with one on, the game would say a package is damaged). Guitar
-  Hero 5's packages add their songs to Quickplay+'s song list too. DLC installed by an earlier version keeps
-  working; if your folder has the same packages, "Remove copies" deletes the installed copies to free space
-  (it asks first, and never touches your folder).
+  Hero 5's packages add their songs to Quickplay+'s song list too. World Tour's songs also need the "Guitar
+  Hero World Tour DLC Patch" package: without it the launcher offers to convert them. DLC installed by an
+  earlier version keeps working; if your folder has the same packages, "Remove copies" deletes the installed
+  copies to free space (it asks first, and never touches your folder).
 - Achievements: the game's 50 achievements, unlocked or not. In the game, F7 shows the same list.
 - Controls: your guitars, controllers, the keyboard and the microphone.
   - A guitar or a controller: what each of its buttons does. A guitar's frets are A, B, Y, X and LB of an
@@ -189,7 +190,7 @@ when you press PLAY.
     cannot be converted shows "Not compatible" and why. Their hair and clothes do not move, and characters
     with very different proportions may animate oddly. Online, players without the character see a random
     rocker.
-  - Songs: Clone Hero's songs, not made yet.
+  - Songs: your Clone Hero, Rock Band and GHWT: Definitive Edition songs, read from the folders you choose.
 - Settings:
   - Display: the monitor, fullscreen, borderless or window, the resolution, the image format (fill a screen
     wider than 16:9, where the stage is seen wider while the note highway, the HUD and the menus stay 16:9

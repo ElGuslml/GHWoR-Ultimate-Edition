@@ -147,6 +147,35 @@ mask, which leaves the band unlit: the console does the same), and `BandManager_
 calls WoR's (`src/imported_scripts.cpp`), added to the valid events (`src/imported_characters.cpp`), both with or
 without anything imported. Gustavo's game: the band lit and the bass back.
 
+## World Tour's songs, grey and "Update required" (2026-12-22)
+
+**Symptom.** A player's Death Magnetic was in the list, grey, and the game asked for an update when one of its songs was
+chosen. The same with any of World Tour's 158 downloaded songs.
+
+**Cause.** The game plays a downloaded song when its content has `a<song>_1.fsb` (the music) and `b<song>_song.pak` (the
+chart in the newer format; `MusicStoreSongDownloadedAndPatched`). World Tour's packages carry the chart in World Tour's
+format only. Activision gave the newer ones of 152 songs in a free package, the "Guitar Hero World Tour DLC Patch", and
+the community's "Guitar Hero Hendrix DLC Patch" has the other six.
+
+**Fix.** After the DLC folder is read, the launcher looks for songs with their music and no chart, in what the game would
+read. When there are any, a window names the missing package and offers to look again once it is in the folder, to turn
+it on (when it is there, switched off), or to convert the songs from the player's own packages
+(`recomp_launcher/modules/guitar_hero/dlc_charts.cpp`). The converted charts go into a content folder of ours,
+`00000002\gxnova-dlc-charts`, with its manifest; the music stays in the player's packages. A chart of an official package
+always wins: ours of that song is deleted when one appears.
+
+- The converter is the disc import's (World Tour's format again). What the official package has otherwise is applied from
+  a table of numbers (`song_official_ghwt_dlc.bin`: Activision's edits of the notes, the second pedal's kicks of 24
+  songs, the vocals' star power, the bands' moments), over the player's own chart; it has none of the game's data.
+- The band's clips are the originals' where the song brings them (102 clips in 21 songs). The official package keeps them
+  as events that nothing plays.
+
+**Checked by code, not yet in the game:** 158 of 158 converted, in about 11 s and 411 MB. The `.note` file is byte for byte
+the official one in 152; in the six Hendrix songs its 46 sections are the same, in another order.
+
+**Turning it off.** "Remove" on the DLC page's notice deletes the converted charts; `kDlcCharts = false` in
+`launcher/game.h` takes the whole feature out.
+
 ## More than about 700 songs in one song index: a crash while it loads (2026-11-21, Felipe Mayer's PR #14)
 
 A `cdl*_text.pak.xen` defines its songs' metadata (`gh6_dlc_songlist` and its props), and the game keeps every such
