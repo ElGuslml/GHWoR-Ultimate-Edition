@@ -164,6 +164,11 @@ constexpr Default kDefaults[] = {
     // microseconds of their time (700 us of spinning each; without, up to half a millisecond late), as the display shows
     // each frame when it comes.
     {"gpu.vblank_timer_spin_us", "700"},
+#ifdef __PROSPERO__
+    // The PS5 title declares 120 Hz output (param.json's attribute3), and RADV's VideoOut presents at 119.88 Hz where
+    // the display takes it: the game at the same rate (src/options.cpp).
+    {"ghwor.frame_rate", "120"},
+#endif
     // (critical_section_spin_us = 20, the old SDK's: SDK 0.13 watches a held guest lock for a bounded spin before its
     // waiter sleeps by itself, the fork's change 75 upstream.)
     // Report a controller (and the keyboard's emulated one) as a guitar: the game gives a plain gamepad

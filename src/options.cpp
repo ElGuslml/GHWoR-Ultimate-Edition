@@ -188,6 +188,12 @@ void ApplyDerivedOptions(rex::SettingsRegistry& registry) {
   // refresh rate display with V-Sync (its vblank thread); with V-Sync on a fixed refresh display the vertical blank
   // follows the display's.
   double rate = frame_rate;
+#ifdef __PROSPERO__
+  // VideoOut's high frame rate is 119.88 Hz: at a round 120 the game would run ahead and drop a frame every 8 s.
+  if (frame_rate == 120) {
+    rate = 119.88;
+  }
+#endif
 #ifdef _WIN32
   // V-Sync on (gpu.vblank_follows_display, which the launcher writes with it) shows no more frames than the display's
   // refresh rate: a rate above it would run the game's vertical blank, and every count of frames, faster than the
