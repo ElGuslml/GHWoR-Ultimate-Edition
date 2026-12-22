@@ -1,6 +1,6 @@
 # NativeXRenderer crashing AMD's last driver for older Radeons
 
-**Status: fixed in NativeXRenderer (its D-next-7), on branch `fix/nxr-driver-crash`, 2026-12-21.** Checked with AMD's compiler
+**Status: fixed in NativeXRenderer (its D-next-7), 2026-12-21.** Checked with AMD's compiler
 for that card, and confirmed by the player on it.
 
 ## Symptom

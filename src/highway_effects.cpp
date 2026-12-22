@@ -6,7 +6,9 @@
 // - Sprites the scripts make (CreateScreenElement, then SE_SetProps): the glows and flames along the rails and the rush
 //   up the middle of Star Power, the band moments, revival and the Quest powers; a star phrase's bolts and explosion; a
 //   drum accent's explosion. Their scale and relative moves get s here; the two placed at a fixed height of the screen
-//   (the band moment's burst at 460, the bass's open sustain at 630) are moved with the strike line.
+//   (the band moment's burst at 460, the bass's open sustain at 630) are moved with the strike line. So are the beams
+//   up the middle, which the scripts put at 0.9 of the highway's height from the screen's top: a small highway's beam
+//   stood in the air over its far end.
 // - Particle systems the scripts make (Create2DParticleSystem: the open note's and kick's wave, the bolts', the glows'
 //   sparks): sizes, radii, speeds and frictions times s (a system does not take its parent's scale).
 // - A hit's burst (NoteFX): its flash sprite's scale, and its two offsets below the strike line. Its sparks, and the
@@ -71,7 +73,7 @@ constexpr float kBurstRise = 20.0f;
 enum class Kind {
   kRail,        // along a rail: the scale
   kLane,        // on the strike line or a lane: the scale and the width
-  kAcross,      // a beam up the middle: sideways the scale and the width, lengthways the scale
+  kAcross,      // a beam up the middle: sideways the scale and the width, lengthways the scale; moved as the next
   kScreenPlace  // as kLane, at a fixed height of the console's screen: moved with the strike line
 };
 
@@ -272,12 +274,23 @@ void MoveScreenPlace(uint8_t* base, uint32_t params, float s) {
   }
 }
 
+// A beam up the middle, placed by the scripts at a part of the highway's height from the screen's top (0.9 of it, the
+// band moment's glow 1.4 too): from the strike line instead, as far as on the console's, times s. Star Power gives the
+// same local twice: StoreOnce moves it once.
+void MoveBeam(uint8_t* base, uint32_t params, float s) {
+  if (uint32_t v = Vector2(base, Find(base, params, kPos))) {
+    const float playline = float(ghwor::mods::HighwayPlayline());
+    StoreOnce(base, v + 4, [&](float original) { return original + playline - kConsolePlayline * s; });
+  }
+}
+
 // The props of one of the effect's elements: its scale, its relative move, its place on the screen.
 void Correct(uint8_t* base, uint32_t props, Kind kind, const Factors& f, uint32_t id) {
   const float x = kind == Kind::kRail ? f.all : f.lanes;
   const float y = kind == Kind::kRail || kind == Kind::kAcross ? f.all : f.lanes;
   const float s = f.all;
   ScaleVector(base, props, kScale, x, y);
+  if (kind == Kind::kAcross) MoveBeam(base, props, s);
   if (kind == Kind::kScreenPlace) {
     MoveScreenPlace(base, props, s);
   } else if (uint32_t pos = Find(base, props, kPos); pos && base[pos + 2] == kTypeStruct) {

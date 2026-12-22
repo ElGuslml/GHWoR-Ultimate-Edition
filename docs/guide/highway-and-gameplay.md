@@ -11,7 +11,23 @@ In **Customize → Highway**:
   song.
 - **Dim bright pictures:** darkens them so the notes stand out (for all, or per picture in the gallery).
 
-The preview on the right shows the result with the game's own highway.
+The preview on the right shows the result as the game draws it, with notes being hit: a note effect you switch off goes
+there too.
+
+## 🎨 The notes' colors
+
+**Customize → Highway → Note colors** opens your color profiles:
+- The game's own colors, your profiles, and twelve color sets that are on the game's disc and it never uses (pink,
+  pastel, gold, stealth...). The highway beside the list shows each one with its notes, flames and sparks.
+- **New profile**, or **Edit a copy** of any of them: every lane's note, rim and button, the open note, the star notes,
+  Star Power, the flames and the sparks, each with its hue, saturation and brightness, or a color code (#FF8800).
+- **Save profile** asks for its name (with a controller or a guitar, on the on-screen keyboard) and puts it in use.
+  Until then nothing is written; leaving with changes asks first. Save with another name to rename a profile.
+- **‹ Highway**, at the top, goes back to the highway's options.
+- Each profile is a file in the `GemColors` folder of the game's `userdata` folder. To use another player's, copy their
+  file there.
+
+The profile is for every player in the game, and the game takes it when it starts.
 
 ## 📐 The highway's shape and look
 

@@ -157,6 +157,11 @@ class Settings final : public rex::SettingOwner {
               "three players (the game's own lyrics-only highway, never switched on in its release)");
   REX_SETTING(i32, lyrics_size, 100,
               "The lyrics' size on screen (ghwor_show_lyrics) in percent of the game's own: 50, 75, 100 or 125");
+  // src/gem_colors.cpp
+  REX_SETTING(std::string, gem_colors, "",
+              "The colours of the notes, the strike line's buttons and their effects: a profile of the GemColors folder "
+              "in the game's user data (\"<name>.toml\", made in the launcher's Customize > Highway), one of the disc's "
+              "own sets (\"<pink>\", \"<pastel>\", ...), or \"\" for the game's. Read at startup");
   // src/highway_images.cpp
   REX_SETTING(std::string, highway_dim, "off",
               "Bright highway pictures darkened toward black, for every picture: \"off\", \"auto\" (only as much "

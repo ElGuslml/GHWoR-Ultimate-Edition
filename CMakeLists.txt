@@ -46,6 +46,7 @@ set(GHWOR_HOST_SOURCES
     src/framerate.cpp
     src/game_memory.cpp
     src/gameplay.cpp
+    src/gem_colors.cpp
     src/guest_qb.cpp
     src/highway_effects.cpp
     src/hit_engine.cpp
@@ -145,6 +146,8 @@ endif()
 # The launcher inside GHWoRRecomp.exe too: the program opens it, and Play starts the game (--gxnova_play starts the game
 # at once; src/main.cpp, the launcher's gxnova.h). OFF: GHWoRRecomp.exe is the game alone.
 option(GHWOR_LAUNCHER_IN_GAME "GHWoRRecomp.exe opens the launcher" ON)
+# The notes' colour profiles are the launcher's too (src/gem_colors.cpp; gem_color_profile.h).
+target_include_directories(ghwor_common PRIVATE "${RECOMP_LAUNCHER_DIR}/include")
 if(WIN32)
     include("${RECOMP_LAUNCHER_DIR}/RecompLauncher.cmake")
     set(GHWOR_IN_GAME "")

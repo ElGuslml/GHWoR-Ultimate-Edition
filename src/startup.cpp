@@ -401,6 +401,9 @@ constexpr Default kDefaults[] = {
     {"ghwor.highway_favorites", ""},
     {"ghwor.highway_dim", "off"},
     {"ghwor.highway_image_dims", ""},
+    // The notes' colours (src/gem_colors.cpp; the launcher's Customize > Highway): a profile's file in the user data's
+    // GemColors folder, one of the disc's own sets ("<pink>", ...), or empty for the game's.
+    {"ghwor.gem_colors", ""},
     // The mouse cursor hidden over the game after 2 seconds without moving it (SDK 0.13's cursor timeout; before it the
     // fork's cursor_auto_hide and cursor_auto_hide_ms). 0 = always shown.
     {"ui.cursor_timeout", "2"},
