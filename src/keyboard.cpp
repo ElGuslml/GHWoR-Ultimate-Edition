@@ -7,9 +7,14 @@
 // their cursor with the D-pad, so every fret pressed to confirm (green) or go back (red) would move it too: the strum
 // is allowed only while a song runs. A player's update in a song (sub_82180BA0, every frame for each player that
 // plays, the "interactive" ones, +128 of the player info, called by sub_821403C8) marks the time; the gate is open
-// while that mark is recent.
+// while that mark is recent. Between two songs of a list the next one is loaded behind the results and its players are
+// already updated, its clock held by the game's $songtime_paused (sub_823D1490: the clock's step times 0) until the
+// player goes on: that is no song yet, and the results, the stars and the rewards are menus
+// (docs/technical/controller-gh3-layout.md).
 
 #include "keyboard.h"
+
+#include "guest_qb.h"
 
 #include <rex/hid/input_system.h>
 #include <rex/ppc/context.h>
@@ -36,10 +41,20 @@ bool InSong() {
                           std::chrono::duration_cast<Clock::duration>(std::chrono::milliseconds(250)).count();
 }
 
+// The loaded song waits behind a menu ($songtime_paused): its clock does not run.
+bool SongWaits() {
+  const uint8_t* base = guest_qb::GuestBase();
+  if (!base) return false;
+  static const uint32_t key = guest_qb::QbKey("songtime_paused");
+  const uint32_t node = guest_qb::GlobalNode(base, key);
+  return node && guest_qb::L32(base, node + 12) != 0;
+}
+
 }  // namespace
 
 // [[midasm_hook]] 0x82180BA0: the entry of sub_82180BA0, a player's update in a song.
 void GHWoRSongFrameHook() {
+  if (SongWaits()) return;
   g_song_frame.store(Clock::now().time_since_epoch().count(), std::memory_order_relaxed);
 }
 

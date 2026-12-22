@@ -84,6 +84,13 @@ The menus and the pause menu keep the keys as they are (the arrows move, D confi
 page is hidden on this layout (there is nothing to strum). **Off:** Play style **Guitar · Xbox 360** on the Keyboard
 page, or `keyboard_guitar_layout = "guitar"`: the arrows strum again, as before.
 
+**Between two songs of a list** (2026-12-22): at the results the green key (D) did nothing and the orange one (L) went
+on. The next song is loaded behind them and its players are already updated, which our test took for a song being
+played, so the keys were the song's. The game holds that song's clock (`$songtime_paused`) until the player goes on:
+while it does, the menus' keys act (`src/keyboard.cpp`), on every system. The same test decides for controllers.
+Checked on macOS with keys sent to the game (Again, Aqualung): green goes on, blue and red open and close the detailed
+stats, and in the second song D is green and L orange again, also after a pause. Not tried: Windows, a controller.
+
 **Status:** built; a short check with keys sent to the game (Quickplay+, one song): the log's "[controller layout]
 port 0: a controller (or the keyboard) on Guitar Hero III's layout" at the song's start, notes hit by fret keys alone
 (the multiplier at x2), 0 errors. Gustavo played a song with the keyboard on it (2026-11-24): "todo perfecto", 0
