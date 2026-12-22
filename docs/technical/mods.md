@@ -51,7 +51,9 @@ highways' scaling, the highway's geometry, and a cheat.
   the line than the console does: it looked steeper than the chosen perspective, and higher up.
 - **The effects** have sizes of their own, scaled one by one: the sprites and particle systems the scripts make (Star
   Power, band moments, revival, the Quest characters' flaming rails, the open note's wave: `src/highway_effects.cpp`),
-  a hit's burst (`NoteFX`), a sustain's flash, and the sparks' particle definitions.
+  a hit's burst (`NoteFX`), a sustain's flash, and the sparks' particle definitions. The beams up the middle (Star
+  Power, band moments, revival) are moved with the strike line too: the scripts place them from the screen's top, so on
+  a small highway Star Power's stood in the air above it (seen at 65 %, fixed 2026-12-22).
 - **Why not the game's multiplayer scaling:** the first version changed the one-player row of `highway_scale_chart`. That
   cuts the far end off and narrows the highway again: at 40 % the strike line was 24 % of its width and the gems were
   stretched.
