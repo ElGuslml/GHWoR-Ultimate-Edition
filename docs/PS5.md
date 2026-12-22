@@ -1,6 +1,6 @@
 # GHWoR Ultimate Edition on a jailbroken PS5
 
-**Status (23 December 2026): build 20 runs on a PS5 Slim (firmware 13.42). Build 15 played two Clone Hero songs to the end.** Build 13 played a busy song (630 to 690 draws a frame) at 2560x1440: 6,000 frames at 60 Hz, none late. Build 14 adds a thread fix. The user confirmed the guitar in a song. The user also played an imported song in build 14, without a late frame.
+**Status (23 December 2026): build 21 runs on a PS5 Slim (firmware 13.42). Build 15 played two Clone Hero songs to the end.** Build 13 played a busy song (630 to 690 draws a frame) at 2560x1440: 6,000 frames at 60 Hz, none late. Build 14 adds a thread fix. The user confirmed the guitar in a song. The user also played an imported song in build 14, without a late frame.
 
 Faults found on the console:
 
