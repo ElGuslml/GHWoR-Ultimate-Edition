@@ -36,13 +36,13 @@ class Settings final : public rex::SettingOwner {
               "game, which never slows one down)");
   // src/clonehero_songs.cpp
   REX_SETTING(bool, clonehero_songs, true,
-              "Clone Hero songs from the player's folders (the launcher's library, <user data>\\clonehero\\"
-              "library.txt): a \"Clone Hero\" source in the song list, the songs' files read where they are. "
-              "false = not loaded");
+              "The player's own songs, Clone Hero's, Rock Band's and World Tour: Definitive Edition's (the launcher's "
+              "library, <user data>\\clonehero\\library.txt): a source each in the song list, the songs' files read "
+              "where they are. false = not loaded");
   // src/clonehero_online.cpp
   REX_SETTING(bool, own_songs_online, true,
-              "With others online, the player's own songs (Clone Hero's, Rock Band's) that every one of them has too "
-              "are offered, matched by their notes; false = none of them, as before");
+              "With others online, the player's own songs (Clone Hero's, Rock Band's, WT:DE's) that every one of them "
+              "has too are offered, matched by their notes; false = none of them, as before");
   // src/debug_menu.cpp
   REX_SETTING(bool, debug_menu, false,
               "The game's own debug menu (Neversoft's): an item in the main menu and the pause menu that opens "
@@ -477,8 +477,9 @@ class Settings final : public rex::SettingOwner {
               "at a hitch longer than 10 blanks. false = the game's own sums of the last blanks' intervals");
   // src/song_lists.cpp
   REX_SETTING(bool, song_lists, true,
-              "The song list sorted by source: the player's own songs (Clone Hero, Rock Band) under a row for each "
-              "list, the folder that holds them, and the jump menu's Clone Hero / Rock Band open their lists. "
+              "The song list sorted by source: the player's own songs (Clone Hero, Rock Band, WT:DE) under a row for "
+              "each list, the folder that holds them, and the jump menu's Clone Hero / Rock Band / WT:DE open their "
+              "lists. "
               "false = one row a source, as the game has it");
   // src/song_sort.cpp
   REX_SETTING(bool, songlist_ignore_the, false,

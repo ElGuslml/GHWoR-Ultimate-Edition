@@ -410,6 +410,10 @@ inline constexpr DlcRule kDlcRule{.manifest_prefix = "cmanifest_",
 // song lists of one package only, the one whose cdl<N>.pak has the highest number, so before each Play the launcher
 // merges every package's into its own (DLC folder\gxnova-dlc-index, cdl2147483647).
 inline constexpr bool kDlcIndex = true;
+// World Tour's downloaded songs without the official "Guitar Hero World Tour DLC Patch" (the launcher's dlc_charts.h;
+// docs/technical/dlc.md): their charts converted from their own packages into DLC folder\gxnova-dlc-charts, once the
+// player accepts it.
+inline constexpr bool kDlcCharts = true;
 
 // --- Mod packs ---
 
