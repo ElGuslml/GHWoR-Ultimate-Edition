@@ -50,6 +50,7 @@
 #include <vector>
 
 #include "clonehero_songs.h"
+#include "gem_colors.h"
 #include "guest_qb.h"
 #include "imported_edits.h"
 #include "imported_scripts.h"
@@ -2275,6 +2276,8 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   }
   // The names and icons the downloadable content gives the disc's sources (src/song_sources.cpp).
   song_sources::Apply(base, SystemHeap());
+  // The notes' colours (src/gem_colors.cpp): the game makes its materials from the scripts' sets after this.
+  ghwor::gem_colors::Apply(base);
   std::vector<std::string> present;
   if (ghwor::GetSettings().imported_characters.Get()) {
     for (const char* name : kOurArchives) {

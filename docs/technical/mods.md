@@ -21,6 +21,7 @@ Every option is off by default, which means the game is as on the console, and e
 | Folder (pictures) | `ghwor_highway_folder` | a folder; the launcher's default is `Highways` in the game's user data folder |
 | Image | `ghwor_highway_image` | `""` (the game's own), a file of the folder, `"<random>"` (one at each song) |
 | Random among | `ghwor_highway_random_from` | `"all"`, `"favorites"` (`ghwor_highway_favorites`, names separated by `\|`) |
+| Note colors ([gem-colors.md](gem-colors.md)) | `ghwor_gem_colors` | `""` (the game's), a profile's file in `GemColors`, or a set of the disc (`"<pink>"`) |
 | Dim bright pictures | `ghwor_highway_dim` | `"off"`, `"auto"`, `"90"`-`"40"`; each picture's own in `ghwor_highway_image_dims` (`name:value`) |
 | Infinite front-end (Hit window, Custom; [hit-engine.md](hit-engine.md)) | `ghwor_infinite_front_end` | `false`, the console's; `true` on |
 | Center the window on the buttons (Hit window; [hit-engine.md](hit-engine.md)) | `ghwor_hit_window_centered` | `false`, the console's; `true` judges each note 16 ms earlier |

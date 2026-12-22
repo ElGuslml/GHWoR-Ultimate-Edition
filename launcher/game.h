@@ -381,6 +381,7 @@ inline constexpr HighwayAssets kHighwayAssets{
 // The preview as this game draws its highway, its effects off with their rows (src/note_effects.cpp).
 inline constexpr HighwayScene kHighwayScene{
     true, "ghwor_fx_hit_burst", "ghwor_fx_star_power_burst", "ghwor_fx_sustain", "ghwor_fx_open_note",
+    "ghwor_gem_colors", L"data/compressed/PAK/qb",
 };
 
 // --- Downloadable content ---
