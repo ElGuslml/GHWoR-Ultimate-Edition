@@ -40,6 +40,18 @@ will take before it starts.
   songs bring their own show, and so do many WT:DE songs: their animations are played too.
 - Each song is played at about the loudness of the game's own songs.
 
+## 🗂️ Downloaded songs, by the game they come from
+
+The song packages that players make for Warriors of Rock all show up together under the downloaded songs. With the
+**Setlist Manager**, by Jazzverso, you can give each game a heading of its own:
+
+1. In the launcher, open **DLC → Setlist Manager**. It lists the folders and packages of your DLC folder that have songs
+   to move.
+2. Choose a folder or a package, then the game its songs come from, and press **Move the songs**.
+3. Press **Play**: the songs are under that game in Quickplay+'s song list.
+
+**Remove** takes a setlist away, and its songs go back with the downloaded ones. Your packages are never modified.
+
 ## 🥁 The drummer in songs without a drum chart
 
 Many Clone Hero songs have no drum chart, so the band's drummer would stand still. When you add songs, the launcher

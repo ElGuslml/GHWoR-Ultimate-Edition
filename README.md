@@ -211,7 +211,7 @@ them, and the launcher comes back when you quit the game.
 | Tab | What you find there |
 |---|---|
 | 🏠 **Home** | Start the game, and see your hours, achievements and display at a glance. |
-| 🎶 **DLC** | **Official DLC:** your folder of Xbox 360 packages. **Import:** your other Guitar Hero games. **Custom:** community characters and your Clone Hero, Rock Band and GHWT: Definitive Edition songs. |
+| 🎶 **DLC** | **Official DLC:** your folder of Xbox 360 packages. **Import:** your other Guitar Hero games. **Custom:** community characters and your Clone Hero, Rock Band and GHWT: Definitive Edition songs. **Setlist Manager:** your downloaded songs sorted by the game they come from. |
 | 🎨 **Customize** | **Highway:** pictures, shape and look, with a preview. **Gameplay:** lyrics on screen, sustain leniency, sounds. **Hit window:** presets and values. **Stage:** the crowd. **Packs:** mod packs. |
 | 🎮 **Controls** | Your guitars, drum kits, controllers, keyboard and microphone: what each button does, and what each one plays. |
 | ⚙️ **Settings** | **General:** languages, the intro, online play. **Display**, **Graphics** and **Effects:** your screen, frame rate, renderer, upscaling, antialiasing, shadows, ambient occlusion and screen effects. **Audio**, **Saves** (backups) and **Updates**. |
@@ -300,7 +300,8 @@ More Xbox 360 classics running natively: [ElGus Recomps](https://github.com/ElGu
 - 💛 **LaCuevaDelZen:** thank you for your support, for testing the game and for encouraging me to keep going. Without
   your words and your community, this recompilation would not exist. A huge hug! 🫂
 - 🎶 **Jazzverso:** thank you for testing the game for hours and hours! Your huge library of custom songs uncovered
-  bugs that only happened in customs, and showed me the game could be taken to the next level. 🚀
+  bugs that only happened in customs, and showed me the game could be taken to the next level. And thank you for the
+  **Setlist Manager**, which you designed and wrote! 🚀
 - 🎛️ **[AletheiaXeno](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues/19):** thank you for your fix for guitars on a
   Raphnet adapter! Without your comment on GitHub I wouldn't have known the bug existed, and you left the way to the
   solution already paved. And thank you for the achievements in RecompLauncher: you
