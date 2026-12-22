@@ -175,8 +175,12 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
   sets the picture's own darkening, A uses it. The preview at the right draws the highway animated with the game's
   own textures, read from the installed game (`data/compressed/ZONES/z_in_game.pak.xen`, its
   `pak\highway\basic_gems\basic_gems.tex`), with the length, perspective, scale, style, opacity and darkening
-  chosen. It is an approximation (the gems are sprites, not the game's), and no file of the game ships with the
-  launcher.
+  chosen. No file of the game ships with the launcher.
+- **What the preview draws** (`kHighwayScene` in `launcher/game.h`; the launcher's `highway_scene.cpp` and
+  `highway_render.cpp`): the game's own sprites in its order, with its materials' math, from its scripts
+  (`guitar_highway.qb`, `guitar_events.qb`, `guitar_starpower.qb`) and checked against captures of its frames. A loop of
+  16 seconds whose notes are all hit; the Note effects rows hide their part. Left out: the HUD, the venue, the hit
+  window's band and the stars that fly off as Star Power starts.
 - **Moving the game:** the default folder is written whole; a launcher in another place that finds it gone uses its
   own default.
 

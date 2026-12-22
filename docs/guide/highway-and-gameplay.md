@@ -11,7 +11,8 @@ In **Customize → Highway**:
   song.
 - **Dim bright pictures:** darkens them so the notes stand out (for all, or per picture in the gallery).
 
-The preview on the right shows the result with the game's own highway.
+The preview on the right shows the result as the game draws it, with notes being hit: a note effect you switch off goes
+there too.
 
 ## 📐 The highway's shape and look
 

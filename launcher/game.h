@@ -378,6 +378,10 @@ inline constexpr HighwayAssets kHighwayAssets{
     nullptr, 0, nullptr, nullptr, 1.0f,
     720.0f,  // the scale keeps the screen's bottom still (src/mods.cpp)
 };
+// The preview as this game draws its highway, its effects off with their rows (src/note_effects.cpp).
+inline constexpr HighwayScene kHighwayScene{
+    true, "ghwor_fx_hit_burst", "ghwor_fx_star_power_burst", "ghwor_fx_sustain", "ghwor_fx_open_note",
+};
 
 // --- Downloadable content ---
 
