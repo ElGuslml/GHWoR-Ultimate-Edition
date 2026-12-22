@@ -6,17 +6,36 @@
 // (sub_82182EA8), which generate_pos_table calls once per player as setup_highway makes the highways (and once at the
 // boot): the first call after 3 s without one is a new song. Nothing without NativeXRenderer (the Xenos path draws the
 // game's own); the folder of images named by hash (D176) stays for any texture, and this choice wins over it.
+//
+// A picture for each player (ghwor.player_slots, src/player_choices.cpp). The game makes each highway a material of its
+// own (create_highway_material: Material_Highway_p1 .. p4), all with the same texture, and NativeXRenderer knows a
+// texture by its content. So as a player's material takes the texture (0x8250E660, sub_8250E4B0: r30 the material, its
+// name at +0; r5 the texture, its D3D header at +28) it is given a copy instead: the texture object, the header and the
+// base level, one byte of its last block changed for each player. The mips stay the game's. A copy without a picture
+// therefore looks as the game's own, and each has a hash of its own to replace. The four base levels are made once
+// (2 MB), the first time, and only if the texture's bytes hash to the one we know; else every player has the launcher's
+// picture. The objects are copied again at each highway: the texture is in the in-game zone's dictionary.
 
 #include "highway_images.h"
 
 #include <native_x_renderer/native_x_renderer.h>
+#include "guest_qb.h"
+#include "player_choices.h"
 #include "settings.h"
+#include <rex/kernel/heap.h>
+#include <rex/kernel/thread_state.h>
 #include <rex/logging/log_category.h>
+#include <rex/ppc/context.h>
+
+#define XXH_INLINE_ALL
+#include <xxhash.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <mutex>
@@ -57,6 +76,7 @@ float Brightness(const std::string& value) {
 struct State {
   std::mutex mutex;
   std::filesystem::path folder;
+  std::vector<std::string> all;   // the folder's pictures but those switched off in the launcher
   std::vector<std::string> pool;  // the file names a random picture comes from
   std::vector<std::pair<std::string, std::string>> dims;
   std::string global_dim;
@@ -65,6 +85,18 @@ struct State {
   std::mt19937 rng{uint32_t(std::chrono::steady_clock::now().time_since_epoch().count())};
   std::chrono::steady_clock::time_point last_song{};
   bool active = false;
+  // Each player's highway (1-4): its copy of the texture and the picture on it.
+  struct Player {
+    uint64_t hash = 0;
+    uint32_t texture = 0;   // the copy's object, 0 none yet; its D3D header after it
+    uint32_t data = 0;      // its base level
+    std::string shown;      // the picture's file, empty the game's own
+    std::string random;     // the random one of this song
+    std::chrono::steady_clock::time_point random_at{};
+    std::chrono::steady_clock::time_point made_at{};  // its material, at each song's start
+  };
+  std::array<Player, 4> players;
+  bool copies_failed = false;
 };
 
 // The in-game menu makes the highways again in a song: that is no new song (HoldSong).
@@ -107,12 +139,10 @@ void ShowLocked(State& state, const std::string& name) {
 
 namespace ghwor::highway {
 
-void Configure() {
-  State& state = TheState();
-  std::lock_guard lock(state.mutex);
-  const std::string image = ghwor::GetSettings().highway_image.Get();
+// The folder's pictures and the random one's among them, the darkening: with the state's lock held. False without them.
+bool ReadFolderLocked(State& state) {
   const std::string folder = ghwor::GetSettings().highway_folder.Get();
-  if (image.empty() || folder.empty()) return;
+  if (folder.empty()) return false;
   state.folder = std::filesystem::u8path(folder);
   state.global_dim = Lower(ghwor::GetSettings().highway_dim.Get());
   for (const std::string& item : Split(ghwor::GetSettings().highway_image_dims.Get(), '|')) {
@@ -122,49 +152,63 @@ void Configure() {
   std::error_code error;
   if (!std::filesystem::is_directory(state.folder, error)) {
     REXLOG_WARN("[mods] the highway's pictures: no folder {}", folder);
-    return;
+    return false;
   }
   // The pictures switched off in the launcher (DLC > Import, a game's highways): never chosen at random, and the
   // game's own highway when one is the picture chosen.
   const std::vector<std::string> hidden = Split(ghwor::GetSettings().highway_hidden.Get(), '|');
-  auto is_hidden = [&](const std::string& name) {
-    return std::any_of(hidden.begin(), hidden.end(), [&](const std::string& h) { return Lower(h) == Lower(name); });
-  };
-  if (image != kRandom) {
-    if (is_hidden(image)) {
-      REXLOG_INFO("[mods] the highway's picture {} is switched off in the launcher: the game's own", image);
-      return;
+  for (const auto& entry : std::filesystem::directory_iterator(state.folder, error)) {
+    const std::string ext = Lower(entry.path().extension().string());
+    if (!entry.is_regular_file(error) ||
+        !(ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".tga")) {
+      continue;
     }
-    if (!std::filesystem::is_regular_file(state.folder / std::filesystem::u8path(image), error)) {
-      REXLOG_WARN("[mods] the highway's picture {} is not in {}", image, folder);
+    const std::u8string name = entry.path().filename().u8string();
+    std::string utf8(reinterpret_cast<const char*>(name.data()), name.size());
+    if (std::none_of(hidden.begin(), hidden.end(), [&](const std::string& h) { return Lower(h) == Lower(utf8); })) {
+      state.all.push_back(std::move(utf8));
+    }
+  }
+  std::sort(state.all.begin(), state.all.end(),
+            [](const std::string& x, const std::string& y) { return Lower(x) < Lower(y); });
+  // A random one: the folder's pictures, or the favorites there.
+  if (Lower(ghwor::GetSettings().highway_random_from.Get()) == "favorites") {
+    for (const std::string& favorite : Split(ghwor::GetSettings().highway_favorites.Get(), '|')) {
+      auto it = std::find_if(state.all.begin(), state.all.end(),
+                             [&](const std::string& n) { return Lower(n) == Lower(favorite); });
+      if (it != state.all.end()) state.pool.push_back(*it);
+    }
+    if (state.pool.empty()) REXLOG_INFO("[mods] the highway's pictures: no favorite in the folder, any picture");
+  }
+  if (state.pool.empty()) state.pool = state.all;
+  return true;
+}
+
+void Configure() {
+  State& state = TheState();
+  std::lock_guard lock(state.mutex);
+  const std::string image = ghwor::GetSettings().highway_image.Get();
+  // Read for the players' own pictures too (the launcher's none).
+  if (!ReadFolderLocked(state) || image.empty()) return;
+  if (image != kRandom) {
+    const bool there = std::any_of(state.all.begin(), state.all.end(),
+                                   [&](const std::string& n) { return Lower(n) == Lower(image); });
+    std::error_code error;
+    if (!there) {
+      const bool file = std::filesystem::is_regular_file(state.folder / std::filesystem::u8path(image), error);
+      if (file) {
+        REXLOG_INFO("[mods] the highway's picture {} is switched off in the launcher: the game's own", image);
+      } else {
+        REXLOG_WARN("[mods] the highway's picture {} is not in {}", image, state.folder.string());
+      }
       return;
     }
     state.active = true;
     ShowLocked(state, image);
     return;
   }
-  // A random one: the folder's pictures, or the favorites there.
-  std::vector<std::string> all;
-  for (const auto& entry : std::filesystem::directory_iterator(state.folder, error)) {
-    const std::string ext = Lower(entry.path().extension().string());
-    if (entry.is_regular_file(error) &&
-        (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" || ext == ".tga")) {
-      const std::u8string name = entry.path().filename().u8string();
-      std::string utf8(reinterpret_cast<const char*>(name.data()), name.size());
-      if (!is_hidden(utf8)) all.push_back(std::move(utf8));
-    }
-  }
-  std::sort(all.begin(), all.end());
-  if (Lower(ghwor::GetSettings().highway_random_from.Get()) == "favorites") {
-    for (const std::string& favorite : Split(ghwor::GetSettings().highway_favorites.Get(), '|')) {
-      auto it = std::find_if(all.begin(), all.end(), [&](const std::string& n) { return Lower(n) == Lower(favorite); });
-      if (it != all.end()) state.pool.push_back(*it);
-    }
-    if (state.pool.empty()) REXLOG_INFO("[mods] the highway's pictures: no favorite in the folder, any picture");
-  }
-  if (state.pool.empty()) state.pool = all;
   if (state.pool.empty()) {
-    REXLOG_WARN("[mods] the highway's pictures: none in {}", folder);
+    REXLOG_WARN("[mods] the highway's pictures: none in {}", state.folder.string());
     return;
   }
   state.random = true;
@@ -182,6 +226,7 @@ void Reconfigure() {
     std::lock_guard lock(state.mutex);
     if (state.active) native_x_renderer::ReplaceTexture(kHighwayTexture, {}, 1.0f);
     state.folder.clear();
+    state.all.clear();
     state.pool.clear();
     state.dims.clear();
     state.global_dim.clear();
@@ -191,6 +236,165 @@ void Reconfigure() {
     state.active = false;
   }
   Configure();
+  RefreshPlayers();
+}
+
+std::vector<std::string> FolderPictures() {
+  State& state = TheState();
+  std::lock_guard lock(state.mutex);
+  return state.all;
+}
+
+std::string PicturePath(const std::string& file) {
+  if (file.empty() || file.front() == '<') return {};
+  State& state = TheState();
+  std::lock_guard lock(state.mutex);
+  if (state.folder.empty()) return {};
+  const std::u8string path = (state.folder / std::filesystem::u8path(file)).generic_u8string();
+  return std::string(reinterpret_cast<const char*>(path.data()), path.size());
+}
+
+namespace {
+
+// A player's highway shows its user's picture: its own, or the launcher's.
+void ShowPlayerLocked(State& state, uint32_t player) {
+  State::Player& highway = state.players[player - 1];
+  if (!highway.hash) return;
+  const std::string choice = player_choices::Picture(player_choices::UserOfPlayer(player));
+  std::string file;
+  if (choice == player_choices::kRandom) {
+    // A new one at each song, as the launcher's: a highway made again within one keeps it.
+    const auto now = std::chrono::steady_clock::now();
+    if (highway.random.empty() || (!g_hold_song && now - highway.random_at > std::chrono::seconds(3))) {
+      highway.random = PickLocked(state, highway.random);
+    }
+    highway.random_at = now;
+    file = highway.random;
+  } else if (choice != player_choices::kOriginal) {
+    const bool there = !choice.empty() && std::any_of(state.all.begin(), state.all.end(), [&](const std::string& n) {
+      return Lower(n) == Lower(choice);
+    });
+    file = there ? choice : state.current;
+  }
+  if (highway.shown != file) {
+    REXLOG_INFO("[mods] player {}'s highway: {}", player, file.empty() ? "the game's picture" : file);
+  }
+  highway.shown = file;
+  if (file.empty()) {
+    native_x_renderer::ReplaceTexture(highway.hash, {}, 1.0f);
+  } else {
+    native_x_renderer::ReplaceTexture(highway.hash, state.folder / std::filesystem::u8path(file),
+                                      BrightnessOf(state, file));
+  }
+}
+
+constexpr uint32_t kObject = 0x80, kHeader = 0x34;  // copied of the object (its fields end before), a D3D texture's
+constexpr uint32_t kD3DTexture = 28;                // the object's pointer to it
+constexpr uint32_t kFetch = 28;                     // the header's fetch constant, six words
+constexpr uint32_t kDxt45 = 20, kBaseSize = 512 * 1024;  // 512x1024 texels at a byte each
+
+// The four copies of the highway's base level (see the top), from the game's texture; once.
+bool MakeCopiesLocked(State& state, uint32_t texture) {
+  // The hook's thread is the guest's: its address space, with the physical view (src/fence_stamps.cpp).
+  rex::kernel::ThreadState* thread = rex::kernel::ThreadState::Get();
+  rex::kernel::GuestAddressSpace* memory = thread ? thread->GetAddressSpace() : nullptr;
+  const uint8_t* base = guest_qb::GuestBase();
+  const uint32_t header = base ? guest_qb::L32(base, texture + kD3DTexture) : 0;
+  if (!memory || !header) return false;
+  const uint32_t address = guest_qb::L32(base, header + kFetch + 4);
+  const uint32_t size = guest_qb::L32(base, header + kFetch + 8);
+  if ((address & 0x3F) != kDxt45 || (size & 0x1FFF) != 511 || ((size >> 13) & 0x1FFF) != 1023) {
+    REXLOG_WARN("[mods] the highway's texture is not the one we know (format {}, {}x{}): one picture for every player",
+                address & 0x3F, (size & 0x1FFF) + 1, ((size >> 13) & 0x1FFF) + 1);
+    return false;
+  }
+  // The header holds the address the game's code uses (SetTexture makes it the GPU's).
+  const uint32_t source = memory->GetPhysicalAddress(address & 0xFFFFF000);
+  if (source == UINT32_MAX) {
+    REXLOG_WARN("[mods] the highway's texture is not in physical memory ({:08X}): one picture for every player", address);
+    return false;
+  }
+  const uint8_t* pixels = memory->TranslatePhysical<const uint8_t*>(source);
+  if (const uint64_t hash = XXH3_64bits(pixels, kBaseSize); hash != kHighwayTexture) {
+    REXLOG_WARN("[mods] the highway's texture is not the one we know ({:016X}): one picture for every player", hash);
+    return false;
+  }
+  const uint32_t count = uint32_t(state.players.size());
+  const uint32_t data = memory->SystemHeapAlloc(count * kBaseSize, 0x1000, rex::kernel::kSystemHeapPhysical);
+  const uint32_t objects = data ? memory->SystemHeapAlloc(count * (kObject + 0x40), 0x20) : 0;
+  if (!objects) {
+    REXLOG_WARN("[mods] no memory for the players' highway textures: one picture for every player");
+    return false;
+  }
+  for (uint32_t i = 0; i < count; ++i) {
+    State::Player& player = state.players[i];
+    player.data = data + i * kBaseSize;
+    uint8_t* copy = memory->TranslatePhysical<uint8_t*>(memory->GetPhysicalAddress(player.data));
+    std::memcpy(copy, pixels, kBaseSize);
+    copy[kBaseSize - 1] ^= uint8_t(i + 1);  // the last block's last texels' color, by one step
+    player.hash = XXH3_64bits(copy, kBaseSize);
+    player.texture = objects + i * (kObject + 0x40);
+  }
+  REXLOG_INFO("[mods] a highway texture for each player ({:016X}, {:016X}, {:016X}, {:016X})", state.players[0].hash,
+              state.players[1].hash, state.players[2].hash, state.players[3].hash);
+  return true;
+}
+
+// A player's texture object and header as the game's are now (they load with the in-game zone, not always at one place),
+// with the player's own base level; the mips stay the game's.
+void UpdateObjectLocked(const State::Player& player, uint32_t texture) {
+  uint8_t* base = guest_qb::GuestBase();
+  const uint32_t header = guest_qb::L32(base, texture + kD3DTexture), own_header = player.texture + kObject;
+  std::memcpy(base + player.texture, base + texture, kObject);
+  std::memcpy(base + own_header, base + header, kHeader);
+  guest_qb::S32(base, player.texture + kD3DTexture, own_header);
+  guest_qb::S32(base, own_header + kFetch + 4,
+                (guest_qb::L32(base, header + kFetch + 4) & 0xFFF) | (player.data & 0xFFFFF000));
+}
+
+}  // namespace
+
+std::string PictureOf(uint32_t user) {
+  State& state = TheState();
+  std::lock_guard lock(state.mutex);
+  for (uint32_t player = 1; player <= state.players.size(); ++player) {
+    if (state.players[player - 1].hash && player_choices::UserOfPlayer(player) == user) return state.players[player - 1].shown;
+  }
+  return state.current;
+}
+
+void RefreshPlayers() {
+  if (!player_choices::On()) return;
+  State& state = TheState();
+  std::lock_guard lock(state.mutex);
+  for (uint32_t player = 1; player <= state.players.size(); ++player) ShowPlayerLocked(state, player);
+}
+
+// A player's copy of the highway's texture for its material, its picture on it; 0: the game's own texture.
+uint32_t TextureForPlayer(uint32_t player, uint32_t texture) {
+  State& state = TheState();
+  std::lock_guard lock(state.mutex);
+  if (!state.players[0].texture && !state.copies_failed) state.copies_failed = !MakeCopiesLocked(state, texture);
+  if (state.copies_failed) return 0;
+  UpdateObjectLocked(state.players[player - 1], texture);
+  state.players[player - 1].made_at = std::chrono::steady_clock::now();
+  ShowPlayerLocked(state, player);
+  return state.players[player - 1].texture;
+}
+
+bool AtTheRight(uint32_t user) {
+  State& state = TheState();
+  std::lock_guard lock(state.mutex);
+  // The song's highways are made within a moment of each other.
+  std::chrono::steady_clock::time_point last{};
+  for (const State::Player& highway : state.players) last = std::max(last, highway.made_at);
+  int count = 0, place = -1;
+  for (uint32_t player = 1; player <= state.players.size(); ++player) {
+    if (state.players[player - 1].made_at + std::chrono::seconds(3) < last || last.time_since_epoch().count() == 0) continue;
+    if (player_choices::UserOfPlayer(player) == user) place = count;
+    ++count;
+  }
+  return place >= 0 && 2 * place + 1 > count;
 }
 
 void HoldSong(bool hold) { g_hold_song = hold; }
@@ -211,4 +415,21 @@ void GHWoRHighwaySongHook() {
   state.next = PickLocked(state, state.current);
   native_x_renderer::PreloadTextureImage(state.folder / std::filesystem::u8path(state.next),
                                          BrightnessOf(state, state.next));
+}
+
+// [[midasm_hook]] 0x8250E660 (sub_8250E4B0, a material's texture property: r5 = the texture found, [r1 + 84] its name's
+// key, r30 = the material; next sub_824C8168 puts it in the material): each player's highway its own copy.
+void GHWoRMaterialTextureHook(PPCRegister& r1, PPCRegister& r5, PPCRegister& r30) {
+  static const uint32_t kTexture = guest_qb::QbKey("tex\\models\\Highway\\Highway_Guitar_01.dds");
+  static const std::array<uint32_t, 4> kMaterials = {
+      guest_qb::QbKey("Material_Highway_p1"), guest_qb::QbKey("Material_Highway_p2"),
+      guest_qb::QbKey("Material_Highway_p3"), guest_qb::QbKey("Material_Highway_p4")};
+  const uint8_t* base = guest_qb::GuestBase();
+  if (!base || !r5.u32 || !r30.u32 || guest_qb::L32(base, r1.u32 + 84) != kTexture) return;
+  if (!ghwor::player_choices::On() || !native_x_renderer::Renders()) return;
+  const auto found = std::find(kMaterials.begin(), kMaterials.end(), guest_qb::L32(base, r30.u32));
+  if (found == kMaterials.end()) return;
+  if (const uint32_t own = ghwor::highway::TextureForPlayer(uint32_t(found - kMaterials.begin()) + 1, r5.u32)) {
+    r5.u64 = own;
+  }
 }

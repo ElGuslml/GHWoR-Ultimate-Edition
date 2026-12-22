@@ -67,10 +67,13 @@ set(GHWOR_HOST_SOURCES
     src/note_effects.cpp
     src/online_text.cpp
     src/options.cpp
+    src/player_choices.cpp
+    src/player_slots.cpp
     src/players.cpp
     src/qb_script.cpp
     src/quit_prompt.cpp
     src/screen_fx.cpp
+    src/settings_menu.cpp
     src/script_globals.cpp
     src/script_pools.cpp
     src/settings.cpp
@@ -113,6 +116,8 @@ target_link_libraries(ghwor PRIVATE ghwor_common)
 # game's side: src/native_x_renderer_ghwor.cpp (hooks and profile).
 add_subdirectory(native_x_renderer)
 target_link_libraries(ghwor_common PRIVATE native_x_renderer)
+# The hash NativeXRenderer knows a texture by (src/highway_images.cpp).
+target_link_libraries(ghwor_common PRIVATE xxHash::xxhash)
 target_link_libraries(ghwor PRIVATE native_x_renderer)
 # NVIDIA's DLSS runtime next to the executable.
 native_x_renderer_copy_runtime(ghwor)
@@ -158,6 +163,15 @@ if(WIN32)
     # The game reads which of the launchers' profiles it runs with (src/startup.cpp, ConfigureProfile).
     recomp_launcher_add_profiles(ghwor_common SDK_DIR "${REXSDK_DIR}")
     target_compile_definitions(ghwor_common PRIVATE GHWOR_WITH_PROFILES=1)
+    # The launcher's settings inside the game (src/settings_menu.cpp): its tables of options (launcher/game.h) and its
+    # texts, the same files compiled into the game too.
+    add_library(ghwor_launcher_texts STATIC launcher/game.cpp "${RECOMP_LAUNCHER_DIR}/src/core/texts.cpp")
+    target_include_directories(ghwor_launcher_texts PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/launcher"
+        ${RECOMP_LAUNCHER_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/res")
+    target_compile_features(ghwor_launcher_texts PRIVATE cxx_std_23)
+    set_source_files_properties(src/settings_menu.cpp PROPERTIES INCLUDE_DIRECTORIES
+        "${CMAKE_CURRENT_SOURCE_DIR}/launcher;${RECOMP_LAUNCHER_INCLUDE_DIRS};${CMAKE_CURRENT_SOURCE_DIR}/res")
+    target_link_libraries(ghwor_common PRIVATE ghwor_launcher_texts)
     # The audio files of the player's own songs (src/clonehero_audio.cpp; the launcher's audio_file.h).
     recomp_launcher_audio()
     target_link_libraries(ghwor_common PRIVATE recomp_launcher_audio)

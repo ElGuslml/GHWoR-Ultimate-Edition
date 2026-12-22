@@ -9,6 +9,8 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
+#include <string>
 
 namespace guest_qb {
 class Arena;
@@ -23,6 +25,10 @@ uint32_t GlobalsBytes();
 // (one value per player, 1-8: 0), ghwor_cs_player (whose modifiers the page shows: 0 the whole band), ghwor_cs_speed
 // (100), ghwor_cs_main_options (the item list the panel shows, made again at each opening).
 bool SetGlobals(uint8_t* base, guest_qb::Arena& arena);
+
+// The scripts' texts by their names, in the game's language: the settings menu has Special Characters too
+// (src/settings_menu.cpp).
+std::map<std::string, std::string> MenuTexts();
 
 // Once a frame on the game's main thread (GHWoRMainFrameHook): Special Characters' choices written into the launcher's
 // options file once the scripts ask ($ghwor_cs_save).

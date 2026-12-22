@@ -1967,6 +1967,51 @@ void PatchQuitPill(Text& t) {
   if (!found) throw Missing{std::string(kYellow)};
 }
 
+// The players who joined on the main menu (src/player_slots.cpp): into the band lobby after the one who opened it,
+// into Party Play after the one it joins itself; and who was in the lobby, before it forgets them.
+void PatchLobbyInit(Text& t) {
+  constexpr std::string_view kJoined = "NetSessionFunc struct{obj=live_settings,func=get_settings}";
+  t.Insert(Need(t.Find(kJoined), kJoined) + 1, "ghwor_slots_join_lobby device_num = <device_num>");
+}
+void PatchLobbyDeinit(Text& t) { t.Insert(1, "ghwor_slots_from_lobby"); }
+void PatchFreeplayJoin(Text& t) {
+  constexpr std::string_view kJoins =
+      "LaunchEvent type = pad_btn_top target = freeplay_join_event_handler data = { device_num = "
+      "<freeplay_auto_join_device> auto_join = true }";
+  t.Insert(Need(t.Find(kJoins), kJoins) + 1,
+           "SpawnScriptNow ghwor_slots_join_freeplay params = { first = <freeplay_auto_join_device> }");
+}
+
+// The main menu's own way to Party Play when nobody moves in it: its time starts again if the players' bar was used
+// meanwhile ($ghwor_slots_busy, 0 with the setting off). In the timer itself, not in a script of ours it would call: the
+// game stops it by its name as an item is chosen.
+void PatchFreeplayTimer(Text& t) {
+  constexpr std::string_view kWait = "wait ( $g_mainmenu_freeplay_timer ) seconds";
+  t.Insert(Need(t.Find(kWait), kWait) + 1,
+           "begin\nif ( $ghwor_slots_busy = 0 )\nbreak\nendif\nChange ghwor_slots_busy = 0\n" + std::string(kWait) +
+               "\nrepeat");
+}
+
+// The launcher's settings (src/settings_menu.cpp) first in the game's Options.
+void PatchOptions(Text& t) {
+  constexpr std::string_view kFirst = "mainmenu_setup_option";
+  for (size_t i = 0; i < t.size(); ++i) {
+    if (!t.Is(i, kFirst, true)) continue;
+    t.Insert(i,
+             "if ( $ghwor_settings_on = 1 )\n"
+             "mainmenu_setup_option {\n"
+             "choose_script = ghwor_open_settings\n"
+             "back_script = ui_options_pad_back_script\n"
+             "menu_item_text = ( $ghwor_settings_text )\n"
+             "screen_id = options_menu_id\n"
+             "helper_text = ( $ghwor_settings_help )\n"
+             "}\n"
+             "endif");
+    return;
+  }
+  throw Missing{std::string(kFirst)};
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -2079,6 +2124,12 @@ constexpr Patcher kPatchers[] = {
     {"news_feed_fix_main_menu_button_helpers", PatchQuitPill, true},
     {"news_feed_signin_change_cleanup", PatchQuitPill, true},
     {"ff_cleanup_expanded_view", PatchQuitPill, true},
+    // The players who joined on the main menu (docs/technical/player-slots.md).
+    {"ui_init_band_lobby", PatchLobbyInit, true},
+    {"ui_deinit_band_lobby", PatchLobbyDeinit, true},
+    {"create_freeplay_jump_in_event_handler", PatchFreeplayJoin, true},
+    {"mainmenu_freeplay_timer", PatchFreeplayTimer, true},
+    {"ui_create_options", PatchOptions, true},
 };
 
 // "Elige un rockero" by game (local_docs/87 "The rocker menu by game"): the games (GH WoR first, its list the game's
@@ -4809,6 +4860,93 @@ return change_val = <change_val>
 endscript
 )qb";
 
+// The players who joined on the main menu (src/player_slots.cpp, docs/technical/player-slots.md): $ghwor_slot_1..3 are 1
+// for the controllers (the game's numbers, 0 the first) that come along with the one who opened the lobby or Party Play.
+constexpr std::string_view kPlayerSlotScripts = R"qb(
+// The launcher's settings, chosen in the game's Options (src/settings_menu.cpp opens them at the next frame).
+script ghwor_open_settings
+Change ghwor_settings_open = 1
+endscript
+
+// From ui_init_band_lobby, once the controller that opened the lobby is in: the others join as it did, each in its own
+// column (submenu_index is the controller), before the lobby's menus are made.
+script ghwor_slots_join_lobby
+RequireParams struct{[n:device_num],all}
+ghwor_slot_join_lobby controller = 1 plays = ( $ghwor_slot_1 ) first = <device_num>
+ghwor_slot_join_lobby controller = 2 plays = ( $ghwor_slot_2 ) first = <device_num>
+ghwor_slot_join_lobby controller = 3 plays = ( $ghwor_slot_3 ) first = <device_num>
+endscript
+
+script ghwor_slot_join_lobby
+RequireParams struct{[n:controller,plays,first],all}
+if ( <plays> = 0 )
+    return
+endif
+if ( <controller> = <first> )
+    return
+endif
+band_lobby_attempt_to_join submenu_index = <controller> device_num = <controller> from_main_menu
+endscript
+
+// From ui_deinit_band_lobby, before the lobby forgets its players: which controllers of this machine were in it.
+script ghwor_slots_from_lobby
+Change ghwor_slot_lobby_1 = 0
+Change ghwor_slot_lobby_2 = 0
+Change ghwor_slot_lobby_3 = 0
+GetMaxPlayers
+player = 1
+begin
+    if PlayerInfoEquals <player> in_game = 1
+        if PlayerInfoEquals <player> is_local_client = 1
+            GetPlayerInfo <player> controller
+            if ( <controller> = 1 )
+                Change ghwor_slot_lobby_1 = 1
+            endif
+            if ( <controller> = 2 )
+                Change ghwor_slot_lobby_2 = 1
+            endif
+            if ( <controller> = 3 )
+                Change ghwor_slot_lobby_3 = 1
+            endif
+        endif
+    endif
+    player = ( <player> + 1 )
+repeat <max_players>
+Change ghwor_slot_lobby_ended = 1
+endscript
+
+// From create_freeplay_jump_in_event_handler: Party Play's own button for each of the others, one after another once
+// the first is in (the game blocks the handler while a player comes in), as if they had pressed it.
+script ghwor_slots_join_freeplay
+RequireParams struct{[n:first],all}
+ghwor_slot_join_freeplay controller = 1 plays = ( $ghwor_slot_1 ) first = <first>
+ghwor_slot_join_freeplay controller = 2 plays = ( $ghwor_slot_2 ) first = <first>
+ghwor_slot_join_freeplay controller = 3 plays = ( $ghwor_slot_3 ) first = <first>
+endscript
+
+script ghwor_slot_join_freeplay
+RequireParams struct{[n:controller,plays,first],all}
+if ( <plays> = 0 )
+    return
+endif
+if ( <controller> = <first> )
+    return
+endif
+i = 0
+begin
+    wait struct{10,gameframes}
+    if NOT ScreenElementExists struct{id=freeplay_join_event_handler}
+        return
+    endif
+    if NOT PlayerInfoEquals ( <controller> + 1 ) freeplay_state = dropped
+        return
+    endif
+    LaunchEvent type = pad_btn_top target = freeplay_join_event_handler data = { device_num = <controller> auto_join = true }
+    i = ( <i> + 1 )
+repeat 30
+endscript
+)qb";
+
 // "Custom Settings" (src/custom_settings.cpp, local_docs/174): the song's options' second item and its pages, types of
 // the options panel (songlist_options_go_to_menu) as the search's. Each page sets its own title and its own Back
 // (after songlist_options_setup_menu's). A row's value is changed by green in turn, its text set again in place (the
@@ -5977,6 +6115,7 @@ bool CompileOwn(std::vector<qb::Script>& out, std::string* error, bool with_impo
   if (!qb::CompileFile(kCustomSettingsScripts, out, error)) return false;
   if (!qb::CompileFile(kCalibrationScripts, out, error)) return false;
   if (!qb::CompileFile(kVenueDrawScripts, out, error)) return false;
+  if (!qb::CompileFile(kPlayerSlotScripts, out, error)) return false;
   if (!with_imports) return true;
   return qb::CompileFile(kOwnScripts, out, error) && qb::CompileFile(kBandScripts, out, error) &&
          qb::CompileFile(kVenueScripts, out, error);

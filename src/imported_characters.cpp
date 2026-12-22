@@ -54,6 +54,8 @@
 #include "imported_edits.h"
 #include "imported_scripts.h"
 #include "imported_venues.h"
+#include "player_slots.h"
+#include "settings_menu.h"
 #include "qb_script.h"
 #include "song_sources.h"
 #include "custom_settings.h"
@@ -2074,6 +2076,8 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   need += 4 * 20 + 8 + 12 * 16 + 2048;  // the search's globals and texts (SongSearchTexts)
   need += custom_settings::GlobalsBytes();  // Custom Settings (src/custom_settings.cpp)
   need += wor_venues::GlobalsBytes();       // the game's venues switched off (src/venues.cpp)
+  need += ghwor::player_slots::GlobalsBytes();  // the main menu's players (src/player_slots.cpp)
+  need += ghwor::settings_menu::GlobalsBytes();  // the item of Options (src/settings_menu.cpp)
   const uint32_t block = memory->SystemHeapAlloc(need);
   if (!block) return 0;
   Arena arena(base, block, need);
@@ -2126,6 +2130,10 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   custom_settings::SetGlobals(base, arena);
   // The game's own venues switched off in the launcher (src/venues.cpp; our is_venue_unlocked).
   wor_venues::SetGlobals(base, arena);
+  // The players who joined on the main menu (src/player_slots.cpp; our ghwor_slots_*).
+  ghwor::player_slots::SetGlobals(base, arena);
+  // The launcher's settings in the game's Options (src/settings_menu.cpp; our ghwor_open_settings).
+  ghwor::settings_menu::SetGlobals(base, arena);
   {
     std::vector<uint32_t> strings;
     for (const std::string& m : manifests) strings.push_back(GuestString(base, arena, m));
