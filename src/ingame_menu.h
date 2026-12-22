@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <map>
 #include <string>
+#include <string_view>
 
 namespace rex::ui {
 class IUISystem;
@@ -27,6 +28,8 @@ void RequestAction(int action);
 // Values written into the launcher's options file (each key's line in place, a TOML value as text: "\"on\""), as the
 // panel's: Custom Settings' choices in the song list (src/custom_settings.cpp).
 void SaveOptions(std::map<std::string, std::string> values);
+// A setting (its name without "ghwor.") changed on the phone page: shown at once, as after a change in the menu.
+void Apply(std::string_view name);
 
 // Once a frame on the game's main thread (GHWoRMainFrameHook): the panel's changes of the highway's shape and look
 // made in the script globals, then the highways made again.

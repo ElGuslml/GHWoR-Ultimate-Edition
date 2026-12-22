@@ -657,6 +657,19 @@ Lanes PosTableLanes(const uint8_t* base, uint32_t player) {
 
 void SaveOptions(std::map<std::string, std::string> values) { WriteOptions(std::move(values)); }
 
+void Apply(std::string_view name) {
+  if (name == "highway_scale" || name == "highway_width" || name == "highway_length" || name == "highway_perspective" ||
+      name == "highway_keep_speed") {
+    ApplyShape();
+  } else if (name == "highway_style" || name == "highway_opacity") {
+    ApplyLook();
+  } else if (name == "highway_image" || name == "highway_dim") {
+    highway::Reconfigure();
+  } else if (name == "lyrics_size") {
+    ApplyLyricsSize();
+  }
+}
+
 void OnMainFrame() {
   const int64_t due = g_apply_due.load(std::memory_order_acquire);
   if (!due) return;

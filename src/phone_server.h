@@ -5,7 +5,10 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
+#include <utility>
+#include <string_view>
 #include <vector>
 
 namespace ghwor::phone {
@@ -34,6 +37,14 @@ struct Server {
   static uint32_t PollList(uint32_t limit);
   // After PollList gave the first song of a playlist: its next one, 0 at the end.
   static uint32_t NextAsked();
+
+  // The other pages (src/phone_page.cpp): every other "/api/..." request with the right PIN, its path without "/api", on the
+  // server's thread. Returns the status and the JSON. Set before Start.
+  using Manager = std::function<std::pair<int, std::string>(std::string_view method, std::string_view path, const std::string& body)>;
+  static void SetManager(Manager manager);
+  // POST "/api/upload/<name>": a file of the phone, written to `folder` and then given to `received`. Set before Start.
+  static void SetUploads(std::filesystem::path folder,
+                         std::function<void(const std::filesystem::path& file, const std::string& name)> received);
 
   // The live queue: the songs after the one playing, changed on the phone while it plays. It ends when PollList is called.
   // A song of a playlist starts, `next` after it as the game has them. Changes that the game has not taken yet stay.

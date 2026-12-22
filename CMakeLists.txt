@@ -82,6 +82,8 @@ set(GHWOR_HOST_SOURCES
     src/song_clock.cpp
     src/song_lists.cpp
     src/phone_page.cpp
+    src/song_manager.cpp
+    src/web_settings.cpp
     src/phone_server.cpp
     src/song_search.cpp
     src/custom_settings.cpp
@@ -136,6 +138,24 @@ if(PS5)
     set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/recomp_launcher/guitar_hero/audio_file.cpp" PROPERTIES
         COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/ps5/msvc_stdio.h")
     target_link_libraries(ghwor_common PRIVATE recomp_launcher_audio)
+    # The launcher's importer of Clone Hero songs, for songs added while the game runs (src/song_import.h). Its files need
+    # the import tool's replacements for the Windows functions, so they are a library of their own.
+    set(import_dir "${CMAKE_CURRENT_SOURCE_DIR}/recomp_launcher")
+    file(GLOB import_sources "${import_dir}/guitar_hero/*.cpp")
+    list(FILTER import_sources EXCLUDE REGEX
+        "/page_|character_preview|drum_ai|gh_options|guitar_hero/guitar_hero\\.cpp|guitar_hero/highway\\.cpp|audio_file\\.cpp")
+    add_library(ghwor_song_import STATIC ${import_sources} "${import_dir}/iso.cpp" "${import_dir}/dlc.cpp"
+        "${import_dir}/thirdparty/meshoptimizer/simplifier.cpp" "${import_dir}/thirdparty/meshoptimizer/allocator.cpp"
+        ps5/import/compat/windows.cpp src/ps5/song_import.cpp)
+    target_include_directories(ghwor_song_import PRIVATE ps5/import/compat "${import_dir}" "${import_dir}/guitar_hero"
+        launcher src res "${import_dir}/thirdparty/stb" "${REXSDK_DIR}/thirdparty/stb"
+        "${import_dir}/thirdparty/meshoptimizer" "${import_dir}/thirdparty/dr_libs" "${import_dir}/thirdparty/opus/include")
+    target_compile_features(ghwor_song_import PRIVATE cxx_std_23)
+    target_compile_options(ghwor_song_import PRIVATE -w "SHELL:-include optional" "SHELL:-include cstring" "SHELL:-include windows.h"
+        "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/src/ps5/import_shim.h")
+    target_compile_definitions(ghwor_song_import PRIVATE qb=import_qb)  # the game has a namespace qb of its own
+    target_link_libraries(ghwor_song_import PRIVATE recomp_launcher_audio)
+    target_link_libraries(ghwor_common PRIVATE ghwor_song_import)
 else()
     add_subdirectory(native_x_renderer)
 endif()

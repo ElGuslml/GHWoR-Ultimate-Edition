@@ -8,6 +8,8 @@
 namespace ghwor::phone_page {
 
 // OnTitleLaunch: the server started, when ghwor.phone_page is on.
+// Before the game reads the Clone Hero library: the songs taken out on the phone (src/song_manager.h).
+void BeforeLibrary();
 void Start();
 // "192.168.0.10:8085" and the PIN, for the TV. Empty when the server does not run.
 std::string Address();

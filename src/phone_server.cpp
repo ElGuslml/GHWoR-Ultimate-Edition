@@ -25,6 +25,8 @@ namespace {
 
 constexpr size_t kMaxConnections = 16;
 constexpr size_t kMaxRequest = 8192;
+constexpr size_t kMaxBody = 65536;
+constexpr uint64_t kMaxUpload = uint64_t(400) << 20;
 constexpr int64_t kConnectionMs = 15000;  // a connection's whole life: a phone opens some that it never uses
 constexpr int64_t kAskedMs = 5000;
 constexpr int64_t kListMs = 1500;  // the song list counts as open this long after its last frame
@@ -36,6 +38,10 @@ int64_t Now() {
 }
 
 std::string g_pin;
+Server::Manager g_manager;    // set before Start
+std::filesystem::path g_uploads;
+std::function<void(const std::filesystem::path&, const std::string&)> g_received;
+uint32_t g_upload_number = 0;
 
 struct File {
   std::string_view path;
@@ -100,7 +106,7 @@ std::string Reply(const char* status, const char* type, std::string_view body, b
   out += keep ? "\r\nCache-Control: max-age=604800" : "\r\nCache-Control: no-store";
   out += "\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n"
          "Referrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; "
-         "script-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'\r\n\r\n";
+         "script-src 'unsafe-inline'; connect-src 'self' https://api.enchor.us; img-src 'self' https://files.enchor.us; font-src 'self'; base-uri 'none'; form-action 'none'\r\n\r\n";
   out += body;
   return out;
 }
@@ -254,7 +260,7 @@ std::string Queue(std::string_view text) {
   return Reply("200 OK", "application/json", "{\"edit\":" + std::to_string(++g_edit) + "}");
 }
 
-std::string Answer(std::string_view head) {
+std::string Answer(std::string_view head, const std::string& body) {
   const std::string_view line = head.substr(0, head.find("\r\n"));
   const size_t a = line.find(' ');
   const size_t b = a == std::string_view::npos ? a : line.find(' ', a + 1);
@@ -271,7 +277,32 @@ std::string Answer(std::string_view head) {
   if (get && path == "/api/songs") return Reply("200 OK", "application/json", SongsJson());
   if (method == "POST" && path.substr(0, kPlay.size()) == kPlay) return Play(path.substr(kPlay.size()));
   if (method == "POST" && path.substr(0, kNext.size()) == kNext) return Queue(path.substr(kNext.size()));
+  if (g_manager) {
+    const auto [status, json] = g_manager(method, path.substr(4), body);
+    return Reply(status == 200   ? "200 OK"
+                 : status == 400 ? "400 Bad Request"
+                 : status == 409 ? "409 Conflict"
+                 : status == 413 ? "413 Content Too Large"
+                 : status == 500 ? "500 Internal Server Error"
+                                 : "404 Not Found",
+                 "application/json", json);
+  }
   return Error("404 Not Found", "page");
+}
+
+// "%20" and the like of an address.
+std::string Decoded(std::string_view s) {
+  std::string out;
+  for (size_t i = 0; i < s.size(); ++i) {
+    unsigned value = 0;
+    if (s[i] == '%' && i + 2 < s.size() && std::sscanf(std::string(s.substr(i + 1, 2)).c_str(), "%2x", &value) == 1) {
+      out += char(value);
+      i += 2;
+    } else {
+      out += s[i];
+    }
+  }
+  return out;
 }
 
 struct Connection {
@@ -279,6 +310,12 @@ struct Connection {
   int64_t until = 0;
   std::string in, out;
   size_t sent = 0;
+  std::string head;    // whole: `in` is then the body
+  uint64_t body = 0;   // its size
+  std::FILE* file = nullptr;  // an upload's
+  std::filesystem::path file_path;
+  std::string file_name;
+  uint64_t written = 0;
 };
 
 bool WouldWait() { return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR; }
@@ -296,10 +333,61 @@ constexpr int kNoWait = MSG_DONTWAIT | MSG_NOSIGNAL;
 constexpr int kNoWait = MSG_DONTWAIT;
 #endif
 
+// The head is whole: an answer, or the body is waited for.
+void Begin(Connection& c, size_t end) {
+  c.head = c.in.substr(0, end);
+  c.in.erase(0, end + 4);
+  const std::string_view length = Header(c.head, "content-length");
+  if (length.empty()) return;
+  if (length.size() > 12 || length.find_first_not_of("0123456789") != std::string_view::npos) {
+    c.out = Error("400 Bad Request", "length");
+    return;
+  }
+  c.body = std::strtoull(std::string(length).c_str(), nullptr, 10);
+  constexpr std::string_view kUpload = "POST /api/upload/";
+  if (c.head.compare(0, kUpload.size(), kUpload) != 0 || !g_received) {
+    if (c.body > kMaxBody) c.out = Error("413 Content Too Large", "limit");
+    return;
+  }
+  if (std::string wrong = CheckPin(c.head); !wrong.empty()) {
+    c.out = std::move(wrong);
+  } else if (c.body > kMaxUpload || !c.body) {
+    c.out = Error("413 Content Too Large", "limit");
+  } else {
+    c.file_name = Decoded(std::string_view(c.head).substr(kUpload.size(), c.head.find(' ', kUpload.size()) - kUpload.size()));
+    c.file_path = g_uploads / ("upload-" + std::to_string(++g_upload_number) + ".part");
+    c.file = std::fopen(c.file_path.string().c_str(), "wb");
+    if (!c.file) c.out = Error("500 Internal Server Error", "file");
+  }
+}
+
+// More of the body, or all of it.
+void Body(Connection& c) {
+  if (!c.file) {
+    if (c.in.size() >= c.body) c.out = Answer(c.head, c.in.substr(0, size_t(c.body)));
+    return;
+  }
+  const size_t n = size_t(std::min<uint64_t>(c.in.size(), c.body - c.written));
+  bool ok = std::fwrite(c.in.data(), 1, n, c.file) == n;
+  c.in.clear();
+  c.written += n;
+  if (ok && c.written < c.body) return;
+  ok = std::fclose(c.file) == 0 && ok;
+  c.file = nullptr;
+  if (!ok) {
+    std::error_code ec;
+    std::filesystem::remove(c.file_path, ec);
+    c.out = Error("500 Internal Server Error", "file");
+    return;
+  }
+  g_received(c.file_path, c.file_name);
+  c.out = Reply("200 OK", "application/json", "{\"ok\":true}");
+}
+
 // One step of a connection. False: it is over. `moved`: something was received or sent.
 bool Step(Connection& c, bool& moved) {
   if (c.out.empty()) {
-    char buffer[2048];
+    static char buffer[65536];  // one thread
     const ssize_t n = recv(c.fd, buffer, sizeof(buffer), MSG_DONTWAIT);
     if (n < 0) {
       if (WouldWait()) return true;
@@ -309,13 +397,19 @@ bool Step(Connection& c, bool& moved) {
     if (n == 0) return false;
     moved = true;
     c.in.append(buffer, size_t(n));
-    const size_t end = c.in.find("\r\n\r\n");
-    if (end == std::string::npos) {
-      if (c.in.size() <= kMaxRequest) return true;
-      c.out = Error("431 Request Header Fields Too Large", "request");
-    } else {
-      c.out = Answer(std::string_view(c.in).substr(0, end));
+    if (c.file) c.until = Now() + kConnectionMs;  // an upload lives as long as it goes on
+    if (c.head.empty()) {
+      const size_t end = c.in.find("\r\n\r\n");
+      if (end == std::string::npos || end > kMaxRequest) {
+        if (c.in.size() <= kMaxRequest) return true;
+        c.out = Error("431 Request Header Fields Too Large", "request");
+      } else {
+        Begin(c, end);
+      }
     }
+    if (c.out.empty()) Body(c);
+    if (c.out.empty()) return true;
+    c.until = Now() + kConnectionMs;
   }
   const ssize_t n = send(c.fd, c.out.data() + c.sent, c.out.size() - c.sent, kNoWait);
   if (n < 0) {
@@ -408,6 +502,11 @@ void Serve() {
       Connection& c = connections[i];
       if (Step(c, moved) && now < c.until) continue;
       close(c.fd);
+      if (c.file) {  // an upload that stopped
+        std::fclose(c.file);
+        std::error_code ec;
+        std::filesystem::remove(c.file_path, ec);
+      }
       connections.erase(connections.begin() + std::ptrdiff_t(i));
     }
     if (!moved && !connections.empty()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
@@ -435,6 +534,14 @@ bool Server::Start(uint16_t port, std::string pin, std::string& error) {
   std::thread(Accept, listener, port).detach();
   std::thread(Serve).detach();
   return true;
+}
+
+void Server::SetManager(Manager manager) { g_manager = std::move(manager); }
+
+void Server::SetUploads(std::filesystem::path folder,
+                        std::function<void(const std::filesystem::path&, const std::string&)> received) {
+  g_uploads = std::move(folder);
+  g_received = std::move(received);
 }
 
 void Server::SetSongs(std::vector<Song> songs) {
@@ -527,6 +634,8 @@ bool Server::Start(uint16_t, std::string, std::string& error) {
   return false;
 }
 void Server::SetSongs(std::vector<Song>) {}
+void Server::SetManager(Manager) {}
+void Server::SetUploads(std::filesystem::path, std::function<void(const std::filesystem::path&, const std::string&)>) {}
 void Server::SetPlaying(std::string, std::string) {}
 uint32_t Server::PollList(uint32_t) { return 0; }
 uint32_t Server::NextAsked() { return 0; }

@@ -162,6 +162,14 @@ The boot's intro movie is off on a PS5 from build 22 (`ghwor.skip_intro`), and t
   listen, but `fcntl` answers "Permission denied" (build 23 had no page for that reason), so no socket is made non-blocking: one
   thread waits in `accept`, one answers with `MSG_DONTWAIT`. Plain HTTP, so the PIN is readable on the network: for a home
   network only.
+- `src/web_settings.cpp`: Customize, Controls and Settings. A chosen list of the registry's settings, each checked and saved to
+  `ghwor_options.toml` as the in-game menu does. The page has their names. The highway changes at once, most others at the
+  next start.
+- `src/song_manager.cpp`: the DLC page. The phone itself asks Chorus Encore (`https://api.enchor.us/v1/search`, open to any
+  page). The PS5 downloads the chart (`http://files.enchor.us/<md5>.sng`, plain HTTP: no TLS library here; no other host is ever
+  asked) to `/app0/songs/Downloads/`, or takes a `.sng` file that the phone sends. Between songs, the launcher's importer
+  converts it (`src/song_import.h`, a library of its own in `CMakeLists.txt`). The game reads its library only at its start, so a
+  new song shows after the next one. A song taken out is moved to `/app0/songs-removed/` at the next start, never deleted.
 - `src/phone_page.cpp`: the game's side. The PIN is random, in `phone-pin.txt` in the user data. Deleting the file changes it.
   Five wrong PINs lock the page for a minute, for every phone. The log never has the PIN.
 - The filters are the fields that the game sorts by (`$g_songlist_sort_array`): source, genre, year, length, difficulty, stars.
@@ -180,4 +188,4 @@ The boot's intro movie is off on a PS5 from build 22 (`ghwor.skip_intro`), and t
 One mistake in a script there stops all the song list's scripts, and the build does not find it: compile them on the Mac first
 with `qb::CompileFile` (`src/qb_script.cpp`).
 
-Next: the settings.
+Build 27: the launcher's pages (DLC, Customize, Controls, Settings) and a search for charts.

@@ -17,9 +17,12 @@ button{cursor:pointer;touch-action:manipulation}
 button:disabled{cursor:default}
 :focus-visible{outline:3px solid var(--text);outline-offset:2px}
 h1,h2{font-family:Display,Body,sans-serif;font-weight:400;margin:0;letter-spacing:-.02em}
-main{max-width:760px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+main{max-width:1240px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+#nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:4px;border:1px solid var(--line);border-radius:99px;background:#120b0acc;width:max-content;max-width:100%}#nav::-webkit-scrollbar{display:none}
+#nav button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:99px;background:none;color:var(--soft);font-weight:700}#nav button[aria-current=page]{background:var(--text);color:var(--on)}
 #art{position:absolute;z-index:-1;inset:0 0 auto;height:calc(256px + env(safe-area-inset-top));background:linear-gradient(#0602021a,#06020233 40%,var(--bg)),linear-gradient(90deg,#060202e6,#06020200 70%),url(art.jpg) 62% 12%/cover no-repeat}
-#hero{padding:calc(56px + env(safe-area-inset-top)) 0 16px}
+#top{padding-top:calc(14px + env(safe-area-inset-top))}
+#hero{padding:28px 0 16px}
 #hero p{margin:0 0 8px;color:var(--light);letter-spacing:.32em;font-size:13px;font-weight:700}
 #hero h1{font-size:clamp(34px,10vw,56px);line-height:1;text-shadow:0 2px 24px #000}
 .card{background:#120b0ae0;border:1px solid var(--line);border-radius:18px}
@@ -73,11 +76,33 @@ dialog::backdrop{background:#000000b3}
 #sort{width:100%}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:12px 20px;border-radius:99px;background:var(--text);color:var(--on);font-weight:700;z-index:3;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
-@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+.page h2{font-size:clamp(26px,7vw,36px);margin:28px 0 4px}.page h3{margin:28px 0 4px;color:var(--fire);font:400 16px Display,Body,sans-serif}
+.sub{display:flex;padding:4px;border:1px solid var(--line);border-radius:99px;background:#120b0a;margin:16px 0 0;max-width:420px}
+.sub button{flex:1;min-height:44px;border:0;border-radius:99px;background:none;color:var(--soft);font-weight:700}.sub button[aria-pressed=true]{background:var(--text);color:var(--on)}
+.cols{display:grid;gap:24px;margin-top:4px}.cols>*{min-width:0}
+.pick{flex:1;min-width:0;display:flex;gap:12px;align-items:center;text-align:left;background:none;border:0;padding:0;border-radius:8px}
+.pick img,.pick i{flex:none;width:52px;height:52px;border-radius:10px;background:var(--raised);object-fit:cover}
+.song.on{background:linear-gradient(90deg,#f26b3a29,#f26b3a00);box-shadow:inset 3px 0 var(--fire);padding-left:10px}
+.parts{display:flex;gap:4px;flex:none}.parts i{font:700 12px Body,sans-serif;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--raised);color:#8d827d}.parts i.y{background:#8f3315;color:#ffd9c7}
+#info{padding:16px;align-self:start}#info img{display:block;width:min(100%,260px);aspect-ratio:1;border-radius:14px;object-fit:cover;background:var(--raised);margin-bottom:14px}#info h2{font-size:24px;margin:0 0 8px;overflow-wrap:anywhere}
+#info dl{margin:0 0 16px}#info dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid #ffffff14}#info dt{color:var(--soft)}#info dd{margin:0;text-align:right;font-weight:700;overflow-wrap:anywhere}
+.note{padding:12px 16px;margin-top:16px;border-color:#f26b3a80}.tag{color:var(--light);font-weight:700}
+progress{width:100%;height:6px;margin-top:6px;accent-color:var(--fire)}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:14px 0;border-bottom:1px solid #ffffff14}
+.opt p{margin:2px 0 0;color:var(--soft);font-size:14px;max-width:62ch}.opt select{max-width:46vw}.opt .wide{grid-column:1/-1}
+.opt input[type=range]{width:100%;height:44px;padding:0;border:0;background:none;accent-color:var(--fire)}
+.sw{position:relative;width:56px;height:32px;margin:6px 0;padding:0;border:1px solid var(--line);border-radius:99px;background:var(--raised)}.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--soft);transition:transform .15s}
+.sw[aria-checked=true]{background:var(--fire);border-color:transparent}.sw[aria-checked=true]::after{transform:translateX(24px);background:var(--on)}.sw::before{content:"";position:absolute;inset:-8px 0}
+@media(min-width:1000px){.cols.split{grid-template-columns:minmax(0,1fr) 340px}#info{position:sticky;top:16px}.form{max-width:760px}}
+@media(max-width:999px){#info.empty{display:none}.cols.split #info{order:-1}}
+@media(max-width:480px){.song .parts{display:none}}
+@media(prefers-reduced-motion:reduce){#toast,.sw::after{transition:none}}
 </style></head><body><div id="art"></div><main>
 <form id="lock" hidden><h1>Warriors of Rock</h1><p>Enter the 6-digit PIN that the TV shows in the song list.</p>
 <input id="pin" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="PIN"><button id="enter" class="fire">Open</button><p id="wrong" role="alert"></p></form>
 <div id="app" hidden>
+<div id="top"><nav id="nav" aria-label="Pages"></nav></div>
+<div id="home">
 <div id="hero"><p>GUITAR HERO</p><h1>Warriors<br>of Rock</h1></div>
 <div id="now" class="card" role="status"><i id="dot"></i><div class="two"><b id="line1"></b><span id="line2"></span></div></div>
 <div id="bar"><div id="tabs" role="tablist"><button id="tab0" role="tab" aria-controls="view0">Songs</button><button id="tab1" role="tab" aria-controls="view1">Playlist</button></div>
@@ -87,6 +112,15 @@ dialog::backdrop{background:#000000b3}
 <section id="view1" role="tabpanel" aria-labelledby="tab1" hidden><h2 id="title1"></h2><div class="line"><button id="start" class="fire">Play playlist</button><button id="mix" class="pill">Shuffle</button><button id="clear" class="pill">Clear</button></div>
 <p id="total" class="hint"></p><ul id="queue"></ul>
 <h2>Saved on this phone</h2><form class="line" id="save"><input id="name" maxlength="40" placeholder="Playlist name" aria-label="Playlist name" autocomplete="off"><button class="pill">Save</button></form><ul id="saved"></ul></section>
+</div>
+<section id="dlc" class="page" hidden><h2>Custom songs</h2><p id="dlcline" class="hint"></p><div id="restart" class="card note" hidden></div>
+<div class="sub" role="group" aria-label="Custom songs"><button id="mine">My songs</button><button id="online">Find songs</button></div>
+<form id="ask" class="line"><input id="dfind" type="search" aria-label="Search" autocomplete="off" style="flex:1"><button id="go" class="fire">Search</button></form>
+<div class="line" id="dparts" role="group" aria-label="Part" style="flex-wrap:wrap"></div>
+<div id="jobs"></div>
+<div class="cols split"><div><p id="dcount" class="hint" role="status"></p><ul id="dlist"></ul><button id="dmore" class="pill" style="width:100%;margin-top:16px" hidden>Show more</button><p id="out" class="hint" hidden></p><div id="addown"></div></div><aside id="info" class="card empty" aria-live="polite"></aside></div>
+</section>
+<section id="custom" class="page form" hidden></section><section id="controls" class="page form" hidden></section><section id="settings" class="page form" hidden></section>
 </div></main>
 <dialog id="dialog" aria-labelledby="dt"><div id="sheet"><header><h2 id="dt">Filter and sort</h2><button id="reset" class="pill">Clear all</button></header><div id="groups"></div><footer><button id="done" class="fire">Show songs</button></footer></div></dialog>
 <div id="toast" role="alert"></div>
@@ -141,9 +175,9 @@ const about=s=>[s[ARTIST],s[GAME],s[YEAR]||'',s[LENGTH]?time(s[LENGTH]):''].filt
 
 function toast(t){$('toast').textContent=t;$('toast').classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('on'),4000)}
 function lock(text){clearTimeout(timer);pin='';try{localStorage.removeItem('pin')}catch(e){}if($('dialog').open)$('dialog').close();$('app').hidden=true;$('lock').hidden=false;$('wrong').textContent=text||'';$('pin').value='';$('pin').focus()}
-async function call(path,post){
+async function call(path,post,body){
   const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);
-  try{const r=await fetch('/api/'+path,{method:post?'POST':'GET',headers:{'X-Pin':pin},signal:c.signal});return{status:r.status,body:await r.json()}}
+  try{const r=await fetch('/api/'+path,{method:post?'POST':'GET',headers:{'X-Pin':pin},body:post?body||'':undefined,signal:c.signal});return{status:r.status,body:await r.json()}}
   finally{clearTimeout(t)}}
 function refused(r){
   if(r.status===401){lock(r.body.error==='wrong'?'That PIN is not right.':'');return true}
@@ -224,6 +258,141 @@ function sheet(){
 function change(q){if(live())send(q);else{queue=q;keep('queue',queue)}drawQueue();status()}
 function toggle(id){change(list().includes(id)?list().filter(x=>x!==id):[...list(),id])}
 function move(i,by){const q=[...list()];[q[i],q[i+by]]=[q[i+by],q[i]];change(q)}
+// --- The launcher's other pages.
+const PAGES=[['home','Home'],['dlc','DLC'],['custom','Customize'],['controls','Controls'],['settings','Settings']];
+let page='home';
+$('nav').append(...PAGES.map(([id,name])=>{const b=el('button','',name);b.type='button';b.dataset.id=id;b.onclick=()=>open(id);return b}));
+function open(id){page=id;for(const [p] of PAGES)$(p).hidden=p!==id;for(const b of $('nav').children){if(b.dataset.id===id){b.setAttribute('aria-current','page');b.scrollIntoView({block:'nearest',inline:'center'})}else b.removeAttribute('aria-current')}
+  scrollTo(0,0);if(id==='dlc'){readLibrary();drawDlc()}else if(id!=='home')readSettings()}
+async function send2(path,body){
+  try{const r=await call(path,true,body);if(refused(r))return false;if(r.status===200)return true;
+    toast({there:'That song is already in the list.',elsewhere:'This song is not in the songs folder.',limit:'That is too much at once.',value:'The game does not take this value.'}[r.body.error]||'The game did not take this.')}
+  catch(e){toast('No answer from the game.')}return false}
+
+// Custom songs: those on the PS5 (the launcher's library), and Chorus Encore's search, asked by this phone itself.
+let have=null,online=false,results=[],found=0,pageNo=0,asked=null,chosen=null,partOf='',asking=false,libTimer=0,shownDlc=PAGE;
+const FINDER='https://api.enchor.us/v1/search',FILES='https://files.enchor.us/';
+const same=s=>fold([s.title,s.artist,s.charter].join('|'));
+const plain=t=>String(t||'').replace(/<[^>]*>/g,'').trim();
+async function readLibrary(){
+  clearTimeout(libTimer);
+  try{const r=await call('library');if(refused(r))return;if(r.status!==200)throw 0;const was=JSON.stringify(have);have=r.body;if(JSON.stringify(have)!==was)drawDlc()}
+  catch(e){if(!have)$('dlcline').textContent='The song library does not answer.'}
+  if(page==='dlc'&&!document.hidden)libTimer=setTimeout(readLibrary,have&&have.jobs.some(j=>j.state!=='done'&&j.state!=='failed')?1500:10000)}
+async function search(more){
+  const w=$('dfind').value.trim();if(!more&&!w){toast('Type a song or an artist first.');return}
+  if(asking)return;asking=true;$('go').disabled=$('dmore').disabled=true;$('dcount').textContent='Searching\u2026';
+  if(!more){asked={w,partOf};pageNo=0;results=[];chosen=null}
+  try{const r=await fetch(FINDER,{method:'POST',headers:{'Content-Type':'application/json'},referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000),body:JSON.stringify({search:asked.w,page:pageNo+1,instrument:asked.partOf||null,difficulty:null,drumType:null,drumsReviewed:false,sort:null})});
+    if(r.status===429){toast('Too many searches. Wait a minute.');throw 0}if(!r.ok)throw 0;
+    const b=await r.json();pageNo++;found=b.found;const seen=new Set(results.map(x=>x.md5));
+    for(const x of b.data)if(/^[0-9a-f]{32}$/.test(x.md5)&&!seen.has(x.md5)){seen.add(x.md5);
+      const lv=[x.diff_guitar,x.diff_bass,x.diff_drums,x.diff_vocals],ins=(x.notesData&&x.notesData.instruments)||[];
+      results.push({md5:x.md5,title:plain(x.name)||'No title',artist:plain(x.artist),album:plain(x.album),charter:plain(x.charter),genre:plain(x.genre),year:plain(x.year),length:Math.round((x.song_length||0)/1000),
+        has:['guitar','bass','drums','vocals'].map((k,i)=>ins.includes(k)||(!ins.length&&lv[i]>=0)),levels:lv,art:/^[0-9a-f]{32}$/.test(x.albumArtMd5||'')?FILES+x.albumArtMd5+'.jpg':''})}}
+  catch(e){toast('The search did not answer. Is the phone on the internet?')}
+  asking=false;$('go').disabled=$('dmore').disabled=false;drawDlc()}
+function parts(s){const d=el('div','parts');['Guitar','Bass','Drums','Vocals'].forEach((n,i)=>{const has=s.has?s.has[i]:s.levels[i]>0,c=el('i',has?'y':'',n[0]);c.title=n+(has?'':': none');d.append(c)});return d}
+const line=s=>[s.artist,s.year,s.length?time(s.length):'',s.charter&&'by '+s.charter].filter(Boolean).join(' \u00b7 ');
+const jobOf=s=>have&&s.md5&&have.jobs.find(j=>j.md5===s.md5);
+function stateOf(s){const j=jobOf(s);if(j)return{waiting:'Waiting',loading:'Loading '+j.percent+' %',converting:have.playing?'Converts after this song':'Converting',done:'Ready after a restart',failed:'Failed'}[j.state];
+  return have&&have.songs.some(x=>same(x)===same(s))?'In your songs':''}
+function pickSong(s){chosen=s;drawDlc();if(innerWidth<1000)$('info').scrollIntoView({block:'start'})}
+function drawDlc(){
+  const w=fold($('dfind').value).split(/\s+/).filter(Boolean),own=have?have.songs:[];
+  $('mine').setAttribute('aria-pressed',!online);$('online').setAttribute('aria-pressed',online);$('go').hidden=!online;
+  $('dfind').placeholder=online?'Song, artist, album or charter':'Search my songs';
+  $('dlcline').textContent=have?many(own.length,'song')+' on the PS5'+(have.free?' \u00b7 '+Math.floor(have.free/1024)+' GB free':''):'';
+  $('dparts').replaceChildren(...['guitar','bass','drums','vocals'].map(k=>pill(k[0].toUpperCase()+k.slice(1),null,partOf===k,()=>{partOf=partOf===k?'':k;shownDlc=PAGE;if(online&&asked&&$('dfind').value.trim())search();drawDlc()})));
+  const add=own.filter(s=>s.new).length,cut=own.filter(s=>s.removed).length;$('restart').hidden=!add&&!cut;
+  $('restart').textContent='Close the game on the PS5 and start it again to finish: '+[add&&many(add,'new song'),cut&&many(cut,'song')+' to take out'].filter(Boolean).join(', ')+'.';
+  const jobs=have?have.jobs:[];
+  $('jobs').replaceChildren(...(jobs.length?[el('h3','','Downloads'),...[...jobs].reverse().map(j=>{const s={md5:j.md5,title:j.title};const t={waiting:'Waiting',loading:'Loading '+j.percent+' %',converting:have.playing?'Converts when this song ends':'Converting for the game',done:'Ready after the next start of the game',failed:'Failed: '+j.error}[j.state];
+    const li=row(j.title,t);if(j.state==='loading'){const p=el('progress');p.max=100;p.value=j.percent;li.firstChild.append(p)}
+    if(j.state==='failed'&&j.md5)li.append(pill('Try again',null,null,async()=>{if(await send2('get/'+j.md5,j.title))readLibrary()}));return li}),
+    ...(jobs.some(j=>j.state==='done'||j.state==='failed')?[pill('Clear finished',null,null,async()=>{if(await send2('clear'))readLibrary()})]:[])]:[]));
+  const k=['guitar','bass','drums','vocals'].indexOf(partOf);
+  const rows=online?results:own.filter(s=>{const t=fold([s.title,s.artist,s.album,s.charter].join(' '));return w.every(x=>t.includes(x))&&(k<0||s.levels[k]>0)});
+  $('dcount').textContent=online?(asking?'Searching\u2026':asked?many(found,'chart')+' on Chorus Encore':'Search the charts that Clone Hero players share on Chorus Encore. The PS5 downloads the one that you choose. Many charts hold commercial recordings, so check that you may use them.'):have?many(rows.length,'song'):'';
+  const key=s=>s.md5||s.id;
+  $('dlist').replaceChildren(...(online?rows:rows.slice(0,shownDlc)).map(s=>{const li=el('li','song'+(chosen&&key(chosen)===key(s)?' on':'')),b=el('button','pick'),d=el('div','two');b.type='button';
+    if(online){const im=s.art?el('img'):el('i');if(s.art){im.loading='lazy';im.alt='';im.referrerPolicy='no-referrer';im.src=s.art}b.append(im)}
+    const st=online?stateOf(s):s.removed?'Taken out at the next start':s.new?'New: ready after a restart':'';
+    d.append(el('b','',s.title),el('span','',line(s)));if(st)d.append(el('span','tag',st));b.append(d);b.onclick=()=>pickSong(s);li.append(b,parts(s));
+    if(online&&(!st||st==='Failed'))li.append(icon('down','Download '+s.title,()=>get(s)));return li}));
+  $('dmore').hidden=online?!(asked&&results.length&&results.length<found):rows.length<=shownDlc;
+  $('out').hidden=online||!have||!have.left_out.length;if(have)$('out').textContent=many(have.left_out.length,'file')+' in the songs folder could not be used: '+have.left_out.slice(0,20).map(l=>l.name).join(', ')+'.';
+  $('addown').hidden=online;drawInfo()}
+async function get(s){if(await send2('get/'+s.md5,s.artist?s.artist+' - '+s.title:s.title)){toast(s.title+' downloads to the PS5');readLibrary()}}
+function drawInfo(){
+  const s=chosen&&(chosen.md5?chosen:have&&have.songs.find(x=>x.id===chosen.id)),box=$('info');box.classList.toggle('empty',!s);
+  if(!s){box.replaceChildren(el('p','hint','Choose a song to see more about it.'));return}
+  const out=[];if(s.art){const im=el('img');im.alt='';im.referrerPolicy='no-referrer';im.src=s.art;out.push(im)}
+  out.push(el('h2','',s.title));const dl=el('dl');
+  for(const [n,v] of [['Artist',s.artist],['Album',s.album&&s.album+(s.year?' ('+s.year+')':'')],['Charter',s.charter],['Length',s.length?time(s.length):''],['Genre',s.genre],['Difficulty',['G','B','D','V'].map((p,i)=>(s.has?s.has[i]:s.levels[i]>0)?p+' '+(s.levels[i]>=0?s.levels[i]:'?'):'').filter(Boolean).join('  ')]])if(v){const d=el('div');d.append(el('dt','',n),el('dd','',v));dl.append(d)}
+  out.push(dl);
+  if(s.md5){const st=stateOf(s),b=el('button','fire',st&&st!=='Failed'?st:'Download to the PS5');b.type='button';b.disabled=!!st&&st!=='Failed'&&st!=='In your songs';if(st==='In your songs')b.textContent='Download again';b.onclick=()=>get(s);out.push(b)}
+  else out.push(pill(s.removed?'Keep this song':'Take out of the game',null,null,async()=>{
+    if(!s.removed&&!confirm('Take out '+s.title+'? At the next start the game moves its files to the songs-removed folder. Nothing is deleted.'))return;
+    if(await send2((s.removed?'keep/':'remove/')+s.id))readLibrary()}));
+  box.replaceChildren(...out)}
+$('mine').onclick=()=>{online=false;chosen=null;$('dfind').value='';drawDlc()};$('online').onclick=()=>{online=true;chosen=null;$('dfind').value=asked?asked.w:'';drawDlc()};
+$('ask').onsubmit=e=>{e.preventDefault();$('dfind').blur();if(online)search()};
+$('dfind').oninput=()=>{if(!online){shownDlc=PAGE;drawDlc()}};
+$('dmore').onclick=()=>{if(online)search(true);else{shownDlc+=PAGE;drawDlc()}};
+{const h=el('h3','','Add your own file'),p=el('p','hint','A .sng chart from this phone or computer, up to 400 MB.'),f=el('input'),b=pill('Choose a file',null,null,()=>f.click());f.type='file';f.accept='.sng';f.hidden=true;b.style.marginTop='12px';
+  f.onchange=()=>{const x=f.files[0];if(!x)return;const q=new XMLHttpRequest();b.disabled=true;q.open('POST','/api/upload/'+encodeURIComponent(x.name));q.setRequestHeader('X-Pin',pin);q.upload.onprogress=e=>{b.textContent='Sending '+Math.floor(e.loaded*100/e.total)+' %'};
+    q.onloadend=()=>{b.disabled=false;b.textContent='Choose a file';f.value='';toast(q.status===200?x.name+' is on the PS5':'The file did not arrive.');readLibrary()};q.send(x)};$('addown').append(h,p,b,f)}
+
+// The settings: the game gives the values and what each can be, this page the words.
+const ONOFF={on:'On',off:'Off',true:'On',false:'Off'};
+const SECTIONS={
+custom:['Customize',[
+ ['Note highway',[['highway_image','Picture','The picture on the note highway.'],['highway_style','Style',''],['highway_dim','Darken pictures','For bright pictures.'],['highway_scale','Size','','%'],['highway_width','Width','','%'],['highway_length','Length','A longer highway shows the notes earlier.','%'],['highway_perspective','Perspective','Lower is flatter, higher is steeper.','%'],['highway_opacity','Opacity','Below 100 % the stage shows through.','%'],['highway_keep_speed','Keep the note speed','The notes keep their speed with another perspective.'],['hit_window_band','Show the hit window','A gray band shows where you can hit a note.']]],
+ ['Note effects',[['fx_hit_burst','Flames on a hit',''],['fx_sustain','Sparks on long notes',''],['fx_open_note','Wave on open notes',''],['fx_star_power_burst','Blue burst in Star Power','']]],
+ ['Bands and guests',[['auto_assign_characters','Artists play their own songs','For imported artists.',{all:'All parts',bots:'Only parts that nobody plays',off:'Off'}],['imported_band_look_ghm','Metallica','',{off:'Off',normal:'Normal',alternate:'80s look',zombie:'Zombies'}],['imported_band_look_ghvh','Van Halen','',{off:'Off',normal:'Normal',alternate:'Retro look'}],['imported_kit_ghvh','Alex Van Halen\u2019s drum kit',''],['imported_guests_gh3','Guests of Guitar Hero III',''],['imported_guests_gha','Guests of GH: Aerosmith',''],['imported_guests_ghwt','Guests of World Tour',''],['imported_guests_ghm','Guests of GH: Metallica',''],['imported_guests_gh5','Guests of Guitar Hero 5',''],['imported_guests_bh','Guests of Band Hero','']]],
+ ['Venues',[['imported_venues','Venues of the other games',''],['imported_encore_intro','Encore intro in those venues',''],['crowd','Crowd','']]]]],
+controls:['Controls',[
+ ['Frets',[['hid.keybind_a','Green',''],['hid.keybind_b','Red',''],['hid.keybind_y','Yellow',''],['hid.keybind_x','Blue',''],['hid.keybind_left_shoulder','Orange','']]],
+ ['Strum and menus',[['hid.keybind_dpad_up','Strum up, menu up',''],['hid.keybind_dpad_down','Strum down, menu down',''],['hid.keybind_dpad_left','Menu left',''],['hid.keybind_dpad_right','Menu right','']]],
+ ['In a song',[['hid.keybind_song_star','Star Power',''],['hid.keybind_song_whammy','Whammy','']]],
+ ['Buttons',[['hid.keybind_start','Start, pause','A press of the knob always works too.'],['hid.keybind_back','Back, Select','']]]]],
+settings:['Settings',[
+ ['Gameplay',[['hit_preset','How notes are judged','',{wor:'Warriors of Rock',casual:'Casual (easier)',precise:'Precise (stricter)',custom:'Custom'}],['hit_window_ms','Hit window','Only with Custom.',' ms'],['strum_leniency_ms','Strum leniency','Only with Custom.',' ms'],['infinite_front_end','Early hammer-ons','Only with Custom.'],['anti_ghosting','Anti-ghosting','Only with Custom.'],['strum_miss_overstrum','A missed strum breaks the streak','Only with Custom.'],['sustain_leniency_ms','Long note leniency','How long you can let go of a long note.',' ms'],['clonehero_notes','Clone Hero note types','Chords in tap sections and extended long notes.'],['show_lyrics','Show the lyrics','When nobody sings.'],['lyrics_size','Lyrics size','','%']]],
+ ['Sound',[['miss_lower','Lower your part on a miss',''],['miss_volume','Volume of your part on a miss','','%'],['whammy_sound','Whammy bends the sound',''],['speed_keep_pitch','Keep the pitch at other speeds',''],['star_power_reverb','World Tour\u2019s Star Power echo','']]],
+ ['Menus',[['skip_intro','Skip the intro video',''],['songlist_ignore_the','Sort without \u201cThe\u201d','']]],
+ ['Picture effects',[['fx_bloom','Bloom',''],['fx_color','Color correction',''],['fx_grain','Film grain',''],['fx_vignette','Dark corners',''],['fx_depth_of_field','Depth of field',''],['fx_motion_blur','Motion blur',''],['fx_ambient_occlusion','Ambient occlusion','']]]]]};
+// The CRKD guitar's keys on dial 9 as the game gets them (src/ps5/ps5_keyboard.cpp).
+const KEYS={D:'Green fret',F:'Red fret',J:'Yellow fret',K:'Blue fret',L:'Orange fret',Up:'Strum up',Down:'Strum down',Left:'Knob left',Right:'Knob right',PageDown:'Tilt, CTRL or D-pad up',Space:'D-pad left or right',B:'D-pad down',Slash:'Whammy bar',Return:'Enter',Escape:'Escape',Backspace:'Backspace',X:'X'};
+let options=null,pictures=[],changed=false;
+async function readSettings(){
+  try{const r=await call('settings');if(refused(r))return;if(r.status!==200)throw 0;options=new Map(r.body.settings.map(s=>[s.name,s]));pictures=r.body.pictures}
+  catch(e){toast('No answer from the game.')}
+  drawSettings()}
+function drawSettings(){
+  const def=SECTIONS[page];if(!def)return;const box=$(page),out=[el('h2','',def[0])];
+  if(!options){box.replaceChildren(out[0],el('p','hint','The settings are not here yet.'));return}
+  out.push(el('p','hint',page==='controls'?'For the CRKD guitar on dial 9. A change works after the next start of the game. If a control stops working, change it back here.':'Settings with \u21bb change at the next start of the game. The others change at once.'));
+  for(const [name,rows] of def[1]){const list=rows.map(option).filter(Boolean);if(list.length)out.push(el('h3','',name),...list)}
+  box.replaceChildren(...out)}
+async function store(s,v,again){const old=s.value;s.value=v;if(await send2('setting/'+s.name,v)){if(!s.live&&!changed){changed=true;toast('Saved. It changes at the next start of the game.')}}else{s.value=old;again=true}if(again)drawSettings()}
+function option([id,title,help,words]){
+  const s=options.get(id.includes('.')?id:'ghwor.'+id);if(!s)return null;
+  const box=el('div','opt'),d=el('div');d.append(el('b','',title+(s.live||page==='controls'?'':' \u21bb')));if(help)d.append(el('p','',help));box.append(d);
+  if(s.values==='@keys'){keys(box,s,title);return box}
+  const range=/^(\d+):(\d+):(\d+)$/.exec(s.values),unit=typeof words==='string'?words:'';
+  if(!s.values||s.values==='on|off'){const yes=s.values?'on':'true',no=s.values?'off':'false',b=el('button','sw');b.type='button';b.setAttribute('role','switch');b.setAttribute('aria-label',title);b.setAttribute('aria-checked',s.value===yes);
+    b.onclick=()=>{const v=s.value===yes?no:yes;b.setAttribute('aria-checked',v===yes);store(s,v)};box.append(b)}
+  else if(range){const v=el('b','',s.value+unit),i=el('input','wide');i.type='range';[i.min,i.max,i.step]=range.slice(1);i.value=s.value;i.setAttribute('aria-label',title);i.oninput=()=>{v.textContent=i.value+unit};i.onchange=()=>store(s,i.value);box.append(v,i)}
+  else{const e=el('select');e.setAttribute('aria-label',title);const list=s.values==='@pictures'?[['','Of the game'],['<random>','Random'],...pictures.map(p=>[p,p.replace(/\.\w+$/,'')])]:s.values.split('|').map(v=>[v,words&&words[v]||ONOFF[v]||v.charAt(0).toUpperCase()+v.slice(1)+(unit||(id==='highway_dim'&&+v?'%':''))]);
+    if(!list.some(x=>x[0]===s.value))list.push([s.value,s.value]);e.append(...list.map(([v,t])=>new Option(t,v,false,v===s.value)));e.onchange=()=>store(s,e.value);box.append(e)}
+  return box}
+function keys(box,s,title){
+  const have=s.value.split(',').map(k=>k.trim()).filter(Boolean),set=el('div','set wide');
+  set.append(...have.map(k=>{const b=pill((KEYS[k]||k)+' \u2715',null,null,()=>store(s,have.filter(x=>x!==k).join(','),true));b.setAttribute('aria-label','Remove '+(KEYS[k]||k)+' from '+title);return b}));
+  const e=el('select');e.setAttribute('aria-label','Add a control to '+title);e.append(new Option('Add\u2026',''),...Object.entries(KEYS).filter(([k])=>!have.includes(k)).map(([k,t])=>new Option(t,k)));
+  e.onchange=()=>{if(e.value)store(s,[...have,e.value].join(','),true)};box.append(e,set)}
+
 function drawQueue(){
   $('queue').replaceChildren(...list().map((id,i)=>{
     const s=byId.get(id),t=s?s[TITLE]:'Song not in the game';
@@ -273,6 +442,6 @@ $('save').onsubmit=e=>{e.preventDefault();const name=$('name').value.trim();if(!
 $('more').onclick=()=>{shown+=PAGE;draw()};
 $('reset').onclick=()=>{sort=0;unpick()};
 $('done').onclick=()=>$('dialog').close();$('dialog').onclick=e=>{if(e.target===$('dialog'))$('dialog').close()};
-document.onvisibilitychange=()=>{if(!document.hidden&&pin)tick()};
-show(0);if(pin)tick();else lock();
+document.onvisibilitychange=()=>{if(!document.hidden&&pin){tick();if(page==='dlc')readLibrary()}};
+$('nav').firstChild.setAttribute('aria-current','page');show(0);if(pin)tick();else lock();
 </script></body></html>

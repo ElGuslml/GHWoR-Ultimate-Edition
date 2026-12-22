@@ -137,6 +137,7 @@ class GhworApp : public rex::app::TitleApp {
   // is title.game_root, as without it.
   rex::Result<std::shared_ptr<rex::filesystem::IFileSystemProvider>> CreateGameSource() override {
     std::vector<rex::filesystem::MountSource> overlays;
+    ghwor::phone_page::BeforeLibrary();
     if (std::shared_ptr<rex::filesystem::IFileSystemProvider> library = clonehero_songs::CreateProvider()) {
       overlays.push_back({{}, std::move(library)});
     }

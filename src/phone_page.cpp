@@ -2,6 +2,8 @@
 
 #include "guest_qb.h"
 #include "phone_server.h"
+#include "song_manager.h"
+#include "web_settings.h"
 #include "settings.h"
 #include "song_search.h"
 
@@ -38,6 +40,13 @@ std::string LoadPin() {
   return text;
 }
 
+#ifdef __PROSPERO__
+constexpr const char* kSongs = "/app0/songs";
+std::filesystem::path LibraryFolder() {
+  return ghwor::SettingValue<std::filesystem::path>("app.user_root", {}) / "clonehero";
+}
+#endif
+
 // The song playing and those after it in $current_playlist (the game takes a song out of it when the song ends).
 void TellStarted(const uint8_t* base) {
   using namespace guest_qb;
@@ -59,6 +68,15 @@ void LogTrouble() {
 
 }  // namespace
 
+void BeforeLibrary() {
+#ifdef __PROSPERO__
+  if (!ghwor::GetSettings().phone_page.Get()) return;
+  if (const int moved = song_manager::ApplyRemovals(kSongs, LibraryFolder())) {
+    REXLOG_INFO("[songs] {} songs moved to songs-removed, as asked for on the phone", moved);
+  }
+#endif
+}
+
 void Start() {
   if (!ghwor::GetSettings().phone_page.Get()) return;
   const int port = ghwor::GetSettings().phone_page_port.Get();
@@ -76,6 +94,15 @@ void Start() {
     return;
   }
   g_pin = LoadPin();
+#ifdef __PROSPERO__
+  song_manager::Start(kSongs, LibraryFolder(), [](const std::string& line) { REXLOG_INFO("{}", line); });
+  phone::Server::SetUploads(song_manager::UploadFolder(), song_manager::Received);
+#endif
+  phone::Server::SetManager([](std::string_view method, std::string_view path, const std::string& body) {
+    if (path == "/settings" || path.starts_with("/setting/")) return web_settings::Handle(method, path, body);
+    song_manager::Reply r = song_manager::Handle(method, path, body);
+    return std::pair<int, std::string>{r.status, std::move(r.json)};
+  });
   std::string error;
   if (!phone::Server::Start(uint16_t(port), g_pin, error)) {
     REXLOG_WARN("[phone page] port {} cannot be opened ({}): no page", port, error);
@@ -93,6 +120,7 @@ std::string Pin() { return g_on ? g_pin : ""; }
 void Playing(const std::string& title, const std::string& artist) {
   if (!g_on) return;
   phone::Server::SetPlaying(title, artist);
+  song_manager::SetPlaying(!title.empty());
   LogTrouble();
 }
 
