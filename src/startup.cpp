@@ -262,13 +262,9 @@ constexpr Default kDefaults[] = {
     {"hid.keybind_left_shoulder", "L"},
     {"hid.keybind_dpad_up", "Up"},
     {"hid.keybind_dpad_down", "Down"},
-#ifdef __PROSPERO__
-    // Page Down: the CRKD Les Paul's CTRL button (its Star Power button), its D-pad up and its tilt. Space: its D-pad
-    // left and right.
-    {"hid.keybind_back", "Space,Backspace,PageDown"},
-#else
+    // On the PS5, Space is the CRKD Les Paul's D-pad left and right. Its CTRL button, D-pad up and tilt are one key,
+    // Page Down, left out here: a tilt in a song's pause opened the highway's menu (build 16).
     {"hid.keybind_back", "Space,Backspace"},
-#endif
 #ifdef __PROSPERO__
     // Escape: the CRKD Les Paul's knob pressed in, on dial 9. B: its D-pad down.
     {"hid.keybind_start", "Return,X,Escape,B"},
