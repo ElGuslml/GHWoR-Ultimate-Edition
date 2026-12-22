@@ -131,3 +131,17 @@ the game cannot tell them apart: other keys can be set in the CRKD CTRL app.
 ## Licences
 
 The PS5 files that come from re:Blue keep their BSD-3-Clause notice (`ps5/licenses/`). The PS5 toolkits are GPL-3.0.
+
+## A PS5's buttons and words
+
+`ps5/ui/ps5_ui.py <data/compressed> <out>` makes changed copies of three packs and of `compress.toc.xen` (build 21):
+
+- `ui_shared`: the button font `buttons_x360.fnt`, which every prompt of the game draws from. Y X B A, LB RB LT RT, BACK and START are the
+  PlayStation symbols, L1 R1 L2 R2, TOUCH PAD and OPTIONS. The two small guitar buttons are D-PAD and KNOB, for the CRKD Les Paul on dial 9.
+- `qs`: 104 English texts ("Xbox LIVE", "Xbox 360 Headset", "gamer profile", "achievements"). The other languages are as on the disc.
+- `tutorial_vocals`: the three pictures of an Xbox 360 controller.
+
+The drawings are ours (`ps5/ui/art.py`). The packs hold the game's data and are not in git. The originals are in
+`content/ui-original` of the staged builds. Pack facts: a chunk's "next size" and the pack's length are rounded up to 2048; the table's size
+is that length plus 128 a chunk. The table has no checksum of a pack.
+The runtime's own menus use the same names (`rexglue-sdk/src/ui/overlay/pad_symbol.h`); a disc there has the fret's color.
