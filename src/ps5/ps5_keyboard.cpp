@@ -3,14 +3,13 @@
 //
 // SDL has no PS5 keyboard, so a thread reads libSceKeyboard and pushes SDL key events for the game's window; the SDK's
 // keyboard pad (hid.mnk_mode, src/startup.cpp) plays them. The console's key codes are USB HID usages, as SDL's
-// scancodes are. The data layout is OpenOrbis' (include/orbis/_types/keyboard.h). The library is loaded at run time:
-// without it the game runs without a keyboard.
+// scancodes are. The data layout is OpenOrbis' (include/orbis/_types/keyboard.h). The library is imported as
+// libScePad is: sceKernelDlsym finds none of its functions (build 4).
 #include "ps5_keyboard.h"
 
 #include <SDL3/SDL.h>
 
 #include <algorithm>
-#include <array>
 #include <bitset>
 #include <chrono>
 #include <cstdint>
@@ -19,10 +18,10 @@
 
 extern "C" {
 int sceSysmoduleLoadModule(uint16_t id);
-int sceKernelLoadStartModule(const char* path, size_t args, const void* argp, uint32_t flags, void* option, int* result);
-int sceKernelDlsym(int handle, const char* symbol, void** address);
-const char* sceKernelGetFsSandboxRandomWord(void);
 int sceUserServiceGetInitialUser(int32_t* user);
+int sceKeyboardInit(void);
+int sceKeyboardOpen(int32_t user, int32_t type, int32_t index, void* param);
+int sceKeyboardReadState(int32_t handle, void* data);
 }
 
 namespace {
@@ -39,36 +38,6 @@ struct KeyboardData {
   uint16_t keys[32];
   uint8_t spare[256];  // room, should the console's structure be longer
 };
-
-struct Library {
-  int (*init)() = nullptr;
-  int (*open)(int32_t user, int32_t type, int32_t index, void* param) = nullptr;
-  int (*read_state)(int32_t handle, KeyboardData* data) = nullptr;
-};
-
-bool Load(Library& library) {
-  const int sysmodule = sceSysmoduleLoadModule(kKeyboardModule);
-  std::array<char, 128> sandbox{};
-  const char* word = sceKernelGetFsSandboxRandomWord();
-  std::snprintf(sandbox.data(), sandbox.size(), "/%s/common/lib/libSceKeyboard.sprx", word ? word : "system");
-  int module = -1;
-  for (const char* path : {static_cast<const char*>(sandbox.data()), "/system/common/lib/libSceKeyboard.sprx",
-                           "libSceKeyboard.sprx"}) {
-    module = sceKernelLoadStartModule(path, 0, nullptr, 0, nullptr, nullptr);
-    if (module >= 0) {
-      break;
-    }
-  }
-  if (module >= 0) {
-    sceKernelDlsym(module, "sceKeyboardInit", reinterpret_cast<void**>(&library.init));
-    sceKernelDlsym(module, "sceKeyboardOpen", reinterpret_cast<void**>(&library.open));
-    sceKernelDlsym(module, "sceKeyboardReadState", reinterpret_cast<void**>(&library.read_state));
-  }
-  const bool found = library.init && library.open && library.read_state;
-  std::fprintf(stderr, "[keyboard] sysmodule 0x%08x, module 0x%08x, functions %s\n", unsigned(sysmodule),
-               unsigned(module), found ? "found" : "missing");
-  return found;
-}
 
 // KEYJAM's frets on the keys src/startup.cpp gives them (green, red, yellow, blue, orange).
 SDL_Scancode Translate(size_t usage) {
@@ -105,11 +74,9 @@ Keys Held(const KeyboardData& data) {
 
 void Run() {
   using namespace std::chrono_literals;
-  Library library;
-  if (!Load(library)) {
-    return;
-  }
-  std::fprintf(stderr, "[keyboard] init 0x%08x\n", unsigned(library.init()));
+  const int module = sceSysmoduleLoadModule(kKeyboardModule);
+  const int init = sceKeyboardInit();
+  std::fprintf(stderr, "[keyboard] module 0x%08x, init 0x%08x\n", unsigned(module), unsigned(init));
   int32_t user = -1;
   sceUserServiceGetInitialUser(&user);
   int handle = -1;
@@ -118,7 +85,7 @@ void Run() {
   Keys logged;  // each key's code once, to find a guitar's other controls
   for (;;) {
     if (handle < 0) {
-      handle = library.open(user, 0, 0, nullptr);
+      handle = sceKeyboardOpen(user, 0, 0, nullptr);
       if (handle != last_error) {
         std::fprintf(stderr, "[keyboard] open 0x%08x\n", unsigned(handle));
         last_error = handle;
@@ -129,7 +96,7 @@ void Run() {
       }
     }
     KeyboardData data{};
-    const int result = library.read_state(handle, &data);
+    const int result = sceKeyboardReadState(handle, &data);
     if (result != last_error && result < 0) {
       std::fprintf(stderr, "[keyboard] read 0x%08x\n", unsigned(result));
       last_error = result;
