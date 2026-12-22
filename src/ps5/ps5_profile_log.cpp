@@ -24,7 +24,8 @@
 
 extern "C" {
 extern const char __ehdr_start[] __attribute__((weak, visibility("hidden")));
-extern const char etext[] __attribute__((weak));
+// The read only data after the code: the title's linker layout has no etext.
+extern const char __eh_frame_hdr_start[] __attribute__((weak));
 }
 
 namespace {
@@ -160,7 +161,7 @@ uint64_t ProcessNs() {
 
 void Run() {
   g_text_begin = reinterpret_cast<uint64_t>(__ehdr_start);
-  g_text_end = reinterpret_cast<uint64_t>(etext);
+  g_text_end = reinterpret_cast<uint64_t>(__eh_frame_hdr_start);
   struct sigaction action{};
   action.sa_flags = SA_SIGINFO | SA_RESTART;
   action.sa_sigaction = OnSample;
