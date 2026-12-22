@@ -516,6 +516,62 @@ void PatchVenueMenu(Text& t) {
   t.Insert(Need(t.Find(kState), kState), kVenueWorBack);
 }
 
+// --- quickplay_choose_random_venue (the random venue: the game's start, Party Play's start and changes) ---------------
+// The game draws among LevelZoneArray's venues unlocked and switched on, at random each time. Our draw
+// (kVenueDrawScripts, always): the imported venues switched on join them (not online with someone else), a venue with
+// an encore entry once (then its encore stage half the time), and no venue comes twice until every one has had its turn
+// (ghwor_venue_bag; Gustavo, 2026-12-21: "Sí, con la bolsa justa"; local_docs/179 decision 9, local_docs/191).
+void PatchVenueDraw(Text& t) {
+  constexpr std::string_view kCount = "GetArraySize <unlocked_levels>";
+  constexpr std::string_view kChange = "Change current_level = ( <unlocked_levels> [ <random_int> ] )";
+  t.Insert(Need(t.Find(kChange), kChange) + 1,
+           "// The venue drawn into this round's bag; an imported venue's encore stage half the time (local_docs/191).\n"
+           "ghwor_venue_draw_chosen");
+  t.Insert(Need(t.Find(kCount), kCount),
+           "// The imported venues too, and the venues not drawn yet this round (local_docs/191).\n"
+           "ghwor_venue_draw_candidates levels = <unlocked_levels> allow_current_venue = <allow_current_venue>\n"
+           "<unlocked_levels> = <levels>");
+}
+
+// --- debug_menu_build_change_venue_menu, its name builder (the debug menu's In Game > Change Venue) ------------------
+// Issue #31: the list was LevelZoneArray's, which has no imported venue. Every imported entry (the encore ones too)
+// after the game's; choosing one is the game's debug_select_venue, which loads it and plays the song again in it.
+constexpr std::string_view kDebugVenues = R"qb(// The imported venues (local_docs/191, issue #31), each entry, after the game's.
+games = ( ( $imported_venue_menu ) . games )
+GetArraySize <games>
+if ( <array_size> > 0 )
+    num_games = <array_size>
+    g = 0
+    begin
+        venues = ( ( <games> [ <g> ] ) . venues )
+        GetArraySize <venues>
+        if ( <array_size> > 0 )
+            num_venues = <array_size>
+            i = 0
+            begin
+                level_checksum = ( ( <venues> [ <i> ] ) . id )
+                AddArrayElement array = <array> element = { level_checksum = <level_checksum> }
+                i = ( <i> + 1 )
+            repeat <num_venues>
+        endif
+        g = ( <g> + 1 )
+    repeat <num_games>
+endif)qb";
+
+void PatchDebugVenues(Text& t) {
+  constexpr std::string_view kReturn = "return item_params = <array>";
+  t.Insert(Need(t.Find(kReturn), kReturn), kDebugVenues);
+}
+
+void PatchDebugVenueName(Text& t) {
+  constexpr std::string_view kReturn = "return name = <level_name>";
+  t.Insert(Need(t.Find(kReturn), kReturn),
+           "// An imported venue's encore entry (local_docs/191): its title and zone are the normal one's.\n"
+           "if StructureContains structure = $imported_venue_encore_zones <level_checksum>\n"
+           "    FormatText textname = level_name qs\"%a %b\" a = <level_name> b = \"(Encore)\"\n"
+           "endif");
+}
+
 // --- freeplay_pause_generate_entries_venue, create_freeplay_menu (Party Play's venue menu by game) -------------------
 // Party Play's pause menu (Options > Venue) listed LevelZoneArray only, which has no imported venue: Gustavo saw two
 // venues there, the two his profile's Quest had unlocked, while the lobby had every imported one (local_docs/191).
@@ -1959,6 +2015,9 @@ constexpr Patcher kPatchers[] = {
     {"band_lobby_build_select_venue_submenu", PatchVenueMenu},
     {"freeplay_pause_generate_entries_venue", PatchFreeplayVenueMenu},
     {"create_freeplay_menu", PatchFreeplayMenu},
+    {"quickplay_choose_random_venue", PatchVenueDraw, true},
+    {"debug_menu_build_change_venue_menu", PatchDebugVenues},
+    {"debug_menu_change_venue_menu_name_builder", PatchDebugVenueName},
     {"create_crowd_models", PatchCrowdModels},
     {"Transition_SelectTransition", PatchTransitionSelect},
     {"band_lobby_VenueText", PatchVenueText},
@@ -4644,6 +4703,96 @@ endif
 endscript
 )qb";
 
+// The random venue's fair draw (our quickplay_choose_random_venue, PatchVenueDraw; local_docs/191). Loaded with or
+// without anything imported: the imported venues' globals are only read when the menu of them has a game.
+constexpr std::string_view kVenueDrawScripts = R"qb(
+// The candidates: the game's (levels: unlocked, switched on, not in its rotation's exceptions, the current one out
+// when it asks so), the imported venues switched on (not online with someone else: the other side needs the venue),
+// a venue with an encore entry once; then those not drawn this round (ghwor_venue_bag), or all of them again when each
+// has had its turn.
+script ghwor_venue_draw_candidates
+RequireParams struct{[n:levels,allow_current_venue],all}
+all = <levels>
+if GlobalExists struct{name=imported_venue_menu}
+    games = ( ( $imported_venue_menu ) . games )
+    GetArraySize <games>
+    if ( <array_size> > 0 )
+        num_games = <array_size>
+        if NOT imported_online_with_others
+            current_venue = ( $current_level )
+            if StructureContains structure = $imported_venue_base_of <current_venue>
+                current_venue = ( ( $imported_venue_base_of ) . <current_venue> )
+            endif
+            g = 0
+            begin
+                venues = ( ( <games> [ <g> ] ) . venues )
+                GetArraySize <venues>
+                if ( <array_size> > 0 )
+                    num_venues = <array_size>
+                    i = 0
+                    begin
+                        venue = ( <venues> [ <i> ] )
+                        if NOT StructureContains structure = <venue> encore
+                            venue_id = ( <venue> . id )
+                            add = 1
+                            if ( <allow_current_venue> = false )
+                                if ( <venue_id> = <current_venue> )
+                                    add = 0
+                                endif
+                            endif
+                            if ( <add> = 1 )
+                                AddArrayElement array = <all> element = <venue_id>
+                                all = <array>
+                            endif
+                        endif
+                        i = ( <i> + 1 )
+                    repeat <num_venues>
+                endif
+                g = ( <g> + 1 )
+            repeat <num_games>
+        endif
+    endif
+endif
+fresh = [ ]
+GetArraySize <all>
+if ( <array_size> > 0 )
+    num_all = <array_size>
+    i = 0
+    begin
+        level = ( <all> [ <i> ] )
+        if NOT StructureContains structure = $ghwor_venue_bag <level>
+            AddArrayElement array = <fresh> element = <level>
+            fresh = <array>
+        endif
+        i = ( <i> + 1 )
+    repeat <num_all>
+endif
+GetArraySize <fresh>
+if ( <array_size> = 0 )
+    // A new round.
+    Change ghwor_venue_bag = { }
+    fresh = <all>
+endif
+return levels = <fresh>
+endscript
+
+// The venue drawn (current_level) into this round's bag; an imported venue with an encore entry plays it half the time.
+script ghwor_venue_draw_chosen
+chosen = ( $current_level )
+bag = ( $ghwor_venue_bag )
+AddParam structure_name = bag name = <chosen> value = 1
+Change ghwor_venue_bag = <bag>
+if GlobalExists struct{name=imported_venue_encore_of}
+    if StructureContains structure = $imported_venue_encore_of <chosen>
+        GetRandomValue a = 0 b = 1 integer name = coin
+        if ( <coin> = 1 )
+            Change current_level = ( ( $imported_venue_encore_of ) . <chosen> )
+        endif
+    endif
+endif
+endscript
+)qb";
+
 // The calibration's step (local_docs/179 step 1): 10 ms while the orange fret is held on the device calibrating
 // (GetHeldPattern's bit 1: green 65536, red 4096, yellow 256, blue 16, orange 1; a controller's LB, the keyboard's
 // orange key), else the game's 1 ms.
@@ -5827,6 +5976,7 @@ bool CompileOwn(std::vector<qb::Script>& out, std::string* error, bool with_impo
   if (!qb::CompileFile(kSongListScripts, out, error)) return false;
   if (!qb::CompileFile(kCustomSettingsScripts, out, error)) return false;
   if (!qb::CompileFile(kCalibrationScripts, out, error)) return false;
+  if (!qb::CompileFile(kVenueDrawScripts, out, error)) return false;
   if (!with_imports) return true;
   return qb::CompileFile(kOwnScripts, out, error) && qb::CompileFile(kBandScripts, out, error) &&
          qb::CompileFile(kVenueScripts, out, error);
