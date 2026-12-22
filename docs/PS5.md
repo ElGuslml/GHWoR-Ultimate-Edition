@@ -1,6 +1,6 @@
 # GHWoR Ultimate Edition on a jailbroken PS5
 
-**Status (22 December 2026): build 3 runs on a PS5 Slim (firmware 13.42) at 60 frames per second, at normal speed and with sound.** A full song is not confirmed yet.
+**Status (22 December 2026): build 12 runs on a PS5 Slim (firmware 13.42) at a steady 60 frames per second, with sound.** The user confirmed the guitar in a song. Build 13 (sharper picture, more stored shaders) is built and installed, and not measured yet.
 
 Faults found on the console:
 
@@ -77,6 +77,21 @@ Packages are read with `pread` on the PS5 (`src/filesystem/container.cpp` in the
 reading all of it: 14 packages of 3 GB took 12.7 s to list. `ps5/tests/package-reader-test.sh` compares both ways.
 
 A song's pause, BACK: the menu that picks an imported highway.
+
+## Picture and shaders (build 13)
+
+Drawn at 2560x1440, smoothed (FXAA), then enlarged to 4K with contrast adaptive sharpening. Shaders seen in earlier
+starts are compiled before the game draws. Keep `userdata/cache` and `radv-shader-cache`: an empty cache has nothing to
+prepare. A new object's shader compiles in the background, and the object shows a few frames later.
+
+To turn a part off, add its line to `/app0/ps5-env.txt` and restart the game:
+
+| Line | Effect |
+|---|---|
+| `REX_GPU_RESOLUTION_SCALE_X=1` and `REX_GPU_RESOLUTION_SCALE_Y=1` | Draws at 1280x720 |
+| `REX_GPU_XENOS_SWAP_POST_EFFECT=none` | No edge smoothing |
+| `REX_GPU_XENOS_PRESENT_SHARPNESS=0` | No sharpening |
+| `REX_GPU_VULKAN_ASYNC_NO_WAIT=false` | Waits for each new shader |
 
 ## Guitar: CRKD Gibson Les Paul
 
