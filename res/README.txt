@@ -330,5 +330,5 @@ MORE INFORMATION
 
 {MORE_INFO}
 
-GHWoRRecomp's own code is under the MIT license (LICENSE). It is built on the ReXGlue SDK and other
+GHWoRRecomp's own code is under the GNU GPL version 3 (LICENSE). It is built on the ReXGlue SDK and other
 components under their own licenses: see THIRD_PARTY_NOTICES.md and the "licenses" folder.
