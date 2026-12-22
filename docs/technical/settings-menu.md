@@ -28,7 +28,10 @@ go on behind it. If a song starts loading (another player chose one, online), it
 **How it works.**
 - The SDK's part is the game menu (`rex::ui::GameMenuConfig`) with sections and with two buttons
   (`IUISystem::SetSettingsMenu`). START waits up to 0.12 s for BACK before the game reads it, because the game acts on it; BACK waits
-  too, except while a song plays, where it is Star Power.
+  too, except while a song plays, where it is Star Power. One of them let go sooner goes first to what opens or answers at
+  the press (the pause's [highway menu](ingame-menu.md) with BACK, the invite card with START), then to the game. A button
+  still held as a dialog closes is no press at all until released: the START that accepts the on-screen keyboard was handed to
+  the song list, and chose the first song of a [search](song-search.md).
 - `src/settings_menu.cpp` makes the rows from the launcher's own tables (`launcher/game.h`) and texts (`launcher/game.cpp`,
   the launcher's `texts.cpp`), compiled into the game as well. So a row says the same in both, in the five languages.
 - Changes are written into `ghwor_options.toml` as the menu closes, and the launcher reads it again after the game.
