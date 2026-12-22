@@ -690,7 +690,13 @@ void Register(rex::ui::IUISystem& ui, const std::filesystem::path& options_path)
     config.button = rex::hid::kPadBack;
     config.hold_seconds = 0.0f;  // BACK does nothing in the pause menu: its press opens ours
     config.dim = 0.0f;           // the highway behind is what the rows change
+#ifdef __PROSPERO__
+    // Neither device has a button named BACK (docs/PS5.md, the guitar's keys).
+    config.card_label = "Highway settings";
+    config.card_rows = {{"Guitar", "D-PAD LEFT / RIGHT"}, {"Controller", "PRESS TOUCH PAD"}};
+#else
     config.card_label = "Highway";
+#endif
     ui.SetGameMenu(std::move(config));
     REXLOG_INFO("[ingame menu] BACK in a song's pause opens the highway's menu (ui.game_menu = false turns it off)");
   });

@@ -81,7 +81,8 @@ drum charts that the launcher makes with its AI, and the microphone.
 Packages are read with `pread` on the PS5 (`src/filesystem/container.cpp` in the SDK). A mapped file there costs the time of
 reading all of it: 14 packages of 3 GB took 12.7 s to list. `ps5/tests/package-reader-test.sh` compares both ways.
 
-A song's pause, BACK: the menu that picks an imported highway.
+A song's pause, BACK (the guitar's D-pad left or right, a click of the DualSense's touch pad): the menu that picks an
+imported highway. From build 21 the pause's card names both.
 
 ## Picture and shaders (build 13)
 
