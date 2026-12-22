@@ -2118,7 +2118,11 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
     const std::string line = address.empty() ? "" : "Phone: http://" + address + "   PIN " + ghwor::phone_page::Pin();
     if (!SetGlobal(base, arena, QbKey("ghwor_phone_on"), kTypeInteger, address.empty() ? 0 : 1) ||
         !SetGlobal(base, arena, QbKey("ghwor_phone_text"), kTypeWideString, GuestWideString(base, arena, line)) ||
-        !SetGlobal(base, arena, QbKey("ghwor_phone_song"), kTypeName, QbKey("none"))) {
+        !SetGlobal(base, arena, QbKey("ghwor_phone_song"), kTypeName, QbKey("none")) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_next"), kTypeName, QbKey("none")) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_current"), kTypeName, QbKey("none")) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_queue"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_started"), kTypeInteger, 0)) {
       REXLOG_WARN("[phone page] its globals not made: the phone cannot start a song");
     }
   }

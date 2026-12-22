@@ -2,8 +2,6 @@
 
 #ifndef _WIN32
 
-#include "phone_page_html.h"
-
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
@@ -15,6 +13,8 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <mutex>
 #include <string_view>
 #include <thread>
@@ -37,11 +37,28 @@ int64_t Now() {
 
 std::string g_pin;
 
+struct File {
+  std::string_view path;
+  const char *name, *type;
+  std::string bytes;
+};
+File g_files[] = {{"/", "index.html", "text/html; charset=utf-8", {}},
+                  {"/art.jpg", "art.jpg", "image/jpeg", {}},
+                  {"/display.ttf", "display.ttf", "font/ttf", {}},
+                  {"/body.ttf", "body.ttf", "font/ttf", {}},
+                  {"/bold.ttf", "bold.ttf", "font/ttf", {}}};
+
 std::mutex g_mutex;  // all below
 std::vector<Song> g_songs;
 uint32_t g_revision = 0;
 std::string g_title, g_artist;
-uint32_t g_asked = 0;
+std::vector<uint32_t> g_asked;  // asked for on the phone, not taken by the game yet
+std::vector<uint32_t> g_taken;  // the rest of the playlist that the game takes now
+uint32_t g_limit = 1;
+bool g_running = false;  // a playlist plays: g_next can be changed
+bool g_changed = false;  // changed on the phone, not taken by the game yet
+std::vector<uint32_t> g_next;
+uint32_t g_edit = 0;  // each change of g_next: a phone with an old one is told so
 int64_t g_asked_at = 0;
 int64_t g_list_at = -kListMs * 2;
 
@@ -73,15 +90,16 @@ void AppendJson(std::string& out, std::string_view s) {
   out += '"';
 }
 
-std::string Reply(const char* status, const char* type, std::string_view body) {
+std::string Reply(const char* status, const char* type, std::string_view body, bool keep = false) {
   std::string out = "HTTP/1.1 ";
   out += status;
   out += "\r\nContent-Type: ";
   out += type;
   out += "\r\nContent-Length: " + std::to_string(body.size());
-  out += "\r\nConnection: close\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n"
+  out += keep ? "\r\nCache-Control: max-age=604800" : "\r\nCache-Control: no-store";
+  out += "\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n"
          "Referrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; "
-         "script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'\r\n\r\n";
+         "script-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'\r\n\r\n";
   out += body;
   return out;
 }
@@ -126,14 +144,27 @@ std::string CheckPin(std::string_view head) {
   return Error("401 Unauthorized", "wrong");
 }
 
+// With g_mutex held.
+uint32_t TakeNext() {
+  if (g_taken.empty()) return 0;
+  const uint32_t id = g_taken.back();
+  g_taken.pop_back();
+  return id;
+}
+
 std::string StateJson() {
   std::lock_guard lock(g_mutex);
   const int64_t now = Now();
   std::string out = "{\"list\":";
   out += now - g_list_at < kListMs ? "true" : "false";
   out += ",\"asked\":";
-  out += g_asked && now - g_asked_at < kAskedMs ? "true" : "false";
-  out += ",\"revision\":" + std::to_string(g_revision) + ",\"title\":";
+  out += !g_asked.empty() && now - g_asked_at < kAskedMs ? "true" : "false";
+  out += ",\"running\":";
+  out += g_running ? "true" : "false";
+  out += ",\"edit\":" + std::to_string(g_edit) + ",\"next\":[";
+  for (size_t i = 0; i < g_next.size(); ++i) out += (i ? "," : "") + std::to_string(g_next[i]);
+  out += "]";
+  out += ",\"limit\":" + std::to_string(g_limit) + ",\"revision\":" + std::to_string(g_revision) + ",\"title\":";
   AppendJson(out, g_title);
   out += ",\"artist\":";
   AppendJson(out, g_artist);
@@ -143,7 +174,7 @@ std::string StateJson() {
 std::string SongsJson() {
   std::lock_guard lock(g_mutex);
   std::string out = "{\"revision\":" + std::to_string(g_revision) + ",\"songs\":[";
-  out.reserve(g_songs.size() * 96 + 64);
+  out.reserve(g_songs.size() * 140 + 64);
   for (size_t i = 0; i < g_songs.size(); ++i) {
     const Song& s = g_songs[i];
     if (i) out += ',';
@@ -155,30 +186,67 @@ std::string SongsJson() {
     AppendJson(out, s.album);
     out += ',';
     AppendJson(out, s.genre);
+    out += ',';
+    AppendJson(out, s.source);
+    for (const int32_t n : s.numbers) out += ',' + std::to_string(n);
     out += ']';
   }
   return out + "]}";
 }
 
-std::string Play(std::string_view id_text) {
-  uint32_t id = 0;
-  if (id_text.empty() || id_text.size() > 10) return Error("400 Bad Request", "song");
+// Checksums in decimal, a comma between two. False: not that.
+bool ReadIds(std::string_view text, std::vector<uint32_t>& ids) {
   uint64_t value = 0;
-  for (const char c : id_text) {
-    if (c < '0' || c > '9') return Error("400 Bad Request", "song");
-    value = value * 10 + uint64_t(c - '0');
+  size_t digits = 0;
+  for (size_t i = 0; i <= text.size(); ++i) {
+    if (i < text.size() && text[i] >= '0' && text[i] <= '9' && digits < 10) {
+      value = value * 10 + uint64_t(text[i] - '0');
+      ++digits;
+      continue;
+    }
+    if ((i < text.size() && text[i] != ',') || !digits || !value || value > 0xFFFFFFFFull) return false;
+    ids.push_back(uint32_t(value));
+    value = digits = 0;
   }
-  if (value > 0xFFFFFFFFull) return Error("400 Bad Request", "song");
-  id = uint32_t(value);
+  return true;
+}
+
+// With g_mutex held.
+bool AllKnown(const std::vector<uint32_t>& ids) {
+  return std::all_of(ids.begin(), ids.end(), [](uint32_t id) {
+    return std::any_of(g_songs.begin(), g_songs.end(), [&](const Song& s) { return s.id == id; });
+  });
+}
+
+// A song, or a playlist, started from the song list.
+std::string Play(std::string_view text) {
+  std::vector<uint32_t> ids;
+  if (!ReadIds(text, ids)) return Error("400 Bad Request", "song");
   std::lock_guard lock(g_mutex);
-  if (!id || std::none_of(g_songs.begin(), g_songs.end(), [&](const Song& s) { return s.id == id; })) {
-    return Error("404 Not Found", "song");
-  }
+  if (!AllKnown(ids)) return Error("404 Not Found", "song");
   const int64_t now = Now();
   if (now - g_list_at >= kListMs) return Error("409 Conflict", "closed");
-  g_asked = id;
+  if (ids.size() > g_limit) return Error("413 Content Too Large", "limit");
+  g_asked = std::move(ids);
   g_asked_at = now;
   return Reply("200 OK", "application/json", "{\"ok\":true}");
+}
+
+// "<edit>/<songs>": the whole live queue again, none for an empty one. `edit` is the one that the phone saw.
+std::string Queue(std::string_view text) {
+  const size_t slash = text.find('/');
+  std::vector<uint32_t> ids;
+  if (slash == std::string_view::npos || (slash + 1 < text.size() && !ReadIds(text.substr(slash + 1), ids))) {
+    return Error("400 Bad Request", "song");
+  }
+  std::lock_guard lock(g_mutex);
+  if (!g_running) return Error("409 Conflict", "ended");
+  if (text.substr(0, slash) != std::to_string(g_edit)) return Error("409 Conflict", "changed");
+  if (!AllKnown(ids)) return Error("404 Not Found", "song");
+  if (ids.size() + 1 > g_limit) return Error("413 Content Too Large", "limit");
+  g_next = std::move(ids);
+  g_changed = true;
+  return Reply("200 OK", "application/json", "{\"edit\":" + std::to_string(++g_edit) + "}");
 }
 
 std::string Answer(std::string_view head) {
@@ -188,13 +256,16 @@ std::string Answer(std::string_view head) {
   if (b == std::string_view::npos) return Error("400 Bad Request", "request");
   const std::string_view method = line.substr(0, a), path = line.substr(a + 1, b - a - 1);
   const bool get = method == "GET";
-  if (get && path == "/") return Reply("200 OK", "text/html; charset=utf-8", kPhonePage);
+  for (const File& f : g_files) {
+    if (get && path == f.path && !f.bytes.empty()) return Reply("200 OK", f.type, f.bytes, path != "/");
+  }
   if (path.substr(0, 5) != "/api/") return Error("404 Not Found", "page");
   if (std::string wrong = CheckPin(head); !wrong.empty()) return wrong;
-  constexpr std::string_view kPlay = "/api/play/";
+  constexpr std::string_view kPlay = "/api/play/", kNext = "/api/next/";
   if (get && path == "/api/state") return Reply("200 OK", "application/json", StateJson());
   if (get && path == "/api/songs") return Reply("200 OK", "application/json", SongsJson());
   if (method == "POST" && path.substr(0, kPlay.size()) == kPlay) return Play(path.substr(kPlay.size()));
+  if (method == "POST" && path.substr(0, kNext.size()) == kNext) return Queue(path.substr(kNext.size()));
   return Error("404 Not Found", "page");
 }
 
@@ -340,6 +411,14 @@ void Serve() {
 
 }  // namespace
 
+bool Server::LoadFiles(const std::filesystem::path& folder) {
+  for (File& f : g_files) {
+    std::ifstream in(folder / f.name, std::ios::binary);
+    f.bytes.assign(std::istreambuf_iterator<char>(in), {});
+  }
+  return !g_files[0].bytes.empty();
+}
+
 bool Server::Start(uint16_t port, std::string pin, std::string& error) {
   g_pin = std::move(pin);
   if (g_pin.empty()) {
@@ -355,6 +434,7 @@ bool Server::Start(uint16_t port, std::string pin, std::string& error) {
 
 void Server::SetSongs(std::vector<Song> songs) {
   std::lock_guard lock(g_mutex);
+  if (songs == g_songs) return;
   g_songs = std::move(songs);
   ++g_revision;
 }
@@ -365,13 +445,46 @@ void Server::SetPlaying(std::string title, std::string artist) {
   g_artist = std::move(artist);
 }
 
-uint32_t Server::PollList() {
+uint32_t Server::PollList(uint32_t limit) {
   std::lock_guard lock(g_mutex);
   const int64_t now = Now();
   g_list_at = now;
-  const uint32_t asked = now - g_asked_at < kAskedMs ? g_asked : 0;
-  g_asked = 0;
-  return asked;
+  g_limit = std::max(limit, 1u);
+  if (g_running) {
+    g_running = g_changed = false;
+    g_next.clear();
+    ++g_edit;
+  }
+  g_taken.clear();
+  if (now - g_asked_at < kAskedMs) g_taken.swap(g_asked);
+  g_asked.clear();
+  std::reverse(g_taken.begin(), g_taken.end());  // the next one last
+  return TakeNext();
+}
+
+uint32_t Server::NextAsked() {
+  std::lock_guard lock(g_mutex);
+  return TakeNext();
+}
+
+void Server::SongStarted(uint32_t song, std::vector<uint32_t> next) {
+  std::lock_guard lock(g_mutex);
+  if (!g_running || !g_changed) {
+    g_next = std::move(next);
+    g_changed = false;
+  } else if (!g_next.empty() && g_next.front() == song) {
+    g_next.erase(g_next.begin());  // changed while this song loaded
+  }
+  g_running = true;
+  ++g_edit;
+}
+
+bool Server::TakeQueue() {
+  std::lock_guard lock(g_mutex);
+  if (!g_running || !g_changed) return false;
+  g_changed = false;
+  g_taken.assign(g_next.rbegin(), g_next.rend());
+  return true;
 }
 
 std::string Server::TakeTrouble() {
@@ -402,13 +515,17 @@ std::string LocalAddress() {
 #else
 
 namespace ghwor::phone {
+bool Server::LoadFiles(const std::filesystem::path&) { return false; }
 bool Server::Start(uint16_t, std::string, std::string& error) {
   error = "not made for Windows";
   return false;
 }
 void Server::SetSongs(std::vector<Song>) {}
 void Server::SetPlaying(std::string, std::string) {}
-uint32_t Server::PollList() { return 0; }
+uint32_t Server::PollList(uint32_t) { return 0; }
+uint32_t Server::NextAsked() { return 0; }
+void Server::SongStarted(uint32_t, std::vector<uint32_t>) {}
+bool Server::TakeQueue() { return false; }
 std::string Server::TakeTrouble() { return {}; }
 std::string LocalAddress() { return {}; }
 }  // namespace ghwor::phone

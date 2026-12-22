@@ -1600,6 +1600,10 @@ void PatchSongListCreate(Text& t) {
            "ghwor_song_search_reset\nif ( $ghwor_phone_on = 1 )\nSpawnScriptNow ghwor_phone_watch\nendif");
 }
 
+// The phone's live queue: our ghwor_phone_song_started and ghwor_phone_queue_sync.
+void PatchPhoneStarted(Text& t) { t.Insert(1, "ghwor_phone_song_started"); }
+void PatchPhoneQueue(Text& t) { t.Insert(1, "ghwor_phone_queue_sync"); }
+
 // --- Custom Settings (src/custom_settings.cpp, local_docs/174; our scripts ghwor_cs_* in kCustomSettingsScripts) ----
 // The panel's pages of our types are ours (ghwor_cs_panel), and the song's options are our list (ghwor_cs_main_array:
 // the game's with our item after "Play Song" and without "Download Similar Songs").
@@ -1940,6 +1944,11 @@ constexpr Patcher kPatchers[] = {
     {"songlist_create_default_user_control_helpers", PatchSongListHelpers, true},
     {"songlist_options_setup_menu", PatchOptionsSetup, true},
     {"songlist_create", PatchSongListCreate, true},
+    // The phone's live queue (src/phone_page.cpp).
+    {"quickplay_song_started", PatchPhoneStarted, true},
+    {"GuitarEvent_SongWon_Spawned", PatchPhoneQueue, true},
+    {"GuitarEvent_SongFailed_Spawned", PatchPhoneQueue, true},
+    {"quickplay_skip_song", PatchPhoneQueue, true},
     // Custom Settings (local_docs/174).
     {"ui_create_songlist_options", PatchCustomSettingsFlags, true},
     {"invalidate_globaltags", PatchCustomSettingsLocked, true},
@@ -4424,11 +4433,25 @@ begin
             if NOT ( <song> = none )
                 songlist_component : GetSingleTag struct{savegame_device}
                 get_savegame_from_controller controller = <savegame_device>
-                if IsSongSelectable song = <song> savegame = <savegame>
+                // One song or a playlist: the songs that cannot be played are left out, and the list on the TV stays as
+                // it was when none can.
+                <chosen> = 0
+                begin
+                    if IsSongSelectable song = <song> savegame = <savegame>
+                        if ( <chosen> = 0 )
+                            songlist_clear
+                        endif
+                        <chosen> = ( <chosen> + 1 )
+                        AddArrayElement array = ( $current_playlist ) element = <song>
+                        Change current_playlist = <array>
+                    endif
+                    <song> = ( $ghwor_phone_next )
+                    if ( <song> = none )
+                        break
+                    endif
+                repeat
+                if ( <chosen> > 0 )
                     play_band_lobby_complete_sfx
-                    songlist_clear
-                    AddArrayElement array = ( $current_playlist ) element = <song>
-                    Change current_playlist = <array>
                     SpawnScriptNow songlist_continue
                     wait struct{60,gameframe}
                 else
@@ -4447,6 +4470,55 @@ begin
     endif
     wait struct{1,gameframe}
 repeat
+endscript
+
+// The live queue: a song of Quickplay started (the end of quickplay_song_started).
+script ghwor_phone_song_started
+if ( $ghwor_phone_on = 1 )
+    if ( $is_network_game = 0 )
+        Playlist_GetCurrentSong
+        Change ghwor_phone_current = <current_song>
+        <told> = ( $ghwor_phone_started )
+    endif
+endif
+endscript
+
+// The songs after the one playing as the phone has them now, before the game asks for the next: the first line of
+// GuitarEvent_SongWon_Spawned, GuitarEvent_SongFailed_Spawned and quickplay_skip_song. As the game itself makes a playlist:
+// the song playing is its first and its current one. $current_playlist is the song list's copy.
+script ghwor_phone_queue_sync
+if NOT ( $ghwor_phone_on = 1 )
+    return
+endif
+if ( $is_network_game = 1 )
+    return
+endif
+if ( $g_songlist_infinite_playlist = 1 )
+    return
+endif
+gamemode_gettype
+if NOT ( <type> = quickplay )
+    return
+endif
+if ( $ghwor_phone_queue = 1 )
+    get_savegame_from_controller controller = ( $primary_controller )
+    Playlist_GetCurrentSong
+    <array> = [ ]
+    AddArrayElement array = <array> element = <current_song>
+    Playlist_Clear
+    Playlist_AddSong song = <current_song>
+    begin
+        <song> = ( $ghwor_phone_next )
+        if ( <song> = none )
+            break
+        endif
+        if IsSongSelectable song = <song> savegame = <savegame>
+            Playlist_AddSong song = <song>
+            AddArrayElement array = <array> element = <song>
+        endif
+    repeat
+    Change current_playlist = <array>
+endif
 endscript
 
 // A new song list (its first opening, and after a song): no search. The list's component keeps its filterspec

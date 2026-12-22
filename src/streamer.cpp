@@ -303,6 +303,8 @@ uint32_t CurrentSong(const uint8_t* base) {
 
 namespace ghwor::streamer {
 
+std::string TextOf(const uint8_t* base, uint32_t component) { return ComponentText(base, component); }
+
 void Start() {
   if (!On()) return;
   REXLOG_INFO("[streamer] the song playing written to {} (format \"{}\")", FilePath().string(),

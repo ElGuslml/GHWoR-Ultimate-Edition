@@ -14,7 +14,9 @@ std::string Address();
 std::string Pin();
 // The song playing (src/streamer.cpp), empty when it ends.
 void Playing(const std::string& title, const std::string& artist);
-// From src/debug_menu.cpp's "$name" hook: $ghwor_phone_song reads as the song asked for on the phone, once, else none.
+// From src/debug_menu.cpp's "$name" hook: $ghwor_phone_song reads as the song asked for on the phone, once, else
+// none, and $ghwor_phone_next as each further song of a playlist. $ghwor_phone_queue is 1 when the phone changed the songs after
+// the one playing. Reading $ghwor_phone_started tells the phone that $ghwor_phone_current plays, from $current_playlist.
 bool OnResolve(uint8_t* base, uint32_t component);
 
 }  // namespace ghwor::phone_page

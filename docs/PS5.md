@@ -153,18 +153,28 @@ The boot's intro movie is off on a PS5 from build 22 (`ghwor.skip_intro`), and t
 ## The phone page
 
 `ghwor.phone_page` (on for a PS5, off elsewhere) serves a page for a phone on the home network, on port 8085
-(`ghwor.phone_page_port`), while the game runs. Step 1, in build 24: search the songs, see the one playing, start one.
+(`ghwor.phone_page_port`), while the game runs. Build 24: search the songs, see the one playing, start one
+(started from a phone on 23 December). Build 25: the launcher's look, filters, playlists and the live queue.
 
-- `src/phone_server.cpp`: the web server and its page (`src/phone_page_html.h`). It knows nothing of the game, so it runs on a
-  Mac for tests. A PS5 title may bind and listen, but `fcntl` answers "Permission denied" (build 23 had no page for that
-  reason), so no socket is made non-blocking: one thread waits in `accept`, one answers with `MSG_DONTWAIT`. Plain HTTP, so the PIN is readable on the network: for a home network only.
+- `ps5/phone/`: the page (`index.html`), the launcher's artwork (`launcher/art/background.jpg`, cut and made smaller) and its
+  fonts. `ps5/build.sh` copies the folder into the title folder. A change of the page needs no new eboot, only a restart.
+- `src/phone_server.cpp`: the web server. It knows nothing of the game, so it runs on a Mac for tests. A PS5 title may bind and
+  listen, but `fcntl` answers "Permission denied" (build 23 had no page for that reason), so no socket is made non-blocking: one
+  thread waits in `accept`, one answers with `MSG_DONTWAIT`. Plain HTTP, so the PIN is readable on the network: for a home
+  network only.
 - `src/phone_page.cpp`: the game's side. The PIN is random, in `phone-pin.txt` in the user data. Deleting the file changes it.
-  Five wrong PINs lock the page for a minute, for every phone.
+  Five wrong PINs lock the page for a minute, for every phone. The log never has the PIN.
+- The filters are the fields that the game sorts by (`$g_songlist_sort_array`): source, genre, year, length, difficulty, stars.
+  `song_search::SongsIfChanged` reads them from the song list, again each time that the list opens.
 - `ghwor_phone_watch` (`src/imported_scripts.cpp`): runs while the song list exists. It shows the address and the PIN, and starts
-  a song as the game's `songlist_play_song_shortcut` does. Only in Quickplay's song list, not online and not from a pause.
-- The log never has the PIN. The highway's card in a pause shows the address and the PIN too.
+  a song or a playlist as the game's `songlist_play_song_shortcut` does. Only in Quickplay's song list, not online.
+- The live queue (build 25): while a song plays, the phone changes the songs after it. The server keeps them, and
+  `ghwor_phone_queue_sync` makes the game's playlist again (the song playing, then the queue) as the first line of
+  `GuitarEvent_SongWon_Spawned`, `GuitarEvent_SongFailed_Spawned` and `quickplay_skip_song`, before the game asks for the next.
+  `ghwor_phone_song_started` (in `quickplay_song_started`) tells the page what plays and what follows. Each change has a number,
+  so that two phones cannot undo each other's.
 
 One mistake in a script there stops all the song list's scripts, and the build does not find it: compile them on the Mac first
 with `qb::CompileFile` (`src/qb_script.cpp`).
 
-Next: playlists, then the settings.
+Next: the settings.

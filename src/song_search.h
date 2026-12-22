@@ -19,7 +19,8 @@ void SetCharters(std::unordered_map<uint32_t, std::string> charters);
 // the component was written here.
 bool OnResolve(uint8_t* base, uint32_t component);
 
-// The song list's songs for the phone page, when the game's list is another than at the last call. The game's thread.
-bool SongsIfChanged(const uint8_t* base, std::vector<ghwor::phone::Song>& songs);
+// The song list's songs for the phone page, when the game's list is another than at the last call or
+// `again` is set. The game's thread.
+bool SongsIfChanged(const uint8_t* base, bool again, std::vector<ghwor::phone::Song>& songs);
 
 }  // namespace song_search

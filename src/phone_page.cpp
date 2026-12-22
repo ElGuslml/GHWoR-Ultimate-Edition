@@ -7,6 +7,8 @@
 
 #include <rex/logging/log_category.h>
 
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -36,6 +38,21 @@ std::string LoadPin() {
   return text;
 }
 
+// The song playing and those after it in $current_playlist (the game takes a song out of it when the song ends).
+void TellStarted(const uint8_t* base) {
+  using namespace guest_qb;
+  const uint32_t current = GlobalNode(base, QbKey("ghwor_phone_current")), list = GlobalNode(base, QbKey("current_playlist"));
+  const uint32_t song = current ? L32(base, current + 12) : 0;
+  std::vector<uint32_t> next;
+  if (list && base[list + 2] == kTypeArray) {
+    const std::vector<uint32_t> songs = ArrayWords(base, L32(base, list + 12));
+    const auto at = std::find(songs.begin(), songs.end(), song);
+    if (at != songs.end()) next.assign(at + 1, songs.end());
+  }
+  REXLOG_INFO("[phone page] song {:08X} plays, {} after it", song, next.size());
+  phone::Server::SongStarted(song, std::move(next));
+}
+
 void LogTrouble() {
   if (const std::string trouble = phone::Server::TakeTrouble(); !trouble.empty()) REXLOG_WARN("[phone page] {}", trouble);
 }
@@ -47,6 +64,15 @@ void Start() {
   const int port = ghwor::GetSettings().phone_page_port.Get();
   if (port < 1024 || port > 65535) {
     REXLOG_WARN("[phone page] ghwor.phone_page_port {} is not between 1024 and 65535: no page", port);
+    return;
+  }
+#ifdef __PROSPERO__
+  const std::filesystem::path folder = "/app0/phone";
+#else
+  const std::filesystem::path folder = "phone";
+#endif
+  if (!phone::Server::LoadFiles(folder)) {
+    REXLOG_WARN("[phone page] no index.html in {}: no page", folder.string());
     return;
   }
   g_pin = LoadPin();
@@ -72,21 +98,50 @@ void Playing(const std::string& title, const std::string& artist) {
 
 bool OnResolve(uint8_t* base, uint32_t component) {
   using namespace guest_qb;
-  static const uint32_t key = QbKey("ghwor_phone_song"), none = QbKey("none");
+  static const uint32_t first = QbKey("ghwor_phone_song"), next = QbKey("ghwor_phone_next"), none = QbKey("none"),
+                        limit_key = QbKey("g_max_playlist_size");
   const uint8_t type = base[component + 2];  // as song_search::OnResolve
-  if ((type != kTypeName && type != 26) || L32(base, component + 8) != key) return false;
+  if (type != kTypeName && type != 26) return false;
+  const uint32_t name = L32(base, component + 8);
+  static const uint32_t queue = QbKey("ghwor_phone_queue"), started = QbKey("ghwor_phone_started");
+  if (name == queue || name == started) {
+    int32_t value = 0;
+    if (g_on && name == queue) {
+      value = phone::Server::TakeQueue() ? 1 : 0;
+      if (value) REXLOG_INFO("[phone page] the queue changed on the phone goes into the playlist");
+    } else if (g_on) {
+      TellStarted(base);
+    }
+    base[component + 2] = kTypeInteger;
+    S32(base, component + 8, uint32_t(value));
+    return true;
+  }
+  if (name != first && name != next) return false;
   uint32_t song = 0;
-  if (g_on) {
+  if (g_on && name == next) {
+    song = phone::Server::NextAsked();
+  } else if (g_on) {
     // The game's own thread: its song list can be read here.
+    // Again each time that the list opens: a song played has new stars.
+    static std::chrono::steady_clock::time_point last{};
+    const auto now = std::chrono::steady_clock::now();
+    const bool opened = now - last > std::chrono::seconds(2);
+    last = now;
     std::vector<phone::Song> songs;
-    if (song_search::SongsIfChanged(base, songs)) {
-      REXLOG_INFO("[phone page] {} songs", songs.size());
+    if (song_search::SongsIfChanged(base, opened, songs)) {
+      const auto with = [&](auto has) { return std::count_if(songs.begin(), songs.end(), has); };
+      REXLOG_INFO("[phone page] {} songs: {} with a source, {} a genre, {} a year, {} a length, {} stars, {} a guitar rating",
+                  songs.size(), with([](const phone::Song& s) { return !s.source.empty(); }),
+                  with([](const phone::Song& s) { return !s.genre.empty(); }), with([](const phone::Song& s) { return s.numbers[0] > 0; }),
+                  with([](const phone::Song& s) { return s.numbers[1] > 0; }), with([](const phone::Song& s) { return s.numbers[3] > 0; }),
+                  with([](const phone::Song& s) { return s.numbers[4] > 0; }));
       phone::Server::SetSongs(std::move(songs));
     }
-    song = phone::Server::PollList();
+    const uint32_t limit = GlobalNode(base, limit_key);
+    song = phone::Server::PollList(limit && base[limit + 2] == kTypeInteger ? L32(base, limit + 12) : 1);
     LogTrouble();
-    if (song) REXLOG_INFO("[phone page] song {:08X} asked for", song);
   }
+  if (song) REXLOG_INFO("[phone page] song {:08X} asked for", song);
   base[component + 2] = kTypeName;
   S32(base, component + 8, song ? song : none);
   return true;

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060202"><title>Warriors of Rock</title>
+<style>
+/* The launcher's look: launcher/palette.h, its fonts and its artwork. */
+@font-face{font-family:Display;src:url(display.ttf);font-display:swap}
+@font-face{font-family:Body;src:url(body.ttf);font-weight:500;font-display:swap}
+@font-face{font-family:Body;src:url(bold.ttf);font-weight:700;font-display:swap}
+:root{color-scheme:dark;--bg:#060202;--panel:#120b0a;--raised:#1f1614;--line:#ffffff1f;--text:#f4eee8;--soft:#cfc4be;--dim:#a99d98;--fire:#f26b3a;--light:#ffa066;--on:#1a0703;--ok:#5bc489;--warn:#e8c547;--bad:#f07b6b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;color:var(--text);font:500 16px/1.35 Body,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--text);outline-offset:2px}
+h1,h2{font-family:Display,Body,sans-serif;font-weight:400;margin:0;letter-spacing:-.02em}
+main{max-width:760px;margin:0 auto;padding:0 16px calc(96px + env(safe-area-inset-bottom))}
+#art{position:absolute;z-index:-1;inset:0 0 auto;height:calc(256px + env(safe-area-inset-top));background:linear-gradient(#0602021a,#06020233 40%,var(--bg)),linear-gradient(90deg,#060202e6,#06020200 70%),url(art.jpg) 62% 12%/cover no-repeat}
+#hero{padding:calc(56px + env(safe-area-inset-top)) 0 16px}
+#hero p{margin:0 0 8px;color:var(--light);letter-spacing:.32em;font-size:13px;font-weight:700}
+#hero h1{font-size:clamp(34px,10vw,56px);line-height:1;text-shadow:0 2px 24px #000}
+.card{background:#120b0ae0;border:1px solid var(--line);border-radius:18px}
+#now{display:flex;gap:12px;align-items:center;padding:12px 16px;min-height:68px}
+#dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--dim)}
+#dot.ok{background:var(--ok);box-shadow:0 0 12px var(--ok)}#dot.warn{background:var(--warn)}#dot.bad{background:var(--bad)}#dot.play{background:var(--fire);box-shadow:0 0 14px var(--fire)}
+.two{min-width:0;flex:1}
+.two b,.two span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.two span{color:var(--soft);font-size:14px}
+#bar{position:sticky;top:0;z-index:2;background:linear-gradient(var(--bg) 88%,#06020200);padding:calc(12px + env(safe-area-inset-top)) 0 14px}
+#tabs{display:flex;padding:4px;border:1px solid var(--line);border-radius:99px;background:#120b0a}
+#tabs button{flex:1;min-height:44px;border:0;border-radius:99px;background:none;color:var(--soft);font-weight:700}
+#tabs button[aria-selected=true]{background:var(--text);color:var(--on)}
+.line{display:flex;gap:8px;margin-top:10px}
+input,select{height:48px;min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:0 14px}
+input::placeholder{color:var(--dim)}
+#find{flex:1}
+.pill{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:99px;background:var(--panel);font-weight:700;white-space:nowrap}
+.pill[aria-pressed=true]{background:#3a1d12;border-color:var(--fire);color:var(--light)}
+.pill small{color:var(--dim);font-size:13px;font-weight:500;margin-left:4px}
+.pill:disabled{opacity:.45}
+.fire{min-height:48px;padding:0 22px;border:0;border-radius:99px;background:var(--fire);color:var(--on);font-weight:700}
+.fire:disabled,.go:disabled{background:var(--raised)!important;color:var(--dim)!important}
+#games{display:flex;gap:8px;overflow-x:auto;margin:10px -16px 0;padding:2px 16px 4px;scrollbar-width:none}
+#games::-webkit-scrollbar{display:none}
+#picked{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+#count,.hint{color:var(--soft);font-size:14px;margin:12px 0 0}
+ul{list-style:none;margin:0;padding:0}
+.head{margin:24px 0 4px;color:var(--fire);font:400 15px Display,Body,sans-serif}
+.song{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #ffffff14}
+.round{flex:none;width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center}
+.round svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.round[aria-pressed=true]{background:#3a1d12;border-color:var(--fire);color:var(--light)}
+.round:disabled{opacity:.35}
+.go{background:var(--fire);border-color:transparent;color:var(--on)}.go svg{fill:currentColor}.go:disabled{opacity:1}
+#more{width:100%;margin-top:16px}
+#view1 .line{flex-wrap:wrap}#view1 h2{font-size:20px;margin:36px 0 0}#view1 #title1{margin-top:4px}#name{flex:1 1 160px}
+#lock{max-width:340px;margin:0 auto;padding-top:calc(230px + env(safe-area-inset-top));text-align:center}
+#lock h1{font-size:34px;line-height:1.05}#lock p{color:var(--soft)}
+#pin{width:100%;height:64px;font-size:28px;font-weight:700;letter-spacing:.3em;text-align:center;margin-bottom:12px}
+#enter{width:100%}#wrong{color:var(--bad)!important;min-height:1.4em}
+dialog{width:100%;max-width:760px;max-height:88dvh;margin:auto auto 0;padding:0;border:1px solid var(--line);border-bottom:0;border-radius:24px 24px 0 0;background:#0f0c0d;color:var(--text)}
+dialog::backdrop{background:#000000b3}
+#sheet{display:flex;flex-direction:column;max-height:88dvh}
+#sheet header,#sheet footer{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:16px;flex:none}
+#sheet header h2{font-size:22px}
+#sheet footer{border-top:1px solid var(--line);padding-bottom:calc(16px + env(safe-area-inset-bottom))}#sheet footer .fire{flex:1}
+#groups{overflow-y:auto;padding:0 16px 16px;overscroll-behavior:contain}
+#groups h3{font-size:15px;margin:20px 0 8px;color:var(--soft)}
+.set{display:flex;flex-wrap:wrap;gap:8px}
+#sort{width:100%}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:12px 20px;border-radius:99px;background:var(--text);color:var(--on);font-weight:700;z-index:3;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style></head><body><div id="art"></div><main>
+<form id="lock" hidden><h1>Warriors of Rock</h1><p>Enter the 6-digit PIN that the TV shows in the song list.</p>
+<input id="pin" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="PIN"><button id="enter" class="fire">Open</button><p id="wrong" role="alert"></p></form>
+<div id="app" hidden>
+<div id="hero"><p>GUITAR HERO</p><h1>Warriors<br>of Rock</h1></div>
+<div id="now" class="card" role="status"><i id="dot"></i><div class="two"><b id="line1"></b><span id="line2"></span></div></div>
+<div id="bar"><div id="tabs" role="tablist"><button id="tab0" role="tab" aria-controls="view0">Songs</button><button id="tab1" role="tab" aria-controls="view1">Playlist</button></div>
+<div id="tools"><div class="line"><input id="find" type="search" placeholder="Search" aria-label="Search" autocomplete="off"><select id="field" aria-label="Search in"></select></div>
+<div id="games" role="group" aria-label="Game"></div></div></div>
+<section id="view0" role="tabpanel" aria-labelledby="tab0"><div id="picked"></div><p id="count"></p><ul id="songs"></ul><button id="more" class="pill" hidden>Show more</button></section>
+<section id="view1" role="tabpanel" aria-labelledby="tab1" hidden><h2 id="title1"></h2><div class="line"><button id="start" class="fire">Play playlist</button><button id="mix" class="pill">Shuffle</button><button id="clear" class="pill">Clear</button></div>
+<p id="total" class="hint"></p><ul id="queue"></ul>
+<h2>Saved on this phone</h2><form class="line" id="save"><input id="name" maxlength="40" placeholder="Playlist name" aria-label="Playlist name" autocomplete="off"><button class="pill">Save</button></form><ul id="saved"></ul></section>
+</div></main>
+<dialog id="dialog" aria-labelledby="dt"><div id="sheet"><header><h2 id="dt">Filter and sort</h2><button id="reset" class="pill">Clear all</button></header><div id="groups"></div><footer><button id="done" class="fire">Show songs</button></footer></div></dialog>
+<div id="toast" role="alert"></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),PAGE=100;
+const ID=0,TITLE=1,ARTIST=2,ALBUM=3,GENRE=4,GAME=5,YEAR=6,LENGTH=7,PLAYS=8,STARS=9,GUITAR=10;
+let pin='',songs=[],byId=new Map(),revision=-1,state=null,shown=PAGE,tab=0,timer=0,toastTimer=0,busy=false,part=0;
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+try{pin=localStorage.getItem('pin')||''}catch(e){}
+let queue=load('queue',[]),saved=load('saved',[]);
+const fold=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const time=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const many=(n,w)=>n+' '+w+(n===1?'':'s');
+
+// The game's own sorts and filters ($g_songlist_sort_array).
+const PARTS=['Guitar','Bass','Drums','Vocals'];
+const letter=t=>{const c=fold(t).replace(/^[^a-z0-9]+/,'')[0]||'#';return c>='a'?c.toUpperCase():'#'};
+const decade=y=>y?Math.floor(y/10)*10+'s':'Year not known';
+const LENGTHS=['Under 3 minutes','3 to 4 minutes','4 to 5 minutes','5 to 7 minutes','Over 7 minutes'];
+const long=s=>!s?'Length not known':LENGTHS[s<180?0:s<240?1:s<300?2:s<420?3:4];
+const stars=n=>n?many(n,'star'):'Not played yet';
+const hard=n=>n>0?'Level '+n:'No chart';
+const GROUPS=[
+  {name:'Game',of:s=>s[GAME]||'Other'},
+  {name:'Genre',of:s=>s[GENRE]||'No genre'},
+  {name:'Year',of:s=>decade(s[YEAR]),order:(a,b)=>(a>'9')-(b>'9')||a.localeCompare(b)},
+  {name:'Length',of:s=>long(s[LENGTH]),order:(a,b)=>(LENGTHS.indexOf(a)+9)%9-(LENGTHS.indexOf(b)+9)%9},
+  {name:'Difficulty',of:s=>hard(s[GUITAR+part]),order:(a,b)=>a.localeCompare(b,undefined,{numeric:true}),parts:true},
+  {name:'Stars',of:s=>stars(s[STARS]),order:(a,b)=>b.localeCompare(a,undefined,{numeric:true})}];
+const picked=GROUPS.map(()=>new Set());
+const words=(i,j)=>(a,b)=>a[i].localeCompare(b[i],undefined,{numeric:true})||a[j].localeCompare(b[j],undefined,{numeric:true});
+const least=(i,last)=>(a,b)=>(last&&(!a[i]-!b[i]))||a[i]-b[i]||a[TITLE].localeCompare(b[TITLE]);
+const SORTS=[
+  ['Title',words(TITLE,ARTIST),s=>letter(s[TITLE])],['Artist',words(ARTIST,TITLE),s=>s[ARTIST]||'No artist'],
+  ['Game',words(GAME,TITLE),s=>s[GAME]||'Other'],['Genre',words(GENRE,TITLE),s=>s[GENRE]||'No genre'],
+  ['Year',least(YEAR,true),s=>decade(s[YEAR])],['Length',least(LENGTH,true),s=>long(s[LENGTH])],
+  ['Difficulty',(a,b)=>least(GUITAR+part,true)(a,b),s=>PARTS[part]+': '+hard(s[GUITAR+part])],
+  ['Most played',(a,b)=>b[PLAYS]-a[PLAYS]||a[TITLE].localeCompare(b[TITLE]),()=>''],
+  ['Most stars',(a,b)=>b[STARS]-a[STARS]||a[TITLE].localeCompare(b[TITLE]),s=>stars(s[STARS])]];
+let sort=0;
+const FIELDS=[['Everything',-1],['Song',TITLE],['Artist',ARTIST],['Album',ALBUM],['Genre',GENRE]];
+$('field').append(...FIELDS.map(([n],i)=>new Option(n,i)));
+
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
+const ICONS={play:'M7 4.5v15l12-7.5z',add:'M12 5v14M5 12h14',has:'M5 12.5l4.5 4.5L19 7.5',next:'M5 5v14l9-7zM18 5v14',up:'M12 19V5M6 11l6-6 6 6',down:'M12 5v14M6 13l6 6 6-6',cut:'M6 6l12 12M18 6L6 18'};
+function icon(name,label,act){const b=el('button','round');b.type='button';face(b,name,label);b.onclick=()=>act(b);return b}
+function face(b,name,label){const n='http://www.w3.org/2000/svg',s=document.createElementNS(n,'svg'),p=document.createElementNS(n,'path');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',ICONS[name]);s.append(p);b.replaceChildren(s);b.setAttribute('aria-label',label)}
+function pill(text,n,on,act){const b=el('button','pill',text);b.type='button';if(n!==null)b.append(' ',el('small','',n));if(on!==null)b.setAttribute('aria-pressed',on);b.onclick=act;return b}
+function row(title,sub,...buttons){const li=el('li','song'),d=el('div','two');d.append(el('b','',title),el('span','',sub));li.append(d,...buttons);return li}
+const about=s=>[s[ARTIST],s[GAME],s[YEAR]||'',s[LENGTH]?time(s[LENGTH]):''].filter(Boolean).join(' \u00b7 ');
+
+function toast(t){$('toast').textContent=t;$('toast').classList.add('on');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('on'),4000)}
+function lock(text){clearTimeout(timer);pin='';try{localStorage.removeItem('pin')}catch(e){}if($('dialog').open)$('dialog').close();$('app').hidden=true;$('lock').hidden=false;$('wrong').textContent=text||'';$('pin').value='';$('pin').focus()}
+async function call(path,post){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);
+  try{const r=await fetch('/api/'+path,{method:post?'POST':'GET',headers:{'X-Pin':pin},signal:c.signal});return{status:r.status,body:await r.json()}}
+  finally{clearTimeout(t)}}
+function refused(r){
+  if(r.status===401){lock(r.body.error==='wrong'?'That PIN is not right.':'');return true}
+  if(r.status===429){if($('app').hidden)lock('Too many wrong PINs. Try again in one minute.');else throw 0;return true}
+  return false}
+
+// While a playlist plays, the list is the game's: the songs after the one playing (`edit` is the change that we saw).
+const live=()=>!!state&&state.running;
+const list=()=>live()?state.next:queue;
+let want=null,sending=false;
+async function send(ids){
+  state.next=ids;want=ids;if(sending)return;sending=true;
+  try{while(want){const w=want;want=null;const r=await call('next/'+state.edit+'/'+w.join(','),true);
+    if(refused(r))return;
+    if(r.status===200)state.edit=r.body.edit;
+    else{want=null;toast(r.status===413?'The game takes '+(state.limit-1)+' next songs at most.':'The queue changed in the game. Please try again.')}}}
+  catch(e){want=null;toast('No answer from the game.')}
+  finally{sending=false;tick()}}
+const playable=()=>list().filter(i=>byId.has(i));
+function status(){
+  let a,b,c;
+  if(!state){a='No answer from the game';b='Check that the game is running.';c='bad'}
+  else if(state.title){a=state.title;b='Playing now'+(state.artist?' \u00b7 '+state.artist:'');c='play'}
+  else if(state.list){a='Ready to rock';b='Choose a song or build a playlist.';c='ok'}
+  else{a='Song list is closed';b='Open the Quickplay song list on the TV.';c='warn'}
+  $('line1').textContent=a;$('line2').textContent=b;$('dot').className=c;
+  const on=live(),ok=!!state&&state.list&&!busy,n=playable().length;
+  document.querySelectorAll('.go').forEach(x=>x.disabled=!ok&&!on);
+  $('start').hidden=on;$('title1').textContent=on?'Up next':'Your playlist';
+  $('start').disabled=!ok||!n||n>state.limit;$('mix').disabled=n<2;$('clear').disabled=!list().length;$('tab1').textContent=(on?'Up next (':'Playlist (')+list().length+')';
+  $('total').textContent=!list().length?(on?'This is the last song. Add songs from the Songs tab to continue.':'Add songs from the Songs tab.'):state&&state.list&&n>state.limit?'The game takes '+state.limit+' songs at most. Remove '+(n-state.limit)+'.':list().length>n&&songs.length?many(list().length-n,'song')+' in this playlist cannot be found in the game now.':many(n,'song')+' \u00b7 '+time(playable().reduce((t,i)=>t+byId.get(i)[LENGTH],0))}
+
+// The songs with the words typed and every group's choice, but for the group `not`.
+function matching(not=-1){
+  const w=fold($('find').value).split(/\s+/).filter(Boolean),f=FIELDS[$('field').value][1];
+  return songs.filter(s=>{const t=f<0?s.key:s.folded[f];return w.every(x=>t.includes(x))&&GROUPS.every((g,i)=>i===not||!picked[i].size||picked[i].has(g.of(s)))})}
+function choices(i){
+  const n=new Map();for(const s of songs)n.set(GROUPS[i].of(s),0);
+  for(const s of matching(i)){const v=GROUPS[i].of(s);n.set(v,n.get(v)+1)}
+  return[...n].sort((a,b)=>GROUPS[i].order?GROUPS[i].order(a[0],b[0]):a[0].localeCompare(b[0],undefined,{numeric:true}))}
+function pick(i,v){picked[i].has(v)?picked[i].delete(v):picked[i].add(v);shown=PAGE;draw();if($('dialog').open)sheet()}
+function unpick(){picked.forEach(p=>p.clear());shown=PAGE;draw();if($('dialog').open)sheet()}
+function draw(){
+  const found=matching().sort(SORTS[sort][1]),head=SORTS[sort][2],active=picked.reduce((n,p)=>n+p.size,0),games=$('games').scrollLeft;
+  $('count').textContent=songs.length?many(found.length,'song')+' \u00b7 by '+SORTS[sort][0].toLowerCase():'The game has not sent its songs yet. Open the Quickplay song list on the TV.';
+  const extra=active-picked[0].size+(sort?1:0);
+  $('games').replaceChildren(pill('Filter and sort',extra||null,extra>0,()=>{sheet();$('dialog').showModal()}),...choices(0).map(([v,n])=>pill(v,n,picked[0].has(v),()=>pick(0,v))));
+  $('games').scrollLeft=games;
+  $('picked').replaceChildren(...picked.flatMap((p,i)=>[...p].map(v=>{const b=pill((GROUPS[i].parts?PARTS[part]+': ':'')+v+' \u2715',null,true,()=>pick(i,v));b.setAttribute('aria-label','Remove the filter '+v);return b})),...(active>1?[pill('Clear all',null,null,unpick)]:[]));
+  const rows=[],on=live();let last=null;
+  for(const s of found.slice(0,shown)){
+    const h=head(s);if(h&&h!==last)rows.push(el('li','head',h));last=h;
+    const go=on?icon('next','Play '+s[TITLE]+' next',()=>{change([s[ID],...list().filter(x=>x!==s[ID])]);toast(s[TITLE]+' plays next');draw()}):icon('play','Play '+s[TITLE],()=>play([s[ID]],s[TITLE]));go.classList.add('go');
+    const mark=b=>{const has=list().includes(s[ID]);face(b,has?'has':'add',(has?'Remove ':'Add ')+s[TITLE]+(has?' from the playlist':' to the playlist'));b.setAttribute('aria-pressed',has)};
+    const add=icon('add','',b=>{toggle(s[ID]);mark(b)});mark(add);
+    rows.push(row(s[TITLE],about(s),add,go))}
+  $('songs').replaceChildren(...rows);$('more').hidden=found.length<=shown;status()}
+function sheet(){
+  const box=$('groups'),top=box.scrollTop,parts=[];
+  const by=el('select');by.id='sort';by.append(...SORTS.map(([n],i)=>new Option(n,i)));by.value=sort;by.setAttribute('aria-label','Sort by');by.onchange=()=>{sort=+by.value;shown=PAGE;draw();sheet()};
+  parts.push(el('h3','','Sort by'),by);
+  GROUPS.forEach((g,i)=>{
+    const list=choices(i);if(list.length<2&&!g.parts)return;
+    parts.push(el('h3','',g.name));
+    if(g.parts){const set=el('div','set');set.style.marginBottom='8px';set.append(...PARTS.map((p,k)=>pill(p,null,part===k,()=>{part=k;picked[i].clear();shown=PAGE;draw();sheet()})));parts.push(set)}
+    const set=el('div','set');set.append(...list.map(([v,n])=>{const b=pill(v,n,picked[i].has(v),()=>pick(i,v));b.disabled=!n&&!picked[i].has(v);return b}));parts.push(set)});
+  box.replaceChildren(...parts);box.scrollTop=top;$('done').textContent='Show '+many(matching().length,'song')}
+
+function change(q){if(live())send(q);else{queue=q;keep('queue',queue)}drawQueue();status()}
+function toggle(id){change(list().includes(id)?list().filter(x=>x!==id):[...list(),id])}
+function move(i,by){const q=[...list()];[q[i],q[i+by]]=[q[i+by],q[i]];change(q)}
+function drawQueue(){
+  $('queue').replaceChildren(...list().map((id,i)=>{
+    const s=byId.get(id),t=s?s[TITLE]:'Song not in the game';
+    const up=icon('up','Move '+t+' up',()=>move(i,-1)),down=icon('down','Move '+t+' down',()=>move(i,1));
+    up.disabled=!i;down.disabled=i===list().length-1;
+    return row((i+1)+'. '+t,s?about(s):'',up,down,icon('cut','Remove '+t,()=>toggle(id)))}));
+  $('saved').replaceChildren(...saved.map((l,i)=>row(l.name,many(l.ids.length,'song'),
+    pill('Open',null,null,()=>{if(!list().length||confirm('Replace the songs in the playlist?'))change([...l.ids])}),
+    icon('cut','Delete '+l.name,()=>{if(confirm('Delete '+l.name+'?')){saved.splice(i,1);keep('saved',saved);drawQueue()}}))))}
+function show(n){tab=n;for(const i of [0,1]){$('view'+i).hidden=i!==n;$('tab'+i).setAttribute('aria-selected',i===n)}$('tools').hidden=n!==0;if(n)drawQueue();else draw()}
+async function play(ids,title){
+  if(busy)return;busy=true;status();
+  try{const r=await call('play/'+ids.join(','),true);
+    if(refused(r))return;
+    toast(r.status===200?'Starting '+title:r.status===409?'Open the Quickplay song list on the TV first.':r.status===413?'That is too many songs for the game.':'The game did not take this.')}
+  catch(e){toast('No answer from the game.')}
+  finally{busy=false;status()}}
+async function tick(){
+  clearTimeout(timer);
+  try{let r=await call('state');
+    if(refused(r))return;
+    const old=state,was=live()+list().join();state=r.body;if(sending&&old&&live()){state.next=old.next;state.edit=old.edit}$('lock').hidden=true;$('app').hidden=false;
+    if(state.revision!==revision){r=await call('songs');if(refused(r))return;
+      revision=r.body.revision;songs=r.body.songs.map(s=>{s.folded=s.map(x=>typeof x==='string'?fold(x):'');s.key=s.folded.join(' ');return s});
+      byId=new Map(songs.map(s=>[s[ID],s]));draw();drawQueue()}
+    else if(live()+list().join()!==was){draw();drawQueue()}
+    status()}
+  catch(e){state=null;$('lock').hidden=true;$('app').hidden=false;if(!songs.length)draw();status()}
+  timer=setTimeout(tick,document.hidden?15000:2000)}
+
+$('lock').onsubmit=e=>{e.preventDefault();pin=$('pin').value.trim();if(!/^\d{6}$/.test(pin)){$('wrong').textContent='The PIN has 6 digits.';return}
+  try{localStorage.setItem('pin',pin)}catch(x){}revision=-1;tick()};
+$('find').oninput=$('field').onchange=()=>{shown=PAGE;draw()};
+$('tab0').onclick=()=>show(0);$('tab1').onclick=()=>show(1);
+$('start').onclick=()=>play(playable(),'the playlist');
+$('mix').onclick=()=>{const q=[...list()];for(let i=q.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[q[i],q[j]]=[q[j],q[i]]}change(q)};
+$('clear').onclick=()=>{if(confirm('Remove all songs from the playlist?'))change([])};
+$('save').onsubmit=e=>{e.preventDefault();const name=$('name').value.trim();if(!name||!list().length){toast(name?'The playlist is empty.':'Type a name first.');return}
+  const old=saved.findIndex(l=>l.name===name);if(old>=0&&!confirm('Replace '+name+'?'))return;
+  const l={name,ids:[...list()]};if(old>=0)saved[old]=l;else saved.push(l);keep('saved',saved);$('name').value='';drawQueue();toast('Saved '+name)};
+$('more').onclick=()=>{shown+=PAGE;draw()};
+$('reset').onclick=()=>{sort=0;unpick()};
+$('done').onclick=()=>$('dialog').close();$('dialog').onclick=e=>{if(e.target===$('dialog'))$('dialog').close()};
+document.onvisibilitychange=()=>{if(!document.hidden&&pin)tick()};
+show(0);if(pin)tick();else lock();
+</script></body></html>
