@@ -29,6 +29,13 @@ extern const char __ehdr_start[] __attribute__((weak, visibility("hidden")));
 extern const char __eh_frame_hdr_start[] __attribute__((weak));
 // The Vulkan driver's (radv_ps5_winsys_public.h).
 void radv_ps5_winsys_heap_usage(uint64_t* pool, uint64_t* available, uint64_t* driver) __attribute__((weak));
+// The payload SDK's platform layer (ps5platform/memory.h and libc.h).
+struct ps5_memory_stats {
+  uint64_t total_bytes, free_bytes, largest_bytes, flexible_bytes;
+  unsigned free_ranges;
+};
+bool ps5_memory_query(ps5_memory_stats* stats);
+void ps5_thread_stacks(unsigned* live, unsigned* cached);
 }
 
 namespace {
@@ -234,6 +241,14 @@ void Run() {
       std::fprintf(stderr, "[profile] memory: the graphics driver holds %llu MiB, %llu of %llu MiB are free\n",
                    static_cast<unsigned long long>(driver >> 20), static_cast<unsigned long long>(available >> 20),
                    static_cast<unsigned long long>(pool >> 20));
+    }
+    if (ps5_memory_stats stats{}; ps5_memory_query(&stats)) {
+      unsigned live = 0, cached = 0;
+      ps5_thread_stacks(&live, &cached);
+      std::fprintf(stderr, "[profile] pools: direct %llu MiB free, largest %llu; flexible %llu MiB free; stacks %u live, %u kept\n",
+                   static_cast<unsigned long long>(stats.free_bytes >> 20),
+                   static_cast<unsigned long long>(stats.largest_bytes >> 20),
+                   static_cast<unsigned long long>(stats.flexible_bytes >> 20), live, cached);
     }
 
     std::vector<std::pair<double, std::string>> busy;

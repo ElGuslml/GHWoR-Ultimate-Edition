@@ -1,11 +1,12 @@
 # GHWoR Ultimate Edition on a jailbroken PS5
 
-**Status (22 December 2026): build 12 runs on a PS5 Slim (firmware 13.42) at a steady 60 frames per second, with sound.** The user confirmed the guitar in a song. Build 13 (sharper picture, more stored shaders) is built and installed, and not measured yet.
+**Status (22 December 2026): build 14 runs on a PS5 Slim (firmware 13.42).** Build 13 played a busy song (630 to 690 draws a frame) at 2560x1440: 6,000 frames at 60 Hz, none late. Build 14 adds a thread fix. The user confirmed the guitar in a song. No imported song is confirmed yet.
 
 Faults found on the console:
 
 - Build 1 crashed at start-up. ReXGlue's allocator returned blocks that were not aligned to the 32 bytes clang assumes on the PS5.
 - Build 2 ran too fast. The host clock counts nanoseconds, but its frequency came from `clock_getres`, which is 81 ns on the PS5: the guest clock ran 81 times too fast. Fixed in build 3.
+- Build 13 could not create five threads. Each guest thread had a 16 MiB host stack, which the console holds whole, from the title's 1 GiB of flexible memory. Build 14 uses 4 MiB: 201 MiB of the pool stay free. `[profile] pools:` in klog shows it.
 
 This is a private, unofficial port. It contains no game code and no game files. You supply them from your own copy.
 
