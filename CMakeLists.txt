@@ -14,16 +14,21 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # POPCNT on top of the SSSE3/SSE4.1 the SDK code requires. Not -march=native, so the binaries run on
 # any x86-64-v2 CPU.
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
-    add_compile_options(-march=x86-64-v2)
+    if(NOT PS5)  # cmake/GhworPs5.cmake sets the console's
+        add_compile_options(-march=x86-64-v2)
+    endif()
 endif()
 
 # Build the SDK from the submodule.
 set(REXSDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/thirdparty/rexglue-sdk" CACHE PATH
-    "Path to the rexglue-sdk source tree" FORCE)
+    "Path to the rexglue-sdk source tree")
 if(NOT EXISTS "${REXSDK_DIR}/CMakeLists.txt")
     message(FATAL_ERROR
         "The ReXGlue SDK submodule (${REXSDK_DIR}) is missing. Run: "
         "git submodule sync && git submodule update --init --recursive --force")
+endif()
+if(PS5)
+    include(cmake/GhworPs5.cmake)
 endif()
 add_subdirectory("${REXSDK_DIR}" rexglue-sdk)
 rexglue_project(ghwor OUTPUT_DIR generated/default)
@@ -111,11 +116,22 @@ target_link_libraries(ghwor PRIVATE ghwor_common)
 # NativeXRenderer: the native renderer, a Xenos graphics driver of its own on SDK 0.13 (native_x_renderer/README.md, its
 # D195), served by a module of this executable and chosen with native_x_renderer.enabled (gpu.driver = native). The
 # game's side: src/native_x_renderer_ghwor.cpp (hooks and profile).
-add_subdirectory(native_x_renderer)
+if(PS5)
+    # NativeXRenderer (DiligentCore) has no console window yet: a stand-in with its interface, and the SDK's Xenos
+    # renderer draws the game.
+    add_library(native_x_renderer STATIC src/ps5/native_x_renderer_stub.cpp)
+    target_include_directories(native_x_renderer PUBLIC native_x_renderer/include)
+    rexglue_setup_host_library(native_x_renderer)
+    target_sources(ghwor PRIVATE src/ps5/ps5_title.cpp src/ps5/ps5_libc.cpp)
+else()
+    add_subdirectory(native_x_renderer)
+endif()
 target_link_libraries(ghwor_common PRIVATE native_x_renderer)
 target_link_libraries(ghwor PRIVATE native_x_renderer)
 # NVIDIA's DLSS runtime next to the executable.
-native_x_renderer_copy_runtime(ghwor)
+if(NOT PS5)
+    native_x_renderer_copy_runtime(ghwor)
+endif()
 # The controller mappings the game and its launcher read (res/gamecontrollerdb.txt, GHWoRRecomp issue #19), next to the
 # executable when there is none there yet: a player's or a developer's own edits stay.
 add_custom_command(TARGET ghwor POST_BUILD
