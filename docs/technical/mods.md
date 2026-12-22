@@ -52,6 +52,12 @@ highways' scaling, the highway's geometry, and a cheat.
 - **The effects** have sizes of their own, scaled one by one: the sprites and particle systems the scripts make (Star
   Power, band moments, revival, the Quest characters' flaming rails, the open note's wave: `src/highway_effects.cpp`),
   a hit's burst (`NoteFX`), a sustain's flash, and the sparks' particle definitions.
+- **The kick's wave floating up (issue #29):** at any scale but 100 % the drums' kick wave rose higher and higher
+  through a song, at 60 FPS as at 144. A script can hand an effect the same params at every call (the wave's friction is
+  a vector at one address of the game's image), and the scale was applied where the values were: 1.1 times again at
+  each kick (its friction 10, 11, 12.1 ... 38 by the fifteenth). Each value changed is now remembered with what it was,
+  and scaled from that once (`StoreOnce`); measured at 110 %: the friction stays 11 and the speed 0.275 over 350
+  waves, and the wave stays on the strike line as at 100 %.
 - **Why not the game's multiplayer scaling:** the first version changed the one-player row of `highway_scale_chart`. That
   cuts the far end off and narrows the highway again: at 40 % the strike line was 24 % of its width and the gems were
   stretched.
@@ -315,6 +321,21 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
   Meadowlands' and The Forum's stage monitors (`ls_perf_standard`). Our `Load_Venue` makes the flags and our
   `Progression_SetProgressionNodeFlags` sets them; a Metallica song is one whose artist is "Metallica". The stage in
   the round (cables and eight mic stands for six songs) stays off until a song brings GH Metallica's own capture of it.
+
+## Imported venues in Party Play
+
+- **Symptom:** Party Play's pause menu (Options > Venue) listed only WoR's venues the profile's Quest had unlocked (two
+  in a new save: CBGB's and Metallic Lab); the imported ones were missing, though the lobby had them.
+- **Cause:** `freeplay_pause_generate_entries_venue` walks `LevelZoneArray`, which never holds an imported venue (they
+  are kept out of it for the save's checksum).
+- **Fix** (`src/imported_scripts.cpp`): with imported venues the menu opens a games level first, as the lobby's: "GH WoR"
+  (the game's own list) and each game with venues switched on, each opening its list (encore entries too). Choosing one
+  is the game's own change (`freeplay_change_venue`: the song again in that venue). Two menu states of ours are added
+  to `freeplay_menu_states`; `create_freeplay_menu` scrolls them as its venue list. Each player's level is kept in
+  their own menu stack.
+- **Not changed:** WoR's venues still unlock through the Quest, in the lobby and here alike; Party Play's own venue
+  changes every few songs still pick among WoR's.
+- **Turning it off:** it is there only with imported venues (DLC > Import).
 
 ## DLC > Import: switching off a song, a venue's encore stage or a highway (GXNova)
 

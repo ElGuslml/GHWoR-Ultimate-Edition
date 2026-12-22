@@ -31,4 +31,22 @@ accelerometer.
 four fifths of the way), and the pickup selector, the right shoulder and the left trigger are left out, as for the
 Xbox One guitars. A calibration in Controls (Tilt) still wins.
 
-**Not tried on the hardware:** both fixes wait for the reporters' tests.
+### The Stratocaster's dongle not listed at all (issue #23, after 2.0.0)
+
+**Symptom.** With 2.0.0 the Mad Catz Stratocaster's dongle (USB 0738:8261) was still missing from Controls; with a
+mapping line of the player's own only the frets answered.
+
+**Cause.** SDL's PS4 driver takes a controller of another vendor than Sony's only if its list names it or Sony's
+third-party feature report answers. The dongle does not answer, so SDL left it to DirectInput: a joystick with no
+gamepad mapping, which neither the game nor the launcher lists. Through DirectInput the strum is a hat (not buttons),
+and the whammy bar and tilt, in bytes the report's description does not name, never arrive.
+
+**Fix.** The game and the launcher name the PS4 Rock Band guitars' IDs as PS4 controllers for SDL before its gamepads
+start (`SDL_HINT_GAMECONTROLLERTYPE`; an entry of the player's own for one of them is kept): the Stratocaster's,
+Jaguar's and Riffmaster's dongles, and CRKD's Gibson SG. SDL's PS4 driver then reads its buttons and D-pad; the SDK plays
+it as an Xbox 360 guitar (frets on Cross, Circle, Triangle, Square and L1; strum on the D-pad; L3, which the solo frets
+hold, left out) and reads its whammy bar and tilt from the guitar's own reports (bytes 44 and 45, through a second HID
+handle): the tilt level at 0 and tilted from about four fifths of 0xD0. The launcher lists it as a guitar. A joystick
+SDL cannot map is now logged with its IDs, GUID and path.
+
+**Not tried on the hardware:** these fixes wait for the reporters' tests.

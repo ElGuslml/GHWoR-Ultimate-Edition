@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <cstring>
 #include <initializer_list>
+#include <mutex>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -168,6 +169,43 @@ void StoreF(uint8_t* base, uint32_t address, float f) {
   Store32(base, address, v);
 }
 
+// A value an effect's call is given, changed where it is: from what it was before we changed it, once. A call's params
+// can be its script's own, kept from one call to the next (the kick's wave: its friction at one address of the image,
+// its velocity in the same struct each time), so a value multiplied in place was multiplied again at every call: at a
+// highway of 110 % the wave's friction and speed grew 1.1 times a kick, and the wave flew up the highway further at
+// each one (issue #29, local_docs/191). Each address changed is kept with the value it had and the one written there:
+// finding ours again, the new one is made from the original (the scale may have changed since); any other value is a
+// new call's own.
+struct Changed {
+  float original;
+  float written;
+};
+std::mutex g_changed_mutex;
+std::unordered_map<uint32_t, Changed> g_changed;
+
+template <typename F>
+void StoreOnce(uint8_t* base, uint32_t address, F&& from_original) {
+  const float value = LoadF(base, address);
+  std::lock_guard<std::mutex> lock(g_changed_mutex);
+  auto it = g_changed.find(address);
+  const float original = it != g_changed.end() && it->second.written == value ? it->second.original : value;
+  const float written = from_original(original);
+  g_changed[address] = {original, written};
+  StoreF(base, address, written);
+}
+
+void ScaleOnce(uint8_t* base, uint32_t address, float s) {
+  StoreOnce(base, address, [s](float original) { return original * s; });
+}
+
+// The value an address had before we changed it (what is there when it is not ours).
+float OriginalAt(uint8_t* base, uint32_t address) {
+  const float value = LoadF(base, address);
+  std::lock_guard<std::mutex> lock(g_changed_mutex);
+  auto it = g_changed.find(address);
+  return it != g_changed.end() && it->second.written == value ? it->second.original : value;
+}
+
 // A struct's component of that name (type at +2, name at +4, value at +8, next at +12; the first at the struct's +4),
 // or 0.
 uint32_t Find(uint8_t* base, uint32_t s, uint32_t name) {
@@ -202,32 +240,34 @@ uint32_t NameOf(uint8_t* base, uint32_t params, uint32_t component_name) {
 
 void ScaleVector(uint8_t* base, uint32_t params, uint32_t name, float x, float y) {
   if (uint32_t v = Vector2(base, Find(base, params, name))) {
-    StoreF(base, v, LoadF(base, v) * x);
-    StoreF(base, v + 4, LoadF(base, v + 4) * y);
+    ScaleOnce(base, v, x);
+    ScaleOnce(base, v + 4, y);
   }
 }
 
 void ScaleNumber(uint8_t* base, uint32_t params, uint32_t name, float s) {
   const uint32_t c = Find(base, params, name);
   if (!c) return;
-  if (base[c + 2] == kTypeFloat) {
-    StoreF(base, c + 8, LoadF(base, c + 8) * s);
-  } else if (base[c + 2] == kTypeInteger) {
-    const float scaled = float(int32_t(Load32(base, c + 8))) * s;
+  if (base[c + 2] == kTypeInteger) {
+    // Made a float first; a later call finds the float written (ours) and scales from the original.
     base[c + 2] = kTypeFloat;
-    StoreF(base, c + 8, scaled);
+    StoreF(base, c + 8, float(int32_t(Load32(base, c + 8))));
+  }
+  if (base[c + 2] == kTypeFloat) {
+    ScaleOnce(base, c + 8, s);
   }
 }
 
 // A place the scripts write as a height of the console's screen (the band moment's burst at 460, the open sustain's
-// and the kick's wave at 630), moved with the strike line. Recognised by its value: a script's local used twice is
-// moved once.
+// and the kick's wave at 630), moved with the strike line. Recognised by its value before we moved it: a script's
+// local used twice (the kick's two systems) is moved once.
 void MoveScreenPlace(uint8_t* base, uint32_t params, float s) {
   if (uint32_t v = Vector2(base, Find(base, params, kPos))) {
-    const float y = LoadF(base, v + 4);
+    const float y = OriginalAt(base, v + 4);
     if (std::abs(y - 460.0f) < 0.5f || std::abs(y - 630.0f) < 0.5f) {
-      StoreF(base, v, LoadF(base, v) * s);
-      StoreF(base, v + 4, float(ghwor::mods::HighwayPlayline()) + (y - kConsolePlayline) * s);
+      const float playline = float(ghwor::mods::HighwayPlayline());
+      ScaleOnce(base, v, s);
+      StoreOnce(base, v + 4, [&](float original) { return playline + (original - kConsolePlayline) * s; });
     }
   }
 }
@@ -247,8 +287,8 @@ void Correct(uint8_t* base, uint32_t props, Kind kind, const Factors& f, uint32_
       for (uint32_t e = Load32(base, inner + 4), guard = 0; Plausible(e) && guard < 8;
            e = Load32(base, e + 12), ++guard) {
         if (uint32_t v = Vector2(base, e)) {
-          StoreF(base, v, LoadF(base, v) * s);
-          StoreF(base, v + 4, LoadF(base, v + 4) * s);
+          ScaleOnce(base, v, s);
+          ScaleOnce(base, v + 4, s);
           break;
         }
       }
@@ -328,10 +368,11 @@ void ScaleHitBurst(uint8_t* base, uint32_t params) {
   const float playline = float(HighwayPlayline());
   ScaleVector(base, params, kScale, s, s);
   if (uint32_t v = Vector2(base, Find(base, params, kPos))) {
-    StoreF(base, v + 4, playline + (LoadF(base, v + 4) - playline) * s);
+    StoreOnce(base, v + 4, [&](float original) { return playline + (original - playline) * s; });
   }
   if (uint32_t v = Vector2(base, Find(base, params, kParticlePos))) {
-    StoreF(base, v + 4, kBurstRise + playline + (LoadF(base, v + 4) - kBurstRise - playline) * s);
+    StoreOnce(base, v + 4,
+              [&](float original) { return kBurstRise + playline + (original - kBurstRise - playline) * s; });
   }
 }
 

@@ -310,6 +310,9 @@ More Xbox 360 classics running natively: [ElGus Recomps](https://github.com/ElGu
 - ⚡ [LuisText](https://github.com/LuisText), for contributions that made the game run faster.
 - 🧑‍🎤 [KleitonMustaine](https://github.com/KleitonMustaine/Guitar-Hero-WoR-Character-conversion), whose research into
   the character formats the GHWT:DE importer rests on.
+- 🎸 [PlasticBand](https://github.com/TheNathannator/PlasticBand) (TheNathannator) and Rosalie Wanders' work on the
+  Linux kernel's `hid-sony`, whose descriptions of the PS4 Rock Band guitars' reports told where their whammy bar and
+  tilt are ([#23](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues/23)).
 - 💬 **Everyone in our [Discord](https://discord.gg/XQtM5TmNs8) community**, for testing, reporting problems and
   cheering the project on.
 - The [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk), whose runtime is derived from [Xenia](https://xenia.jp).
