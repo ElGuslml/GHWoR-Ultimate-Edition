@@ -182,7 +182,11 @@ std::vector<Song> ReadLibrary(const std::filesystem::path& path) {
       const size_t bar = value.find('|');
       if (bar == std::string::npos) continue;
       const size_t size_bar = value.find('|', bar + 1);
-      const std::u8string host(value.begin() + bar + 1, size_bar == std::string::npos ? value.end() : value.begin() + size_bar);
+      std::u8string host(value.begin() + bar + 1, size_bar == std::string::npos ? value.end() : value.begin() + size_bar);
+#if !defined(_WIN32)
+      // The converter writes Windows separators; elsewhere a backslash is a plain character of the file's name.
+      std::replace(host.begin(), host.end(), u8'\\', u8'/');
+#endif
       // A path without a drive is beside the library (the launcher's charts\<id>_song.pak.z or .xen).
       Song::File file{value.substr(0, bar), path.parent_path() / std::filesystem::path(host)};
       if (size_bar != std::string::npos) file.packed_size = std::strtoull(value.c_str() + size_bar + 1, nullptr, 10);

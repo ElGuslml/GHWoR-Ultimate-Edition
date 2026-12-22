@@ -4,6 +4,7 @@
 
 Faults found on the console:
 
+- Clone Hero songs never finished loading (builds 13 and 14): the converter writes `charts\<id>_song.pak.z` in `library.txt`, and the PS5 takes the backslash as part of the file name. Build 15 changes it to a slash when it reads the library. For build 14 the two `file=` lines on the T7 were corrected by hand (old file: `library.txt.bak-backslash-20261223`).
 - Build 1 crashed at start-up. ReXGlue's allocator returned blocks that were not aligned to the 32 bytes clang assumes on the PS5.
 - Build 2 ran too fast. The host clock counts nanoseconds, but its frequency came from `clock_getres`, which is 81 ns on the PS5: the guest clock ran 81 times too fast. Fixed in build 3.
 - Build 13 could not create five threads. Each guest thread had a 16 MiB host stack, which the console holds whole, from the title's 1 GiB of flexible memory. Build 14 uses 4 MiB: 201 MiB of the pool stay free. `[profile] pools:` in klog shows it.
