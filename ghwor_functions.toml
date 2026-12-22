@@ -25,13 +25,15 @@ includes = ["hooks/song_sync.toml", "hooks/perf_measure.toml", "hooks/lighting_j
 
 # Codegen: the registers no call passes on are local variables of each function, not fields of the PPCContext, so
 # the compiler keeps them in host registers and the __savegprlr/__restgprlr helpers are elided, as in GH5, GH Van
-# Halen, KameoRecomp, GRAWRecomp and POTCAWERecomp. non_argument_as_local (r0, r2, r11, r12) stays off: the SEH funclets
-# read r12, which the SDK does not pass them. The non-volatile vector registers stay in the context (SDK change 42), as
-# in GH5 and GH Van Halen, whose compiler passes values to its callees in them outside the calling convention (GH5's
-# v92: vor128 v92,v12,v12, then a callee's vmsum4fp128 v63,v92,v0). That pattern was not found here (no vor128 into
-# v92, nor GH5's functions), but this is the safe setting.
+# Halen, KameoRecomp, GRAWRecomp and POTCAWERecomp. Since 2026-12-22 the volatile ones no call takes (r0, r11, r12, f0,
+# v32-v63) and the non-volatile vectors (v14-v31, v64-v127) too: a quarter less generated code
+# (docs/technical/generated-code.md). Both were off: the exception handlers read r12 and leave r11 for their owner, which the SDK
+# passes since its change next-18, and GH5's compiler passes values to its callees in v92, outside the calling
+# convention. recomp-tools' tools/codegen/reg_conv.py looks for that here after a codegen, through every call: the few
+# functions it names share their registers below.
+non_argument_as_local = true
 non_volatile_as_local = true
-non_volatile_vectors_as_local = false
+non_volatile_vectors_as_local = true
 cr_as_local = true
 ctr_as_local = true
 xer_as_local = true
@@ -56,6 +58,30 @@ skip_msr = true
 0x826D0590 = { share_registers = true }   # libjpeg's guard
 0x826D07B0 = { share_registers = true }   # libpng's guards
 0x826E35B0 = { share_registers = true }
+
+# Functions that take or leave a register outside the calling convention (non_argument_as_local and
+# non_volatile_vectors_as_local above; tools/codegen/reg_conv.py).
+0x826AD724 = { share_registers = true }   # __chkstk: the size of the frame in r12
+0x8267A970 = { share_registers = true }   # leaves v31, which its caller's next call, 0x8267AB48, reads first
+0x8267AB48 = { share_registers = true }
+# These read a non-volatile vector (v115-v127) on a path where they have not set it: a variable the original left
+# unset, by every sign (each one saves the register at its start). They keep reading what they read before.
+0x82407F10 = { share_registers = true }
+0x8240A760 = { share_registers = true }
+0x82439A88 = { share_registers = true }
+0x8243B8A0 = { share_registers = true }
+0x82440880 = { share_registers = true }
+0x8244D498 = { share_registers = true }
+0x8244E2C0 = { share_registers = true }
+0x82451C58 = { share_registers = true }
+0x82452CB8 = { share_registers = true }
+0x82458490 = { share_registers = true }
+0x82459F28 = { share_registers = true }
+0x824B57B8 = { share_registers = true }
+0x825D1F08 = { share_registers = true }
+0x825D3B18 = { share_registers = true }
+0x8267EE40 = { share_registers = true }
+
 # Branch (b) targets that the automatic analysis did not assign to any function (the first build, 2026-11-01). All
 # are small functions reached only through tail calls, each right after an unconditional end (bctr): virtual call
 # thunks (lwz r11,0(r3) / lwz r10,N(r11) / mtctr / bctr) and setters. Their callers forward to a member (lwz r3,N(r3),

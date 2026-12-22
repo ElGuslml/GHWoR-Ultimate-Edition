@@ -37,8 +37,37 @@ if(NOT EXISTS "${REXSDK_DIR}/CMakeLists.txt")
         "The ReXGlue SDK submodule (${REXSDK_DIR}) is missing. Run: "
         "git submodule sync && git submodule update --init --recursive --force")
 endif()
+# macOS (16 KiB pages): no 0xE0000000 view, whose accesses would each add 4 KiB in code. The game takes about 45
+# allocations of 4 KiB pages, all small, and uses the addresses it is given: they come from the 0xA0000000 view.
+if(APPLE)
+    set(REX_PHYSICAL_OFFSET_IN_CODE OFF CACHE BOOL "The SDK's option (cmake/rexglue_physical_offset.cmake)" FORCE)
+endif()
 add_subdirectory("${REXSDK_DIR}" rexglue-sdk)
 rexglue_project(ghwor OUTPUT_DIR generated/default)
+
+# macOS: profile-guided optimization of the executable's own code (the generated code, src/, NativeXRenderer,
+# DiligentCore; not the SDK, included above): docs/technical/generated-code.md. A Release build takes the profile when
+# it is there (out of git, as the pipeline list); "generate" is an instrumented build that writes one, never shipped.
+if(APPLE)
+    set(_ghwor_profile "${CMAKE_CURRENT_SOURCE_DIR}/tools/pgo/ghwor-macos.profdata")
+    if(NOT CMAKE_BUILD_TYPE STREQUAL "Release" OR NOT EXISTS "${_ghwor_profile}")
+        set(_ghwor_profile "")
+    endif()
+    set(GHWOR_PGO "${_ghwor_profile}" CACHE STRING "Empty, generate, or the path of a .profdata")
+    if(GHWOR_PGO STREQUAL "generate")
+        add_compile_options(-fprofile-instr-generate)
+        add_link_options(-fprofile-instr-generate)
+    elseif(GHWOR_PGO)
+        # -pgso=false: code the profile never ran (drums, the microphone, the rocker creator) is optimized as without one,
+        # not for size.
+        add_compile_options(-fprofile-instr-use=${GHWOR_PGO} -Wno-profile-instr-unprofiled
+            -Wno-profile-instr-out-of-date -Wno-profile-instr-missing "SHELL:-mllvm -pgso=false")
+        # The table of every function (27,000 calls in one function) with a profile was not compiled in six minutes.
+        set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/generated/default/ghwor_register.cpp"
+            PROPERTIES COMPILE_FLAGS -fno-profile-instr-use)
+    endif()
+    message(STATUS "GHWoR: profile: ${GHWOR_PGO}")
+endif()
 
 # The game's own code (src/): its patches and hooks, in an OBJECT library (never STATIC: an archive drops the
 # REX_HOOK_RAW symbols). src/main.cpp stays on the executable.
@@ -122,6 +151,11 @@ endif()
 # The SDK's Steam helper (rexsteam.exe, kernel.online_steam) stays: this game's online play goes through Steam.
 rexglue_setup_target(ghwor)
 target_link_libraries(ghwor PRIVATE ghwor_common)
+# macOS: a call between generated functions goes straight to the function. They are weak symbols (a hook replaces them),
+# and ld calls an exported weak symbol through a stub that dyld fills, in case a library brings another one.
+if(APPLE)
+    target_link_options(ghwor PRIVATE "LINKER:-unexported_symbol,_sub_*" "LINKER:-unexported_symbol,___imp__sub_*")
+endif()
 
 # NativeXRenderer: the native renderer, a Xenos graphics driver of its own on SDK 0.13 (native_x_renderer/README.md, its
 # D195), served by a module of this executable and chosen with native_x_renderer.enabled (gpu.driver = native). The
