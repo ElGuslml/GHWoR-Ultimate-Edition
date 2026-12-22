@@ -414,12 +414,18 @@ constexpr Default kDefaults[] = {
     // options (the launcher's own defaults on macOS are the same: its settings.h).
     {"hid.mnk_mode", "true"},
     {"native_x_renderer.enabled", "true"},
+    // The 3D scene at two thirds of the screen's lines, enlarged with AMD FSR 1 before the note highway and the HUD,
+    // which stay at the screen's own (the launcher's default there too: launcher/game.h, kSceneUpscaledByDefault).
+    {"native_x_renderer.scene_scale", "0.666667"},
+    {"native_x_renderer.scaling", "fsr"},
     // macOS: the SDK's threads and NativeXRenderer's at the user-interactive quality of service, no SCHED_FIFO for the
     // guest's priorities (SDK next-16; local_docs/179). On a MacBook Air M5 no gain is shown yet: the runs that seemed to
     // show one had drawn lighter venues (Quickplay+ picks one at random); to measure on one venue. (gpu.vblank_follows_display,
     // above, follows the main display through CVDisplayLink here: SDK next-15, on the heavy venues 7-12 frames of two
     // vertical blanks in 9000 against 26-31.)
     {"runtime.interactive_thread_qos", "true"},
+    // But the job workers on the efficiency cores (src/thread_waits.cpp; local_docs/180).
+    {"ghwor.job_workers_efficiency", "true"},
 #endif
 };
 

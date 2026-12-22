@@ -447,6 +447,14 @@ class Settings final : public rex::SettingOwner {
               "With ghwor_wait_smart, a job queued wakes one waiting job worker (an auto-reset event "
               "set) instead of pulsing the game's manual-reset event, which woke all three for each job: two "
               "of them found it taken and slept again (false = the game's pulse)");
+  REX_SETTING(bool, job_workers_efficiency, false,
+              "macOS: the game's three job workers (the characters' skinning, mostly) run on the efficiency "
+              "cores: about a fifth of the energy for the same work, twice as slowly. On by default there; "
+              "elsewhere nothing changes");
+  REX_SETTING(i32, job_workers_rescue_us, 2000,
+              "With ghwor_job_workers_efficiency: once a thread has waited this many microseconds for a job, "
+              "the workers go to the performance cores until they run out of jobs",
+              rex::Range{0, 1000000});
   REX_SETTING(i32, wait_sleep_us, 200,
               "Game threads waiting for work: sleep this many microseconds per check once the wait "
               "is longer than ghwor_wait_spin_us (0 = busy wait, as on the console)");

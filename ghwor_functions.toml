@@ -112,6 +112,15 @@ name = "GHWoRVblankSignalHook"
 address = 0x825510C4   # lwz r11,0(r31) (sub_82551028: the main thread waiting for a job group, after a pass)
 name = "GHWoRJobGroupWaitHook"
 registers = ["r31", "r30"]
+# Outside Windows a thread waiting for jobs blocks until a worker ends one (GHWoRJobDoneHook), and the main thread's
+# other wait for the workers, a loop with no pause at all, does the same.
+[[midasm_hook]]
+address = 0x82646E30   # addi r5,r1,80 (sub_82646D80: a job ended, its counts taken down)
+name = "GHWoRJobDoneHook"
+[[midasm_hook]]
+address = 0x8245D328   # cmplwi cr6,r11,0 (sub_8245D308: while (!sub_82439510(r26)) {}, the main thread before a character's bones)
+name = "GHWoRSkinningWaitHook"
+registers = ["r11", "r26"]
 # The D3D library's six waits for the GPU (fences, the present, ...) call sub_822D5D60 for every check: at 120 FPS
 # the render thread spent half its time there (GH Van Halen).
 [[midasm_hook]]

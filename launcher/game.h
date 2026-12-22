@@ -117,6 +117,8 @@ inline constexpr bool kHasDlaa = false;
 #else
 inline constexpr bool kHasDlaa = true;
 #endif
+// NativeXRenderer finds this game's 3D view there too, so the scene alone can be drawn smaller (kLowResolutions).
+inline constexpr bool kFindsViews = true;
 // The Video page's DLSS model row, after the upscaling quality while the upscaler is NVIDIA DLSS (RecompLauncher
 // 3.24.0): Transformer, NVIDIA's own default, Transformer K, the first Transformer model in every mode (3.26.0,
 // lighter than the default in Performance and Ultra Performance), or CNN (NativeXRenderer's
@@ -130,6 +132,16 @@ inline constexpr bool kHasDlssModel = kHasDlaa;
 // DLSS runs; the note highway, the HUD and the effects at the screen's resolution) or the whole image (the lightest:
 // at 3440x1440 the GPU's frame 2.3 -> 1.05 ms at 360 lines, against 2.05 ms for the scene alone at half).
 inline constexpr bool kLowResolutions = true;
+
+// What a new options file says of the upscaling: AMD FSR 1's Quality on the 3D scene only (two thirds of the screen's
+// lines, the note highway and the HUD at the screen's own), or none. On macOS yes (Gustavo, 2026-12-21, for a MacBook
+// Air M5, which has no fan: 960 lines of 1440 take about a fifth of the graphics chip's power off; local_docs/180;
+// src/startup.cpp says the same for a game started without the launcher's file).
+#ifdef __APPLE__
+inline constexpr bool kSceneUpscaledByDefault = true;
+#else
+inline constexpr bool kSceneUpscaledByDefault = false;
+#endif
 
 // The Graphics page's shadow quality row: NativeXRenderer draws the game's shadow maps at a scale of their own
 // (native_x_renderer_shadow_scale, its D92): at least twice or four times the game's resolution. Only where it

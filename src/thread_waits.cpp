@@ -34,6 +34,13 @@
 //   up to half a millisecond after (a slice of a high resolution timer), and a variable refresh rate display shows
 //   each frame as regularly as the vertical blanks come (GH Metallica's, 2026-11-04).
 //
+// Outside Windows a thread that waits for jobs longer than a few microseconds blocks until a worker ends one
+// (GHWoRJobDoneHook), and on macOS the three workers run on the efficiency cores (ghwor_job_workers_efficiency): the
+// same work for about a fifth of the energy, twice as slowly, which a frame's idle time absorbs (a MacBook Air M5 in a
+// song, 2026-12-21: 326 -> 67 mW each; local_docs/180). When a thread has waited for them longer than
+// ghwor_job_workers_rescue_us they are taken to the performance cores until they run out of jobs, so a busy machine
+// (the efficiency cores are every background program's) cannot hold a frame for long.
+//
 // The D3D library's waits for the GPU (six loops: sub_822DB150, sub_822DB1E8, sub_822DB898 the fences, sub_822E5E10
 // in the present, sub_822E78B8, sub_822E72A8; each fills a record with sub_822D5C50 and calls sub_822D5D60 for every
 // check, a delay of 32 db16cyc and a hang check) spun too, like Kameo's, GRAW's and POTCAWE's: rarely at 60 FPS, but
@@ -41,6 +48,7 @@
 // NativeXRenderer: 47 % of its samples there). They spin and sleep in slices like the loops above.
 
 #include "settings.h"
+#include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 #include <rex/kernel/object/event_object.h>
 #include <rex/kernel/object/kernel_thread.h>
@@ -56,6 +64,12 @@
 #include <chrono>
 #include <cstring>
 #include <memory>
+#include <mutex>
+
+#ifdef __APPLE__
+#include <pthread.h>
+#include <pthread/qos.h>
+#endif
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -128,6 +142,164 @@ thread_local WaitState t_frame_wait;
 thread_local WaitState t_render_wait;
 thread_local WaitState t_vblank_wait;
 thread_local WaitState t_gpu_wait;
+
+#ifndef _WIN32
+// A thread waiting for jobs to end (the main thread, the render thread): made once for each and never freed, as a
+// worker may be signaling it.
+struct JobWaiter {
+  std::unique_ptr<rex::platform::Event> event = rex::platform::Event::CreateAutoResetEvent(false);
+  std::atomic<bool> waiting{false};
+};
+std::atomic<JobWaiter*> g_job_waiters[8];
+
+JobWaiter* ThisJobWaiter() {
+  thread_local JobWaiter* const waiter = []() -> JobWaiter* {
+    auto made = std::make_unique<JobWaiter>();
+    for (auto& slot : g_job_waiters) {
+      JobWaiter* empty = nullptr;
+      if (slot.compare_exchange_strong(empty, made.get())) {
+        return made.release();
+      }
+    }
+    return nullptr;  // more waiting threads than slots: this one only spins
+  }();
+  return waiter;
+}
+#endif
+
+#ifdef __APPLE__
+// The job workers' threads, for the rescue: each registers itself at its first wait for a job and leaves at its end.
+struct JobWorker {
+  bool used = false;
+  pthread_t thread{};
+  pthread_override_t rescue = nullptr;
+};
+std::mutex g_job_workers_mutex;
+JobWorker g_job_workers[8];
+std::atomic<uint32_t> g_job_rescued{0};  // workers rescued and not back yet
+
+struct JobWorkerSlot {
+  JobWorker* worker = nullptr;
+  JobWorkerSlot() {
+    std::lock_guard lock(g_job_workers_mutex);
+    for (JobWorker& w : g_job_workers) {
+      if (!w.used) {
+        w = {true, pthread_self(), nullptr};
+        worker = &w;
+        break;
+      }
+    }
+  }
+  ~JobWorkerSlot() {
+    if (worker) {
+      std::lock_guard lock(g_job_workers_mutex);
+      EndRescue();
+      *worker = {};
+    }
+  }
+  // Out of jobs: back to the efficiency cores.
+  void End() {
+    std::lock_guard lock(g_job_workers_mutex);
+    EndRescue();
+  }
+
+ private:
+  void EndRescue() {
+    if (worker->rescue) {
+      pthread_override_qos_class_end_np(worker->rescue);
+      worker->rescue = nullptr;
+      g_job_rescued.fetch_sub(1, std::memory_order_relaxed);
+    }
+  }
+};
+
+// A worker with an empty queue: its class as the setting asks (the background class is the only one macOS keeps off the
+// performance cores while they are free), and the end of its rescue.
+void PlaceJobWorker() {
+  thread_local JobWorkerSlot slot;
+  if (!slot.worker) {
+    return;
+  }
+  if (g_job_rescued.load(std::memory_order_relaxed)) {
+    slot.End();
+  }
+  thread_local qos_class_t original = qos_class_self();
+  const qos_class_t wanted = ghwor::GetSettings().job_workers_efficiency.Get() ? QOS_CLASS_BACKGROUND : original;
+  if (qos_class_self() != wanted) {
+    pthread_set_qos_class_self_np(wanted, 0);
+  }
+}
+
+// A frame waits for them: to the performance cores, in the middle of a job too (about 4 us a worker).
+void RescueJobWorkers(std::chrono::nanoseconds waited) {
+  if (!ghwor::GetSettings().job_workers_efficiency.Get() || g_job_rescued.load(std::memory_order_relaxed)) {
+    return;
+  }
+  uint32_t rescued = 0;
+  {
+    std::lock_guard lock(g_job_workers_mutex);
+    for (JobWorker& w : g_job_workers) {
+      if (w.used && !w.rescue && (w.rescue = pthread_override_qos_class_start_np(w.thread, QOS_CLASS_USER_INTERACTIVE, 0))) {
+        g_job_rescued.fetch_add(1, std::memory_order_relaxed);
+        ++rescued;
+      }
+    }
+  }
+  // A line now and then: a machine that needs them often shows in the log.
+  static std::atomic<uint32_t> count{0};
+  static std::atomic<int64_t> next_line{0};
+  const uint32_t total = rescued ? ++count : count.load();
+  const int64_t now = Clock::now().time_since_epoch().count();
+  int64_t due = next_line.load();
+  if (rescued && now >= due &&
+      next_line.compare_exchange_strong(due, now + std::chrono::nanoseconds(10s).count())) {
+    REXLOG_INFO("[job workers] taken to the performance cores after a wait of {:.1f} ms ({} times since the start)",
+                std::chrono::duration<double, std::milli>(waited).count(), total);
+  }
+}
+#endif
+
+#ifndef _WIN32
+struct JobsWait {
+  uint32_t key = 0;
+  Clock::time_point start;
+  Clock::time_point last;
+};
+thread_local JobsWait t_jobs_wait;
+
+// A pass of a thread's wait for jobs, `key` naming what it waits for: returns once `unchanged` is false, a job has
+// ended or a millisecond has passed, and the game checks again. Short waits spin.
+template <typename Unchanged>
+void WaitForJobs(uint32_t key, const Unchanged& unchanged) {
+  StopIfPending();
+  JobsWait& wait = t_jobs_wait;
+  const Clock::time_point now = Clock::now();
+  // The game may run one of the group's jobs itself between two passes.
+  if (wait.key != key || now - wait.last > 5ms) {
+    wait.key = key;
+    wait.start = now;
+  }
+  while (unchanged() && Clock::now() - now < 20us) {
+    ghwor::SpinPause();
+  }
+  if (unchanged()) {
+#ifdef __APPLE__
+    const auto waited = Clock::now() - wait.start;
+    if (waited >= std::chrono::microseconds(ghwor::GetSettings().job_workers_rescue_us.Get())) {
+      RescueJobWorkers(waited);
+    }
+#endif
+    if (JobWaiter* waiter = ThisJobWaiter()) {
+      waiter->waiting.store(true);
+      if (unchanged()) {
+        static_cast<void>(rex::platform::Wait(waiter->event.get(), false, 1ms));
+      }
+      waiter->waiting.store(false);
+    }
+  }
+  wait.last = Clock::now();
+}
+#endif
 
 // The job queue's event: sub_825FF208 loads its handle with lwz r3,-7012(r29), r29 = 0x82A80000.
 constexpr uint32_t kJobEventHandle = 0x82A7E49C;
@@ -342,6 +514,9 @@ void VblankWait(Vblank& state, int index, uint64_t counter, uint64_t target) {
 // WaitForSingleObject(event, 0) that follows, once per check of the queue.
 void GHWoRJobWaitHook() {
   StopIfPending();
+#ifdef __APPLE__
+  PlaceJobWorker();
+#endif
   if (Smart() && WaitForJob(t_job_event)) {
     return;
   }
@@ -381,12 +556,52 @@ void GHWoRJobGroupWaitHook(PPCRegister& r31, PPCRegister& r30) {
   if (first + second == 0) {
     return;
   }
+#ifndef _WIN32
+  WaitForJobs(first_address, [&] { return LoadWord(base, first_address) == first && LoadWord(base, second_address) == second; });
+#else
   StopIfPending();
   const Clock::time_point start = Clock::now();
   while (LoadWord(base, first_address) == first && LoadWord(base, second_address) == second &&
          Clock::now() - start < 20us) {
     ghwor::SpinPause();
   }
+#endif
+}
+
+// [[midasm_hook]] 0x82646E30 (sub_82646D80, a job ended and its two counts taken down): wakes the threads that block on
+// jobs in WaitForJobs. Nothing on Windows.
+void GHWoRJobDoneHook() {
+#ifndef _WIN32
+  for (auto& slot : g_job_waiters) {
+    JobWaiter* waiter = slot.load(std::memory_order_acquire);
+    if (!waiter) {
+      break;
+    }
+    if (waiter->waiting.load() && waiter->waiting.exchange(false)) {
+      waiter->event->Set();
+    }
+  }
+#endif
+}
+
+// [[midasm_hook]] 0x8245D328 (sub_8245D308, the main thread before it reads a character's bones: while
+// (!sub_82439510(r26)) {}, with nothing between the checks): before "cmplwi cr6,r11,0", r11 = 1 once the object's count
+// (its field 16, + 52) is back at 1. The workers' jobs take it down. Nothing on Windows.
+void GHWoRSkinningWaitHook(PPCRegister& r11, PPCRegister& r26) {
+#ifndef _WIN32
+  uint8_t* base = GuestBase();
+  if (r11.u32 != 0 || !base || !Smart()) {
+    return;
+  }
+  const uint32_t object = LoadWord(base, r26.u32 + 16);
+  if (object == 0) {
+    return;
+  }
+  const uint32_t count = LoadWord(base, object + 52);
+  if (count != 1) {
+    WaitForJobs(object, [&] { return LoadWord(base, object + 52) == count; });
+  }
+#endif
 }
 
 // [[midasm_hook]] 0x8242C51C (sub_8242C450, the main thread's frame): before "cmplwi cr6,r3,0", r3 = the

@@ -25,11 +25,12 @@
   <string>{VERSION}</string>
   <key>LSMinimumSystemVersion</key>
   <string>14.0</string>
-  <!-- A game: macOS's Game Mode (more of the CPU and GPU, lower Bluetooth latency for controllers) in full screen. -->
+  <!-- A game, without macOS's Game Mode: in a song it held the processor and graphics clocks down and one frame in eight
+       came late (MacBook Air M5: 12.8 % of the frames against 0.22 % without it). -->
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.music-games</string>
   <key>LSSupportsGameMode</key>
-  <true/>
+  <false/>
   <key>NSHighResolutionCapable</key>
   <true/>
   <!-- The singer's part listens to a microphone. -->
