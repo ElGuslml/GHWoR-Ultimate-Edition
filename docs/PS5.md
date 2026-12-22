@@ -1,6 +1,11 @@
 # GHWoR Ultimate Edition on a jailbroken PS5
 
-**Status (22 December 2026): the port builds. It has not run on a console yet.** This file says what is built and how.
+**Status (22 December 2026): build 2 reaches a song on a PS5 Slim (firmware 13.42), with sound, but the game runs far too fast.** Build 3 has the fix for the clock and is not tested yet.
+
+Faults found on the console:
+
+- Build 1 crashed at start-up. ReXGlue's allocator returned blocks that were not aligned to the 32 bytes clang assumes on the PS5.
+- Build 2 ran too fast. The host clock counts nanoseconds, but its frequency came from `clock_getres`.
 
 This is a private, unofficial port. It contains no game code and no game files. You supply them from your own copy.
 
@@ -37,7 +42,7 @@ The build runs on x86-64 Linux. It needs:
 
 ## Not known or not done yet
 
-- Start-up, picture, sound, timing and saves are not tested on a console.
+- Speed, picture quality, note timing and saves are not confirmed on a console.
 - The controller layer reports every pad as a DualSense, so guitars need more work.
 - NativeXRenderer and online play are not ported.
 

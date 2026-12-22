@@ -110,6 +110,8 @@ done
 # A title must not exit(): it asks the shell to close it
 # (src/platform/ps5_title.cpp defines the wrappers).
 radv_link_flags+=(--wrap=exit --wrap=_exit --wrap=_Exit)
+# The sound output's answers, for klog (src/ps5/ps5_audio_log.cpp).
+radv_link_flags+=(--wrap=sceAudioOutOpen --wrap=sceAudioOutOutput)
 if ((${#extra_local[@]})); then
     {
         printf '{\n    local:\n'
