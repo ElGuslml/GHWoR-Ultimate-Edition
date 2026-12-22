@@ -25,6 +25,7 @@
 #include "clonehero_songs.h"
 #ifdef __PROSPERO__
 #include "ps5/ps5_keyboard.h"
+#include "ps5/ps5_profile_log.h"
 #endif
 #include "keyboard.h"
 #include "native_x_renderer_ghwor.h"
@@ -114,6 +115,7 @@ class GhworApp : public rex::app::TitleApp {
     ghwor::InitializeKeyboard(GetInput());
 #ifdef __PROSPERO__
     ghwor::ps5::StartKeyboard();
+    ghwor::ps5::StartProfileLog();
 #endif
     // Ultrawide's black bars outside a song (src/widescreen.cpp), a dialog of the SDK's ImGui layer for the whole
     // session; it also gives the cameras the output's size as it draws.
