@@ -206,8 +206,8 @@ inline constexpr std::array<Language, 5> kLanguages{{
 //   independent of each other: src/options.cpp logs what the second does with and without the first.
 // - Game > Starting the game: GH Metallica's boot videos shortened (the logos ended once the game has loaded, the intro
 //   movie not played; src/intro.cpp, docs/technical/fixes-from-gh-metallica.md).
-// - Settings > General: the players join at the bottom of the main menu, off as on the console (src/player_slots.cpp,
-//   docs/technical/player-slots.md).
+// - Settings > General: the players join at the bottom of the main menu, on by default; off as on the console
+//   (src/player_slots.cpp, docs/technical/player-slots.md).
 // - Mods > Sound: Guitar Hero World Tour's Star Power sound, the player's instrument through World Tour's echo, reverb
 //   and high pass while their Star Power is on (src/star_power_reverb.cpp, docs/technical/star-power-reverb.md).
 // - Mods > Tools: the game's debug menu (src/debug_menu.cpp), before the launcher's Debug keys.
@@ -236,7 +236,7 @@ inline constexpr std::array<Toggle, 22> kToggles{{
     {"ghwor_upscale_after_effects", false, ToggleGroup::kUpscaling, nullptr, ToggleShown::kSceneUpscaled},
     {"native_x_renderer_upscale_late", false, ToggleGroup::kUpscaling, nullptr, ToggleShown::kDlssUpscales},
     {"ghwor_skip_intro", false, ToggleGroup::kStart},
-    {"ghwor_player_slots", false, ToggleGroup::kGame},
+    {"ghwor_player_slots", true, ToggleGroup::kGame},
     {"ghwor_debug_menu", false, ToggleGroup::kModsTools},
     {"ghwor_whammy_sound", true, ToggleGroup::kModsSound},
     {"ghwor_star_power_reverb", false, ToggleGroup::kModsSound},

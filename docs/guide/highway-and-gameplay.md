@@ -29,6 +29,10 @@ there too.
 
 The profile is for every player in the game, and the game takes it when it starts.
 
+You can change it in the game too: **Note colors** in your panel (hold **Back** on the main menu), or in the highway menu
+of a song's pause. Playing alone, that is the launcher's profile, and everything follows it at once, the flames and the
+sparks too. With more than one player, each has their own notes; the flames and the sparks stay the launcher's for everyone.
+
 ## 📐 The highway's shape and look
 
 Also in **Customize → Highway**:
@@ -42,8 +46,9 @@ Also in **Customize → Highway**:
 ## ⏸️ Change it in the middle of a song
 
 Pause a song and press **Back** (a guitar's Star Power button, the keyboard's Backspace): a panel opens with the
-highway's options, and the paused highway changes as you go. Your choices are saved for the launcher too. With
-[players on the main menu](controls.md#-playing-together) on, the picture you choose there is only yours.
+highway's options, and the paused highway changes as you go. Your choices are saved for the launcher too. With more than
+one player, the picture and the note colors you choose there are only yours
+([players on the main menu](controls.md#-playing-together)).
 
 ## 🛠️ The settings, without leaving the game
 

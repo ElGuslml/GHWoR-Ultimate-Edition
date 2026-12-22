@@ -1,0 +1,17 @@
+# Each player's own colours of the notes (src/player_gem_colors.cpp, docs/technical/gem-colors.md; nothing with
+# ghwor.player_slots off): while a player's copies of the notes' materials are being made, CreateMaterial (sub_82510E00)
+# takes their memory from our heap, and each one is taken note of.
+[[midasm_hook]]
+address = 0x82510E68   # li r4,9 (heap_engine's number, for sub_82391D00)
+name = "GHWoRNoteMaterialHeapHook"
+registers = ["r4"]
+after_instruction = true
+[[midasm_hook]]
+address = 0x82510E88   # li r4,37 (heap_renderdata's), after bl sub_82391C88 (r3 = the thread's allocator state)
+name = "GHWoRNoteMaterialRenderHeapHook"
+registers = ["r3", "r4"]
+after_instruction = true
+[[midasm_hook]]
+address = 0x82510F14   # bl 0x82412EE0 (the material put among the materials: r4 = it, r5 = its name's key)
+name = "GHWoRNoteMaterialMadeHook"
+registers = ["r4", "r5"]

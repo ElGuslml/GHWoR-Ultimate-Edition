@@ -54,6 +54,7 @@
 #include "guest_qb.h"
 #include "imported_edits.h"
 #include "imported_scripts.h"
+#include "player_gem_colors.h"
 #include "imported_venues.h"
 #include "player_slots.h"
 #include "settings_menu.h"
@@ -2297,6 +2298,7 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   song_sources::Apply(base, SystemHeap());
   // The notes' colours (src/gem_colors.cpp): the game makes its materials from the scripts' sets after this.
   ghwor::gem_colors::Apply(base);
+  ghwor::player_gem_colors::Prepare(base);
   std::vector<std::string> present;
   if (ghwor::GetSettings().imported_characters.Get()) {
     for (const char* name : kOurArchives) {

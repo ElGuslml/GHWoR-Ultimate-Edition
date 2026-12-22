@@ -1,4 +1,4 @@
-// ghwor - the players join on the main menu (ghwor.player_slots, off; docs/technical/player-slots.md).
+// ghwor - the players join on the main menu (ghwor.player_slots; docs/technical/player-slots.md).
 //
 // Four places at the bottom of the main menu, one for each of the console's users: the first is the profile's (the
 // controller that pressed first at the start, src/players.cpp), and Start on another controller takes the next free one.
@@ -94,8 +94,10 @@ void SetBusy(uint8_t* base) {
 void WritePlayers(uint8_t* base, rex::hid::IInputSystem& input) {
   static std::array<bool, kUsers> last{};
   const rex::hid::IInputSystem::PlayerPlaces places = input.GetPlayerPlaces();
+  uint32_t count = 1;  // the first, who may have given up its place until the next Start
   for (uint32_t user = 1; user < kUsers; ++user) {
     const bool plays = places.users[user].joined;
+    if (plays) ++count;
     if (const uint32_t node = Node(base, kPlays[user])) guest_qb::S32(base, node + 12, plays ? 1 : 0);
     if (plays != last[user]) {
       last[user] = plays;
@@ -106,6 +108,7 @@ void WritePlayers(uint8_t* base, rex::hid::IInputSystem& input) {
                   plays && !places.users[user].device.empty() ? " (" + places.users[user].device + ")" : "");
     }
   }
+  player_choices::SetPlayers(count);
 }
 
 }  // namespace
@@ -126,8 +129,10 @@ void Update(bool main_menu, bool play_menu, bool dialog) {
   rex::ui::IUISystem* ui = g_ui.load(std::memory_order_acquire);
   rex::hid::IInputSystem* input = InputSystem();
   uint8_t* base = guest_qb::GuestBase();
+  if (!ui || !input || !base) return;
+  if (!(main_menu || play_menu)) return player_choices::SetPlayers(player_choices::PlayersInGame());
   // Until someone pressed a button the first press is still to come: it takes the profile, not a place.
-  if (!ui || !input || !base || !(main_menu || play_menu) || !PressWindowDone()) return;
+  if (!PressWindowDone()) return;
   if (main_menu && !dialog) {
     ui->OfferPlayerBar();
     if (ui->IsPlayerPanelOpen()) SetBusy(base);

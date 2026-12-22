@@ -69,6 +69,7 @@ set(GHWOR_HOST_SOURCES
     src/online_text.cpp
     src/options.cpp
     src/player_choices.cpp
+    src/player_gem_colors.cpp
     src/player_slots.cpp
     src/players.cpp
     src/qb_script.cpp

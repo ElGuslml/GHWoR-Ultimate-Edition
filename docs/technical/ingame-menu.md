@@ -25,8 +25,9 @@ highway is seen while it changes. A card in the bottom right corner of the pause
 - Style and opacity: the values, and each highway's color set again (action 3). The game's C keeps the highway's
   colors once a session (`sub_821E8880`, its byte `0x828B9A90`); the byte is cleared so its next call reads them again.
 - Picture and darkening: NativeXRenderer's texture replacement chosen again (`highway::Reconfigure`). With
-  [the players on the main menu](player-slots.md) on, the picture is that of the player who opened the panel, kept with
-  their choices and not in the launcher's options; the panel is at the left for a player whose highway is at the right.
+  [the players on the main menu](player-slots.md) on, the picture is that of the player who opened the panel, and a
+  row has their [notes' colours](gem-colors.md); both are kept with their choices, or in the launcher's options for a player
+  alone; the panel is at the left for a player whose highway is at the right.
 - Lyrics' size: the lyrics highway's position and scale set (action 2).
 - Each change is written into `ghwor_options.toml` at once (each key's line in place); the launcher reads its rows
   again when the game ends (`ReloadGameRows`).

@@ -269,7 +269,10 @@ MORE THAN ONE CONTROLLER
 
 The first controller to press a button once the game starts plays with your profile and its saves. The other
 controllers join as its guests, as on the Xbox 360 ("Name (1)", "Name (2)"): they play without saves of their
-own.
+own. They join at the bottom of the main menu with START, and everyone comes into the band lobby and Party Play
+together. BACK held for a second opens a player's own panel: their hit window, note colors and highway picture,
+and the way to leave. To join on the game's own screens as on the console, turn off Settings > General > Players on
+the main menu.
 
 
 QUITTING THE GAME
