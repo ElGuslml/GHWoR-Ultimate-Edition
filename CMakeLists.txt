@@ -137,6 +137,20 @@ add_custom_command(TARGET ghwor POST_BUILD
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/res/gamecontrollerdb.txt"
             "-DTARGET=$<TARGET_FILE_DIR:ghwor>/gamecontrollerdb.txt" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/copy_if_missing.cmake"
     VERBATIM)
+# macOS: libusb beside the executable. SDL reads wired Xbox 360 controllers and guitars through it there (macOS has no
+# driver for them), loading "libusb-1.0.dylib" by its name only, which dyld finds through the executable's rpath
+# (@executable_path) and nowhere Homebrew puts it on Apple silicon. Without it those controllers are not seen.
+# installer/macos/make_app.sh copies it into the .app with the other libraries. LGPL 2.1: a file apart, replaceable.
+if(APPLE)
+    find_library(GHWOR_LIBUSB NAMES usb-1.0 HINTS /opt/homebrew/lib /usr/local/lib)
+    if(GHWOR_LIBUSB)
+        add_custom_command(TARGET ghwor POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${GHWOR_LIBUSB}" "$<TARGET_FILE_DIR:ghwor>/libusb-1.0.dylib"
+            VERBATIM)
+    else()
+        message(WARNING "libusb not found (brew install libusb): wired Xbox 360 controllers and guitars will not be seen")
+    endif()
+endif()
 
 # The target and the app keep the short name "ghwor" (ghwor.toml, logs\ghwor_NNN.log); only the
 # executable gets a descriptive name.
@@ -155,12 +169,14 @@ endif()
 # The launcher inside GHWoRRecomp.exe too: the program opens it, and Play starts the game (--gxnova_play starts the game
 # at once; src/main.cpp, the launcher's gxnova.h). OFF: GHWoRRecomp.exe is the game alone.
 option(GHWOR_LAUNCHER_IN_GAME "GHWoRRecomp.exe opens the launcher" ON)
-if(WIN32)
+if(WIN32 OR APPLE)
+    # On macOS libgxnova.dylib, in the game's own program only (the SDK's window and the launcher's are one program's).
     include("${RECOMP_LAUNCHER_DIR}/RecompLauncher.cmake")
     set(GHWOR_IN_GAME "")
     if(GHWOR_LAUNCHER_IN_GAME)
         set(GHWOR_IN_GAME IN_GAME ghwor)
     endif()
+    if(WIN32 OR GHWOR_LAUNCHER_IN_GAME)
     recomp_launcher_add(ghwor_launcher
         OUTPUT_NAME "GH Warriors of Rock Launcher"
         GAME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/launcher"
@@ -170,16 +186,11 @@ if(WIN32)
         DEFAULT_GAME_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/assets"
         MODULES guitar_hero
         ${GHWOR_IN_GAME})
+    endif()
     # The game reads which of the launchers' profiles it runs with (src/startup.cpp, ConfigureProfile).
     recomp_launcher_add_profiles(ghwor_common SDK_DIR "${REXSDK_DIR}")
     target_compile_definitions(ghwor_common PRIVATE GHWOR_WITH_PROFILES=1)
     # The audio files of the player's own songs (src/clonehero_audio.cpp; the launcher's audio_file.h).
-    recomp_launcher_audio()
-    target_link_libraries(ghwor_common PRIVATE recomp_launcher_audio)
-endif()
-# macOS (no launcher there yet): the audio of the player's own songs, the launcher's portable part.
-if(APPLE)
-    include("${RECOMP_LAUNCHER_DIR}/RecompLauncher.cmake")
     recomp_launcher_audio()
     target_link_libraries(ghwor_common PRIVATE recomp_launcher_audio)
 endif()

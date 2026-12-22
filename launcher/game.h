@@ -77,7 +77,12 @@ inline constexpr int kFrameHeight = GAME_FRAME_HEIGHT;
 // This project's releases (updater.cpp): GitHub's API for them, newest first, and their page. Empty: the launcher
 // does not look for updates, and its Updates page only shows the version. Set from the first release on, while the
 // repository is still private (the check fails until it is public, and the releases made then are found).
+// macOS: none yet (its releases are zips of an .app, which the updater does not install): the page shows the version.
+#ifdef __APPLE__
+inline constexpr const char* kReleasesApi = "";
+#else
 inline constexpr const char* kReleasesApi = "https://api.github.com/repos/ElGuslml/GHWoR-Ultimate-Edition/releases?per_page=20";
+#endif
 inline constexpr const char* kReleasesPage = "https://github.com/ElGuslml/GHWoR-Ultimate-Edition/releases";
 
 // --- GXNova's modules (gxnova_mode.h) ---
@@ -106,13 +111,18 @@ inline constexpr bool kNativeXRendererDefault = true;
 // the CNN model on an RTX A2000; DLAA and FSR 3.1 the same. Far lit windows that flickered with all of them, drawn
 // again by the bloom after the upscale point, no longer do (NativeXRenderer's D161). Before D159 DLSS needed the split
 // off, where the 3D looked less smooth.
+// macOS: neither runs there (NVIDIA's and AMD's libraries are Windows').
+#ifdef __APPLE__
+inline constexpr bool kHasDlaa = false;
+#else
 inline constexpr bool kHasDlaa = true;
+#endif
 // The Video page's DLSS model row, after the upscaling quality while the upscaler is NVIDIA DLSS (RecompLauncher
 // 3.24.0): Transformer, NVIDIA's own default, Transformer K, the first Transformer model in every mode (3.26.0,
 // lighter than the default in Performance and Ultra Performance), or CNN (NativeXRenderer's
 // native_x_renderer_dlss_model), lighter: on the RTX A2000 at 3840x2160 CNN held 60 FPS where the Transformer model
 // did not.
-inline constexpr bool kHasDlssModel = true;
+inline constexpr bool kHasDlssModel = kHasDlaa;
 // Resolutions below the game's 720 lines (RecompLauncher 3.27.0, NativeXRenderer's D174 and D175), for weaker graphics
 // cards: the internal resolution also offers 540, 480 and 360 lines, FSR 1's and NIS's Quality goes below 720 too (on a
 // 1080p screen Performance draws 540 lines, Ultra Performance 360), and "Lower resolution for" chooses what they lower:
@@ -519,7 +529,12 @@ inline constexpr bool kHasFourLaneDrums = true;
 
 // Settings > Online (launcher 3.20): online play between friends (the SDK's online_play, its changes 89-103 and 106),
 // through Steam (rexsteam.exe; kOnlineByAddress stays false, as in GH Metallica). docs/technical/online-play.md.
+// macOS: not yet (the SDK's Steam helper, rexsteam, is not built there).
+#ifdef __APPLE__
+inline constexpr bool kHasOnline = false;
+#else
 inline constexpr bool kHasOnline = true;
+#endif
 
 // --- The controls in the game's words ---
 

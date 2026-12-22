@@ -5,7 +5,11 @@
 #pragma once
 
 #define GAME_TITLE "Guitar Hero: Warriors of Rock"
+#ifdef _WIN32
 #define GAME_EXE "GHWoRRecomp.exe"
+#else
+#define GAME_EXE "GHWoRRecomp"
+#endif
 #define GAME_LAUNCHER "GH Warriors of Rock Launcher"
 // The name players see (the launcher's window, its messages, the installer, the file properties): GHWoR: Ultimate
 // Edition (local_docs/171). The files keep GAME_EXE and GAME_LAUNCHER, which shortcuts and the updater rely on.

@@ -36,7 +36,7 @@ mkdir -p $C/MacOS $C/Frameworks $C/Resources/vulkan/share/vulkan/icd.d $STAGE/as
 # executable's rpaths).
 cp $BUILD/GHWoRRecomp $C/MacOS/
 for lib in $BUILD/*.dylib; do
-  cp -L $lib $C/MacOS/
+  cp -L $lib $C/MacOS/ && chmod u+w $C/MacOS/${lib:t}
 done
 # The pipeline list (docs/compiling-shaders.md): a resource (NativeXRenderer looks in Contents/Resources in an .app;
 # codesign takes nothing but code in Contents/MacOS). The game prepares it at its first start (src/startup.cpp).

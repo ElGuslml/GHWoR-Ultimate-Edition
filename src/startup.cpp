@@ -13,6 +13,7 @@
 #include <cwctype>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <optional>
@@ -409,8 +410,8 @@ constexpr Default kDefaults[] = {
     // The game's 16:9 image with bars on a MacBook's 16:10 panel (as in The Beatles: Rock Band's port, Gustavo's
     // choice there): filling it narrows the cameras and stretches the 2D screens 15 % taller.
     {"native_x_renderer.fill_screen", "false"},
-    // No launcher on macOS yet: the keyboard plays guitar (its keys above) and NativeXRenderer draws; ghwor.toml or
-    // the command line can turn either off.
+    // The keyboard plays guitar (its keys above) and NativeXRenderer draws, also before the launcher has saved its
+    // options (the launcher's own defaults on macOS are the same: its settings.h).
     {"hid.mnk_mode", "true"},
     {"native_x_renderer.enabled", "true"},
     // macOS: the SDK's threads and NativeXRenderer's at the user-interactive quality of service, no SCHED_FIFO for the
@@ -475,9 +476,14 @@ void ShowNotice(const std::string& title, const std::string& text) {
 std::filesystem::path DefaultGameRoot() {
 #ifdef __APPLE__
   // macOS: in GHWoRRecomp.app (Contents/MacOS), the game files are in assets/ beside the .app, as the zip has them
-  // (nothing is written into a signed bundle, and the game's files are not shipped).
+  // (nothing is written into a signed bundle, and the game's files are not shipped); or in the game's folder of
+  // Application Support, where the launcher puts them when it cannot write beside the .app (its platform::GameFiles).
   if (rex::platform::IsPackagedApp()) {
-    return rex::platform::GetExecutableFolder().parent_path().parent_path().parent_path() / "assets";
+    const std::filesystem::path beside =
+        rex::platform::GetExecutableFolder().parent_path().parent_path().parent_path() / "assets";
+    const std::filesystem::path own = rex::platform::GetUserConfigFolder("ghwor") / "assets";
+    std::error_code ec;
+    return !std::filesystem::exists(beside / GAME_XEX, ec) && std::filesystem::exists(own / GAME_XEX, ec) ? own : beside;
   }
 #endif
   std::filesystem::path next_to_exe = rex::platform::GetExecutableFolder() / "assets";
@@ -506,6 +512,10 @@ std::filesystem::path DataFolder() {
 
 std::filesystem::path OptionsPath() {
   const std::filesystem::path data = DataFolder();
+#ifdef __APPLE__
+  // In the .app, with the game's other files (app.root): nothing is written into the bundle.
+  if (data.empty() && rex::platform::IsPackagedApp()) return rex::platform::GetUserConfigFolder("ghwor") / GAME_OPTIONS;
+#endif
   return (data.empty() ? rex::platform::GetExecutableFolder() : data) / GAME_OPTIONS;
 }
 
@@ -710,6 +720,8 @@ void PreparePipelinesIfNeeded(const std::filesystem::path& cache_root) {
 #if defined(__APPLE__)
   namespace fs = std::filesystem;
   if (!SettingValue<bool>("native_x_renderer.enabled", false) || cache_root.empty()) return;
+  // Started by the launcher: it has compiled them ("Compiling shaders"), or the player skipped that.
+  if (std::getenv("GXNOVA_LAUNCHER")) return;
   const fs::path exe = rex::platform::GetExecutablePath();
   const fs::path list = rex::platform::IsPackagedApp()
                             ? exe.parent_path().parent_path() / "Resources" / "41560883.pipelines.list"
@@ -767,8 +779,9 @@ void PreparePipelinesIfNeeded(const std::filesystem::path& cache_root) {
   progress += ".progress";
   const std::string prepare = "--native_x_renderer_prepare_pipelines=" + progress.string();
   const std::string exe_text = exe.string();
-  char* argv[] = {const_cast<char*>(exe_text.c_str()), const_cast<char*>("--native_x_renderer=true"),
-                  const_cast<char*>(prepare.c_str()), nullptr};
+  // --gxnova_play: this program is the launcher too, which would open instead (gxnova.h).
+  char* argv[] = {const_cast<char*>(exe_text.c_str()), const_cast<char*>("--gxnova_play"),
+                  const_cast<char*>("--native_x_renderer=true"), const_cast<char*>(prepare.c_str()), nullptr};
   REXLOG_INFO("[startup] compiling the pipeline list before the game ({}): {}", reason, list.string());
   // A notice while it runs (no window yet): taken away when it ends.
   CFStringRef header = CFSTR(GAME_TITLE);
