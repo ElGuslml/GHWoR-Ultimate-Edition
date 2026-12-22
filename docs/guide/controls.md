@@ -40,13 +40,14 @@ help: with speakers, the microphone hears the song too.
 
 The first controller to press a button plays with your profile; the others join as its guests, as on the Xbox 360.
 
-With **Settings → General → Players on the main menu** on, the others join right there: four places show at the bottom of
-the main menu, and **START** takes the next free one. Everyone then comes into the band lobby and Party Play together.
-Hold **BACK** for a second to open your own panel, where you can leave.
+The others join right on the main menu: four places show at its bottom, and **START** takes the next free one. Everyone
+then comes into the band lobby and Party Play together. Hold **BACK** for a second to open your own panel, where you can
+leave. To have it as on the console, turn off **Settings → General → Players on the main menu**.
 
-In that panel each player also chooses their own **hit window** and **highway picture**. A guest can pick a name first, one
+In that panel each player also chooses their own **hit window**, **note colors** and **highway picture**. A guest can pick a name first, one
 of the launcher's other profiles: it remembers those choices for next time (your profile still keeps the saves and the
-scores). Green opens a row's list, left and right change it, and blue puts it back as in the launcher.
+scores). Green opens a row's list, left and right change it, and blue puts it back as in the launcher. When you play alone,
+your panel changes the launcher's own choices.
 
 Did the wrong person press first? The first
 player leaves, and whoever should have the profile presses **START**. The first player can also let the keyboard be

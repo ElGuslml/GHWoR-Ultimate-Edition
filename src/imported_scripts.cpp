@@ -7,6 +7,7 @@
 
 #include "hit_window_band.h"
 #include "lyrics.h"
+#include "player_gem_colors.h"
 
 #include <algorithm>
 #include <optional>
@@ -1800,8 +1801,10 @@ void PatchMusicStart(Text& t) {
            "endif");
 }
 
-// setup_highway: the hit window's band (src/hit_window_band.cpp), made with the highway's picture, when it is on.
+// setup_highway: the player's own notes' colours (src/player_gem_colors.cpp) before anything is made with them, and the
+// hit window's band (src/hit_window_band.cpp), made with the highway's picture, when it is on.
 void PatchSetupHighway(Text& t) {
+  if (ghwor::player_gem_colors::Ready()) t.Insert(1, "ghwor_gem_copies player = <player>");
   if (!ghwor::hit_window_band::Enabled()) return;
   constexpr std::string_view kSpeed = "Set2DHighwaySpeed speed = <highway_speed> id = <highway_name> player = <player>";
   t.Insert(Need(t.Find(kSpeed), kSpeed) + 1,
@@ -6107,6 +6110,41 @@ bool Patch(std::string_view name, std::span<const uint8_t> body, qb::Script& out
   return true;
 }
 
+// Each player's own notes' colours (src/player_gem_colors.cpp, docs/technical/gem-colors.md): a player's copies of the
+// materials its lanes are drawn with, each made as the game's create_multipass_materials makes the original. $ghwor_gem_ask
+// says whether there is anything to make (2: and the copies' heap first), $ghwor_gem_done takes them in; both are
+// answered by the host.
+constexpr std::string_view kGemColorScripts = R"qb(
+script ghwor_gem_copies
+RequireParams struct{[n:player],all}
+Change ghwor_gem_player = <player>
+Change ghwor_gem_drums = 0
+if PlayerInfoEquals <player> part = drum
+    Change ghwor_gem_drums = 1
+endif
+ask = $ghwor_gem_ask
+if ( <ask> = 2 )
+    MemPushContext struct{bottomupheap}
+    MemInitHeap name = "heap_ghwor_colors" size = 2097152
+    MemPopContext
+endif
+if NOT ( <ask> = 0 )
+    count = $ghwor_gem_count
+    i = 0
+    begin
+        made = ( $ghwor_gem_copy [ <i> ] )
+        first = ( $ghwor_gem_first [ <i> ] )
+        create_materials_from_list materials = ingame_materials material_to_clone = ( $ghwor_gem_from [ <i> ] ) cloned_material_name = <made> async = 0
+        if NOT ( <made> = <first> )
+            SetMaterialPass base = <first> pass = <made>
+        endif
+        i = ( <i> + 1 )
+    repeat <count>
+endif
+done = $ghwor_gem_done
+endscript
+)qb";
+
 bool CompileOwn(std::vector<qb::Script>& out, std::string* error, bool with_imports) {
   if (!qb::CompileFile(kMenuScripts, out, error)) return false;
   if (!qb::CompileFile(kOnlineScripts, out, error)) return false;
@@ -6116,6 +6154,7 @@ bool CompileOwn(std::vector<qb::Script>& out, std::string* error, bool with_impo
   if (!qb::CompileFile(kCalibrationScripts, out, error)) return false;
   if (!qb::CompileFile(kVenueDrawScripts, out, error)) return false;
   if (!qb::CompileFile(kPlayerSlotScripts, out, error)) return false;
+  if (!qb::CompileFile(kGemColorScripts, out, error)) return false;
   if (!with_imports) return true;
   return qb::CompileFile(kOwnScripts, out, error) && qb::CompileFile(kBandScripts, out, error) &&
          qb::CompileFile(kVenueScripts, out, error);

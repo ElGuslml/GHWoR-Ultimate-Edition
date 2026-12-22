@@ -1,6 +1,7 @@
 # The notes' colours: profiles
 
-**Status: played by Gustavo (2026-12-22).** Off by default: the game's colours.
+**Status: the profiles played by Gustavo (2026-12-22); each player's own seen working in unattended runs, not yet played
+by him.** Off by default: the game's colours.
 
 ## What it does
 
@@ -18,7 +19,8 @@ A profile has a colour for:
 The editor works on a draft: **Save profile** asks the name, writes the file and puts the profile in use. Saving under
 another name renames it; a name that another profile has is refused. Leaving with changes not saved asks first.
 
-One profile applies to every player. The game reads it when it starts.
+One profile applies to every player, and the game reads it when it starts. With
+[the players on the main menu](player-slots.md) (on by default), each player can have their own instead (below).
 
 ## The files
 
@@ -69,6 +71,47 @@ game will draw.
 
 A file that is missing or cannot be read leaves the game's colours, with a warning in the log. The log's
 `[gem colors]` line says how many values were changed.
+
+## Each player's own
+
+With `ghwor_player_slots` on (the default), the panel of each player on the main menu has a **Note colors** row, and so has the
+highway menu of a song's pause (BACK) for whoever opened it: as in the launcher, the game's own colours, the player's
+profiles, and the disc's sets, each with a small picture of its lanes. A change shows at once, on the paused highway too.
+The choice is kept with the player's others (`note_colors` in `player_choices.toml`).
+
+It covers the notes, their rims, the strike line's buttons, the sustains, the open note, the star phrases and the notes in
+Star Power. **The flames, the sparks, and Star Power's rails and light are one for everybody**: the launcher's profile's.
+A player without a controller here (online) has the launcher's colours.
+
+**A player alone chooses for the launcher** ([player-slots.md](player-slots.md)), and then the whole profile changes at
+once, in the middle of a song too (`gem_colors::Reapply`, from the main thread's frame):
+- the scripts' values are written again, as at the start: Star Power's lights, the open note's wave;
+- the materials of the flames and of Star Power's bolts, noted by name as the game makes them, get their colours where
+  the notes' copies do;
+- `NoteFX` reads the sparks of a hit again when its byte `0x8281AA9C` is set, as the game does after each song; a
+  sustain's were read once at the start, so their two colours are written in its struct (`0x828B2310`, +64 and +68).
+
+Before this the flames and the sparks kept the colours of the profile the game had started with.
+
+`src/player_gem_colors.cpp`:
+- **Copies of the materials.** The scripts name each player's materials lane by lane (`button_models`,
+  `button_up_models`), the same names for all four. The first time a player has a highway, our script
+  `ghwor_gem_copies` (the first line of `setup_highway`) makes that player's copies with the game's own
+  `create_materials_from_list` and `SetMaterialPass`, and the player's lanes are given the copies' names. A drummer's lanes
+  have other materials than a guitar's or a bass's: only the ones for the player's instrument are copied. The textures are
+  shared. The drums' kick is drawn in two layers, and the game finds the second by adding `_overlay` to the first one's
+  name, so that one is copied under that name too (without it the game crashed at the first kick).
+- **Made once, coloured in place.** The copies stay until the game closes. Where each one keeps its colours is noted when
+  it is made (found as the game's `SetMaterialProperty` finds it), and a choice is written straight there, between two
+  frames. While playing nothing is computed. (Destroying the copies and making them again for each song filled the
+  game's heap by the second song.)
+- **A heap of their own.** The two heaps where the game makes its materials have little left, so the copies go to
+  `heap_ghwor_colors`, 2 MiB of the guest's unused virtual memory ([game-memory.md](game-memory.md)), made with the
+  first copy. While copies are made, `CreateMaterial` picks that heap by its number (`hooks/player_gem_colors.toml`), and
+  the engine's small pools are off for them.
+
+If anything is not as expected (the lanes not found, a copy not made), the log's `[gem colors]` line says so and the
+player keeps the launcher's colours.
 
 ## Turning it off
 

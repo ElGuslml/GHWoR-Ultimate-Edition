@@ -341,7 +341,7 @@ class Settings final : public rex::SettingOwner {
               "the game's Options) opens a menu over the whole window; a song is paused first. START then reaches the game "
               "0.12 s later, as it waits for BACK. false = none of it");
   // src/player_slots.cpp
-  REX_SETTING(bool, player_slots, false,
+  REX_SETTING(bool, player_slots, true,
               "The players join on the main menu: four places at its bottom, the first the profile's, the next free "
               "one taken with START on another controller; they come into the band lobby and Party Play with the "
               "first, who alone drives the main menu; BACK held for a second opens a player's own panel (their hit "

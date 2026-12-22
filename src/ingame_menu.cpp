@@ -16,11 +16,13 @@
 
 #include "ingame_menu.h"
 
+#include "gem_colors.h"
 #include "guest_qb.h"
 #include "highway_images.h"
 #include "lyrics.h"
 #include "mods.h"
 #include "player_choices.h"
+#include "player_gem_colors.h"
 #include "settings.h"
 #include <native_x_renderer/native_x_renderer.h>
 #include <rex/kernel/title_runtime.h>
@@ -496,6 +498,9 @@ rex::ui::GameMenuPage BuildPage(uint32_t language) {
   }
 
   page.rows.push_back(Group(t.group_look));
+  if (player_choices::On() && player_gem_colors::Ready()) {
+    page.rows.push_back(player_choices::NoteColorsRow(g_opener, language));
+  }
   {
     Row style;
     style.kind = Row::Kind::kChoice;
@@ -549,6 +554,7 @@ rex::ui::GameMenuPage BuildPage(uint32_t language) {
       }
       if (player_choices::On()) {
         player_choices::SetPicture(g_opener, player_choices::kOriginal);
+        player_choices::SetNoteColors(g_opener, gem_colors::kGameColors);
       } else if (Change(s.highway_image, std::string(), "ghwor_highway_image", "\"\"")) {
         highway::Reconfigure();
       }
