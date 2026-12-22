@@ -120,7 +120,10 @@ if ((${#extra_local[@]})); then
 fi
 
 # Every error at once: a title link is long, and the first ones hide the rest.
+# Mesa's entry-point tables name absent functions through weak references: without a dynamic linker they stay
+# null and out of the import table (PS5_Vulkan's tools/check-vulkan-runtime.sh).
 "$sdk/bin/prospero-lld" "${radv_linker_script[@]}" --eh-frame-hdr --error-limit=0 "${radv_link_flags[@]}" \
+    --no-dynamic-linker -z nodynamic-undefined-weak \
     --version-script "$native/app-symbols.map" --exclude-libs=ALL \
     -e _start -o "$work/link/llvm-pie.elf" \
     "$work/link/obj/app_crt.o" "${objects[@]}" \
@@ -140,8 +143,8 @@ null_imports=$(comm -23 \
     done | sort -u))
 if [[ -n $null_imports ]]; then
     echo "link-title.sh: imports that no module a title loads exports (null at run time): ${null_imports//$'\n'/ }" >&2
-    if [[ -z ${REBLUE_PS5_ALLOW_NULL_IMPORTS:-} ]]; then
-        echo "link-title.sh: bind them to the platform layer, or set REBLUE_PS5_ALLOW_NULL_IMPORTS=1 to accept them" >&2
+    if [[ -z ${GHWOR_PS5_ALLOW_NULL_IMPORTS:-} ]]; then
+        echo "link-title.sh: bind them to the platform layer, or set GHWOR_PS5_ALLOW_NULL_IMPORTS=1 to accept them" >&2
         exit 1
     fi
 fi
