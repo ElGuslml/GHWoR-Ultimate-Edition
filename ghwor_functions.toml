@@ -90,6 +90,9 @@ address = 0x8242AC1C   # cmplw cr6,r11,r10 (sub_8242ABE8: while (frames[24] == f
 name = "GHWoRRenderWaitHook"
 registers = ["r11", "r10"]
 [[midasm_hook]]
+address = 0x8242AD50   # bl 0x827bd4e4 (sub_8242ACE0: the render thread's finished frame counted, its critical section left)
+name = "GHWoRRenderFrameSignalHook"
+[[midasm_hook]]
 address = 0x825841B0   # cmpld cr6,r3,r11 (sub_825840F0: until the vertical blank counter reaches the next value)
 name = "GHWoRVblankWaitHook"
 registers = ["r3", "r11"]

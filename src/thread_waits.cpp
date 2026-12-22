@@ -134,6 +134,12 @@ constexpr uint32_t kJobEventHandle = 0x82A7E49C;
 // The longest a worker blocks on it: a pulse that comes between its check of the queue and its wait is missed,
 // and the job then waits this long for it (or the main thread, waiting for its group, runs it itself).
 constexpr auto kJobEventTimeout = 1ms;
+#ifndef _WIN32
+// With ghwor_job_wake_one outside Windows the wake-up is a semaphore that counts every pulse (JobWakeSemaphore), so
+// no job is left for the timeout: a worker wakes once every this long with nothing to do instead of a thousand times
+// a second, which kept the cores from sleeping (macOS, local_docs/178).
+constexpr auto kJobWakeTimeout = 8ms;
+#endif
 
 struct JobWait {
 #ifdef _WIN32
@@ -159,10 +165,13 @@ HANDLE JobWakeEvent() {
   return event;
 }
 #else
-// Elsewhere the SDK's own events, whose timed waits (condition variables) keep to the millisecond.
-rex::platform::Event* JobWakeEvent() {
-  static const std::unique_ptr<rex::platform::Event> event = rex::platform::Event::CreateAutoResetEvent(false);
-  return event.get();
+// Elsewhere a semaphore of the SDK's: each pulse adds one, each wait takes one, so pulses that come together wake as
+// many workers (an auto-reset event set twice before a worker took it woke one, and the second job waited for a
+// timeout). A count left over (pulses with no worker waiting) ends a later wait at once, and the worker finds the queue
+// empty and waits again.
+rex::platform::Semaphore* JobWakeEvent() {
+  static const std::unique_ptr<rex::platform::Semaphore> semaphore = rex::platform::Semaphore::Create(0, 1 << 16);
+  return semaphore.get();
 }
 #endif
 
@@ -185,12 +194,13 @@ bool WaitForJob(JobWait& state) {
     return false;
   }
 #ifndef _WIN32
-  // The game's event, the workers' wake-up, or kJobEventTimeout: each ends the wait, as on Windows.
-  rex::platform::WaitHandle* handles[2] = {wait, JobWakeEvent()};
+  // The game's event, the workers' wake-up, or the timeout: each ends the wait, as on Windows.
+  const bool wake_one = ghwor::GetSettings().job_wake_one.Get() && JobWakeEvent();
+  rex::platform::WaitHandle* handles[2] = {wait, wake_one ? JobWakeEvent() : nullptr};
   const Clock::time_point start = Clock::now();
-  const auto [result, index] =
-      rex::platform::WaitAny(handles, handles[1] ? 2 : 1, false,
-                             std::chrono::duration_cast<std::chrono::milliseconds>(kJobEventTimeout));
+  const auto [result, index] = rex::platform::WaitAny(
+      handles, wake_one ? 2 : 1, false,
+      std::chrono::duration_cast<std::chrono::milliseconds>(wake_one ? kJobWakeTimeout : kJobEventTimeout));
   static_cast<void>(index);
   if (result == rex::platform::WaitResult::kSuccess && Clock::now() - start < 5us) {
     ++state.immediate;
@@ -239,21 +249,24 @@ struct Vblank {
 thread_local Vblank t_vblank[2];
 
 // Set by the game's callbacks right after they advance the counters: 0 the swap counter (0x8298C1F0, sub_8239FB98),
-// 1 the vertical blank counter (0x8298C1E0, sub_8239FB20). Auto-reset: a waiter that finds one set from an earlier
+// 1 the vertical blank counter (0x8298C1E0, sub_8239FB20); 2 by the render thread when it has finished a frame (its
+// count in sub_8242ACE0), which the main thread waits for. Auto-reset: a waiter that finds one set from an earlier
 // advance checks its counter again and blocks again.
 #ifdef _WIN32
-HANDLE g_counter_event[2] = {CreateEventW(nullptr, FALSE, FALSE, nullptr), CreateEventW(nullptr, FALSE, FALSE, nullptr)};
+HANDLE g_counter_event[3] = {CreateEventW(nullptr, FALSE, FALSE, nullptr), CreateEventW(nullptr, FALSE, FALSE, nullptr),
+                             CreateEventW(nullptr, FALSE, FALSE, nullptr)};
 void SetCounterEvent(int index) { SetEvent(g_counter_event[index]); }
 void WaitCounterEvent(int index) { WaitForSingleObject(g_counter_event[index], 4); }
 #else
-std::unique_ptr<rex::platform::Event> g_counter_event[2] = {rex::platform::Event::CreateAutoResetEvent(false),
+std::unique_ptr<rex::platform::Event> g_counter_event[3] = {rex::platform::Event::CreateAutoResetEvent(false),
+                                                            rex::platform::Event::CreateAutoResetEvent(false),
                                                             rex::platform::Event::CreateAutoResetEvent(false)};
 void SetCounterEvent(int index) { g_counter_event[index]->Set(); }
 void WaitCounterEvent(int index) {
   static_cast<void>(rex::platform::Wait(g_counter_event[index].get(), false, std::chrono::milliseconds(4)));
 }
 #endif
-std::atomic<bool> g_counter_signaled[2];
+std::atomic<bool> g_counter_signaled[3];
 
 void SignalCounter(int index) {
   g_counter_signaled[index].store(true, std::memory_order_relaxed);
@@ -346,7 +359,7 @@ bool GHWoRJobPulseHook() {
 #ifdef _WIN32
   SetEvent(JobWakeEvent());
 #else
-  JobWakeEvent()->Set();
+  JobWakeEvent()->Release(1, nullptr);
 #endif
   return true;
 }
@@ -386,11 +399,37 @@ void GHWoRFrameWaitHook(PPCRegister& r3) {
 
 // [[midasm_hook]] 0x8242AC1C (sub_8242ABE8, the main thread waiting for the render thread): before
 // "cmplw cr6,r11,r10", r11 and r10 = the frame counters (go on once they differ).
+// Outside Windows, after the spin it blocks on the render thread's signal (GHWoRRenderFrameSignalHook) instead of
+// sleeping in slices: in a song the main thread waits most of each frame here, and the slices woke it about 70 times a
+// frame (4,200 a second on macOS, the process's most; local_docs/178).
 void GHWoRRenderWaitHook(PPCRegister& r11, PPCRegister& r10) {
-  if (r11.u32 == r10.u32) {
-    SpinOrSleep(t_render_wait);
+  if (r11.u32 != r10.u32) {
+    return;
   }
+#ifndef _WIN32
+  if (Smart()) {
+    StopIfPending();
+    WaitState& state = t_render_wait;
+    const Clock::time_point now = Clock::now();
+    if (now - state.last > kNewWaitGap) {
+      state.start = now;
+    }
+    state.last = now;
+    if (now - state.start < std::chrono::microseconds(std::max(0, ghwor::GetSettings().wait_spin_us.Get()))) {
+      ghwor::SpinPause();
+      return;
+    }
+    WaitCounterEvent(2);
+    state.last = Clock::now();
+    return;
+  }
+#endif
+  SpinOrSleep(t_render_wait);
 }
+
+// [[midasm_hook]] 0x8242AD50 (sub_8242ACE0, the render thread counting a finished frame): before its critical
+// section's leave, right after "stw r10,24(r31)", the count the main thread waits on.
+void GHWoRRenderFrameSignalHook() { SignalCounter(2); }
 
 // [[midasm_hook]] 0x825841B0 (sub_825840F0, the render thread presenting a frame): before "cmpld cr6,r3,r11",
 // r3 = the vertical blank counter 0x8298C1F0 just read and r11 the value it waits for (go on once r3 reaches it).
