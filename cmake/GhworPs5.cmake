@@ -26,6 +26,13 @@ if(NOT EXISTS "${GHWOR_PS5_VULKAN_DIR}/.deps/native/radv-release/lib/libvulkan_r
         "Build it with PS5_Vulkan's tools/build-radv.sh release (docs/PS5.md).")
 endif()
 
+# GHWoR's release version, from the header the Windows build uses.
+file(STRINGS "${CMAKE_SOURCE_DIR}/res/version.h" _ghwor_version REGEX "RECOMP_VERSION_STR")
+string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" _ghwor_version "${_ghwor_version}")
+if(NOT _ghwor_version)
+    message(FATAL_ERROR "No RECOMP_VERSION_STR in res/version.h")
+endif()
+
 # Every executable is linked as a PS5 title by ps5/link-title.sh, which gets
 # CMake's objects and fully resolved static libraries and runs PS5_Vulkan's
 # link recipe (RADV, the SDK's platform layer, the CRT, the fake SELF).
@@ -35,7 +42,7 @@ file(WRITE "${_ghwor_ps5_link_config}"
     "sdk='${PS5_PAYLOAD_SDK}'\n"
     "title_id='${GHWOR_PS5_TITLE_ID}'\n"
     "title_name='${GHWOR_PS5_TITLE_NAME}'\n"
-    "app_version='${PROJECT_VERSION}'\n"
+    "app_version='${_ghwor_version}'\n"
     "build_number_file='${CMAKE_SOURCE_DIR}/ps5/build-number.txt'\n"
     "dist='${GHWOR_PS5_DIST_DIR}'\n"
     "param_template='${CMAKE_SOURCE_DIR}/ps5/sce_sys/param.json'\n"
