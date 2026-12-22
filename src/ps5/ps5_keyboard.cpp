@@ -34,6 +34,7 @@ int sceMouseRead(int32_t handle, void* data, int32_t count);
 namespace {
 
 constexpr uint16_t kKeyboardModule = 0x0106;
+constexpr uint16_t kMouseModule = 0x00A9;  // from the table in the console's libSceSysmodule (libSceUsbd is 0x00B7)
 
 struct KeyboardData {
   uint32_t timestamp;
@@ -73,8 +74,14 @@ struct MouseData {  // shadPS4's notes
 
 void RunMouse(int32_t user) {
   using namespace std::chrono_literals;
+  // Until its module is loaded, the imports are null: a call then jumped to address 0 (build 19).
+  const int module = sceSysmoduleLoadModule(kMouseModule);
+  if (module < 0) {
+    REXLOG_WARN("[guitar mouse] module 0x{:08X}: no mouse", unsigned(module));
+    return;
+  }
   const int init = sceMouseInit();
-  REXLOG_INFO("[guitar mouse] init 0x{:08X}", unsigned(init));
+  REXLOG_INFO("[guitar mouse] module 0x{:08X}, init 0x{:08X}", unsigned(module), unsigned(init));
   int handle = -1, last_error = 0;
   bool moved = false;
   uint32_t before = 0;

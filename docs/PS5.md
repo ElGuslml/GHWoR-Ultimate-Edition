@@ -1,9 +1,10 @@
 # GHWoR Ultimate Edition on a jailbroken PS5
 
-**Status (23 December 2026): build 16 runs on a PS5 Slim (firmware 13.42). Build 15 played two Clone Hero songs to the end.** Build 13 played a busy song (630 to 690 draws a frame) at 2560x1440: 6,000 frames at 60 Hz, none late. Build 14 adds a thread fix. The user confirmed the guitar in a song. The user also played an imported song in build 14, without a late frame.
+**Status (23 December 2026): build 20 runs on a PS5 Slim (firmware 13.42). Build 15 played two Clone Hero songs to the end.** Build 13 played a busy song (630 to 690 draws a frame) at 2560x1440: 6,000 frames at 60 Hz, none late. Build 14 adds a thread fix. The user confirmed the guitar in a song. The user also played an imported song in build 14, without a late frame.
 
 Faults found on the console:
 
+- Build 19 crashed at its start (a jump to address 0): `libSceMouse` is null until `sceSysmoduleLoadModule(0x00A9)`. The number comes from the table in the console's `libSceSysmodule.sprx`. Build 20 loads it first.
 - Clone Hero songs took 25 to 58 s to load, and their previews began late (builds 15 and 16). The audio reader turns its file's buffer off, and the console's C library then seems to read a byte a call. Build 17 gives it a 64 KB buffer (`src/ps5/msvc_stdio.h`), keeps the frames decoded last, plays a song's own `preview.*` file (or all its stems) as the preview, and logs each bank's reading time. Tests: `ps5/tests/bank-reader-test.sh`, `preview-time-test.sh`. Not measured on the console yet.
 - Clone Hero songs never finished loading (builds 13 and 14): the converter writes `charts\<id>_song.pak.z` in `library.txt`, and the PS5 takes the backslash as part of the file name. Build 15 changes it to a slash when it reads the library. For build 14 the two `file=` lines on the T7 were corrected by hand (old file: `library.txt.bak-backslash-20261223`).
 - Build 1 crashed at start-up. ReXGlue's allocator returned blocks that were not aligned to the 32 bytes clang assumes on the PS5.
@@ -108,7 +109,7 @@ keyboard, which `src/ps5/ps5_keyboard.cpp` reads through `libSceKeyboard`. The k
 | Whammy bar | / | Whammy, on or off |
 | Tilt, CTRL button, D-pad up | Page Down | Star Power in a song. Build 16 also made it Back in the menus: a tilt in a song's pause then opened the highway's menu, so build 18 does not |
 | D-pad left and right | Space | Star Power in a song, Back in the menus |
-| Knob pressed in | No key in a test on 23 December: probably a mouse click (KEYJAM is a keyboard and a mouse) | Start, from build 19 (left click, not tested yet) |
+| Knob pressed in | No key in a test on 23 December: probably a mouse click (KEYJAM is a keyboard and a mouse) | Start, from build 20 (left click, not tested yet) |
 | Not known | Escape | Start |
 | D-pad down | B | Start |
 | Knob left and right | Left and Right arrow | Left and right in the menus (build 7, not tested yet) |
