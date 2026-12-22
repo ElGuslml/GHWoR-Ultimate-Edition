@@ -93,7 +93,7 @@
 #define STBI_NO_LINEAR
 #define STBI_NO_HDR
 #define STBI_NO_FAILURE_STRINGS
-#include "../thirdparty/rexglue-sdk/thirdparty/stb/stb_image.h"
+#include <stb/stb_image.h>  // the SDK's
 
 namespace clonehero_songs {
 namespace {

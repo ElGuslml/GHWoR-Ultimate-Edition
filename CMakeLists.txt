@@ -100,6 +100,7 @@ add_library(ghwor_common OBJECT ${GHWOR_HOST_SOURCES})
 rexglue_setup_host_library(ghwor_common)
 # toml++ (the SDK's copy): src/options.cpp reads the launcher's options file key by key.
 target_link_libraries(ghwor_common PRIVATE tomlplusplus)
+target_include_directories(ghwor_common PRIVATE "${REXSDK_DIR}/thirdparty")
 # Game files: assets/ next to GHWoRRecomp.exe (release layout) or, if absent, the repository's assets/.
 target_compile_definitions(ghwor_common PRIVATE
     GHWOR_DEFAULT_GAME_ROOT="${CMAKE_CURRENT_SOURCE_DIR}/assets")
@@ -123,9 +124,12 @@ if(PS5)
     target_include_directories(native_x_renderer PUBLIC native_x_renderer/include)
     rexglue_setup_host_library(native_x_renderer)
     target_sources(ghwor PRIVATE src/ps5/ps5_title.cpp src/ps5/ps5_libc.cpp)
-    # The player's own songs: the launcher's audio reader has no Windows code. The launcher itself is Windows only.
+    # The player's own songs: the launcher's audio reader, with a few C runtime names mapped. The launcher itself is
+    # Windows only.
     include("${CMAKE_CURRENT_SOURCE_DIR}/recomp_launcher/RecompLauncher.cmake")
     recomp_launcher_audio()
+    set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/recomp_launcher/guitar_hero/audio_file.cpp" PROPERTIES
+        COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/ps5/msvc_stdio.h")
     target_link_libraries(ghwor_common PRIVATE recomp_launcher_audio)
 else()
     add_subdirectory(native_x_renderer)
