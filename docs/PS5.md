@@ -108,7 +108,8 @@ keyboard, which `src/ps5/ps5_keyboard.cpp` reads through `libSceKeyboard`. The k
 | Whammy bar | / | Whammy, on or off |
 | Tilt, CTRL button, D-pad up | Page Down | Star Power in a song. Build 16 also made it Back in the menus: a tilt in a song's pause then opened the highway's menu, so build 18 does not |
 | D-pad left and right | Space | Star Power in a song, Back in the menus |
-| Knob pressed in | Escape | Start |
+| Knob pressed in | No key in a test on 23 December: probably a mouse click (KEYJAM is a keyboard and a mouse) | Start, from build 19 (left click, not tested yet) |
+| Not known | Escape | Start |
 | D-pad down | B | Start |
 | Knob left and right | Left and Right arrow | Left and right in the menus (build 7, not tested yet) |
 
