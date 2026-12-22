@@ -23,6 +23,9 @@
 #include "achievements_mirror.h"
 #include "clonehero_online.h"
 #include "clonehero_songs.h"
+#ifdef __PROSPERO__
+#include "ps5/ps5_keyboard.h"
+#endif
 #include "keyboard.h"
 #include "native_x_renderer_ghwor.h"
 #include "ingame_menu.h"
@@ -109,6 +112,9 @@ class GhworApp : public rex::app::TitleApp {
     // The keyboard as a guitar and the controllers' layouts, before the guest starts: the hooks ask the input system
     // (src/keyboard.cpp, src/controller_layout.cpp, src/players.cpp).
     ghwor::InitializeKeyboard(GetInput());
+#ifdef __PROSPERO__
+    ghwor::ps5::StartKeyboard();
+#endif
     // Ultrawide's black bars outside a song (src/widescreen.cpp), a dialog of the SDK's ImGui layer for the whole
     // session; it also gives the cameras the output's size as it draws.
     menu_bars_ = ghwor::CreateMenuBars();

@@ -124,7 +124,8 @@ if(PS5)
     target_include_directories(native_x_renderer PUBLIC native_x_renderer/include)
     rexglue_setup_host_library(native_x_renderer)
     target_sources(ghwor PRIVATE src/ps5/ps5_title.cpp src/ps5/ps5_libc.cpp
-        src/ps5/ps5_audio_log.cpp)
+        src/ps5/ps5_audio_log.cpp src/ps5/ps5_keyboard.cpp)
+    target_include_directories(ghwor PRIVATE "${REXSDK_DIR}/thirdparty/sdl3/include")
     # The player's own songs: the launcher's audio reader, with a few C runtime names mapped. The launcher itself is
     # Windows only.
     include("${CMAKE_CURRENT_SOURCE_DIR}/recomp_launcher/RecompLauncher.cmake")

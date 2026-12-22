@@ -182,7 +182,13 @@ constexpr Default kDefaults[] = {
     // the arrows (the D-pad) do nothing and the strum switch (mnk_tap_target) does not act. Star Power on Back's keys, the
     // whammy bar on the right stick's key. The menus keep the keys as they are. "guitar": an Xbox 360 guitar's, as before
     // (the arrows strum).
+#ifdef __PROSPERO__
+    // On the PS5 the keyboard is a guitar with a strum bar (src/ps5/ps5_keyboard.cpp).
+    {"hid.mnk_mode", "true"},
+    {"hid.keyboard_guitar_layout", "guitar"},
+#else
     {"hid.keyboard_guitar_layout", "gh3"},
+#endif
     // Buttons and keys for songs apart from the menus' for every controller and the keyboard playing guitar or drums
     // (GXNova's Controls, Gustavo 2026-12-11): a song plays on them, the menus on the menus' own. "strum" in the two
     // layouts above (the launcher's Auto strum off) plays a guitar strummed from them as an Xbox 360 guitar, without
