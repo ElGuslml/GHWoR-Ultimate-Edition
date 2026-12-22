@@ -82,7 +82,7 @@ void Run() {
   int handle = -1;
   int last_error = 0;
   Keys before;
-  Keys logged;  // each key's code once, to find a guitar's other controls
+  Keys logged;  // the frets and the strum bar once, every other press, to find a guitar's other controls
   for (;;) {
     if (handle < 0) {
       handle = sceKeyboardOpen(user, 0, 0, nullptr);
@@ -115,7 +115,9 @@ void Run() {
           event.key.scancode = Translate(usage);
           event.key.down = held[usage];
           SDL_PushEvent(&event);
-          if (held[usage] && !logged[usage]) {
+          const bool plays = (usage >= SDL_SCANCODE_1 && usage <= SDL_SCANCODE_5) || usage == SDL_SCANCODE_UP ||
+                             usage == SDL_SCANCODE_DOWN;
+          if (held[usage] && !(plays && logged[usage])) {
             logged.set(usage);
             std::fprintf(stderr, "[keyboard] key %zu (%s)\n", usage,
                          SDL_GetScancodeName(static_cast<SDL_Scancode>(usage)));

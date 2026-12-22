@@ -185,7 +185,11 @@ constexpr Default kDefaults[] = {
 #ifdef __PROSPERO__
     // On the PS5 the keyboard is a guitar with a strum bar (src/ps5/ps5_keyboard.cpp).
     {"hid.mnk_mode", "true"},
-    {"hid.keyboard_guitar_layout", "guitar"},
+    // "strum": as an Xbox 360 guitar, and the whammy bar swings while its key is held.
+    {"hid.keyboard_guitar_layout", "strum"},
+    // The CRKD Les Paul's own keys on dial 9: the whammy bar is /, the CTRL button and the tilt are Page Down.
+    {"hid.keybind_song_whammy", "Slash,Right"},
+    {"hid.keybind_song_star", "PageDown,Space,Backspace"},
 #else
     {"hid.keyboard_guitar_layout", "gh3"},
 #endif
@@ -241,7 +245,12 @@ constexpr Default kDefaults[] = {
     {"hid.keybind_dpad_up", "Up"},
     {"hid.keybind_dpad_down", "Down"},
     {"hid.keybind_back", "Space,Backspace"},
+#ifdef __PROSPERO__
+    // B: the CRKD Les Paul's D-pad down on dial 9, which has no Start key of its own in CRKD's app.
+    {"hid.keybind_start", "Return,X,Escape,B"},
+#else
     {"hid.keybind_start", "Return,X"},
+#endif
     {"hid.keybind_rstick_right", "Right"},
     {"hid.keybind_rstick_up", ""},
     {"hid.keybind_rstick_down", ""},
