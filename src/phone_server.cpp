@@ -58,6 +58,7 @@ uint32_t g_limit = 1;
 bool g_running = false;  // a playlist plays: g_next can be changed
 bool g_changed = false;  // changed on the phone, not taken by the game yet
 std::vector<uint32_t> g_next;
+uint32_t g_current = 0;  // the song playing, while g_running
 uint32_t g_edit = 0;  // each change of g_next: a phone with an old one is told so
 int64_t g_asked_at = 0;
 int64_t g_list_at = -kListMs * 2;
@@ -165,9 +166,13 @@ std::string StateJson() {
   for (size_t i = 0; i < g_next.size(); ++i) out += (i ? "," : "") + std::to_string(g_next[i]);
   out += "]";
   out += ",\"limit\":" + std::to_string(g_limit) + ",\"revision\":" + std::to_string(g_revision) + ",\"title\":";
-  AppendJson(out, g_title);
+  // While a next song loads, no music plays yet: its name comes from the list.
+  const auto now_on = std::find_if(g_songs.begin(), g_songs.end(), [](const Song& x) { return x.id == g_current; });
+  const bool named = g_title.empty() && g_running && now_on != g_songs.end();
+  AppendJson(out, named ? now_on->title : g_title);
   out += ",\"artist\":";
-  AppendJson(out, g_artist);
+  AppendJson(out, named ? now_on->artist : g_artist);
+  out += ",\"song\":" + std::to_string(g_running ? g_current : 0);
   return out + "}";
 }
 
@@ -476,6 +481,7 @@ void Server::SongStarted(uint32_t song, std::vector<uint32_t> next) {
     g_next.erase(g_next.begin());  // changed while this song loaded
   }
   g_running = true;
+  g_current = song;
   ++g_edit;
 }
 

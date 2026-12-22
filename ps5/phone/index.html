@@ -153,15 +153,24 @@ function refused(r){
 // While a playlist plays, the list is the game's: the songs after the one playing (`edit` is the change that we saw).
 const live=()=>!!state&&state.running;
 const list=()=>live()?state.next:queue;
-let want=null,sending=false;
+let want=null,sending=false,sends=0,merging=[],seen=0;
 async function send(ids){
-  state.next=ids;want=ids;if(sending)return;sending=true;
+  state.next=ids;want=ids;sends++;if(sending)return;sending=true;
   try{while(want){const w=want;want=null;const r=await call('next/'+state.edit+'/'+w.join(','),true);
     if(refused(r))return;
-    if(r.status===200)state.edit=r.body.edit;
+    if(r.status===200){state.edit=r.body.edit;merging=[]}
     else{want=null;toast(r.status===413?'The game takes '+(state.limit-1)+' next songs at most.':'The queue changed in the game. Please try again.')}}}
   catch(e){want=null;toast('No answer from the game.')}
-  finally{sending=false;tick()}}
+  finally{sending=false;sends++;if(merging.length){queue=[...merging,...queue];merging=[];keep('queue',queue)}tick()}}
+// A song plays: the songs added here before it, or while it loaded, go after the ones that the game has.
+function merge(){
+  if(!live()||sending||!queue.length)return;
+  const have=new Set([state.song,...state.next]),left=queue.filter(i=>!have.has(i));
+  const add=left.filter(i=>byId.has(i)).slice(0,Math.max(0,state.limit-1-state.next.length));
+  if(!add.length&&left.length===queue.length)return;
+  queue=left.filter(i=>!add.includes(i));keep('queue',queue);
+  if(add.length){merging=add;send([...state.next,...add]);toast(many(add.length,'song')+' from your playlist added to Up next')}
+  draw();drawQueue()}
 const playable=()=>list().filter(i=>byId.has(i));
 function status(){
   let a,b,c;
@@ -229,19 +238,25 @@ async function play(ids,title){
   if(busy)return;busy=true;status();
   try{const r=await call('play/'+ids.join(','),true);
     if(refused(r))return;
+    if(r.status===200&&!live()){queue=queue.filter(i=>!ids.includes(i));keep('queue',queue);draw();drawQueue()}
     toast(r.status===200?'Starting '+title:r.status===409?'Open the Quickplay song list on the TV first.':r.status===413?'That is too many songs for the game.':'The game did not take this.')}
   catch(e){toast('No answer from the game.')}
   finally{busy=false;status()}}
 async function tick(){
   clearTimeout(timer);
+  const before=sends;
   try{let r=await call('state');
     if(refused(r))return;
-    const old=state,was=live()+list().join();state=r.body;if(sending&&old&&live()){state.next=old.next;state.edit=old.edit}$('lock').hidden=true;$('app').hidden=false;
+    const old=state,was=live()+list().join();state=r.body;
+    if((sending||before!==sends)&&old&&live()){state.next=old.next;state.edit=old.edit}  // an answer from before a change here
+    // Back in the song list with songs left: they stay in the playlist. Not after a sleep: they may have been played.
+    if(old&&old.running&&!live()&&Date.now()-seen<8000&&old.next.length){queue=[...old.next.filter(i=>!queue.includes(i)),...queue];keep('queue',queue)}
+    seen=Date.now();$('lock').hidden=true;$('app').hidden=false;
     if(state.revision!==revision){r=await call('songs');if(refused(r))return;
       revision=r.body.revision;songs=r.body.songs.map(s=>{s.folded=s.map(x=>typeof x==='string'?fold(x):'');s.key=s.folded.join(' ');return s});
       byId=new Map(songs.map(s=>[s[ID],s]));draw();drawQueue()}
     else if(live()+list().join()!==was){draw();drawQueue()}
-    status()}
+    merge();status()}
   catch(e){state=null;$('lock').hidden=true;$('app').hidden=false;if(!songs.length)draw();status()}
   timer=setTimeout(tick,document.hidden?15000:2000)}
 

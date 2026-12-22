@@ -171,7 +171,10 @@ The boot's intro movie is off on a PS5 from build 22 (`ghwor.skip_intro`), and t
 - The live queue (build 25): while a song plays, the phone changes the songs after it. The server keeps them, and
   `ghwor_phone_queue_sync` makes the game's playlist again (the song playing, then the queue) as the first line of
   `GuitarEvent_SongWon_Spawned`, `GuitarEvent_SongFailed_Spawned` and `quickplay_skip_song`, before the game asks for the next.
-  `ghwor_phone_song_started` (in `quickplay_song_started`) tells the page what plays and what follows. Each change has a number,
+  `ghwor_phone_song_started` tells the page what plays and what follows: in `quickplay_song_started` for the first song, and in
+  `quickplay_set_new_song_in_gig_list` for each next one (missing in build 25, which showed the first song's queue again).
+  Songs added on the phone before Play, or while a song loads, join the queue when the song starts (build 26: build 25 lost them
+  from view). Each change has a number,
   so that two phones cannot undo each other's.
 
 One mistake in a script there stops all the song list's scripts, and the build does not find it: compile them on the Mac first

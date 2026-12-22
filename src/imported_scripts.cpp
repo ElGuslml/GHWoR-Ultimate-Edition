@@ -1602,6 +1602,9 @@ void PatchSongListCreate(Text& t) {
 
 // The phone's live queue: our ghwor_phone_song_started and ghwor_phone_queue_sync.
 void PatchPhoneStarted(Text& t) { t.Insert(1, "ghwor_phone_song_started"); }
+void PatchPhoneNext(Text& t) {
+  t.Insert(Need(t.Find("Playlist_SwitchToNextSong"), "Playlist_SwitchToNextSong") + 1, "ghwor_phone_song_started");
+}
 void PatchPhoneQueue(Text& t) { t.Insert(1, "ghwor_phone_queue_sync"); }
 
 // --- Custom Settings (src/custom_settings.cpp, local_docs/174; our scripts ghwor_cs_* in kCustomSettingsScripts) ----
@@ -1945,7 +1948,8 @@ constexpr Patcher kPatchers[] = {
     {"songlist_options_setup_menu", PatchOptionsSetup, true},
     {"songlist_create", PatchSongListCreate, true},
     // The phone's live queue (src/phone_page.cpp).
-    {"quickplay_song_started", PatchPhoneStarted, true},
+    {"quickplay_song_started", PatchPhoneStarted, true},          // the first song only
+    {"quickplay_set_new_song_in_gig_list", PatchPhoneNext, true},  // each one after it
     {"GuitarEvent_SongWon_Spawned", PatchPhoneQueue, true},
     {"GuitarEvent_SongFailed_Spawned", PatchPhoneQueue, true},
     {"quickplay_skip_song", PatchPhoneQueue, true},
@@ -4472,7 +4476,8 @@ begin
 repeat
 endscript
 
-// The live queue: a song of Quickplay started (the end of quickplay_song_started).
+// The live queue: a song of Quickplay started: the first line of quickplay_song_started (only the first song of a
+// playlist gets there), and quickplay_set_new_song_in_gig_list after the switch to the next song.
 script ghwor_phone_song_started
 if ( $ghwor_phone_on = 1 )
     if ( $is_network_game = 0 )

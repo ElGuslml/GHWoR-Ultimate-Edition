@@ -130,10 +130,11 @@ bool OnResolve(uint8_t* base, uint32_t component) {
     std::vector<phone::Song> songs;
     if (song_search::SongsIfChanged(base, opened, songs)) {
       const auto with = [&](auto has) { return std::count_if(songs.begin(), songs.end(), has); };
-      REXLOG_INFO("[phone page] {} songs: {} with a source, {} a genre, {} a year, {} a length, {} stars, {} a guitar rating",
+      REXLOG_INFO("[phone page] {} songs: {} with a source, {} a genre, {} a year, {} a length, {} played, {} stars, {} a guitar rating",
                   songs.size(), with([](const phone::Song& s) { return !s.source.empty(); }),
                   with([](const phone::Song& s) { return !s.genre.empty(); }), with([](const phone::Song& s) { return s.numbers[0] > 0; }),
-                  with([](const phone::Song& s) { return s.numbers[1] > 0; }), with([](const phone::Song& s) { return s.numbers[3] > 0; }),
+                  with([](const phone::Song& s) { return s.numbers[1] > 0; }),
+                  with([](const phone::Song& s) { return s.numbers[2] > 0; }), with([](const phone::Song& s) { return s.numbers[3] > 0; }),
                   with([](const phone::Song& s) { return s.numbers[4] > 0; }));
       phone::Server::SetSongs(std::move(songs));
     }
