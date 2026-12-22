@@ -132,6 +132,37 @@ Quickplay+, the "Band Hero 2" source, Clone Hero's songs still there.
 
 **Turning it off.** `kDlcIndex = false` in `launcher/game.h`, and delete the `gxnova-dlc-index` folder.
 
+## The downloaded songs told apart by their game: the Setlist Manager (launcher next, 2026-12-22)
+
+By Jazzverso, who wrote the first version. The community's packages bring the songs of many games (Guitar Hero II's,
+On Tour's, their own) as downloads of this one, so the song list has them all under one source, `gh6_dlc`. In **DLC >
+Setlist Manager** the player says which game a folder's or a package's songs come from, and each game becomes a source
+of the song list, with a heading of its own.
+
+- **What the player chose** is in `custom-sources\` beside the `00000002` folder: `custom_sources.txt` (each source's
+  crc, list, props, icon and name) and `custom_source_songs.txt` (each song's source), in the format of the first
+  version. It is kept by song, so a package switched off or moved loses nothing.
+- **The songs of a package**, as the game itself looks for them: one it has the music of, `a<name>_1.fsb`; the name is
+  in the song's props, in some package's content index (`setlists.*`, `SurveySetlists`). Only the songs of
+  `gh6_dlc_songlist` can be moved.
+- **The content index** (above) takes those songs out of `gh6_dlc_songlist` and its props, into a list and props of
+  their source's (`custom_src_<crc>_songlist`, `custom_src_<crc>_props`), and names the sources in
+  `songlist_sources.txt`. It is made again when what the player chose changes.
+- **The game** adds the sources to `gh_songlist` at the start (`AddSources` in `src/song_sources.cpp`), each with an
+  empty list and props of its own until the index is loaded (`sub_821E2438` reads a source's list without looking
+  whether it is there), a reference to its props in `download_songlist_props`, and the rest as `gh6_dlc` has it: its
+  `encryption_type` is how the game knows to decrypt the songs' audio.
+
+Why the lists are in the index and not moved in the game's memory: the game unloads the index and loads it again each
+time it looks for downloads (`Downloads_EnumContent`), which would leave the moved props pointing at freed memory and
+bring the songs back twice.
+
+**Checked** with 155 packages and folders: 87 songs in 18 of them, all found; with 22 moved to four sources, every song
+once, its props the same, the other lists and the texts the same; with none moved, the index byte for byte as before.
+
+**Turning it off.** Remove the setlists on the page (or the `custom-sources` folder); for good, `kSetlistManager =
+false` in `launcher/game.h`.
+
 ## Community songs with events the game does not have (2026-12-14)
 
 **Symptom.** In "El Noa Noa" the band turned into black figures before a lit stage for the rest of the song, and the
