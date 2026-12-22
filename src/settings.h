@@ -496,6 +496,10 @@ class Settings final : public rex::SettingOwner {
               "The 3D scene (the venue, the crowd and the band) drawn in every frame: the engine's split render "
               "mode off. false = as on the console: half of the scene in one frame, the other half in the next, "
               "so the scene is drawn at half the frame rate (the note highway and the HUD at the full rate)");
+  REX_SETTING(bool, band_every_frame, true,
+              "With ghwor_scene_every_frame: the band's members take a new pose in every frame, as the venue and the "
+              "camera do. false = the game's own way: two of them in the even frames and two in the odd ones, which "
+              "shows as a stutter when the scene is drawn in every frame");
   // src/star_power_reverb.cpp
   REX_SETTING(bool, star_power_reverb, false,
               "Guitar Hero World Tour's Star Power sound: while a player's Star Power is on, his instrument goes "

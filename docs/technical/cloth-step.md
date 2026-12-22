@@ -7,7 +7,7 @@ FPS more nervous than at 60, where they look natural.
 (the constant at `0x820039F4` for the integration, `sub_825F5CB8`; 30.0 at `0x8200363C` as 1/dt for the forces,
 `sub_825F60A0`). On the console the band members animate every other frame of 60: 30 steps a second, real time. At
 160 FPS they animate every other frame of 160: a piece stepped every 12.3 ms and advanced 33.3 ms each time, 2.7
-times too fast.
+times too fast. (With the venue at the full frame rate they now animate in [every frame](scene-every-frame.md).)
 
 **Fix.** `src/cloth_step.cpp`, `hooks/cloth_step.toml`: each piece's step (the job `sub_82674D48`) gets the real time
 since that piece's last step, at most 1/30 s (after a pause or a load) and at least 1/500 s, in f1 for the
