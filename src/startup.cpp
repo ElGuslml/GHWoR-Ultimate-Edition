@@ -168,6 +168,19 @@ constexpr Default kDefaults[] = {
     // 120 is not steady yet (90 to 105 FPS in busy scenes with build 11). The output stays at 119.88 Hz where the
     // display takes it, so each frame is shown for two refreshes, and a late one is only one refresh late.
     {"ghwor.frame_rate", "60"},
+    // The picture (build 13): drawn at 2560x1440 instead of 1280x720, its edges smoothed (FXAA), then enlarged to 4K with
+    // contrast adaptive sharpening. Each can be changed in /app0/ps5-env.txt, without a new build:
+    // REX_GPU_RESOLUTION_SCALE_X=1 and REX_GPU_RESOLUTION_SCALE_Y=1, REX_GPU_XENOS_SWAP_POST_EFFECT=none,
+    // REX_GPU_XENOS_PRESENT_SHARPNESS=0, REX_GPU_ANISOTROPIC_OVERRIDE=-1.
+    {"gpu.resolution_scale_x", "2"},
+    {"gpu.resolution_scale_y", "2"},
+    {"gpu.xenos.swap_post_effect", "fxaa"},
+    {"gpu.xenos.present_sharpness", "60"},
+    // A pipeline seen for the first time is compiled in the background, its object shown a few frames later, instead of
+    // a held frame. The stored ones are compiled before the game draws. REX_GPU_VULKAN_ASYNC_NO_WAIT=false: as before.
+    {"gpu.vulkan.async_no_wait", "true"},
+    // The imported highways (ps5/import): BACK in a song's pause opens the menu that picks one.
+    {"ghwor.highway_folder", "/app0/userdata/Highways"},
 #endif
     // (critical_section_spin_us = 20, the old SDK's: SDK 0.13 watches a held guest lock for a bounded spin before its
     // waiter sleeps by itself, the fork's change 75 upstream.)
@@ -418,7 +431,9 @@ constexpr Default kDefaults[] = {
     // the folder, the picture (a file of it, "<random>" for a random one at each song, empty for the game's own), where a
     // random one comes from ("all" or "favorites"), the favorites (names separated by |), and how bright pictures are
     // darkened toward black for all ("off", "auto" or a percent) and for some (name:value separated by |).
+#ifndef __PROSPERO__
     {"ghwor.highway_folder", ""},
+#endif
     {"ghwor.highway_image", ""},
     {"ghwor.highway_random_from", "all"},
     {"ghwor.highway_favorites", ""},
