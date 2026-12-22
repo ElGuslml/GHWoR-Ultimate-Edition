@@ -1,21 +1,153 @@
-// Where a frame's time goes, in klog every 10 s: the SDK's sums (rex/ps5_profile.h) and the busiest threads.
+// Where a frame's time goes. In klog every 10 s: the SDK's sums (rex/ps5_profile.h) and the busiest threads. In every
+// third 10 s the busiest threads are also sampled, 500 times a second: SIGPROF interrupts a thread and its handler
+// notes the instruction it was at (the method of the profiler in dragonscales123/rexglue-sdk-PS5). The samples go to
+// /app0/profile-N.txt (N = 0 to 9, then over again) as offsets into the program: ps5/profile-report.py names them.
 #include "ps5_profile_log.h"
 
 #include <rex/ps5_profile.h>
 
 #include <pthread.h>
+#include <signal.h>
 #include <sys/resource.h>
+#include <ucontext.h>
 
 #include <algorithm>
+#include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
+#include <map>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
+
+extern "C" {
+extern const char __ehdr_start[] __attribute__((weak, visibility("hidden")));
+extern const char etext[] __attribute__((weak));
+}
 
 namespace {
 
 namespace profile = rex::ps5_profile;
+
+// One sample at a time. The handler answers with the request's number: a late one is never counted for another thread.
+std::atomic<uint64_t> g_request{0};
+std::atomic<uint64_t> g_answer{0};
+std::atomic<uint64_t> g_rip{0};
+std::atomic<uint64_t> g_caller{0};
+std::atomic<uint64_t> g_cpu_ns{0};
+std::atomic<uint64_t> g_stack_top{0};
+uint64_t g_text_begin = 0;
+uint64_t g_text_end = 0;
+
+bool InText(uint64_t address) { return address >= g_text_begin && address < g_text_end; }
+
+void OnSample(int, siginfo_t*, void* context) {
+  const int saved_errno = errno;
+  const uint64_t request = g_request.load(std::memory_order_acquire);
+  const auto& machine = static_cast<const ucontext_t*>(context)->uc_mcontext;
+  const uint64_t rip = uint64_t(machine.mc_rip);
+  uint64_t caller = 0;
+  if (!InText(rip)) {
+    // In a library or the system: the first address of the program on the stack is most likely the caller.
+    const uint64_t sp = uint64_t(machine.mc_rsp);
+    uint64_t end = g_stack_top.load(std::memory_order_relaxed);
+    if (end <= sp || end - sp > (uint64_t{64} << 20)) {
+      end = (sp | 0x3FFF) + 1;
+    }
+    const uint64_t words = std::min<uint64_t>(160, (end - sp) / 8);
+    for (uint64_t i = 0; i < words && caller == 0; ++i) {
+      const uint64_t value = reinterpret_cast<const uint64_t*>(sp)[i];
+      caller = InText(value) ? value : 0;
+    }
+  }
+  timespec time{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time);
+  g_rip.store(rip, std::memory_order_relaxed);
+  g_caller.store(caller, std::memory_order_relaxed);
+  g_cpu_ns.store(uint64_t(time.tv_sec) * 1000000000ull + uint64_t(time.tv_nsec), std::memory_order_relaxed);
+  g_answer.store(request, std::memory_order_release);
+  errno = saved_errno;
+}
+
+// With g_threads_mutex held, so the thread is still there.
+bool Ask(const profile::ThreadEntry& entry) {
+  g_stack_top.store(entry.stack_top, std::memory_order_relaxed);
+  const uint64_t request = g_request.fetch_add(1, std::memory_order_acq_rel) + 1;
+  if (pthread_kill(entry.thread, SIGPROF) != 0) {
+    return false;
+  }
+  const uint64_t start = profile::Now();
+  while (g_answer.load(std::memory_order_acquire) != request) {
+    if (profile::Now() - start > 2000000) {
+      return false;
+    }
+    sched_yield();
+  }
+  return true;
+}
+
+void UpdateThreads(double elapsed) {
+  std::lock_guard lock(profile::g_threads_mutex);
+  for (profile::ThreadEntry& entry : profile::g_threads) {
+    entry.percent = 0.0;
+    if (!Ask(entry)) {
+      continue;
+    }
+    const uint64_t ns = g_cpu_ns.load(std::memory_order_relaxed);
+    if (entry.last_ns != 0 && ns >= entry.last_ns) {
+      entry.percent = double(ns - entry.last_ns) * 100.0 / elapsed;
+    }
+    entry.last_ns = ns;
+  }
+}
+
+struct Samples {
+  uint32_t total = 0;
+  std::map<std::pair<uint64_t, uint64_t>, uint32_t> hits;  // where, and who called when outside the program
+};
+
+// The threads that used 5 % of a core or more in the last 10 s.
+void SampleFor(std::chrono::seconds length, std::map<std::string, Samples>& samples) {
+  const auto end = std::chrono::steady_clock::now() + length;
+  while (std::chrono::steady_clock::now() < end) {
+    {
+      std::lock_guard lock(profile::g_threads_mutex);
+      for (const profile::ThreadEntry& entry : profile::g_threads) {
+        if (entry.percent < 5.0 || !Ask(entry)) {
+          continue;
+        }
+        Samples& thread = samples[entry.name];
+        ++thread.total;
+        const uint64_t rip = g_rip.load(std::memory_order_relaxed);
+        const uint64_t caller = g_caller.load(std::memory_order_relaxed);
+        ++thread.hits[{InText(rip) ? rip - g_text_begin : rip, caller ? caller - g_text_begin : 0}];
+      }
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+  }
+}
+
+void WriteSamples(const std::map<std::string, Samples>& samples) {
+  static int number = 0;
+  char path[48];
+  std::snprintf(path, sizeof path, "/app0/profile-%d.txt", number++ % 10);
+  std::FILE* file = std::fopen(path, "w");
+  if (!file) {
+    std::fprintf(stderr, "[profile] %s: errno %d\n", path, errno);
+    return;
+  }
+  for (const auto& [name, thread] : samples) {
+    std::fprintf(file, "thread %u %s\n", thread.total, name.c_str());
+    for (const auto& [where, count] : thread.hits) {
+      std::fprintf(file, "%llx %llx %u\n", static_cast<unsigned long long>(where.first),
+                   static_cast<unsigned long long>(where.second), count);
+    }
+  }
+  std::fclose(file);
+  std::fprintf(stderr, "[profile] samples in %s\n", path);
+}
 
 uint64_t ProcessNs() {
   rusage usage{};
@@ -27,23 +159,39 @@ uint64_t ProcessNs() {
 }
 
 void Run() {
+  g_text_begin = reinterpret_cast<uint64_t>(__ehdr_start);
+  g_text_end = reinterpret_cast<uint64_t>(etext);
+  struct sigaction action{};
+  action.sa_flags = SA_SIGINFO | SA_RESTART;
+  action.sa_sigaction = OnSample;
+  sigemptyset(&action.sa_mask);
+  const bool sampling = sigaction(SIGPROF, &action, nullptr) == 0 && g_text_begin != 0 && g_text_end > g_text_begin;
+  std::fprintf(stderr, "[profile] program 0x%llx to 0x%llx, sampling %s\n",
+               static_cast<unsigned long long>(g_text_begin), static_cast<unsigned long long>(g_text_end),
+               sampling ? "on" : "off");
+
   uint64_t last = profile::Now();
   uint64_t last_process = ProcessNs();
-  for (;;) {
-    std::this_thread::sleep_for(std::chrono::seconds(10));
+  for (int round = 0;; ++round) {
+    const bool sampled = sampling && round % 3 == 2;
+    if (sampled) {
+      std::map<std::string, Samples> samples;
+      SampleFor(std::chrono::seconds(10), samples);
+      WriteSamples(samples);
+    } else {
+      std::this_thread::sleep_for(std::chrono::seconds(10));
+    }
     const uint64_t now = profile::Now();
     const double elapsed = double(now - last);
     last = now;
 
     char line[400];
-    int used = std::snprintf(line, sizeof line, "[profile] frames <9ms %u <13 %u <18 %u <26 %u <51 %u more %u, longest %.1f ms",
-                             profile::g_frames[0].exchange(0), profile::g_frames[1].exchange(0),
-                             profile::g_frames[2].exchange(0), profile::g_frames[3].exchange(0),
-                             profile::g_frames[4].exchange(0), profile::g_frames[5].exchange(0),
-                             double(profile::g_longest_frame_ns.exchange(0)) / 1e6);
-    std::fprintf(stderr, "%s\n", line);
+    std::fprintf(stderr, "[profile] frames <9ms %u <13 %u <18 %u <26 %u <51 %u more %u, longest %.1f ms%s\n",
+                 profile::g_frames[0].exchange(0), profile::g_frames[1].exchange(0), profile::g_frames[2].exchange(0),
+                 profile::g_frames[3].exchange(0), profile::g_frames[4].exchange(0), profile::g_frames[5].exchange(0),
+                 double(profile::g_longest_frame_ns.exchange(0)) / 1e6, sampled ? " (sampled)" : "");
 
-    used = std::snprintf(line, sizeof line, "[profile] renderer");
+    int used = std::snprintf(line, sizeof line, "[profile] renderer");
     for (int i = 0; i < profile::kSectionCount && used < int(sizeof line) - 48; ++i) {
       const uint64_t ns = profile::g_sums[i].ns.exchange(0);
       const uint64_t count = profile::g_sums[i].count.exchange(0);
@@ -52,33 +200,21 @@ void Run() {
     }
     std::fprintf(stderr, "%s\n", line);
 
-    struct Busy {
-      double percent;
-      std::string name;
-    };
-    std::vector<Busy> busy;
-    {
+    std::vector<std::pair<double, std::string>> busy;
+    if (sampling) {
+      UpdateThreads(elapsed);
       std::lock_guard lock(profile::g_threads_mutex);
-      for (profile::ThreadEntry& entry : profile::g_threads) {
-        clockid_t clock{};
-        timespec time{};
-        if (pthread_getcpuclockid(entry.thread, &clock) != 0 || clock_gettime(clock, &time) != 0) {
-          continue;
-        }
-        const uint64_t ns = uint64_t(time.tv_sec) * 1000000000ull + uint64_t(time.tv_nsec);
-        if (entry.last_ns != 0) {
-          busy.push_back({double(ns - entry.last_ns) * 100.0 / elapsed, entry.name.empty() ? "?" : entry.name});
-        }
-        entry.last_ns = ns;
+      for (const profile::ThreadEntry& entry : profile::g_threads) {
+        busy.emplace_back(entry.percent, entry.name.empty() ? "?" : entry.name);
       }
     }
-    std::sort(busy.begin(), busy.end(), [](const Busy& a, const Busy& b) { return a.percent > b.percent; });
+    std::sort(busy.rbegin(), busy.rend());
     const uint64_t process = ProcessNs();
     used = std::snprintf(line, sizeof line, "[profile] cpu all %.0f%% of %zu threads:",
                          double(process - last_process) * 100.0 / elapsed, busy.size());
     last_process = process;
     for (size_t i = 0; i < busy.size() && i < 10 && used < int(sizeof line) - 48; ++i) {
-      used += std::snprintf(line + used, sizeof line - used, " %.24s %.0f%%,", busy[i].name.c_str(), busy[i].percent);
+      used += std::snprintf(line + used, sizeof line - used, " %.24s %.0f%%,", busy[i].second.c_str(), busy[i].first);
     }
     std::fprintf(stderr, "%s\n", line);
   }
