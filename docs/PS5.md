@@ -153,10 +153,11 @@ The boot's intro movie is off on a PS5 from build 22 (`ghwor.skip_intro`), and t
 ## The phone page
 
 `ghwor.phone_page` (on for a PS5, off elsewhere) serves a page for a phone on the home network, on port 8085
-(`ghwor.phone_page_port`), while the game runs. Step 1, in build 23: search the songs, see the one playing, start one.
+(`ghwor.phone_page_port`), while the game runs. Step 1, in build 24: search the songs, see the one playing, start one.
 
 - `src/phone_server.cpp`: the web server and its page (`src/phone_page_html.h`). It knows nothing of the game, so it runs on a
-  Mac for tests. Plain HTTP, so the PIN is readable on the network: for a home network only.
+  Mac for tests. A PS5 title may bind and listen, but `fcntl` answers "Permission denied" (build 23 had no page for that
+  reason), so no socket is made non-blocking: one thread waits in `accept`, one answers with `MSG_DONTWAIT`. Plain HTTP, so the PIN is readable on the network: for a home network only.
 - `src/phone_page.cpp`: the game's side. The PIN is random, in `phone-pin.txt` in the user data. Deleting the file changes it.
   Five wrong PINs lock the page for a minute, for every phone.
 - `ghwor_phone_watch` (`src/imported_scripts.cpp`): runs while the song list exists. It shows the address and the PIN, and starts

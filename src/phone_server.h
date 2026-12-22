@@ -1,4 +1,4 @@
-// ghwor - the phone page's web server (docs/PS5.md): one thread, plain HTTP on the home network, a PIN on every request
+// ghwor - the phone page's web server (docs/PS5.md): two threads, plain HTTP on the home network, a PIN on every request
 // for data. It knows nothing of the game: src/phone_page.cpp gives it the songs and takes the song chosen.
 #pragma once
 
@@ -23,6 +23,8 @@ struct Server {
   // The song list is open and can start a song: called again at each of its frames. The song asked for on the phone, once
   // (0: none). A song asked for more than kAskedMs ago is dropped, so that none starts long after.
   static uint32_t PollList();
+  // The first network error since the last call, for the log. Empty: none.
+  static std::string TakeTrouble();
 };
 
 // This device's address on the home network, "" when it has none. Sends nothing.

@@ -36,6 +36,10 @@ std::string LoadPin() {
   return text;
 }
 
+void LogTrouble() {
+  if (const std::string trouble = phone::Server::TakeTrouble(); !trouble.empty()) REXLOG_WARN("[phone page] {}", trouble);
+}
+
 }  // namespace
 
 void Start() {
@@ -61,7 +65,9 @@ std::string Address() { return g_on ? g_address : ""; }
 std::string Pin() { return g_on ? g_pin : ""; }
 
 void Playing(const std::string& title, const std::string& artist) {
-  if (g_on) phone::Server::SetPlaying(title, artist);
+  if (!g_on) return;
+  phone::Server::SetPlaying(title, artist);
+  LogTrouble();
 }
 
 bool OnResolve(uint8_t* base, uint32_t component) {
@@ -78,6 +84,7 @@ bool OnResolve(uint8_t* base, uint32_t component) {
       phone::Server::SetSongs(std::move(songs));
     }
     song = phone::Server::PollList();
+    LogTrouble();
     if (song) REXLOG_INFO("[phone page] song {:08X} asked for", song);
   }
   base[component + 2] = kTypeName;

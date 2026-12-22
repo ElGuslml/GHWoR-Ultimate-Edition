@@ -5,20 +5,20 @@
 #include "phone_page_html.h"
 
 #include <arpa/inet.h>
-#include <fcntl.h>
 #include <netinet/in.h>
-#include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <string_view>
 #include <thread>
+#include <utility>
 
 namespace ghwor::phone {
 namespace {
@@ -45,7 +45,14 @@ uint32_t g_asked = 0;
 int64_t g_asked_at = 0;
 int64_t g_list_at = -kListMs * 2;
 
-// The server's thread only.
+std::string g_trouble;
+
+std::mutex g_queue_mutex;  // the two below, from the first thread to the second
+std::vector<int> g_queue;
+size_t g_open = 0;
+std::condition_variable g_queue_changed;
+
+// The second thread only.
 int g_wrong = 0;
 int64_t g_locked_until = 0;
 
@@ -200,13 +207,31 @@ struct Connection {
 
 bool WouldWait() { return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR; }
 
-// One step of a connection that is ready. False: it is over.
-bool Step(Connection& c) {
+void Trouble(const char* what) {
+  const std::string text = std::string(what) + ": " + std::strerror(errno);
+  std::lock_guard lock(g_mutex);
+  if (g_trouble.empty()) g_trouble = text;
+}
+
+// A PS5 title may not make a socket non-blocking (fcntl: "Permission denied"), so each call says that it does not wait.
+#ifdef MSG_NOSIGNAL
+constexpr int kNoWait = MSG_DONTWAIT | MSG_NOSIGNAL;
+#else
+constexpr int kNoWait = MSG_DONTWAIT;
+#endif
+
+// One step of a connection. False: it is over. `moved`: something was received or sent.
+bool Step(Connection& c, bool& moved) {
   if (c.out.empty()) {
     char buffer[2048];
-    const ssize_t n = recv(c.fd, buffer, sizeof(buffer), 0);
-    if (n < 0) return WouldWait();
+    const ssize_t n = recv(c.fd, buffer, sizeof(buffer), MSG_DONTWAIT);
+    if (n < 0) {
+      if (WouldWait()) return true;
+      if (errno != ECONNRESET) Trouble("recv");
+      return false;
+    }
     if (n == 0) return false;
+    moved = true;
     c.in.append(buffer, size_t(n));
     const size_t end = c.in.find("\r\n\r\n");
     if (end == std::string::npos) {
@@ -216,20 +241,15 @@ bool Step(Connection& c) {
       c.out = Answer(std::string_view(c.in).substr(0, end));
     }
   }
-#ifdef MSG_NOSIGNAL
-  constexpr int kFlags = MSG_NOSIGNAL;
-#else
-  constexpr int kFlags = 0;
-#endif
-  const ssize_t n = send(c.fd, c.out.data() + c.sent, c.out.size() - c.sent, kFlags);
-  if (n < 0) return WouldWait();
+  const ssize_t n = send(c.fd, c.out.data() + c.sent, c.out.size() - c.sent, kNoWait);
+  if (n < 0) {
+    if (WouldWait()) return true;
+    if (errno != EPIPE && errno != ECONNRESET) Trouble("send");
+    return false;
+  }
+  moved = true;
   c.sent += size_t(n);
   return c.sent < c.out.size();
-}
-
-bool NonBlocking(int fd) {
-  const int flags = fcntl(fd, F_GETFL, 0);
-  return flags >= 0 && fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0;
 }
 
 int Listen(uint16_t port, std::string& error) {
@@ -248,15 +268,12 @@ int Listen(uint16_t port, std::string& error) {
   address.sin_addr.s_addr = htonl(INADDR_ANY);
   if (bind(fd, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) return fail("bind");
   if (listen(fd, 8) != 0) return fail("listen");
-  if (!NonBlocking(fd)) return fail("fcntl");
   return fd;
 }
 
-void Run(int listener, uint16_t port) {
-  std::vector<Connection> connections;
-  std::vector<pollfd> polled;
-  int failures = 0;
-  for (;;) {
+// The first thread: waits in accept, and gives each connection to the second.
+void Accept(int listener, uint16_t port) {
+  for (int failures = 0;;) {
     // The console's rest mode takes the sockets away: a new one, once a second, until it works.
     if (listener < 0) {
       std::this_thread::sleep_for(std::chrono::seconds(1));
@@ -265,48 +282,59 @@ void Run(int listener, uint16_t port) {
       failures = 0;
       continue;
     }
-    polled.clear();
-    polled.push_back({listener, short(connections.size() < kMaxConnections ? POLLIN : 0), 0});
-    for (const Connection& c : connections) polled.push_back({c.fd, short(c.out.empty() ? POLLIN : POLLOUT), 0});
-    const int ready = poll(polled.data(), nfds_t(polled.size()), 1000);
-    if ((ready < 0 && errno != EINTR) || (polled[0].revents & (POLLERR | POLLNVAL | POLLHUP))) {
+    const int fd = accept(listener, nullptr, nullptr);
+    if (fd < 0) {
+      if (WouldWait() || errno == ECONNABORTED) continue;
+      Trouble("accept");
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      if (++failures < 20) continue;
       close(listener);
       listener = -1;
-      for (Connection& c : connections) close(c.fd);
-      connections.clear();
       continue;
     }
+    failures = 0;
+#ifdef SO_NOSIGPIPE
+    const int on = 1;
+    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on));
+#endif
+    std::unique_lock lock(g_queue_mutex);
+    if (g_open >= kMaxConnections) {
+      lock.unlock();
+      close(fd);
+      continue;
+    }
+    ++g_open;
+    g_queue.push_back(fd);
+    lock.unlock();
+    g_queue_changed.notify_one();
+  }
+}
+
+// The second thread: every connection in turn. It sleeps while there is none.
+void Serve() {
+  std::vector<Connection> connections;
+  for (;;) {
+    {
+      std::unique_lock lock(g_queue_mutex);
+      g_open = connections.size() + g_queue.size();
+      if (connections.empty()) g_queue_changed.wait(lock, [] { return !g_queue.empty(); });
+      for (const int fd : g_queue) {
+        Connection c;
+        c.fd = fd;
+        c.until = Now() + kConnectionMs;
+        connections.push_back(std::move(c));
+      }
+      g_queue.clear();
+    }
+    bool moved = false;
     const int64_t now = Now();
     for (size_t i = connections.size(); i-- > 0;) {
       Connection& c = connections[i];
-      if ((ready <= 0 || !polled[i + 1].revents || Step(c)) && now < c.until) continue;
+      if (Step(c, moved) && now < c.until) continue;
       close(c.fd);
       connections.erase(connections.begin() + std::ptrdiff_t(i));
     }
-    if (ready > 0 && (polled[0].revents & POLLIN)) {
-      const int fd = accept(listener, nullptr, nullptr);
-      if (fd < 0) {
-        if (WouldWait() || errno == ECONNABORTED) continue;
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        if (++failures < 20) continue;
-        close(listener);
-        listener = -1;
-        continue;
-      }
-      failures = 0;
-#ifdef SO_NOSIGPIPE
-      const int on = 1;
-      setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof(on));
-#endif
-      if (!NonBlocking(fd)) {
-        close(fd);
-        continue;
-      }
-      Connection c;
-      c.fd = fd;
-      c.until = now + kConnectionMs;
-      connections.push_back(std::move(c));
-    }
+    if (!moved && !connections.empty()) std::this_thread::sleep_for(std::chrono::milliseconds(5));
   }
 }
 
@@ -320,7 +348,8 @@ bool Server::Start(uint16_t port, std::string pin, std::string& error) {
   }
   const int listener = Listen(port, error);
   if (listener < 0) return false;
-  std::thread(Run, listener, port).detach();
+  std::thread(Accept, listener, port).detach();
+  std::thread(Serve).detach();
   return true;
 }
 
@@ -343,6 +372,11 @@ uint32_t Server::PollList() {
   const uint32_t asked = now - g_asked_at < kAskedMs ? g_asked : 0;
   g_asked = 0;
   return asked;
+}
+
+std::string Server::TakeTrouble() {
+  std::lock_guard lock(g_mutex);
+  return std::exchange(g_trouble, {});
 }
 
 std::string LocalAddress() {
@@ -375,6 +409,7 @@ bool Server::Start(uint16_t, std::string, std::string& error) {
 void Server::SetSongs(std::vector<Song>) {}
 void Server::SetPlaying(std::string, std::string) {}
 uint32_t Server::PollList() { return 0; }
+std::string Server::TakeTrouble() { return {}; }
 std::string LocalAddress() { return {}; }
 }  // namespace ghwor::phone
 
