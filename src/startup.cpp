@@ -188,7 +188,7 @@ constexpr Default kDefaults[] = {
     // "strum": as an Xbox 360 guitar, and the whammy bar swings while its key is held.
     {"hid.keyboard_guitar_layout", "strum"},
     // The CRKD Les Paul's own keys on dial 9: the whammy bar is /, the CTRL button and the tilt are Page Down.
-    {"hid.keybind_song_whammy", "Slash,Right"},
+    {"hid.keybind_song_whammy", "Slash"},
     {"hid.keybind_song_star", "PageDown,Space,Backspace"},
 #else
     {"hid.keyboard_guitar_layout", "gh3"},
@@ -246,12 +246,19 @@ constexpr Default kDefaults[] = {
     {"hid.keybind_dpad_down", "Down"},
     {"hid.keybind_back", "Space,Backspace"},
 #ifdef __PROSPERO__
-    // B: the CRKD Les Paul's D-pad down on dial 9, which has no Start key of its own in CRKD's app.
+    // Escape: the CRKD Les Paul's knob pressed in, on dial 9. B: its D-pad down.
     {"hid.keybind_start", "Return,X,Escape,B"},
 #else
     {"hid.keybind_start", "Return,X"},
 #endif
+#ifdef __PROSPERO__
+    // The CRKD Les Paul's knob moves in the menus with the arrows (and pressed in is Escape, Start).
+    {"hid.keybind_dpad_left", "Left"},
+    {"hid.keybind_dpad_right", "Right"},
+    {"hid.keybind_rstick_right", ""},
+#else
     {"hid.keybind_rstick_right", "Right"},
+#endif
     {"hid.keybind_rstick_up", ""},
     {"hid.keybind_rstick_down", ""},
     {"hid.keybind_rstick_left", ""},

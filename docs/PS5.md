@@ -40,10 +40,26 @@ The build runs on x86-64 Linux. It needs:
 - `/app0/boot.txt`: each start-up step and any early crash.
 - `/app0/ps5-env.txt`: optional settings (see `ps5-env.example.txt`).
 
+## Guitar: CRKD Gibson Les Paul
+
+Plug in the wireless adapter, set the guitar to **PC** and the dial to **9 (KEYJAM)**. The guitar is then a USB
+keyboard, which `src/ps5/ps5_keyboard.cpp` reads through `libSceKeyboard`. The keys are set in `src/startup.cpp`.
+
+| Control | Key it sends | In the game |
+|---|---|---|
+| Frets | 1 to 5 | Green, red, yellow, blue, orange |
+| Strum bar | Up and Down arrow (set in the CRKD CTRL app, the default is Shift and Ctrl) | Strum, up and down in the menus |
+| Whammy bar | / | Whammy, on or off |
+| Tilt, CTRL button, D-pad up | Page Down | Star Power in a song |
+| D-pad left and right | Space | Star Power in a song, Back in the menus |
+| Knob pressed in | Escape | Start |
+| D-pad down | B | Start |
+| Knob left and right | Left and Right arrow | Left and right in the menus (build 7, not tested yet) |
+
 ## Not known or not done yet
 
 - Picture quality, note timing through a full song, and saves are not confirmed on a console.
-- The controller layer reports every pad as a DualSense, so guitars need more work.
+- The controller layer reports every pad as a DualSense: only a guitar that plays as a USB keyboard works.
 - NativeXRenderer and online play are not ported.
 
 ## Licences
