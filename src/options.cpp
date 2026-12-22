@@ -192,6 +192,11 @@ void ApplyDerivedOptions(rex::SettingsRegistry& registry) {
   // VideoOut's high frame rate is 119.88 Hz: at a round 120 the game would run ahead and drop a frame every 8 s.
   if (frame_rate == 120) {
     rate = 119.88;
+  } else if (frame_rate == 60) {
+    // Its half, for the same reason. The game's clock is real time, so its speed stays right.
+    rate = 59.94;
+    Lock(registry, "gpu.vblank_rate", std::to_string(rate));
+    REXLOG_INFO("[options] " GAME_FRAME_RATE_CVAR " 60: the emulated vertical blank at {:.2f} Hz", rate);
   }
 #endif
 #ifdef _WIN32

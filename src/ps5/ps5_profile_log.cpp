@@ -1,5 +1,5 @@
 // Where a frame's time goes. In klog every 10 s: the SDK's sums (rex/ps5_profile.h) and the busiest threads. In every
-// third 10 s the busiest threads are also sampled, 500 times a second: SIGPROF interrupts a thread and its handler
+// third 10 s, when the file /app0/profile.on exists at the start, the busiest threads are also sampled, 500 times a second: SIGPROF interrupts a thread and its handler
 // notes the instruction it was at (the method of the profiler in dragonscales123/rexglue-sdk-PS5). The samples go to
 // /app0/profile-N.txt (N = 0 to 9, then over again) as offsets into the program: ps5/profile-report.py names them.
 #include "ps5_profile_log.h"
@@ -188,8 +188,13 @@ void Run() {
 
   uint64_t last = profile::Now();
   uint64_t last_process = ProcessNs();
+  bool detailed = false;
+  if (std::FILE* file = std::fopen("/app0/profile.on", "r")) {
+    std::fclose(file);
+    detailed = sampling;
+  }
   for (int round = 0;; ++round) {
-    const bool sampled = sampling && round % 3 == 2;
+    const bool sampled = detailed && round % 3 == 2;
     if (sampled) {
       std::map<std::string, Samples> samples;
       SampleFor(std::chrono::seconds(10), samples);

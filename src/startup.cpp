@@ -165,9 +165,9 @@ constexpr Default kDefaults[] = {
     // each frame when it comes.
     {"gpu.vblank_timer_spin_us", "700"},
 #ifdef __PROSPERO__
-    // The PS5 title declares 120 Hz output (param.json's attribute3), and RADV's VideoOut presents at 119.88 Hz where
-    // the display takes it: the game at the same rate (src/options.cpp).
-    {"ghwor.frame_rate", "120"},
+    // 120 is not steady yet (90 to 105 FPS in busy scenes with build 11). The output stays at 119.88 Hz where the
+    // display takes it, so each frame is shown for two refreshes, and a late one is only one refresh late.
+    {"ghwor.frame_rate", "60"},
 #endif
     // (critical_section_spin_us = 20, the old SDK's: SDK 0.13 watches a held guest lock for a bounded spin before its
     // waiter sleeps by itself, the fork's change 75 upstream.)
