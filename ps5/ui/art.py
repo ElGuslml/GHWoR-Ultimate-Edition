@@ -41,21 +41,54 @@ def touchpad():  # 58 x 53: BACK, the touch pad's click
     return ("<path d='M8 3H50Q56 3 55 9L51.5 42Q50.8 49 44 49H14Q7.2 49 6.5 42L3 9Q2 3 8 3Z' fill='url(#key)' stroke='#08080a' stroke-width='2.5'/>"
             "<path d='M9 5.5H49' stroke='#a9acb5' stroke-opacity='.6' stroke-width='1.2'/>" + label(29, 24, 17, 'TOUCH', 43) + label(29, 41, 17, 'PAD', 28))
 
-def guitar_dpad():  # 44 x 39: the guitar's BACK
-    return (label(22, 12.5, 14, 'D-PAD', 38, edge=2.6) +
-            "<path d='M17.5 15.5H26.5V21.5H35V30.5H26.5V37H17.5V30.5H9V21.5H17.5Z' fill='#55575f' stroke='#08080a' stroke-width='2' stroke-linejoin='round'/>"
-            "<path d='M10.5 23H17.5V29H10.5ZM26.5 23H33.5V29H26.5Z' fill='#ffffff'/>")
+FRET = {'green': ('#7fe08a', '#1f8a35'), 'red': ('#ff8d86', '#b3221f'), 'yellow': ('#ffe978', '#b99208'), 'blue': ('#8cc0ff', '#1f5cc0'), 'orange': ('#ffc069', '#cc6a0c')}
 
-def guitar_knob():  # 50 x 39: the guitar's START, its knob pressed in
-    return (label(25, 12.5, 14, 'KNOB', 36, edge=2.6) +
-            "<circle cx='25' cy='26.5' r='10.5' fill='url(#silver)' stroke='#08080a' stroke-width='2'/><circle cx='25' cy='26.5' r='6.3' fill='#3a3b41'/>"
-            "<path d='M25 22.6V28.4M22.2 26.2L25 29.2L27.8 26.2' fill='none' stroke='#fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/>")
 
-# glyph number in the font -> its drawing at the glyph's own size
-GLYPHS = {18: lambda w, h: face('triangle'), 19: lambda w, h: face('square'), 20: lambda w, h: face('circle'), 21: lambda w, h: face('cross'),
-          22: lambda w, h: shoulder('L1', False, w, h), 23: lambda w, h: shoulder('R1', False, w, h),
-          24: lambda w, h: shoulder('L2', True, w, h), 25: lambda w, h: shoulder('R2', True, w, h),
-          7: lambda w, h: touchpad(), 8: lambda w, h: options(), 32: lambda w, h: guitar_dpad(), 33: lambda w, h: guitar_knob()}
+def at(x, y, body, k=1): return f"<g transform='translate({x} {y}) scale({k})'>{body}</g>"
+
+
+def fret(colour, x):  # 24 x 48: a guitar's fret button
+    light, dark = FRET[colour]
+    return (f"<path d='M{x+2} 45V14Q{x+2} 3 {x+12} 3Q{x+22} 3 {x+22} 14V45Z' fill='{dark}' stroke='#08080a' stroke-width='2.5' stroke-linejoin='round'/>"
+            f"<path d='M{x+5.5} 41V15Q{x+5.5} 7 {x+12} 7Q{x+18.5} 7 {x+18.5} 15V41Z' fill='{light}'/>")
+
+
+def both_face(kind, colour): return at(0, 1.5, face(kind), .94) + fret(colour, 46)  # 70 x 48
+
+
+def both_orange(): return shoulder('L1', False, 54, 48) + fret('orange', 54)  # 78 x 48
+
+
+def both_strum():  # 92 x 48: the D-pad's up and down, and the strum bar with its two ways
+    return ("<circle cx='23' cy='24' r='21' fill='url(#disc)' stroke='#08080a' stroke-width='2.5'/>"
+            "<path d='M18 10H28V19H37V29H28V38H18V29H9V19H18Z' fill='#6b6d75'/><path d='M18 10H28V19H18ZM18 29H28V38H18Z' fill='#fff'/>"
+            "<rect x='48' y='18.5' width='42' height='11' rx='4' fill='url(#silver)' stroke='#08080a' stroke-width='2.5'/>"
+            "<path d='M69 2L78 13H60ZM69 46L78 35H60Z' fill='#fff' stroke='#08080a' stroke-width='2' stroke-linejoin='round'/>")
+
+
+def both_back():  # 102 x 48: the touch pad's click, and the guitar's D-pad left or right
+    return (at(0, 0, touchpad(), .9) + label(78, 15, 16, 'D-PAD', 44, edge=2.8) +
+            "<path d='M73 19H83V26H93V36H83V45H73V36H63V26H73Z' fill='#55575f' stroke='#08080a' stroke-width='2.2' stroke-linejoin='round'/>"
+            "<path d='M65 28H73V34H65ZM83 28H91V34H83Z' fill='#fff'/>")
+
+
+def both_start():  # 112 x 48: OPTIONS, and the guitar's knob pressed in
+    return (at(0, .8, options(), .88) + label(87, 15, 16, 'KNOB', 42, edge=2.8) +
+            "<circle cx='87' cy='32' r='13' fill='url(#silver)' stroke='#08080a' stroke-width='2.2'/><circle cx='87' cy='32' r='8.2' fill='#3a3b41'/>"
+            "<path d='M87 27V34.5M83.4 31.6L87 35.4L90.6 31.6' fill='none' stroke='#fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/>")
+
+
+# What the prompts draw: a controller's button and the guitar's control of the same use in one picture, so that every menu
+# shows both whichever device it asks for: (drawing, width, place in the font's picture, the glyphs that become it).
+# The glyphs are those of scripts/guitar/metachars.qb: o and p an Xbox controller's BACK and START, 9 and a a guitar's,
+# i LB (the orange fret's button), b the strum bar, g the D-pad's up and down, 4 to 8 the frets.
+BOTH = [(lambda: both_face('triangle', 'yellow'), 70, (0, 160), '06'), (lambda: both_face('square', 'blue'), 70, (71, 160), '17'),
+        (lambda: both_face('circle', 'red'), 70, (142, 160), '25'), (lambda: both_face('cross', 'green'), 70, (213, 160), '34'),
+        (both_orange, 78, (284, 160), 'i8'), (both_start, 112, (363, 160), 'pa'),
+        (both_strum, 92, (0, 111), 'bg'), (both_back, 102, (93, 111), 'o9')]
+# A controller's own buttons, in their places.
+OWN = {'j': lambda w, h: shoulder('R1', False, w, h), 'k': lambda w, h: shoulder('L2', True, w, h), 'l': lambda w, h: shoulder('R2', True, w, h)}
+
 
 def arrow(x, y, turn): return (f"<g transform='translate({x} {y}) rotate({turn})'><path d='M0 0L-20 -17V-8H-46V8H-20V17Z' fill='#fff' stroke='#4b6a74' stroke-width='6' stroke-opacity='.5'/>"
                                "<path d='M0 0L-20 -17V-8H-46V8H-20V17Z' fill='#fff' stroke='#1a1c20' stroke-width='2'/></g>")

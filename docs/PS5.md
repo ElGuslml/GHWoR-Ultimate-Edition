@@ -136,8 +136,10 @@ The PS5 files that come from re:Blue keep their BSD-3-Clause notice (`ps5/licens
 
 `ps5/ui/ps5_ui.py <data/compressed> <out>` makes changed copies of three packs and of `compress.toc.xen` (build 21):
 
-- `ui_shared`: the button font `buttons_x360.fnt`, which every prompt of the game draws from. Y X B A, LB RB LT RT, BACK and START are the
-  PlayStation symbols, L1 R1 L2 R2, TOUCH PAD and OPTIONS. The two small guitar buttons are D-PAD and KNOB, for the CRKD Les Paul on dial 9.
+- `ui_shared`: the button font `buttons_x360.fnt`, which every prompt of the game draws from. A prompt names a use (`\\m0` green, `\\ma` back) and
+  `scripts/guitar/metachars.qb` gives its glyph for a pad, a guitar or drums. From build 22 the pad's glyph and the guitar's are one picture with
+  both controls: a symbol and its fret, L1 and orange, OPTIONS and KNOB, TOUCH PAD and D-PAD, the D-pad and the strum bar. KNOB and D-PAD are the
+  CRKD Les Paul's on dial 9. (Build 21 had them the wrong way round: `o` and `p` are the pad's BACK and START, `9` and `a` the guitar's.)
 - `qs`: 104 English texts ("Xbox LIVE", "Xbox 360 Headset", "gamer profile", "achievements"). The other languages are as on the disc.
 - `tutorial_vocals`: the three pictures of an Xbox 360 controller.
 
@@ -145,3 +147,5 @@ The drawings are ours (`ps5/ui/art.py`). The packs hold the game's data and are 
 `content/ui-original` of the staged builds. Pack facts: a chunk's "next size" and the pack's length are rounded up to 2048; the table's size
 is that length plus 128 a chunk. The table has no checksum of a pack.
 The runtime's own menus use the same names (`rexglue-sdk/src/ui/overlay/pad_symbol.h`); a disc there has the fret's color.
+
+The boot's intro movie is off on a PS5 from build 22 (`ghwor.skip_intro`), and the logos end when the game has loaded.

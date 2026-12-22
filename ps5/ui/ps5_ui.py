@@ -79,10 +79,16 @@ def over(im, pic, x0, y0, clear=None):
 def buttons(pak, previews):
     p, at, size = pak.entry(key('buttons_x360')); W, H, PITCH, PIC = 508, 208, 128, at + 0x22000
     im = dxt.decode(bytes(pak.raw[PIC:at + size]), W, H, PITCH); old = [r[:] for r in im]
-    for g, make in art.GLYPHS.items():
-        u0, v0, u1, v1, w, h = struct.unpack_from('>6f', pak.raw, at + 0x200a8 + 36 * g)
-        x, y, w, h = round(u0 * W), round(v0 * H), int(w), int(h)
-        over(im, draw(w, h, make(w, h)), x, y)
+    glyph = lambda c: struct.unpack_from('>H', pak.raw, at + 0x18 + 2 * ord(c))[0]
+    place = lambda c: at + 0x200a8 + 36 * glyph(c)
+    rects = {}
+    for c in art.OWN:
+        u0, v0, _, _, w, h = struct.unpack_from('>6f', pak.raw, place(c)); rects[c] = (round(u0 * W), round(v0 * H), int(w), int(h))
+    over(im, [], 0, 0, (0, 111, rects['j'][0] - 1, 160)); over(im, [], 0, 0, (0, 160, W, H))  # where the glyphs that go were
+    for c, (x, y, w, h) in rects.items(): over(im, draw(w, h, art.OWN[c](w, h)), x, y)
+    for make, w, (x, y), names in art.BOTH:
+        over(im, draw(w, 48, make()), x, y)
+        for c in names: struct.pack_into('>9f', pak.raw, place(c), x / W, y / H, (x + w) / W, (y + 48) / H, w, 48, 0, 0, 0)
     # Only the blocks with a changed texel: the other glyphs stay as they were to the bit.
     for by in range(H // 4):
         for bx in range(W // 4):
