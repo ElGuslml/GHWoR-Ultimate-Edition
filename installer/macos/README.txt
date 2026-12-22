@@ -18,14 +18,16 @@ GETTING STARTED
 1. Keep this folder together: GHWoRRecomp.app and the "assets" folder next to it. You can move the whole folder
    anywhere, for example into your Applications folder.
 
-2. Open GHWoRRecomp.app. The first time, macOS says it cannot check the developer: open System Settings > Privacy &
-   Security, scroll down and click "Open Anyway" next to GHWoRRecomp (or right-click the app and choose Open). You
-   only do this once.
+2. Open GHWoRRecomp.app. The first time, macOS says it cannot check the developer: click Done, open System Settings >
+   Privacy & Security, scroll down and click "Open Anyway" next to GHWoRRecomp. You only do this once. (On macOS 14,
+   right-clicking the app and choosing Open works too.)
    If the folder is in Documents, Desktop or Downloads, macOS also asks whether GHWoRRecomp may read that folder:
    click Allow (the game reads its files from "assets").
 
-3. The launcher opens and asks for your disc image: choose it, and the launcher copies the game's files into "assets"
-   (about 6 GB). If you have the files already, put them in "assets" yourself, so that assets/default.xex exists.
+3. The launcher opens and asks for your disc image: choose it, and the launcher copies the game's files (about 6 GB)
+   into "assets", or into ~/Library/Application Support/ghwor/assets when macOS does not let it write there. If you
+   have the files already, put them in either of the two yourself, so that assets/default.xex exists; if the launcher
+   still asks for the disc, use the second.
    Then press Play. The first time, and after an update, the launcher compiles the game's shaders for your Mac, about
    half a minute.
 
@@ -53,4 +55,5 @@ KNOWN LIMITS OF THIS FIRST MAC BUILD
 - The picture is 16:9 with black bars on 16:10 Mac displays.
 
 GHWoRRecomp.app/Contents/MacOS/libusb-1.0.dylib is libusb (https://libusb.info, LGPL 2.1), unchanged, used to read
-wired Xbox 360 controllers and guitars. You may replace it with your own build of libusb.
+wired Xbox 360 controllers and guitars. You may replace it with your own build of libusb. The licenses of everything
+in this package are in THIRD_PARTY_NOTICES.md and the "licenses" folder.

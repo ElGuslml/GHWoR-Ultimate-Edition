@@ -222,9 +222,20 @@ The linked notices accompany the AI-enabled distribution. The ONNX Runtime heade
 
 Components used only for tests or other platforms (Catch2, MoltenVK) are not part of the Windows executables.
 
+### Only in the macOS app
+
+- **MoltenVK** (`Contents/Frameworks/libMoltenVK.dylib`, from the Vulkan SDK, unmodified): Vulkan on Metal,
+  https://github.com/KhronosGroup/MoltenVK, Copyright (c) The Brenwill Workshop Ltd., Apache License 2.0.
+- **Vulkan Loader** (`Contents/Frameworks/libvulkan.1.dylib`, from the Vulkan SDK, unmodified):
+  https://github.com/KhronosGroup/Vulkan-Loader, Apache License 2.0.
+- **libusb** 1.0.30 (`Contents/MacOS/libusb-1.0.dylib`, a library apart that can be replaced): wired Xbox 360 controllers
+  and guitars, https://libusb.info, LGPL 2.1 or later. Built unmodified from its release's source by
+  `installer/macos/build_libusb.sh`.
+
 ### LGPL components
 
 FFmpeg and libmspack are statically linked into `rexruntime.dll`. As required by the LGPL, the complete
 source code needed to rebuild that library is available: this repository and the ReXGlue SDK submodule at the
 pinned commit of its public `recomp` branch (https://github.com/ElGuslml/rexglue-sdk). You can modify those
-components and rebuild `rexruntime.dll` with the instructions in `README.md`.
+components and rebuild `rexruntime.dll` with the instructions in `README.md`. In the macOS app FFmpeg
+is in `librexkernel.dylib` and libmspack in `librexfilesystem.dylib`.

@@ -214,13 +214,19 @@ if(WIN32 OR APPLE)
         set(GHWOR_IN_GAME IN_GAME ghwor)
     endif()
     if(WIN32 OR GHWOR_LAUNCHER_IN_GAME)
+    # The repository's game files for a development build, as the game (none in a macOS release build: its .app would
+    # carry this machine's path).
+    set(GHWOR_LAUNCHER_GAME_ROOT)
+    if(GHWOR_REPOSITORY_ASSETS)
+        set(GHWOR_LAUNCHER_GAME_ROOT DEFAULT_GAME_ROOT "${GHWOR_REPOSITORY_ASSETS}")
+    endif()
     recomp_launcher_add(ghwor_launcher
         OUTPUT_NAME "GH Warriors of Rock Launcher"
         GAME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/launcher"
         RC "${CMAKE_CURRENT_SOURCE_DIR}/res/launcher.rc"
         SDK_DIR "${REXSDK_DIR}"
         INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/res"
-        DEFAULT_GAME_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+        ${GHWOR_LAUNCHER_GAME_ROOT}
         MODULES guitar_hero
         ${GHWOR_IN_GAME})
     endif()
