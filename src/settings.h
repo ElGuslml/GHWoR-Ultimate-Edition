@@ -377,7 +377,7 @@ class Settings final : public rex::SettingOwner {
   // src/screen_fx.cpp
   REX_SETTING(bool, fx_ambient_occlusion, true,
               "Screen effects: the game's own ambient occlusion (0x800: the stage's corners darkened, computed "
-              "at 640x360 before the band is drawn); false = off");
+              "at 640x360 before the band is drawn); false = off, its passes skipped");
   REX_SETTING(bool, fx_bloom, true,
               "Screen effects: the bloom, the glow around lights and bright surfaces; false = off");
   REX_SETTING(bool, fx_color, true,
