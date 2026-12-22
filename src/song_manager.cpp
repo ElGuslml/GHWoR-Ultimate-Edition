@@ -2,6 +2,7 @@
 
 #ifndef _WIN32
 
+#include <functional>
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <netinet/in.h>
@@ -43,6 +44,7 @@ struct Job {
   fs::path file;     // under `songs` once it is there
   enum State { kWaiting, kLoading, kConverting, kDone, kFailed } state = kWaiting;
   int percent = 0;
+  bool taken = false;  // in the scan that runs now
   std::string error;
 };
 
@@ -279,12 +281,26 @@ Job* First(Job::State state) {
   return it == g_jobs.end() ? nullptr : &*it;
 }
 
+// The library as it was before the page's first change of it, kept beside it.
+void Backup(const fs::path& library) {
+  std::error_code ec;
+  fs::copy_file(library / "library.txt", library / "library.txt.bak-before-phone", fs::copy_options::skip_existing, ec);
+}
+
 // Every job whose file is there: converted, then each one's result.
 void Convert() {
-  Log("[songs] converting the new songs");
+  std::vector<fs::path> chosen;
+  {
+    std::lock_guard lock(g_mutex);
+    for (Job& j : g_jobs) {
+      if (j.state == Job::kConverting) j.taken = true, chosen.push_back(j.file);
+    }
+  }
+  Log("[songs] converting " + std::to_string(chosen.size()) + " new songs");
+  Backup(g_library);
   song_import::Result r;
   try {
-    r = song_import::Scan(g_songs, g_library, [](int, int) {});
+    r = song_import::Scan(g_songs, g_library, chosen);
   } catch (const std::exception& e) {
     r.error = e.what();
   }
@@ -293,7 +309,7 @@ void Convert() {
   g_have = std::move(have);
   g_scan_error = r.ok ? "" : r.error.empty() ? "the songs could not be converted" : r.error;
   for (Job& j : g_jobs) {
-    if (j.state != Job::kConverting) continue;
+    if (j.state != Job::kConverting || !j.taken) continue;  // one that came meanwhile: the next time
     const std::string key = Text(j.file.lexically_normal());
     const auto is = [&](const auto& s) { return Text(s.folder.lexically_normal()) == key; };
     if (std::any_of(g_have.songs.begin(), g_have.songs.end(), is)) {
@@ -414,7 +430,7 @@ fs::path UploadFolder() { return g_library / "incoming"; }
 int ApplyRemovals(const fs::path& songs, const fs::path& library) {
   const std::set<std::string> marks = ReadMarks(library);
   if (marks.empty()) return 0;
-  int moved = 0;
+  std::vector<fs::path> moved;
   std::error_code ec;
   const fs::path away = songs.parent_path() / (Text(songs.filename()) + "-removed");
   fs::create_directories(away, ec);
@@ -423,16 +439,17 @@ int ApplyRemovals(const fs::path& songs, const fs::path& library) {
     if (!marks.count(s.id) || !Inside(s.folder, songs)) continue;
     fs::rename(s.folder, Free(away, s.folder.filename()), ec);
     if (ec) left.insert(s.id);
-    else ++moved;
+    else moved.push_back(s.folder);
   }
-  if (moved) {
+  if (!moved.empty()) {
+    Backup(library);
     try {
-      song_import::Scan(songs, library, [](int, int) {});
+      song_import::Scan(songs, library, moved);
     } catch (const std::exception&) {
     }
   }
   WriteMarks(library, left);
-  return moved;
+  return int(moved.size());
 }
 
 void Start(const fs::path& songs, const fs::path& library, void (*log)(const std::string&)) {
@@ -448,6 +465,19 @@ void Start(const fs::path& songs, const fs::path& library, void (*log)(const std
     g_have = std::move(have);
     for (const song_import::Song& s : g_have.songs) g_at_start.insert(s.id);
     g_removed = ReadMarks(library);
+    // Downloads that the game was closed on before it converted them.
+    const auto known = [](const auto& list, const fs::path& p) {
+      return std::any_of(list.begin(), list.end(), [&](const auto& s) { return s.folder.lexically_normal() == p.lexically_normal(); });
+    };
+    for (const auto& entry : fs::directory_iterator(songs / "Downloads", ec)) {
+      if (entry.path().extension() != ".sng" || known(g_have.songs, entry.path()) || known(g_have.left_out, entry.path())) continue;
+      Job job;
+      job.title = Text(entry.path().stem());
+      job.file = entry.path();
+      job.state = Job::kConverting;
+      job.percent = 100;
+      g_jobs.push_back(std::move(job));
+    }
   }
   std::thread(Work).detach();
 }

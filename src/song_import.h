@@ -3,9 +3,7 @@
 // replacements for the Windows functions (ps5/import/compat). Nothing of the launcher is in this header.
 #pragma once
 
-#include <atomic>
 #include <filesystem>
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -33,8 +31,10 @@ struct Result {
 
 // `library`: the folder of library.txt (<user root>/clonehero).
 Library Read(const std::filesystem::path& library);
-// Reads the songs in `songs` again: converts the new ones, and takes the ones gone out of library.txt.
+// Converts the songs of `chosen` (their folders or .sng files, in `songs`), and takes those of them that are gone out of
+// library.txt. Every other song stays as it is, also one that looks changed: the files' dates on the console's drive are not
+// those of the PC that converted them, so without the choice every song would be converted again.
 Result Scan(const std::filesystem::path& songs, const std::filesystem::path& library,
-            const std::function<void(int, int)>& progress);
+            const std::vector<std::filesystem::path>& chosen);
 
 }  // namespace song_import

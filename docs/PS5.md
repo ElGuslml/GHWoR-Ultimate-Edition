@@ -168,7 +168,9 @@ The boot's intro movie is off on a PS5 from build 22 (`ghwor.skip_intro`), and t
 - `src/song_manager.cpp`: the DLC page. The phone itself asks Chorus Encore (`https://api.enchor.us/v1/search`, open to any
   page). The PS5 downloads the chart (`http://files.enchor.us/<md5>.sng`, plain HTTP: no TLS library here; no other host is ever
   asked) to `/app0/songs/Downloads/`, or takes a `.sng` file that the phone sends. Between songs, the launcher's importer
-  converts it (`src/song_import.h`, a library of its own in `CMakeLists.txt`). The game reads its library only at its start, so a
+  converts it (`src/song_import.h`, a library of its own in `CMakeLists.txt`). Since build 28 it converts only the songs that
+  the page added: the importer compares dates and paths, which differ for songs converted on a PC. The first change copies
+  `library.txt` to `library.txt.bak-before-phone`. The game reads its library only at its start, so a
   new song shows after the next one. A song taken out is moved to `/app0/songs-removed/` at the next start, never deleted.
 - `src/phone_page.cpp`: the game's side. The PIN is random, in `phone-pin.txt` in the user data. Deleting the file changes it.
   Five wrong PINs lock the page for a minute, for every phone. The log never has the PIN.

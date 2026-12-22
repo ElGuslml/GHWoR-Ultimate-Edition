@@ -55,9 +55,13 @@ Library Read(const std::filesystem::path& library) {
 }
 
 Result Scan(const std::filesystem::path& songs, const std::filesystem::path& library,
-            const std::function<void(int, int)>& progress) {
-  const launcher::CloneHeroResult r =
-      launcher::ScanCloneHero({songs}, library, launcher::CloneHeroDrums::kPlain, progress);
+            const std::vector<std::filesystem::path>& chosen) {
+  launcher::CloneHeroChoice choice;
+  for (const std::filesystem::path& p : chosen) choice.folders.insert(launcher::CloneHeroFolderKey(p));
+  launcher::CloneHeroScan how;
+  how.drums = launcher::CloneHeroDrums::kPlain;
+  how.choice = &choice;
+  const launcher::CloneHeroResult r = launcher::ScanCloneHero({songs}, library, how);
   return {r.ok, r.error, r.songs, r.converted, r.left_out};
 }
 
