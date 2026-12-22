@@ -5,6 +5,12 @@
 address = 0x82674D5C   # lwz r29,68(r3) (sub_82674D48: r31 = the piece's simulation, just loaded)
 name = "GHWoRClothStepHook"
 registers = ["r31"]
+# What the step starts from: the last step's distances made this one's, the hair taken along at a clip's cut, the imported
+# pieces' weight and damping (ghwor_cloth_follows_cuts, on; src/cloth_motion.h).
+[[midasm_hook]]
+address = 0x82674D74   # lwz r11,28(r30) (sub_82674D48, after bl sub_82674C90): r31 = the piece, its pointers ready
+name = "GHWoRClothMotionHook"
+registers = ["r31"]
 [[midasm_hook]]
 address = 0x825F60E0   # addi r7,r11,13884 (sub_825F60A0: r7 = 0x8200363C, 30.0 = 1/dt), after it
 name = "GHWoRClothRateHook"

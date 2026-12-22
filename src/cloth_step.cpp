@@ -12,6 +12,17 @@
 // puts it in f1 at both calls of the integration; GHWoRClothRateHook points the forces at a float of this thread
 // holding 1/dt instead of the shared 30.0. The jobs run on the job workers, so the step and its float are the
 // thread's own. ghwor_cloth_real_time = false: the game's own fixed step.
+//
+// What a step starts from (GHWoRClothMotionHook, src/cloth_motion.h; local_docs/184 section 5; ghwor_cloth_follows_cuts):
+//   - A free particle keeps no speed, only the distance of its last step. Steps are not all as long here, so that
+//     distance is made this step's: after a long step a short one threw the hair on at several times its speed.
+//   - At a clip's start or end the character is in another pose, up to a metre away, from one step to the next. The pins
+//     went there and the rest stayed: the edges pulled the hair over in one step, and the pull became speed. The hair
+//     goes along with its pins there.
+//   - The hair and clothes the launcher imports (its .clt files' mark: ImportedPiece) have a gravity of -6 in the file,
+//     where most of WoR's own have -9.81, and nothing in the game's step slows a swing down: they looked weightless
+//     (Zakk Wylde's beard). They get ghwor_cloth_imported_weight, in percent of the file's gravity, and
+//     ghwor_cloth_imported_damping. WoR's own pieces keep theirs.
 
 #include "settings.h"
 #include <rex/ppc/hook.h>
@@ -27,6 +38,9 @@
 #include <cstring>
 #include <mutex>
 #include <unordered_map>
+#include <vector>
+
+#include "cloth_motion.h"
 
 
 namespace {
@@ -35,10 +49,15 @@ constexpr double kGameStep = 1.0 / 30.0;  // the game's step (0x820039F4); never
 constexpr double kShortestStep = 1.0 / 500.0;
 
 std::mutex g_mutex;
-std::unordered_map<uint32_t, std::chrono::steady_clock::time_point> g_last;  // a piece's last step
+struct LastStep {
+  std::chrono::steady_clock::time_point time;
+  double step = 0.0;  // its length, s; 0: none yet
+};
+std::unordered_map<uint32_t, LastStep> g_last;  // a piece's last step
 
 thread_local bool t_active = false;
 thread_local double t_step = kGameStep;
+thread_local double t_last_step = 0.0;  // the piece's step before this one, 0 when there is none
 thread_local uint32_t t_rate = 0;  // this thread's guest float (16-byte aligned): 1/dt for the forces
 
 // The steps' interval over windows of kWindow steps, logged when it changes by a quarter from the last one logged
@@ -67,22 +86,24 @@ void StoreBEFloat(uint8_t* p, float f) {
 // [[midasm_hook]] 0x82674D5C (hooks/cloth_step.toml; sub_82674D48, the piece's step job): r31 = the piece.
 void GHWoRClothStepHook(PPCRegister& r31) {
   t_active = false;
+  t_step = t_last_step = kGameStep;
   if (!ghwor::GetSettings().cloth_real_time.Get()) {
     return;
   }
   const auto now = std::chrono::steady_clock::now();
-  double step = kGameStep;
+  double step = kGameStep, last_step = 0.0;
   bool first = true;
   {
     std::lock_guard<std::mutex> lock(g_mutex);
-    auto [it, added] = g_last.try_emplace(r31.u32, now);
+    auto [it, added] = g_last.try_emplace(r31.u32, LastStep{now, 0.0});
     if (!added) {
-      step = std::chrono::duration<double>(now - it->second).count();
-      it->second = now;
+      step = std::chrono::duration<double>(now - it->second.time).count();
       first = false;
     }
+    step = std::clamp(step, kShortestStep, kGameStep);
+    last_step = it->second.step;
+    it->second = {now, step};
   }
-  step = std::clamp(step, kShortestStep, kGameStep);
   uint8_t* base = GuestBase();
   if (!t_rate) {
     rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
@@ -94,6 +115,7 @@ void GHWoRClothStepHook(PPCRegister& r31) {
   }
   StoreBEFloat(base + t_rate, float(1.0 / step));
   t_step = step;
+  t_last_step = last_step;
   t_active = true;
   if (!first) {
     g_window_us.fetch_add(uint64_t(step * 1e6), std::memory_order_relaxed);
@@ -108,6 +130,76 @@ void GHWoRClothStepHook(PPCRegister& r31) {
                     us / 1000.0, kWindow, kGameStep * 1000.0);
       }
     }
+  }
+}
+
+namespace {
+
+uint32_t Load32(const uint8_t* p) {
+  return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3];
+}
+float LoadBEFloat(const uint8_t* p) {
+  const uint32_t u = Load32(p);
+  float f;
+  std::memcpy(&f, &u, 4);
+  return f;
+}
+
+// A piece the launcher's importer made (hair_cloth.cpp's WritePiece): its header's two unread words as it writes them
+// (9754.0, 0.25), 8 iterations, and an edge's last word FEFEFEFE. None of WoR's 332 pieces has all of them.
+bool ImportedPiece(const uint8_t* base, const uint8_t* piece) {
+  const uint32_t edges = Load32(piece + 0x28);
+  return Load32(piece) == 8 && LoadBEFloat(piece + 4) == 9754.0f && LoadBEFloat(piece + 8) == 0.25f &&
+         Load32(piece + 0x0C) == 0 && Load32(piece + 0x10) == 0 && Load32(piece + 0x24) != 0 && edges &&
+         Load32(base + edges + 12) == 0xFEFEFEFEu;
+}
+
+std::atomic<uint32_t> g_cuts_logged{0};
+
+}  // namespace
+
+// [[midasm_hook]] 0x82674D74 (sub_82674D48, after bl sub_82674C90, which makes the piece's pointers the job's own): r31 =
+// the piece (+0x14 the particles' count, +0x18 the particles, 0x60 bytes each: +0x00 the place, +0x10 the one before the
+// last step, +0x50 the inverse mass, 0 = pinned; +0x50 the piece's gravity). The pins are already where their bones are
+// (sub_825F6770), their +0x10 still where they were.
+void GHWoRClothMotionHook(PPCRegister& r31) {
+  const auto& settings = ghwor::GetSettings();
+  if (!settings.cloth_follows_cuts.Get()) return;
+  uint8_t* base = GuestBase();
+  if (!base || !r31.u32) return;
+  const uint8_t* piece = base + r31.u32;
+  const uint32_t count = Load32(piece + 0x14), at = Load32(piece + 0x18);
+  if (!count || count > 4096 || !at) return;
+  static thread_local std::vector<ghwor::cloth::Particle> particles;
+  particles.resize(count);
+  for (uint32_t i = 0; i < count; ++i) {
+    const uint8_t* p = base + at + 0x60 * i;
+    ghwor::cloth::Particle& q = particles[i];
+    for (int k = 0; k < 3; ++k) {
+      q.pos[k] = LoadBEFloat(p + 4 * k);
+      q.prev[k] = LoadBEFloat(p + 0x10 + 4 * k);
+    }
+    q.pinned = LoadBEFloat(p + 0x50) == 0.0f;
+  }
+  ghwor::cloth::Step step{t_step, t_last_step, 0.0, {}};
+  if (ImportedPiece(base, piece)) {
+    step.damping = std::clamp(settings.cloth_imported_damping.Get(), 0.0, 60.0);
+    const double more = std::clamp(settings.cloth_imported_weight.Get(), 0, 400) / 100.0 - 1.0;
+    for (int k = 0; k < 3; ++k) step.pull[k] = LoadBEFloat(piece + 0x50 + 4 * k) * more;
+  }
+  const bool cut = ghwor::cloth::Prepare(particles, step);
+  for (uint32_t i = 0; i < count; ++i) {
+    const ghwor::cloth::Particle& q = particles[i];
+    if (q.pinned) continue;
+    uint8_t* p = base + at + 0x60 * i;
+    for (int k = 0; k < 3; ++k) {
+      if (cut) StoreBEFloat(p + 4 * k, float(q.pos[k]));
+      StoreBEFloat(p + 0x10 + 4 * k, float(q.prev[k]));
+    }
+  }
+  if (cut && g_cuts_logged.fetch_add(1, std::memory_order_relaxed) < 6) {
+    REXLOG_INFO("[cloth] a cut: a piece of {} particles goes along with its character ({:.1f} ms step)", count,
+                t_step * 1000.0);
   }
 }
 

@@ -1,0 +1,73 @@
+name: Crash or freeze
+description: The game or the launcher closes by itself, freezes or stays on a black screen.
+title: "[Crash] "
+labels: ["bug", "crash"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it! You can write in English or Spanish. *Puedes escribir en inglés o en español.*
+
+        **Before you start the game again,** copy the latest files of the `logs` folder, so you send the ones of the
+        time it failed.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened?
+      options:
+        - The game closed by itself
+        - The game froze
+        - Black screen
+        - The launcher closed or froze
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: when
+    attributes:
+      label: When did it happen?
+      description: What you were doing (the menu, the song, the venue) and how long you had been playing.
+    validations:
+      required: true
+  - type: dropdown
+    id: repeat
+    attributes:
+      label: Does it happen again?
+      options:
+        - Every time
+        - Sometimes
+        - It happened once
+    validations:
+      required: true
+  - type: input
+    id: error
+    attributes:
+      label: Error code or message
+      description: What the launcher or Windows showed, if anything.
+      placeholder: "closed with code -1073740791"
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The launcher shows it.
+      placeholder: "2.1.0"
+    validations:
+      required: true
+  - type: input
+    id: pc
+    attributes:
+      label: Your PC
+      description: CPU, graphics card (and its driver), RAM and Windows version.
+      placeholder: "i5-12400, RTX 3060 (driver 560.94), 16 GB, Windows 11"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Drag the files here. From the `logs` folder next to the game (`recompdata\logs` if you play from
+        RecompLauncher): the latest `ghwor_NNN.log`, and `launcher_NNN.log` with its `.dmp` file if there is one (zip
+        it if GitHub refuses the file). Logs contain folder paths, which may include your Windows user name.
+    validations:
+      required: true

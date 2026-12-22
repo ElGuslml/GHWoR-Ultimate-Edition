@@ -46,3 +46,15 @@ registers = ["r4", "r5"]
 address = 0x826385E4   # cmplwi cr6,r25,0 (sub_82638158), after lbz r25,25(r22): r25 = the bloom's fullscreen field
 name = "GHWoRSelectiveBloomHook"
 registers = ["r25"]
+
+# A venue's own props (Ozzfest's tentacle, Strutter's Farm's Ferris wheel) say lightgroup = none in their profile, and
+# the converter made the zone's lights of that group imported_none: they were drawn black. In the Model component, after
+# the object's light groups are read, a venue prop's none becomes imported_none (src/imported_venues.cpp; local_docs/184).
+[[midasm_hook]]
+address = 0x8247E528   # stw r31,120(r1) (sub_8247E4D8, after bl sub_8250DCE8): the groups at r1 + 208, r3 = how many
+name = "GHWoRPropLightGroupHook"
+registers = ["r1", "r3", "r26"]
+[[midasm_hook]]
+address = 0x8247F08C   # bl sub_8260E5D8 (sub_8247EFC8, the object set up again): r4 = the groups, r5 = how many
+name = "GHWoRPropLightGroupAgainHook"
+registers = ["r4", "r5", "r30"]

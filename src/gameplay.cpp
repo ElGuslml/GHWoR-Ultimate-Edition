@@ -1,7 +1,7 @@
 // ghwor - the launcher's Mods > Gameplay: how the game takes the player's input (docs/technical/mods.md, local_docs/82). Off by
 // default, as on the console.
 //
-// - Sustain drop leniency (ghwor_sustain_leniency_ms, 0-200 ms; Clone Hero's setting of that name): a sustained note's
+// - Sustain drop leniency (ghwor_sustain_leniency_ms, 0-200 ms): a sustained note's
 //   fret let go is still held for that long, so a sustain let go a moment early to reach the next note, or a fret
 //   lifted for an instant, is not dropped; pressed again within it, the sustain goes on. sub_8218ED00 is a player's
 //   sustain in each frame (local_docs/21): it reads the frets held (sub_82188020, anchored, into [r1 + 88]; 0 while
@@ -12,7 +12,7 @@
 //   open note (0x100000) needs no fret and is left out. While a fret is lenient the sustain goes on as if held: its
 //   points and the whammy's Star Power go on too, at most the leniency's length each time.
 // - Infinite front-end (ghwor_infinite_front_end; YARG's "HOPOs and Taps can be fretted before they enter the hit
-//   window, and will be scored as they enter it", Clone Hero's too, a miss clearing it). sub_82180BA0, a player's input
+//   window, and will be scored as they enter it", a miss clearing it). sub_82180BA0, a player's input
 //   in each frame, makes a hammer candidate only in a frame whose held frets ([r1 + 144]) differ from the last frame's
 //   (player + 0x180D8, written back at 0x821815F4): the head note in a tap phrase needs that change (no chain), any
 //   other HOPO also no strum ([r1 + 136]) and the last hit (+0x180C8, 0 after a miss or an overstrum) and a candidate
@@ -51,6 +51,8 @@ constexpr uint32_t kFrets[5] = {0x1, 0x10, 0x100, 0x1000, 0x10000};
 
 int32_t LeniencyMs() {
   static const int32_t ms = std::clamp(ghwor::GetSettings().sustain_leniency_ms.Get(), 0, 500);
+  // Casual, Precise and Custom with the setting off: 5 ms.
+  if (ms == 0 && ghwor::hit_engine::StrictRules()) return 5;
   return ms;
 }
 
@@ -94,6 +96,13 @@ Player& PlayerFor(uint32_t object) {
 }
 
 std::atomic<int> g_logged{0};
+std::atomic<int> g_grace_logs{0};
+
+// After the song is unpaused every sustaining fret counts as held for this long (real ms):
+// the frets left for the pause menu are found again. With a hit preset other than
+// Default, or a sustain leniency; Default with none keeps the console's.
+constexpr double kUnpauseGraceMs = 300;
+std::atomic<double> g_grace_until{0};
 
 constexpr uint32_t kLastFrets = 0x180D8;  // the player's frets held in the last frame
 
@@ -109,6 +118,7 @@ void Store32(uint8_t* base, uint32_t address, uint32_t value) {
 struct Armed {
   uint32_t object = 0;
   bool armed = false;
+  double armed_at = 0;  // real ms: the front-end's limit (Precise's) counts from here
 };
 std::array<Armed, 8> g_armed;
 
@@ -122,7 +132,7 @@ Armed& ArmedFor(uint32_t object) {
       return a;
     }
   }
-  g_armed[0] = Armed{object, false};
+  g_armed[0] = Armed{object, false, 0};
   return g_armed[0];
 }
 
@@ -149,9 +159,12 @@ void GHWoRFrontEndHook(PPCRegister& r1, PPCRegister& r27) {
   Armed& player = ArmedFor(r27.u32);
   if (held != last) {
     player.armed = true;
+    player.armed_at = NowMs();
     return;
   }
   if (!player.armed || Load32(base, r1.u32 + 136) != 0) return;
+  const double limit = ghwor::hit_engine::FrontEndLimitMs();
+  if (limit > 0 && NowMs() - player.armed_at > limit) return;
   Store32(base, r27.u32 + kLastFrets, ~held);
   if (g_front_end_logged.fetch_add(1) == 0) {
     REXLOG_INFO("[gameplay] infinite front-end: frets held since before the note are taken as it enters the window "
@@ -160,6 +173,8 @@ void GHWoRFrontEndHook(PPCRegister& r1, PPCRegister& r27) {
 }
 
 namespace ghwor::gameplay {
+
+void SongUnpaused() { g_grace_until.store(NowMs() + kUnpauseGraceMs); }
 void DisarmFrontEnd(uint32_t player) { Disarm(player); }
 }  // namespace ghwor::gameplay
 
@@ -167,7 +182,11 @@ void DisarmFrontEnd(uint32_t player) { Disarm(player); }
 // a strum (0x82181AAC), r27 = the player, f29 = the frame's reference time and f30 the note's, ms.
 void GHWoRFrontEndHitHook(PPCRegister& r17, PPCRegister& r27, PPCRegister& f29, PPCRegister& f30) {
   const bool fretted = r17.u32 == 1;
-  if (FrontEnd() && r27.u32) ArmedFor(r27.u32).armed = !fretted;
+  if (FrontEnd() && r27.u32) {
+    Armed& armed = ArmedFor(r27.u32);
+    armed.armed = !fretted;
+    armed.armed_at = NowMs();
+  }
   ghwor::hit_engine::OnHit(r27.u32, fretted, f30.f64, f29.f64);
 }
 
@@ -186,13 +205,26 @@ void GHWoRFrontEndOverstrumHook(PPCRegister& r27) {
 // [[midasm_hook]] 0x8218EFC8 (sub_8218ED00, a player's sustain in a frame: loc_8218EFC8, mr r22,r29): r29 = the frets
 // held, r31 = the player.
 void GHWoRSustainHeldHook(PPCRegister& r29, PPCRegister& r31) {
+  ghwor::hit_engine::OnSustainFrame(r29.u32, r31.u32);
   const int32_t leniency = LeniencyMs();
-  if (leniency <= 0) return;
+  const double now = NowMs();
+  const bool grace = now < g_grace_until.load() && (leniency > 0 || ghwor::hit_engine::YargRules());
+  if (leniency <= 0 && !grace) return;
   const uint8_t* base = Base();
   if (!base || !r31.u32) return;
   const uint32_t held = r29.u32;
   const uint32_t sustaining = Load32(base, r31.u32 + kSustaining);
-  const double now = NowMs();
+  if (grace) {
+    const uint32_t kept = sustaining & ~held & (kFrets[0] | kFrets[1] | kFrets[2] | kFrets[3] | kFrets[4]);
+    if (kept) {
+      r29.u64 = held | kept;
+      if (g_grace_logs.fetch_add(1) < 4) {
+        REXLOG_INFO("[gameplay] a sustain's fret {:05X} kept just after the unpause ({:.0f} ms of grace)", kept,
+                    kUnpauseGraceMs);
+      }
+    }
+    return;
+  }
   uint32_t kept = 0;
   double oldest = 0.0;
   {

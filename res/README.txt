@@ -124,7 +124,7 @@ when you press PLAY.
     proportion, toward the bottom of the screen, with its gems and meters (the smaller it is, the slower the notes
     look); every player gets it. Highway width (100 % by default): the highway narrower or wider at the
     same height, 50 to 120 %, its gems and buttons with it. Highway length (100 % by default): each
-    note shown that much earlier (125, 150 or 170 %), as in Clone Hero: the highway continues beyond its
+    note shown that much earlier (125, 150 or 170 %): the highway continues beyond its
     far end in its own perspective, and the notes reach the strike line at the same speed; the timing to
     hit them does not change; every player gets it; if it does not fit the screen it is shortened.
     Highway perspective (100 % by default): 25 to 150 %, flatter (as seen from higher, the far notes
@@ -140,8 +140,8 @@ when you press PLAY.
     note, and a bass's open sustains' glow), Open note and kick wave; off hides each one, nothing else changes.
   - Gameplay: Infinite front-end (off by default): hammer-on, pull-off and tap notes fretted before they
     reach the strike line count as they enter the hit window; a miss clears it.
-    Show the hit window (off by default): a gray band under the notes where they can be hit, as in
-    Clone Hero. Center the window on the buttons (off by default): the game judges a note 16 ms after
+    Show the hit window (off by default): a gray band under the notes where they can be hit.
+    Center the window on the buttons (off by default): the game judges a note 16 ms after
     it crosses the buttons; on, as it crosses them.
     Sustain drop leniency (Off by default, as on the console): 5 to 200 ms; a long note's fret
     let go is still held for that long, so letting go a moment early to reach the next note, or lifting a

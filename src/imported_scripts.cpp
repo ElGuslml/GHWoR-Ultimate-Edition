@@ -223,8 +223,18 @@ void PatchChangeBand(Text& t) {
 }
 
 // The players' own characters back once the song is over: won, failed, or left (and at the next apply).
+// Whether the imports' scripts are loaded too (PatchedScripts' with_imports).
+bool g_with_imports = true;
+
 void PatchRestore(Text& t) {
   t.Insert(1, "// Imported characters (imported_band_apply): the players' own characters back.\nimported_band_restore");
+}
+
+// ui_destroy_gameplay, the song left: the characters back (with imports), and Custom Settings' song speed back to 1
+// for the menus behind it (ghwor_cs_speed_reset, local_docs/174 step 4).
+void PatchDestroyGameplay(Text& t) {
+  t.Insert(1, "ghwor_cs_speed_reset");
+  if (g_with_imports) PatchRestore(t);
 }
 
 // persistent_band_get_correct_vocals_character: for a singer the game plays (a part no one plays, and the song says
@@ -428,8 +438,17 @@ void PatchLobbyAccept(Text& t) {
 // Online with someone else they are locked: every player would need the venue (the lists, Party Play's and the random
 // choices leave it out, band_lobby_pick_default_venue takes a venue of the game's). Alone in a lobby with online play
 // on (an internet session too) they stay (imported_online_with_others).
+//
+// A venue of the game switched off in the launcher (ghwor_venues_off, src/venues.cpp) is locked: gone from the lobby's
+// list, Party Play's pause menu and every venue the game picks itself. Always, with or without anything imported.
 void PatchVenueUnlocked(Text& t) {
   constexpr std::string_view kDebug = "if NOT StructureContains structure = ( $LevelZones . <venue> ) debug_only";
+  t.Insert(Need(t.Find(kDebug), kDebug),
+           "// The game's venues switched off in the launcher (src/venues.cpp).\n"
+           "if StructureContains structure = $ghwor_venues_off <venue>\n"
+           "    return struct{false}\n"
+           "endif");
+  if (!g_with_imports) return;
   t.Insert(Need(t.Find(kDebug), kDebug),
            "// Imported venues (src/imported_venues.cpp): unlocked, with no tag in the save; never online with others.\n"
            "if StructureContains structure = $imported_venue_ids <venue>\n"
@@ -1198,6 +1217,62 @@ void PatchCameraPrefix(Text& t) {
            "imported_camera_request prefix = <prefix> type = <type> name = <name>");
 }
 
+// --- a song's prop in a band member's hand (local_docs/182; our scripts imported_song_prop_* in kBandScripts) ---------
+// GH Van Halen's drill in Intruder / (Oh) Pretty Woman ([song_prop], src/imported_characters.cpp SetSongProps): whoever
+// plays guitar there is built with it in the microphone slot (set_parts_with_mic gives every player a microphone, so
+// create_band_member builds a guitarist as guitar_and_vocals and persistent_band_setup_new_character hides the
+// microphone), tagged with it, and shows it while the song's clips put the drill in the right hand.
+constexpr std::string_view kPropLook = "imported_song_prop_look player = <player> profile_struct = <profile_struct>";
+
+// persistent_band_refresh_changed_character: the member compared with what is built for this song (its prop), so it
+// is built again when a song with a prop comes or goes, and not again for nothing.
+void PatchPropRefreshChanged(Text& t) {
+  constexpr std::string_view kCompare = "if StructureContains struct{structure=profile_struct,appearance}";
+  t.Insert(Need(t.Find(kCompare), kCompare),
+           "// Imported characters (local_docs/182): the song's prop in the hand of the part that holds it.\n" +
+               std::string(kPropLook));
+}
+
+// persistent_band_refresh_character: the model built with the song's prop, in both its paths.
+void PatchPropRefresh(Text& t) {
+  constexpr std::string_view kRequest = "if NOT cas_queue_add_request {";
+  const size_t first = Need(t.Find(kRequest), kRequest);
+  const size_t second = Need(t.Find(kRequest, first + 1), kRequest);
+  t.Insert(second, std::string(kPropLook));
+  t.Insert(first, "// Imported characters (local_docs/182): the song's prop in the hand of the part that holds it.\n" +
+                      std::string(kPropLook));
+}
+
+// create_band_member: the member tagged with the prop it was built with.
+void PatchPropTag(Text& t) {
+  constexpr std::string_view kOrient = "<name> : obj_setorientation Quat = <Quat>";
+  t.Insert(Need(t.Find(kOrient), kOrient) + 1,
+           "// Imported characters (local_docs/182): the song's prop this member was built with.\n"
+           "imported_song_prop_tag name = <name> profile_struct = <profile_struct>");
+}
+
+// handle_moment_anim_blending (a clip starts on a member; the C spawns it at each clip): the prop's watch.
+void PatchPropClipStart(Text& t) {
+  constexpr std::string_view kId = "Obj_GetID";
+  t.Insert(Need(t.Find(kId), kId) + 1,
+           "// Imported characters (local_docs/182): a song's prop shown while it is in the hand.\n"
+           "imported_song_prop_start");
+}
+
+// band_member_start_anims (a song's setup), play_win_anims_foreach, play_lose_anims_foreach: the prop hidden.
+void PatchPropSongStart(Text& t) {
+  constexpr std::string_view kTeleport = "<name> : obj_teleport";
+  t.Insert(Need(t.Find(kTeleport), kTeleport) + 1,
+           "// Imported characters (local_docs/182): a song's prop hidden until the clips put it in the hand.\n"
+           "imported_song_prop_hide name = <name>");
+}
+void PatchPropSongEnd(Text& t) {
+  constexpr std::string_view kExists = "if CompositeObjectExists name = <checksum>";
+  t.Insert(Need(t.Find(kExists), kExists) + 1,
+           "// Imported characters (local_docs/182): a song's prop hidden at the song's end.\n"
+           "imported_song_prop_hide name = <checksum>");
+}
+
 // --- the singer with a guitar (local_docs/108 section 14; our scripts in kSongScripts) ------------------------------
 // GH Metallica's band capture has James sing and play the guitar. GH5 had such a singer for its career bands with
 // vocalist_has_guitar (Johnny Cash, Kurt Cobain, Matt Bellamy, Santana; Band Hero's Taylor Swift): change_band_for_song
@@ -1207,7 +1282,6 @@ void PatchCameraPrefix(Text& t) {
 // instrument_part_sets has no vocals_and_guitar (only guitar_and_vocals, the guitarist with a mic of parts_with_mic).
 // The patches below make that mode work again and give it, in Quickplay, to the vocalist of an imported song whose
 // capture's singer plays a guitar ($imported_vocalist_guitar_songs, from the converter's songs.txt).
-bool g_with_imports = true;
 
 // create_band_member: vocals_and_guitar built as GH5 built it, a guitar with a mic (guitar_and_vocals), its strings
 // made as a guitar's. A song whose singer plays a bass ($imported_vocalist_guitar_now 2: Lemmy in Ace of Spades,
@@ -1238,7 +1312,10 @@ void PatchBandMember(Text& t);
 
 void PatchCreateBandMember(Text& t) {
   PatchSingerGuitarBuild(t);
-  if (g_with_imports) PatchBandMember(t);
+  if (g_with_imports) {
+    PatchBandMember(t);
+    PatchPropTag(t);
+  }
 }
 
 // persistent_band_setup_new_character: the singer with a guitar keeps the mic (every other part but vocals hides it).
@@ -1288,6 +1365,7 @@ void PatchSingerRefreshChanged(Text& t) {
   t.Insert(Need(t.Find(kData), kData),
            "// Imported songs (local_docs/108): a singer with a guitar is stored as a guitar with a mic.\n"
            "imported_vocalist_guitar_part player = <player> part = <part> built");
+  if (g_with_imports) PatchPropRefreshChanged(t);
 }
 
 // persistent_band_refresh_character: the vocalist's part vocals_and_guitar (and a mic) in both its paths: the
@@ -1300,6 +1378,7 @@ void PatchSingerRefresh(Text& t) {
            "// Imported songs (local_docs/108): the vocalist of a song whose singer plays a guitar.\n" +
                std::string(kHook));
   t.Insert(Need(t.Find(kOverride), kOverride), std::string(kHook));
+  if (g_with_imports) PatchPropRefresh(t);
 }
 
 // CameraCuts_StartCallback: the camera a cut takes (camparams) locked to WoR's lock target for a member's mocap camera
@@ -1347,6 +1426,13 @@ void PatchMomentsBand(Text& t) {
            "// Imported songs (local_docs/118): their clips are made for any band.\n"
            "if StructureContains structure = $imported_default_band_songs <current_song>\n"
            "    band = default_band\n"
+           "endif\n"
+           "// A guest's song while its game's guests are on (local_docs/126 \"A\", 174 step 3).\n"
+           "if ScriptExists struct{imported_band_song_on}\n"
+           "    imported_band_song_on song = <current_song>\n"
+           "    if ( ( <on> = 1 ) AND ( <guest> = 1 ) )\n"
+           "        band = default_band\n"
+           "    endif\n"
            "endif");
 }
 
@@ -1372,6 +1458,12 @@ void PatchDrummerMomentBlend(Text& t) {
 void PatchEndMomentAnim(Text& t) {
   constexpr std::string_view kKill = "obj_killspawnedscript struct{name=handle_drummer_moment_anim_blending}";
   t.Insert(Need(t.Find(kKill), kKill) + 1, std::string(kDrummerClipTag));
+  if (g_with_imports) {
+    constexpr std::string_view kId = "Obj_GetID";
+    t.Insert(Need(t.Find(kId), kId) + 1,
+             "// Imported characters (local_docs/182): a song's prop hidden at its clip's end.\n"
+             "imported_song_prop_end");
+  }
 }
 
 // hold_drumkit_piece: WoR's hit on each drummer through imported_kit_wor_hit, which leaves it during a drummer's
@@ -1423,6 +1515,10 @@ void PatchMoodOverride(Text& t) {
 void PatchInitPlayers(Text& t) {
   constexpr std::string_view kSong = "get_current_songs_struct";
   t.Insert(Need(t.Find(kSong), kSong),
+           "// Custom Settings (local_docs/174): whether this song is played with nobody else (the game's cheats then\n"
+           "// played with online play on: src/custom_settings.cpp).\n"
+           "ghwor_cs_local_check\n"
+           "ghwor_cs_speed_apply\n"
            "// The player's own songs (local_docs/138): whether this one's drums have four lanes.\n"
            "Playlist_GetCurrentSong\n"
            "four_lanes = 0\n"
@@ -1503,8 +1599,49 @@ void PatchSongListCreate(Text& t) {
   t.Insert(Need(t.Find(kMoreInfo), kMoreInfo), "ghwor_song_search_reset");
 }
 
+// --- Custom Settings (src/custom_settings.cpp, local_docs/174; our scripts ghwor_cs_* in kCustomSettingsScripts) ----
+// The panel's pages of our types are ours (ghwor_cs_panel), and the song's options are our list (ghwor_cs_main_array:
+// the game's with our item after "Play Song" and without "Download Similar Songs").
+void PatchCustomSettingsPanel(Text& t) {
+  constexpr std::string_view kFirst =
+      "if ( ( <type> = main ) OR ( <type> = playlist ) OR ( <type> = display ) OR ( <type> = music_store ) )";
+  t.Insert(Need(t.Find(kFirst), kFirst),
+           "if ( ( <type> = ghwor_custom ) OR ( <type> = ghwor_custom_modifiers ) OR ( <type> = ghwor_custom_speed ) OR "
+           "( <type> = ghwor_custom_characters ) )\n"
+           "ghwor_cs_panel type = <type>\nreturn\nendif");
+  constexpr std::string_view kExtend = "ExtendCrc <type> \"_songlist_options\" out = options_array";
+  t.Insert(Need(t.Find(kExtend), kExtend) + 1,
+           "if ( ( <type> = main ) AND ( $ghwor_cs_on = 1 ) )\n"
+           "ghwor_cs_main_array\n"
+           "options_array = ghwor_cs_main_options\n"
+           "endif");
+}
+
+// IsBandCheating: a song at another speed than 100 % is not saved (Gustavo: its scores go to a scoreboard of our own,
+// local_docs/168 7.1), as with the game's cheats.
+void PatchBandCheating(Text& t) {
+  t.Insert(1, "if NOT ( $current_speedfactor = 1.0 )\n    return struct{true}\nendif");
+}
+
+// A song's end turns off every cheat its players have not unlocked with the game's codes (invalidate_globaltags,
+// from kill_gem_scroller): with Custom Settings on they are chosen in the song list, unlocked or not, and stay.
+void PatchCustomSettingsLocked(Text& t) {
+  constexpr std::string_view kOff = "cheat_turnoffalllocked";
+  const size_t i = Need(t.Find(kOff), kOff);
+  t[i] = "if NOT ( $ghwor_cs_on = 1 )\ncheat_turnoffalllocked\nendif";
+}
+
+// The song's options' flags are read by position for the first items (Play Song, Star Challenges, Add, Remove): ours
+// is the second, always allowed there (its own option_boolean_script hides it online with others).
+void PatchCustomSettingsFlags(Text& t) {
+  constexpr std::string_view kFlags = "<song_options_bool_array> = [ 1 1 ]";
+  t.Insert(Need(t.Find(kFlags), kFlags) + 1,
+           "if ( $ghwor_cs_on = 1 )\n<song_options_bool_array> = [ 1 1 1 ]\nendif");
+}
+
 void PatchOptionsMenu(Text& t) {
   PatchSearchPanel(t);
+  PatchCustomSettingsPanel(t);
   PatchJumpMenu(t);
 }
 
@@ -1619,6 +1756,111 @@ void PatchSpecialFace(Text& t) {
   t[Need(t.Find(kLoop), kLoop)] = "obj_spawnscriptnow facial_anim_loop params = { blend_duration = 0.25 }";
 }
 
+// --- The calibration's range (docs/technical/calibration-range.md, local_docs/179 step 1) ----------------------------
+// The game keeps the audio calibration in 0..200 ms and the video one in -200..0 (stored negative, shown positive), in
+// its scripts only: the arrows' two scripts and the automatic calibration's average (and a developers' override,
+// override_audio_lag / _video_lag, clamped to 200 in setup_user_option_tags: never set, left alone). The save holds the
+// value as it is and get_lag_values applies it without a bound. Both now -1000..+1000; held orange (a
+// controller's LB) + strum up / down moves 10 ms a step (ghwor_calibration_step). The value is clamped to the range,
+// and a step that changes nothing still returns as the game's did.
+
+// Replaces `count` lines from the line that Is `first` (each checked) with `text`.
+void ReplaceLines(Text& t, std::initializer_list<std::string_view> lines, std::string_view text) {
+  const std::string_view first = *lines.begin();
+  const size_t i = Need(t.Find(first), first);
+  size_t k = 0;
+  for (std::string_view line : lines) {
+    if (!t.Is(i + k, line)) throw Missing{std::string(line)};
+    ++k;
+  }
+  t[i] = std::string(text);
+  for (size_t j = 1; j < k; ++j) t[i + j] = "";
+}
+
+// The menu's arrows (the values on the calibration screen before they are saved).
+void PatchCalibrationMenu(Text& t) {
+  constexpr std::string_view kStart = "should_return = 0";
+  t.Insert(Need(t.Find(kStart), kStart),
+           "ghwor_calibration_step device_num = <device_num> change_val = <change_val>");
+  ReplaceLines(t, {"if ( <video_offset> > 0 )", "should_return = 1", "endif", "if ( <video_offset> < -200 )",
+                   "should_return = 1", "endif"},
+               "if ( <video_offset> > 1000 )\nvideo_offset = 1000\nendif\n"
+               "if ( <video_offset> < -1000 )\nvideo_offset = -1000\nendif\n"
+               "if ( <video_offset> = <temp_video_offset> )\nshould_return = 1\nendif");
+  ReplaceLines(t, {"if ( <audio_offset> < 0 )", "should_return = 1", "endif", "if ( <audio_offset> > 200 )",
+                   "should_return = 1", "endif"},
+               "if ( <audio_offset> < -1000 )\naudio_offset = -1000\nendif\n"
+               "if ( <audio_offset> > 1000 )\naudio_offset = 1000\nendif\n"
+               "if ( <audio_offset> = <temp_audio_offset> )\nshould_return = 1\nendif");
+}
+
+// The arrows while the highway plays (adjusting the video lag against the notes, the audio lag against the beeps).
+void PatchCalibrationHighway(Text& t) {
+  constexpr std::string_view kVideo = "if ( $calibrate_highway_gameplay_state = video )";
+  t.Insert(Need(t.Find(kVideo), kVideo),
+           "ghwor_calibration_step device_num = <device_num> change_val = <change_val>");
+  ReplaceLines(t, {"if ( <video_offset> < -200 OR <video_offset> > 0 )"},
+               "if ( <video_offset> < -1000 )\nvideo_offset = -1000\nendif\n"
+               "if ( <video_offset> > 1000 )\nvideo_offset = 1000\nendif\n"
+               "if ( <video_offset> = $calibrate_highway_video_offset )");
+  ReplaceLines(t, {"if ( <audio_offset> < 0 OR <audio_offset> > 200 )"},
+               "if ( <audio_offset> < -1000 )\naudio_offset = -1000\nendif\n"
+               "if ( <audio_offset> > 1000 )\naudio_offset = 1000\nendif\n"
+               "if ( <audio_offset> = $current_calibrate_audio_lag )");
+}
+
+// The automatic calibration (the notes strummed): the average was taken as 0 below the threshold (every negative
+// one too) and at most 200. Now 0 only within the threshold either way, and -1000..1000.
+void PatchCalibrationAverage(Text& t) {
+  ReplaceLines(t, {"if ( <avg> < $calibrate_lag_min_threshold )", "avg = 0", "endif", "if ( <avg> > 200 )",
+                   "avg = 200", "endif"},
+               "if ( <avg> < $calibrate_lag_min_threshold )\n"
+               "if ( <avg> > ( 0 - $calibrate_lag_min_threshold ) )\navg = 0\nendif\nendif\n"
+               "if ( <avg> > 1000 )\navg = 1000\nendif\n"
+               "if ( <avg> < -1000 )\navg = -1000\nendif");
+}
+
+// The button helpers: an orange pill ("Hold: 10 ms steps", ghwor_calibration_step_text, src/custom_settings.cpp) where
+// the arrows change a value: the menu's value focused (add_back_pill), the audio lag against the beeps, the video lag
+// against the notes (editing).
+void PatchCalibrationHelpers(Text& t) {
+  constexpr std::string_view kPill =
+      "add_user_control_helper override_parent = <parent> text = ( $ghwor_calibration_step_text ) button = orange";
+  constexpr std::string_view kBack = "add_user_control_helper override_parent = <parent> text = qs'AF4D5DD2' button = red";
+  const size_t back = Need(t.Find(kBack), kBack);
+  t.Insert(back + 1, kPill);
+  constexpr std::string_view kStrum =
+      "add_user_control_helper override_parent = <parent> text = qs'8E935177' button = strumbar";
+  for (const std::string_view state : {"elseif ( $calibrate_highway_state = audio )",
+                                       "elseif ( $calibrate_highway_state = editing )"}) {
+    const size_t at = Need(t.Find(state), state);
+    if (!t.Is(at + 1, kStrum)) throw Missing{std::string(kStrum)};
+    t.Insert(at + 2, kPill);
+  }
+}
+
+// --- The main menu's quit pill (local_docs/179) ----------------------------------------------------------------------
+// B quits from the main menu (the SDK's quit prompt, src/quit_prompt.cpp) and nothing said so: a red pill "Quit Game"
+// (ghwor_quit_text, five languages, src/custom_settings.cpp) after the main menu's yellow Party Play pill, in the five
+// scripts that put the main menu's pills up: ui_create_mainmenu_spawned (the menu made), main_menu_add_control_helpers,
+// and the friends' feed's news_feed_fix_main_menu_button_helpers, news_feed_signin_change_cleanup and
+// ff_cleanup_expanded_view. Not with ui.quit_prompt = false (ghwor_quit_pill 0).
+void PatchQuitPill(Text& t) {
+  constexpr std::string_view kYellow =
+      "add_user_control_helper struct{text=qs'8A778398',button=yellow,z=100,all_buttons}";
+  size_t from = 0;
+  int found = 0;
+  while (const auto at = t.Find(kYellow, from)) {
+    t.Insert(*at + 1,
+             "if ( $ghwor_quit_pill = 1 )\n"
+             "add_user_control_helper text = ( $ghwor_quit_text ) button = red z = 100 all_buttons\n"
+             "endif");
+    from = *at + 2;
+    ++found;
+  }
+  if (!found) throw Missing{std::string(kYellow)};
+}
+
 struct Patcher {
   std::string_view name;
   void (*patch)(Text&);
@@ -1660,8 +1902,8 @@ constexpr Patcher kPatchers[] = {
     {"band_lobby_select_rocker", PatchLobbyAccept},
     {"GuitarEvent_SongWon", PatchRestore},
     {"GuitarEvent_SongFailed", PatchRestore},
-    {"ui_destroy_gameplay", PatchRestore},
-    {"is_venue_unlocked", PatchVenueUnlocked},
+    {"ui_destroy_gameplay", PatchDestroyGameplay, true},
+    {"is_venue_unlocked", PatchVenueUnlocked, true},
     {"is_moment_flag_enabled", PatchMomentFlag},
     {"band_lobby_build_select_venue_submenu", PatchVenueMenu},
     {"create_crowd_models", PatchCrowdModels},
@@ -1679,6 +1921,10 @@ constexpr Patcher kPatchers[] = {
     {"determine_if_moments_should_play", PatchMomentsBand, true},
     {"handle_drummer_moment_anim_blending", PatchDrummerMomentBlend, true},
     {"end_moment_anim", PatchEndMomentAnim, true},
+    {"handle_moment_anim_blending", PatchPropClipStart},
+    {"band_member_start_anims", PatchPropSongStart},
+    {"play_win_anims_foreach", PatchPropSongEnd},
+    {"play_lose_anims_foreach", PatchPropSongEnd},
     {"hold_drumkit_piece", PatchHoldDrumkitPiece, true},
     {"Default_Kit_anims", PatchDefaultKitAnims, true},
     {"Downloads_EnumContent", PatchDownloadsEnum, true},
@@ -1707,6 +1953,21 @@ constexpr Patcher kPatchers[] = {
     {"songlist_create_default_user_control_helpers", PatchSongListHelpers, true},
     {"songlist_options_setup_menu", PatchOptionsSetup, true},
     {"songlist_create", PatchSongListCreate, true},
+    // Custom Settings (local_docs/174).
+    {"ui_create_songlist_options", PatchCustomSettingsFlags, true},
+    {"invalidate_globaltags", PatchCustomSettingsLocked, true},
+    {"IsBandCheating", PatchBandCheating, true},
+    // The calibration's range (local_docs/179 step 1).
+    {"ui_calibrate_lag_change", PatchCalibrationMenu, true},
+    {"calibrate_highway_change_lag", PatchCalibrationHighway, true},
+    {"calibrate_lag_calc_avg", PatchCalibrationAverage, true},
+    {"calibrate_highway_setup_button_helpers", PatchCalibrationHelpers, true},
+    // The main menu's quit pill (local_docs/179).
+    {"ui_create_mainmenu_spawned", PatchQuitPill, true},
+    {"main_menu_add_control_helpers", PatchQuitPill, true},
+    {"news_feed_fix_main_menu_button_helpers", PatchQuitPill, true},
+    {"news_feed_signin_change_cleanup", PatchQuitPill, true},
+    {"ff_cleanup_expanded_view", PatchQuitPill, true},
 };
 
 // "Elige un rockero" by game (local_docs/87 "The rocker menu by game"): the games (GH WoR first, its list the game's
@@ -2382,6 +2643,57 @@ endscript
 // The songs' bands (local_docs/94 section 5; the data from src/imported_characters.cpp's SetSongBands). Written in the
 // game's own forms; the players' characters are set as the band lobby sets them (set_chosen_character_id), not stored.
 constexpr std::string_view kBandScripts = R"qb(
+// Whether an entry of $imported_song_bands plays now (local_docs/174 step 3): a guest's while its game's guests are
+// on ($imported_guests_now_<game>), a band's while its game's band is in the entry's look
+// ($imported_band_look_now_<game>). Custom Settings changes them in game.
+script imported_band_entry_on
+FormatText checksumname = guests_now "imported_guests_now_%s" s = ( <band> . game )
+FormatText checksumname = look_now "imported_band_look_now_%s" s = ( <band> . game )
+if StructureContains structure = <band> guest
+    if GlobalExists name = <guests_now>
+        if ( ( $ <guests_now> ) = 1 )
+            return on = 1
+        endif
+    endif
+    return on = 0
+endif
+if GlobalExists name = <look_now>
+    if ( ( $ <look_now> ) = ( <band> . look ) )
+        return on = 1
+    endif
+endif
+return on = 0
+endscript
+
+// A song a [song] block names ($imported_band_songs): whether its band or guests play now (on), and its singer
+// with a guitar (singer: 1 a guitar, 2 a bass) and whether it is a guest's song (guest).
+script imported_band_song_on
+if NOT GlobalExists name = imported_band_songs
+    return on = 0 singer = 0 guest = 0
+endif
+if NOT StructureContains structure = ( $imported_band_songs ) <song>
+    return on = 0 singer = 0 guest = 0
+endif
+flags = ( ( $imported_band_songs ) . <song> )
+on = 0
+if ( ( <flags> . guest ) = 1 )
+    FormatText checksumname = guests_now "imported_guests_now_%s" s = ( <flags> . game )
+    if GlobalExists name = <guests_now>
+        if ( ( $ <guests_now> ) = 1 )
+            on = 1
+        endif
+    endif
+else
+    FormatText checksumname = look_now "imported_band_look_now_%s" s = ( <flags> . game )
+    if GlobalExists name = <look_now>
+        if NOT ( ( $ <look_now> ) = off )
+            on = 1
+        endif
+    endif
+endif
+return on = <on> singer = ( <flags> . singer ) guest = ( <flags> . guest )
+endscript
+
 // Called at change_band_for_song's end outside career. In Quickplay+ off the network, a song of $imported_song_bands
 // (its name or its title and artist) gets its band: each part's player the member of that part ($imported_auto_assign: bots, the
 // parts no one plays; all, every part); a guitarist with the song's guitar is a profile of its own (the C++'s variant).
@@ -2390,7 +2702,8 @@ imported_band_restore
 if ( $imported_auto_assign = off )
     return
 endif
-if ( $is_network_game = 1 )
+// online with someone else (with online play on, alone is an internet session too: local_docs/174)
+if NOT ghwor_cs_allowed
     return
 endif
 gamemode_gettype
@@ -2418,24 +2731,31 @@ num_songs = <array_size>
 if ( <num_songs> = 0 )
     return
 endif
+// the song's band in its game's look now, or its guests while they are on (imported_band_entry_on)
 found = 0
 i = 0
 begin
     band = ( <songs> [ <i> ] )
+    match = 0
     if StructureContains structure = <band> song
         if ( <current_song> = ( <band> . song ) )
-            found = 1
-            break
+            match = 1
         endif
     endif
     if ( <keys> = 1 )
         if StructureContains structure = <band> title
             if ( ( <song_struct> . title ) = ( <band> . title ) )
                 if ( ( <song_struct> . artist ) = ( <band> . artist ) )
-                    found = 1
-                    break
+                    match = 1
                 endif
             endif
+        endif
+    endif
+    if ( <match> = 1 )
+        imported_band_entry_on band = <band>
+        if ( <on> = 1 )
+            found = 1
+            break
         endif
     endif
     i = ( <i> + 1 )
@@ -2517,7 +2837,7 @@ endscript
 script imported_kit_apply
 Change imported_kit_notes_now = 0
 Change imported_kit_cymbal_4_now = 0
-if ( $is_network_game = 1 )
+if NOT ghwor_cs_allowed
     return
 endif
 Playlist_GetCurrentSong
@@ -2549,6 +2869,17 @@ begin
         endif
         if StructureContains structure = <kits> <look>
             variant = ( <kits> . <look> )
+            // a look whose kit is chosen (Alex's, $imported_kit_now_ghvh: Custom Settings changes it)
+            if StructureContains structure = ( $imported_kit_choices ) <look>
+                choices = ( ( $imported_kit_choices ) . <look> )
+                GetArraySize <choices>
+                k = ( ( $imported_kit_now_ghvh ) - 1 )
+                if ( ( <k> >= 0 ) AND ( <k> < <array_size> ) )
+                    if NOT ( ( <choices> [ <k> ] ) = none )
+                        variant = ( <choices> [ <k> ] )
+                    endif
+                endif
+            endif
             venue_kits = ( $imported_kit_venue_variants )
             if StructureContains structure = <venue_kits> <look>
                 per_venue = ( <venue_kits> . <look> )
@@ -2608,6 +2939,168 @@ if StructureContains structure = <saved> <key>
     endif
 endif
 return struct{false}
+endscript
+
+// --- a song's prop in a band member's hand (local_docs/182; src/imported_characters.cpp SetSongProps) ----------------
+// GH Van Halen's drill in Intruder / (Oh) Pretty Woman: whoever plays the [song_prop]'s part in that song is built with
+// the prop in the microphone slot (every guitarist and bassist has a hidden microphone), tagged with it, and shows it
+// while the song's clips put the prop's bone in the hand. No animation is changed.
+
+// persistent_band_refresh_character / _changed_character: <profile_struct> with the song's prop in the microphone slot
+// when <player> plays the part that holds it. Not in the band lobby or the Rocker Creator, in Quest or Party Play
+// (freeplay builds no band again between songs), nor online with someone else.
+script imported_song_prop_look
+if NOT GotParam struct{profile_struct}
+    return
+endif
+if ( ( $in_band_lobby = 1 ) OR ( $is_in_cas = 1 ) )
+    return
+endif
+gamemode_gettype
+if ( ( <type> = career ) OR ( <type> = freeplay ) )
+    return
+endif
+if imported_online_with_others
+    return
+endif
+Playlist_GetCurrentSong
+if NOT StructureContains structure = $imported_song_props <current_song>
+    return
+endif
+imported_prop = ( $imported_song_props . <current_song> )
+GetPlayerInfo <player> part
+if NOT ( <part> = ( <imported_prop> . part ) )
+    return
+endif
+if NOT StructureContains structure = <profile_struct> appearance
+    return
+endif
+imported_look = ( <profile_struct> . appearance )
+imported_mic = { desc_id = ( <imported_prop> . prop ) }
+return profile_struct = { <profile_struct> appearance = { <imported_look> CAS_Mic = <imported_mic> } }
+endscript
+
+// create_band_member: band member <name> tagged with the song's prop it was built with (imported_song_prop), or none.
+script imported_song_prop_tag
+imported_tag = none
+if GotParam struct{profile_struct}
+    if StructureContains structure = <profile_struct> appearance
+        imported_look = ( <profile_struct> . appearance )
+        if StructureContains structure = <imported_look> CAS_Mic
+            imported_mic = ( <imported_look> . CAS_Mic )
+            if StructureContains structure = <imported_mic> desc_id
+                imported_desc = ( <imported_mic> . desc_id )
+                if StructureContains structure = $imported_song_prop_ids <imported_desc>
+                    imported_tag = <imported_desc>
+                endif
+            endif
+        endif
+    endif
+endif
+<name> : SetTags imported_song_prop = <imported_tag>
+endscript
+
+// handle_moment_anim_blending (a clip starts on a band member; the member's script): a member built with this song's
+// prop watches its hand while the clip plays.
+script imported_song_prop_start
+if NOT GetSingleTag struct{imported_song_prop}
+    return
+endif
+if ( <imported_song_prop> = none )
+    return
+endif
+Playlist_GetCurrentSong
+if NOT StructureContains structure = $imported_song_props <current_song>
+    return
+endif
+imported_prop = ( $imported_song_props . <current_song> )
+if NOT ( ( <imported_prop> . prop ) = <imported_song_prop> )
+    return
+endif
+obj_killspawnedscript struct{name=imported_song_prop_watch}
+obj_spawnscriptnow struct{imported_song_prop_watch}
+endscript
+
+// The member's prop shown while its bone is within the song's distance of the hand that holds it (the drill: 0.19 m
+// from the right hand's target while Eddie holds it, 0.5 to 4 m while the clip has it set down; local_docs/182). Ends
+// with the clip (end_moment_anim), the song's end (the win and lose anims), the band lobby or the Rocker Creator.
+script imported_song_prop_watch
+Playlist_GetCurrentSong
+if NOT StructureContains structure = $imported_song_props <current_song>
+    return
+endif
+imported_prop = ( $imported_song_props . <current_song> )
+imported_shown = 2
+begin
+    if ( ( $in_band_lobby = 1 ) OR ( $is_in_cas = 1 ) )
+        hide_mic_microphone
+        return
+    endif
+    imported_want = 0
+    imported_check = 1
+    if ( $cheat_airinstruments = 1 )
+        imported_check = 0
+    endif
+    // Not while a transition plays (the band's intro before the song, its outro): its clips are WoR's own animations,
+    // whose strum layer puts the prop's bone by the hand (local_docs/182 section 7). Nor before the music starts.
+    if NOT ( $current_playing_transition = none )
+        imported_check = 0
+    endif
+    GetSongTimeMs
+    if ( <time> < 0.0 )
+        imported_check = 0
+    endif
+    if ( <imported_check> = 1 )
+        obj_getboneposition Bone = ( <imported_prop> . bone )
+        imported_px = <x>
+        imported_py = <y>
+        imported_pz = <z>
+        obj_getboneposition Bone = ( <imported_prop> . hand )
+        imported_dx = ( <imported_px> - <x> )
+        imported_dy = ( <imported_py> - <y> )
+        imported_dz = ( <imported_pz> - <z> )
+        imported_d2 = ( ( ( <imported_dx> * <imported_dx> ) + ( <imported_dy> * <imported_dy> ) ) + ( <imported_dz> * <imported_dz> ) )
+        if ( <imported_d2> < ( <imported_prop> . distance2 ) )
+            imported_want = 1
+        endif
+    endif
+    if NOT ( <imported_want> = <imported_shown> )
+        imported_shown = <imported_want>
+        if ( <imported_shown> = 1 )
+            show_mic_microphone
+        else
+            hide_mic_microphone
+        endif
+    endif
+    wait struct{1,gameframe}
+repeat
+endscript
+
+// end_moment_anim (a clip's end; the member's script): its watch ends and the prop hides.
+script imported_song_prop_end
+if NOT GetSingleTag struct{imported_song_prop}
+    return
+endif
+if ( <imported_song_prop> = none )
+    return
+endif
+obj_killspawnedscript struct{name=imported_song_prop_watch}
+hide_mic_microphone
+endscript
+
+// band_member_start_anims (a song's setup, a retry too) and the win and lose anims: member <name>'s prop hidden.
+script imported_song_prop_hide
+if NOT CompositeObjectExists name = <name>
+    return
+endif
+if NOT <name> : GetSingleTag struct{imported_song_prop}
+    return
+endif
+if ( <imported_song_prop> = none )
+    return
+endif
+<name> : obj_killspawnedscript struct{name=imported_song_prop_watch}
+<name> : hide_mic_microphone
 endscript
 
 )qb";
@@ -2883,7 +3376,10 @@ endscript
 // A camera request in an imported venue (called by our CameraCuts_SetArrayPrefix with its prefix, type and name;
 // returns them): the venue's own cameras only (local_docs/107).
 //   - imported_venue_own_cameras: a member's mocap cameras (the _c01 / _c02 of whatever the member plays), made for
-//     their own game's stage, become the venue's shots (the member's close-up or stage shot at random). Only the
+//     their own game's stage, become the venue's shots (the member's close-up or stage shot at random). Not in GH5's
+//     and Band Hero's venues (imported_venue_member_camera_zones), whose own games play these cameras there with the
+//     same loops: replacing them took a fifth of their songs' shots away (7 Things; local_docs/183). There only a
+//     capture member's camera its clip has no anim for is replaced, as in WoR's own venues. Only the
 //     song's own camera notes: during a transition (Transition_Play's current_playing_transition, none in a song) the
 //     game's cameras stay (local_docs/107). Not the moments (a clip's own cameras, Moment01-10, which only a clip
 //     played in this song makes valid: Bohemian Rhapsody's, Kung Fu Fighting's; local_docs/130), nor an imported
@@ -2939,6 +3435,10 @@ endif
 if ( <imported_song_cameras> = 1 )
     if imported_camera_is_capture name = <imported_name>
         imported_song_cameras = 0
+    elseif StructureContains structure = $imported_venue_member_camera_zones <imported_zone>
+        if NOT imported_camera_without_capture name = <imported_name>
+            imported_song_cameras = 0
+        endif
     endif
 endif
 if ( <imported_song_cameras> = 1 )
@@ -4048,6 +4548,686 @@ endif
 endscript
 )qb";
 
+// The calibration's step (local_docs/179 step 1): 10 ms while the orange fret is held on the device calibrating
+// (GetHeldPattern's bit 1: green 65536, red 4096, yellow 256, blue 16, orange 1; a controller's LB, the keyboard's
+// orange key), else the game's 1 ms.
+constexpr std::string_view kCalibrationScripts = R"qb(
+script ghwor_calibration_step
+RequireParams struct{[n:change_val],all}
+if GotParam struct{device_num}
+    GetHeldPattern controller = <device_num>
+    if ( <hold_pattern> AND 1 )
+        return change_val = ( <change_val> * 10 )
+    endif
+endif
+return change_val = <change_val>
+endscript
+)qb";
+
+// "Custom Settings" (src/custom_settings.cpp, local_docs/174): the song's options' second item and its pages, types of
+// the options panel (songlist_options_go_to_menu) as the search's. Each page sets its own title and its own Back
+// (after songlist_options_setup_menu's). A row's value is changed by green in turn, its text set again in place (the
+// panel's selected child). The modifiers are the game's cheats (guitar_hero_cheats, their own texts), set where the
+// game keeps them (cheat_set_playerinfo_or_global, as its lobby), so the song plays them; All Strums is ours
+// (ghwor_cs_all_strums, one value per player, read by src/custom_settings.cpp's hooks). The page's first row chooses
+// whose modifiers the rows below it show and change: the whole band (ghwor_cs_player 0; a row shows the first player's
+// value and sets everyone's it applies to) or one player; a row only for the instruments it applies to. Then the
+// band's own modifiers (the game keeps them in globals). The speed is kept in ghwor_cs_speed.
+constexpr std::string_view kCustomSettingsScripts = R"qb(
+// The song's options: the game's main_songlist_options with ours after Play Song, without Download Similar Songs.
+script ghwor_cs_main_array
+out = [ ]
+GetArraySize ( $main_songlist_options )
+n = <array_size>
+i = 0
+begin
+    item = ( ( $main_songlist_options ) [ <i> ] )
+    if NOT ( ( <item> . pad_choose_script ) = songlist_main_options_download_similar )
+        AddArrayElement array = <out> element = <item>
+        out = <array>
+    endif
+    if ( <i> = 0 )
+        AddArrayElement array = <out> element = { text = ( ( $ghwor_cs_texts ) . entry ) pad_choose_script = ghwor_cs_open option_boolean_script = ghwor_cs_allowed }
+        out = <array>
+    endif
+    i = ( <i> + 1 )
+repeat <n>
+Change ghwor_cs_main_options = <out>
+endscript
+
+// Not online with someone else (each machine would play its own modifiers).
+script ghwor_cs_allowed
+if NOT InInternetMode
+    return struct{true}
+endif
+GetNumPlayersInGame struct{remote}
+if ( <num_players> > 0 )
+    return struct{false}
+endif
+if bl_does_have_remote_party_connections
+    return struct{false}
+endif
+return struct{true}
+endscript
+
+script ghwor_cs_open
+songlist_options_go_to_menu type = ghwor_custom
+endscript
+
+// The song's speed (local_docs/174 step 4) at each song's start (our guitar_support_init_players, before
+// SongAudioInit and start_gem_scroller's setslomo read it): Custom Settings' in Quickplay+ and Party Play with nobody
+// else, 1 in the other modes; practice sets its own.
+script ghwor_cs_speed_apply
+if ( $game_mode = practice )
+    return
+endif
+speed = 1.0
+if ( ( $game_mode = quickplay ) OR ( $game_mode = freeplay ) )
+    if ( $ghwor_cs_on = 1 )
+        if ghwor_cs_allowed
+            speed = ( ( $ghwor_cs_speed ) / 100.0 )
+        endif
+    endif
+endif
+Change current_speedfactor = <speed>
+endscript
+
+// The song left (our ui_destroy_gameplay): speed 1 again, the scene too (a song quit in the middle left it at the song's
+// speed; the song's end sets its own).
+script ghwor_cs_speed_reset
+if ( $game_mode = practice )
+    return
+endif
+if NOT ( $current_speedfactor = 1.0 )
+    Change current_speedfactor = 1.0
+    setslomo struct{1.0}
+endif
+endscript
+
+// At each song's start (our guitar_support_init_players): nobody else in the game, Custom Settings on.
+script ghwor_cs_local_check
+local = 0
+if ( $ghwor_cs_on = 1 )
+    if ghwor_cs_allowed
+        local = 1
+    endif
+endif
+Change ghwor_cs_local = <local>
+endscript
+
+// A row of the panel (not_focusable: a group's title).
+script ghwor_cs_add
+if NOT GotParam struct{params}
+    params = { }
+endif
+if GotParam struct{not_focusable}
+    songlist_options_add_item { text = <text> text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_invalid_rgba ) pad_choose_script = nullscript pad_choose_params = <params> not_focusable }
+elseif GotParam struct{icon}
+    songlist_options_add_item { text = <text> text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_unfocus_rgba ) pad_choose_script = <choose> pad_choose_params = <params> icon = <icon> icon_first = 0 }
+else
+    songlist_options_add_item { text = <text> text_focus_color = ( $g_songlist_options_item_focus_rgba ) text_unfocus_color = ( $g_songlist_options_item_unfocus_rgba ) pad_choose_script = <choose> pad_choose_params = <params> }
+endif
+endscript
+
+// The selected row's text set again.
+script ghwor_cs_set_row_text
+songlist_options_vmenu : GetSingleTag struct{tag_selected_index}
+GetScreenElementChildren struct{id=songlist_options_vmenu}
+if GotParam struct{children}
+    ( <children> [ <tag_selected_index> ] ) : SE_SetProps menurow_txt_item_text = <text>
+endif
+endscript
+
+// A page drawn again with the row `index` focused (songlist_options_go_to_menu's way back, without its sound).
+script ghwor_cs_refresh
+DestroyScreenElement struct{id=songlist_options_vmenu,preserve_parent}
+SetScreenElementLock struct{id=songlist_options_vmenu,off}
+SetScreenElementLock struct{id=songlist_options_vmenu,on}
+songlist_options_setup_menu type = <type>
+songlist_options_create_default_user_control_helpers struct{no_green_button=0}
+LaunchEvent struct{type=focus,target=songlist_options_vmenu,data={child_index=0}}
+wait struct{3,gameframes}
+LaunchEvent struct{type=unfocus,target=songlist_options_vmenu}
+LaunchEvent type = focus target = songlist_options_vmenu data = { child_index = <index> }
+endscript
+
+// The modifiers' rows: a player's (the instruments they apply to), then the band's.
+script ghwor_cs_rows
+rows = [ ]
+AddArrayElement array = <rows> element = { name = "allHOPOs" parts = [ guitar bass ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "AlwaysSlide" parts = [ guitar bass ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "ghwor_all_strums" parts = [ guitar bass ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "MirrorGems" parts = [ guitar bass drum ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "RandomGems" parts = [ guitar bass drum ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "ColorShuffle" parts = [ guitar bass drum ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "Hyperspeed" parts = [ guitar bass drum vocals ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "AutoKick" parts = [ drum ] }
+rows = <array>
+AddArrayElement array = <rows> element = { name = "FreeDrum" parts = [ drum ] }
+rows = <array>
+return rows = <rows> band = [ "Invincible" "PerformanceMode" "FocusMode" "HUDFreeMode" "AirInstruments" "InvisibleCharacters" ]
+endscript
+
+// The local players in the game.
+script ghwor_cs_players
+players = [ ]
+GetNumPlayersInGame struct{local}
+if ( <num_players> > 0 )
+    GetFirstPlayer struct{local}
+    begin
+        AddArrayElement array = <players> element = <player>
+        players = <array>
+        GetNextPlayer player = <player> local
+    repeat <num_players>
+endif
+return players = <players>
+endscript
+
+// Whether `part` is among `parts`.
+script ghwor_cs_has
+GetArraySize <parts>
+i = 0
+begin
+    if ( ( <parts> [ <i> ] ) = <part> )
+        return has = 1
+    endif
+    i = ( <i> + 1 )
+repeat <array_size>
+return has = 0
+endscript
+
+// The players a row changes: the one chosen, or the whole band's, whose instrument is among `parts`.
+script ghwor_cs_targets
+ghwor_cs_players
+targets = [ ]
+GetArraySize <players>
+n = <array_size>
+if ( <n> > 0 )
+    i = 0
+    begin
+        p = ( <players> [ <i> ] )
+        if ( ( $ghwor_cs_player = 0 ) OR ( $ghwor_cs_player = <p> ) )
+            GetPlayerInfo <p> part
+            ghwor_cs_has parts = <parts> part = <part>
+            if ( <has> = 1 )
+                AddArrayElement array = <targets> element = <p>
+                targets = <array>
+            endif
+        endif
+        i = ( <i> + 1 )
+    repeat <n>
+endif
+return targets = <targets>
+endscript
+
+// The first row's text: the whole band, or "Player N (instrument)".
+script ghwor_cs_target_text
+texts = ( $ghwor_cs_texts )
+p = ( $ghwor_cs_player )
+if ( <p> = 0 )
+    return text = ( <texts> . band )
+endif
+GetPlayerInfo <p> part
+if ( <part> = guitar )
+    instrument = ( <texts> . guitar )
+elseif ( <part> = bass )
+    instrument = ( <texts> . bass )
+elseif ( <part> = drum )
+    instrument = ( <texts> . drum )
+else
+    instrument = ( <texts> . vocals )
+endif
+FormatText textname = text ( <texts> . player ) a = <p> b = <instrument>
+return text = <text>
+endscript
+
+// The first row chosen: the next player, after the last the whole band.
+script ghwor_cs_next_player
+ghwor_cs_players
+GetArraySize <players>
+n = <array_size>
+next = 0
+if ( <n> > 0 )
+    if ( $ghwor_cs_player = 0 )
+        next = ( <players> [ 0 ] )
+    else
+        i = 0
+        begin
+            if ( ( <players> [ <i> ] ) = ( $ghwor_cs_player ) )
+                if ( ( <i> + 1 ) < <n> )
+                    next = ( <players> [ ( <i> + 1 ) ] )
+                endif
+                break
+            endif
+            i = ( <i> + 1 )
+        repeat <n>
+    endif
+endif
+Change ghwor_cs_player = <next>
+UI_SFX struct{menustate=setlist,uitype=ScrollDown}
+ghwor_cs_refresh type = ghwor_custom_modifiers index = 0
+endscript
+
+// guitar_hero_cheats' entry named `name` (-1 none).
+script ghwor_cs_cheat_index
+GetArraySize ( $guitar_hero_cheats )
+i = 0
+begin
+    if ( ( $guitar_hero_cheats [ <i> ] . name ) = <name> )
+        return index = <i>
+    endif
+    i = ( <i> + 1 )
+repeat <array_size>
+return index = -1
+endscript
+
+// A modifier's state for a player (the option's index), and how many states it has (0: the game has no such cheat).
+script ghwor_cs_state
+if ( <name> = "ghwor_all_strums" )
+    return state = ( ( $ghwor_cs_all_strums ) [ ( <player> - 1 ) ] ) states = 2
+endif
+ghwor_cs_cheat_index name = <name>
+if ( <index> < 0 )
+    return state = 0 states = 0
+endif
+options = ( ( $guitar_hero_cheats [ <index> ] ) . options )
+global = ( ( <options> [ 0 ] ) . globals )
+location = ( ( <global> [ 0 ] ) . location )
+variable = ( ( <global> [ 0 ] ) . set )
+if ( <location> = playerinfo )
+    GetPlayerInfo <player> <variable>
+    state = ( <...> . <variable> )
+else
+    state = ( $ <variable> )
+endif
+GetArraySize <options>
+if NOT ( ( <state> >= 0 ) AND ( <state> < <array_size> ) )
+    state = 0
+endif
+return state = <state> states = <array_size>
+endscript
+
+script ghwor_cs_set_state
+if ( <name> = "ghwor_all_strums" )
+    SetArrayElement ArrayName = ghwor_cs_all_strums GlobalArray index = ( <player> - 1 ) newvalue = <state>
+    return
+endif
+ghwor_cs_cheat_index name = <name>
+if ( <index> >= 0 )
+    cheat_set_playerinfo_or_global cheat_index = <index> state_index = <state> player = <player>
+endif
+endscript
+
+// A row's text: the game's own text of the state (All Strums': ours).
+script ghwor_cs_row_text
+if ( <name> = "ghwor_all_strums" )
+    if ( <state> = 1 )
+        return text = ( ( $ghwor_cs_texts ) . all_strums_on )
+    endif
+    return text = ( ( $ghwor_cs_texts ) . all_strums_off )
+endif
+ghwor_cs_cheat_index name = <name>
+return text = ( ( ( ( $guitar_hero_cheats [ <index> ] ) . options ) [ <state> ] ) . text )
+endscript
+
+// A modifier's next state, for its players (the band's: player 1, the game's own global). All HOPOs, All Taps and
+// All Strums exclude each other: one turned on turns the others off for the same players, and the page is drawn again.
+script ghwor_cs_row_next
+if GotParam struct{band}
+    targets = [ 1 ]
+else
+    ghwor_cs_targets parts = <parts>
+endif
+GetArraySize <targets>
+n = <array_size>
+if ( <n> = 0 )
+    return
+endif
+ghwor_cs_state name = <name> player = ( <targets> [ 0 ] )
+if ( <states> = 0 )
+    return
+endif
+new_state = ( <state> + 1 )
+if ( <new_state> >= <states> )
+    new_state = 0
+endif
+others = 0
+i = 0
+begin
+    target = ( <targets> [ <i> ] )
+    ghwor_cs_set_state name = <name> player = <target> state = <new_state>
+    if ( ( <new_state> = 1 ) AND ( ( <name> = "allHOPOs" ) OR ( <name> = "AlwaysSlide" ) OR ( <name> = "ghwor_all_strums" ) ) )
+        group = [ "allHOPOs" "AlwaysSlide" "ghwor_all_strums" ]
+        j = 0
+        begin
+            other = ( <group> [ <j> ] )
+            if NOT ( <other> = <name> )
+                ghwor_cs_state name = <other> player = <target>
+                if ( <state> = 1 )
+                    ghwor_cs_set_state name = <other> player = <target> state = 0
+                    others = 1
+                endif
+            endif
+            j = ( <j> + 1 )
+        repeat 3
+    endif
+    i = ( <i> + 1 )
+repeat <n>
+if ( <new_state> = 0 )
+    UI_SFX struct{menustate=setlist,uitype=ToggleOff}
+else
+    UI_SFX struct{menustate=setlist,uitype=ToggleOn}
+endif
+if ( <others> = 1 )
+    songlist_options_vmenu : GetSingleTag struct{tag_selected_index}
+    ghwor_cs_refresh type = ghwor_custom_modifiers index = <tag_selected_index>
+else
+    ghwor_cs_row_text name = <name> state = <new_state>
+    ghwor_cs_set_row_text text = <text>
+endif
+endscript
+
+// Every modifier off, every player's and the band's.
+script ghwor_cs_modifiers_off
+ghwor_cs_rows
+ghwor_cs_players
+GetArraySize <rows>
+num_rows = <array_size>
+GetArraySize <players>
+num_players = <array_size>
+if ( <num_players> > 0 )
+    i = 0
+    begin
+        p = ( <players> [ <i> ] )
+        r = 0
+        begin
+            ghwor_cs_set_state name = ( ( <rows> [ <r> ] ) . name ) player = <p> state = 0
+            r = ( <r> + 1 )
+        repeat <num_rows>
+        i = ( <i> + 1 )
+    repeat <num_players>
+endif
+GetArraySize <band>
+num_band = <array_size>
+r = 0
+begin
+    ghwor_cs_set_state name = ( <band> [ <r> ] ) player = 1 state = 0
+    r = ( <r> + 1 )
+repeat <num_band>
+UI_SFX struct{menustate=setlist,uitype=ToggleOff}
+songlist_options_vmenu : GetSingleTag struct{tag_selected_index}
+ghwor_cs_refresh type = ghwor_custom_modifiers index = <tag_selected_index>
+endscript
+
+// The modifiers' page.
+script ghwor_cs_modifiers_page
+texts = ( $ghwor_cs_texts )
+ghwor_cs_players
+// a player no longer in the game: the whole band
+if NOT ( $ghwor_cs_player = 0 )
+    keep = 0
+    GetArraySize <players>
+    if ( <array_size> > 0 )
+        i = 0
+        begin
+            if ( ( <players> [ <i> ] ) = ( $ghwor_cs_player ) )
+                keep = 1
+            endif
+            i = ( <i> + 1 )
+        repeat <array_size>
+    endif
+    if ( <keep> = 0 )
+        Change ghwor_cs_player = 0
+    endif
+endif
+ghwor_cs_target_text
+ghwor_cs_add text = <text> choose = ghwor_cs_next_player
+count = 1
+ghwor_cs_rows
+GetArraySize <rows>
+num_rows = <array_size>
+r = 0
+begin
+    row = ( <rows> [ <r> ] )
+    ghwor_cs_targets parts = ( <row> . parts )
+    GetArraySize <targets>
+    if ( <array_size> > 0 )
+        ghwor_cs_state name = ( <row> . name ) player = ( <targets> [ 0 ] )
+        if ( <states> > 0 )
+            ghwor_cs_row_text name = ( <row> . name ) state = <state>
+            ghwor_cs_add text = <text> choose = ghwor_cs_row_next params = { name = ( <row> . name ) parts = ( <row> . parts ) }
+            count = ( <count> + 1 )
+        endif
+    endif
+    r = ( <r> + 1 )
+repeat <num_rows>
+ghwor_cs_add text = ( <texts> . band_rows ) not_focusable
+count = ( <count> + 1 )
+GetArraySize <band>
+num_band = <array_size>
+r = 0
+begin
+    name = ( <band> [ <r> ] )
+    ghwor_cs_state name = <name> player = 1
+    if ( <states> > 0 )
+        ghwor_cs_row_text name = <name> state = <state>
+        ghwor_cs_add text = <text> choose = ghwor_cs_row_next params = { name = <name> band = 1 }
+        count = ( <count> + 1 )
+    endif
+    r = ( <r> + 1 )
+repeat <num_band>
+ghwor_cs_add text = ( <texts> . reset ) choose = ghwor_cs_modifiers_off
+count = ( <count> + 1 )
+return count = <count>
+endscript
+
+// Special Characters (local_docs/174 step 3): who gets a song's band ($imported_auto_assign), each game's band look,
+// its guests and Alex's kit ($ghwor_cs_character_rows, the C++'s). They play from the next song on
+// (imported_band_apply, imported_kit_apply) and are written into the launcher's options file ($ghwor_cs_save,
+// src/custom_settings.cpp).
+script ghwor_cs_who_text
+texts = ( $ghwor_cs_texts )
+who = ( $imported_auto_assign )
+if ( <who> = bots )
+    value = ( <texts> . who_bots )
+elseif ( <who> = off )
+    value = ( <texts> . who_off )
+else
+    value = ( <texts> . who_all )
+endif
+FormatText textname = text ( <texts> . who ) a = <value>
+return text = <text>
+endscript
+
+script ghwor_cs_who_next
+who = ( $imported_auto_assign )
+if ( <who> = all )
+    next = bots
+elseif ( <who> = bots )
+    next = off
+else
+    next = all
+endif
+Change imported_auto_assign = <next>
+Change ghwor_cs_save = 1
+UI_SFX struct{menustate=setlist,uitype=ScrollDown}
+ghwor_cs_who_text
+ghwor_cs_set_row_text text = <text>
+endscript
+
+script ghwor_cs_character_text
+texts = ( $ghwor_cs_texts )
+game = ( <row> . game )
+kind = ( <row> . kind )
+if ( <kind> = band )
+    FormatText checksumname = look_now "imported_band_look_now_%s" s = <game>
+    look = ( $ <look_now> )
+    if ( <look> = normal )
+        value = ( <texts> . v_normal )
+    elseif ( <look> = alternate )
+        if ( <game> = "ghm" )
+            value = ( <texts> . v_80s )
+        else
+            value = ( <texts> . v_young )
+        endif
+    elseif ( <look> = zombie )
+        value = ( <texts> . v_zombie )
+    else
+        value = ( <texts> . v_off )
+    endif
+    FormatText textname = text ( <texts> . band_row ) a = ( <row> . name ) b = <value>
+elseif ( <kind> = guests )
+    FormatText checksumname = guests_now "imported_guests_now_%s" s = <game>
+    if ( ( $ <guests_now> ) = 1 )
+        value = ( <texts> . v_on )
+    else
+        value = ( <texts> . v_off )
+    endif
+    FormatText textname = text ( <texts> . guests_row ) a = ( <row> . name ) b = <value>
+else
+    FormatText textname = text ( <texts> . kit_row ) a = ( $imported_kit_now_ghvh )
+endif
+return text = <text>
+endscript
+
+script ghwor_cs_character_next
+game = ( <row> . game )
+kind = ( <row> . kind )
+if ( <kind> = band )
+    FormatText checksumname = look_now "imported_band_look_now_%s" s = <game>
+    look = ( $ <look_now> )
+    if ( <look> = off )
+        next = normal
+    elseif ( <look> = normal )
+        next = alternate
+    elseif ( ( <look> = alternate ) AND ( <game> = "ghm" ) )
+        next = zombie
+    else
+        next = off
+    endif
+    Change globalname = <look_now> newvalue = <next>
+elseif ( <kind> = guests )
+    FormatText checksumname = guests_now "imported_guests_now_%s" s = <game>
+    Change globalname = <guests_now> newvalue = ( 1 - ( $ <guests_now> ) )
+else
+    kit = ( ( $imported_kit_now_ghvh ) + 1 )
+    if ( <kit> > 5 )
+        kit = 1
+    endif
+    Change imported_kit_now_ghvh = <kit>
+endif
+Change ghwor_cs_save = 1
+UI_SFX struct{menustate=setlist,uitype=ScrollDown}
+ghwor_cs_character_text row = <row>
+ghwor_cs_set_row_text text = <text>
+endscript
+
+script ghwor_cs_characters_page
+ghwor_cs_who_text
+ghwor_cs_add text = <text> choose = ghwor_cs_who_next
+count = 1
+rows = ( $ghwor_cs_character_rows )
+GetArraySize <rows>
+n = <array_size>
+if ( <n> > 0 )
+    i = 0
+    begin
+        row = ( <rows> [ <i> ] )
+        ghwor_cs_character_text row = <row>
+        ghwor_cs_add text = <text> choose = ghwor_cs_character_next params = { row = <row> }
+        count = ( <count> + 1 )
+        i = ( <i> + 1 )
+    repeat <n>
+endif
+return count = <count>
+endscript
+
+// The page of a type.
+script ghwor_cs_panel
+texts = ( $ghwor_cs_texts )
+count = 0
+if ( <type> = ghwor_custom )
+    songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . title )
+    songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back songlist_options_go_to_menu params = { type = main use_back_index = 1 back_index = 1 } } ] replace_handlers
+    ghwor_cs_add text = ( <texts> . modifiers ) choose = songlist_options_go_to_menu params = { type = ghwor_custom_modifiers }
+    FormatText textname = speed_text ( <texts> . speed ) a = ( $ghwor_cs_speed ) b = "%"
+    ghwor_cs_add text = <speed_text> choose = ghwor_cs_open_speed
+    count = 2
+    // the songs' bands and guests, with imported characters that have them (src/imported_characters.cpp)
+    if GlobalExists name = ghwor_cs_character_rows
+        GetArraySize ( $ghwor_cs_character_rows )
+        if ( <array_size> > 0 )
+            ghwor_cs_add text = ( <texts> . chars ) choose = songlist_options_go_to_menu params = { type = ghwor_custom_characters }
+            count = 3
+        endif
+    endif
+elseif ( <type> = ghwor_custom_modifiers )
+    songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . modifiers_title )
+    songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back songlist_options_go_to_menu params = { type = ghwor_custom use_back_index = 1 back_index = 0 } } ] replace_handlers
+    ghwor_cs_modifiers_page
+elseif ( <type> = ghwor_custom_characters )
+    songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . chars_title )
+    songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back songlist_options_go_to_menu params = { type = ghwor_custom use_back_index = 1 back_index = 2 } } ] replace_handlers
+    ghwor_cs_characters_page
+elseif ( <type> = ghwor_custom_speed )
+    songlist_options : SE_SetProps songlist_options_text_text = ( <texts> . speed_title )
+    songlist_options_vmenu : SE_SetProps event_handlers = [ { pad_back songlist_options_go_to_menu params = { type = ghwor_custom use_back_index = 1 back_index = 1 } } ] replace_handlers
+    percent = 50
+    begin
+        FormatText textname = text ( <texts> . percent ) a = <percent> b = "%"
+        if ( <percent> = ( $ghwor_cs_speed ) )
+            ghwor_cs_add text = <text> choose = ghwor_cs_set_speed params = { percent = <percent> } icon = Options_Controller_Check
+        else
+            ghwor_cs_add text = <text> choose = ghwor_cs_set_speed params = { percent = <percent> }
+        endif
+        if ( <percent> < 200 )
+            percent = ( <percent> + 5 )
+        else
+            percent = ( <percent> + 25 )
+        endif
+        count = ( <count> + 1 )
+    repeat 43
+endif
+generic_scrollbar_wgt_set_resolution id = songlist_options_scrollbar_wgt num_elements = <count>
+endscript
+
+// The speed's page with the speed chosen focused.
+script ghwor_cs_open_speed
+songlist_options_go_to_menu type = ghwor_custom_speed
+index = 0
+percent = 50
+begin
+    if ( <percent> = ( $ghwor_cs_speed ) )
+        break
+    endif
+    if ( <percent> < 200 )
+        percent = ( <percent> + 5 )
+    else
+        percent = ( <percent> + 25 )
+    endif
+    index = ( <index> + 1 )
+repeat 43
+if ( <index> > 42 )
+    index = 10
+endif
+wait struct{3,gameframes}
+LaunchEvent struct{type=unfocus,target=songlist_options_vmenu}
+LaunchEvent type = focus target = songlist_options_vmenu data = { child_index = <index> }
+endscript
+
+script ghwor_cs_set_speed
+Change ghwor_cs_speed = <percent>
+songlist_options_go_to_menu type = ghwor_custom use_back_index = 1 back_index = 1
+endscript
+)qb";
+
 constexpr std::string_view kSongScripts = R"qb(
 // BandManager_UnhideInstrument by a name no game has: a community song calls it to give a member back the instrument
 // BandManager_HideInstrument took (El Noa Noa's bassist after his verse; local_docs/159). Without it the instrument
@@ -4348,6 +5528,13 @@ endif
 if StructureContains structure = $imported_vocalist_guitar_songs <song>
     Change imported_vocalist_guitar_now = ( $imported_vocalist_guitar_songs . <song> )
 endif
+// a [song] block's singer with a guitar while its game's band or guests are on (local_docs/174 step 3)
+if ScriptExists struct{imported_band_song_on}
+    imported_band_song_on song = <song>
+    if ( ( <on> = 1 ) AND ( <singer> > 0 ) )
+        Change imported_vocalist_guitar_now = <singer>
+    endif
+endif
 endscript
 
 // A vocalist's part while the song's singer plays a guitar: GH5's vocals_and_guitar with a mic, or (built) what
@@ -4546,6 +5733,8 @@ bool CompileOwn(std::vector<qb::Script>& out, std::string* error, bool with_impo
   if (!qb::CompileFile(kOnlineScripts, out, error)) return false;
   if (!qb::CompileFile(kSongScripts, out, error)) return false;
   if (!qb::CompileFile(kSongListScripts, out, error)) return false;
+  if (!qb::CompileFile(kCustomSettingsScripts, out, error)) return false;
+  if (!qb::CompileFile(kCalibrationScripts, out, error)) return false;
   if (!with_imports) return true;
   return qb::CompileFile(kOwnScripts, out, error) && qb::CompileFile(kBandScripts, out, error) &&
          qb::CompileFile(kVenueScripts, out, error);

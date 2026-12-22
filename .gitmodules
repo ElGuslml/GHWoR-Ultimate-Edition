@@ -8,4 +8,4 @@
 	url = https://github.com/ElGuslml/NativeXRenderer.git
 [submodule "recomp_launcher"]
 	path = recomp_launcher
-	url = https://github.com/ElGuslml/RecompLauncher.git
+	url = https://github.com/ElGuslml/GXNovaLauncher.git

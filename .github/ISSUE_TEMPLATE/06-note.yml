@@ -1,0 +1,22 @@
+name: Note
+description: Share something that isn't a problem or a request, such as hardware that works, a tip or a finding.
+title: "[Note] "
+labels: ["note"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or Spanish. *Puedes escribir en inglés o en español.*
+
+        Please don't attach game files (ISO, `default.xex`, paks).
+  - type: textarea
+    id: note
+    attributes:
+      label: Your note
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Your setup
+      description: If it matters, the version, your PC, your system (Windows, Linux with Proton...) and your controllers.

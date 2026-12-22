@@ -1,0 +1,62 @@
+name: Controller or instrument
+description: A controller, guitar, drum kit, microphone or keyboard isn't detected or behaves wrong.
+title: "[Controller] "
+labels: ["controller"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting it! You can write in English or Spanish. *Puedes escribir en inglés o en español.*
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Device type
+      options:
+        - Guitar
+        - Drum kit
+        - Microphone
+        - Gamepad
+        - Keyboard or mouse
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Brand, model and the console it was made for.
+      placeholder: "Rock Band 4 Stratocaster (PS4)"
+    validations:
+      required: true
+  - type: input
+    id: connection
+    attributes:
+      label: How is it connected?
+      description: USB, Bluetooth, the wireless dongle, an adapter (which one), and any program in between (such as x360ce or Steam Input).
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: Is it detected? Which buttons, frets, pads or axes don't work or do something else?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The launcher shows it.
+      placeholder: "2.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and pictures
+      description: |
+        Drag the files here. Start the game with the device connected, press a few of its buttons, close the game, and
+        send the latest `ghwor_NNN.log` from the `logs` folder next to the game (`recompdata\logs` if you play from
+        RecompLauncher). Logs contain folder paths, which may include your Windows user name.
+    validations:
+      required: true

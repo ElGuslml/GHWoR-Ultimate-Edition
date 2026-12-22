@@ -83,7 +83,7 @@ highways' scaling, the highway's geometry, and a cheat.
 - Everything at the far end follows the top width: the gems' scale, the beat lines, the sustains.
 
 **Highway length:**
-- **What it does:** each note shows up that much earlier, as in Clone Hero. On Expert a note normally shows 1.5 s
+- **What it does:** each note shows up that much earlier. On Expert a note normally shows 1.5 s
   before it is played; at 150 %, 2.25 s.
 - **How the extra time is drawn:** the console's highway continues beyond its far end in its own perspective. The
   console's part stays exactly where it was (the rows of the longer time are the console's rows extended), and every
@@ -228,8 +228,9 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
   - a type the venue names only is taken by its name;
   - the rest goes to the next nearer shot.
   `Cameras_NonStandardCloseups` (a member at another instrument) stays WoR's, as in WoR's own venues.
-- **Only the venue's cameras** (always on): each member's mocap cameras (the `_c01` / `_c02` of whatever the member
-  plays) were made for their own game's stage. They become the venue's close-up or stage shot of the same member.
+- **Only the venue's cameras** (always on; not in GH5's and Band Hero's venues, below): each member's mocap cameras
+  (the `_c01` / `_c02` of whatever the member plays) were made for their own game's stage. They become the venue's
+  close-up or stage shot of the same member.
   This applies only to the song's own camera notes. A transition's cameras stay, for example the celebration after a
   song. An imported song's motion capture cameras stay too: GH Van Halen's and GH Metallica's songs with their own
   capture (those whose song list entry names a `mocap_anim_pak`, the community's GH Van Halen export among them) and
@@ -239,8 +240,28 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
 - **The band moments' cameras are never replaced** (2026-12-09). A moment camera is a clip's own camera, animated on
   the members' start nodes, and only a clip played in the song makes it valid. Replacing them took away every song's
   special shots in an imported venue, for example Kung Fu Fighting's.
+- **GH5's and Band Hero's venues keep the members' mocap cameras** (`imported_venue_member_camera_zones`,
+  `src/imported_venues.cpp`). Those games play them there with the same loops and cameras as WoR. Replacing them took
+  away about a fifth of their songs' shots, a third of 7 Things'. Only one is still replaced: a capture member's
+  camera that the clip has no animation for, as in WoR's own venues.
 - **Turning it off:** there is no launcher row. `ghwor_imported_venue_own_cameras = false` in `ghwor.toml` brings the
-  members' mocap cameras back. The missing-camera rule has no switch.
+  members' mocap cameras back in every imported venue. The missing-camera rule has no switch.
+
+## Imported venues: black props
+
+- **Symptom:** in venues from GH World Tour some encore props were black shapes: the octopus's arms at Ozzfest, the
+  Ferris wheel at Strutter's Farm. The props of nine more World Tour venues, one of GH Metallica's (Hammersmith Apollo's
+  hand) and one of GH Van Halen's (Holland's Frankenstrat) have the same cause.
+- **Cause:** their textures were right, but no light reached them. An object is lit by the lights of its light group. The
+  importer renames these games' group `none` to `imported_none`, because in WoR a light of the group `none` lights
+  everything. The props take their group from their profile, and for World Tour's props that is one of WoR's own data
+  (`Profile_Ven_*_Obj`), which still said `none`.
+- **Fix** (`src/imported_venues.cpp`, `GHWoRPropLightGroupHook` and `GHWoRPropLightGroupAgainHook`): when the game reads
+  the light groups of a venue prop (`object_type = stage`) while one of these venues is loaded, `none` becomes
+  `imported_none`. WoR's own venues are left alone (two of them use the same cauldron as Will Heilm's Keep). No new
+  import is needed.
+- **Turning it off:** there is no launcher row. `ghwor_imported_venue_prop_lights = false` in `ghwor.toml`.
+- **State:** seen in the game at Ozzfest and Strutter's Farm.
 
 ## Imported venues: the band moments that need room
 
@@ -324,7 +345,7 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
 
 ## Infinite front-end (launcher 3.38; since GXNova a row of Customize > Hit window, set by its preset: [hit-engine.md](hit-engine.md))
 
-- **What it does:** as in Clone Hero and YARG, a hammer-on, pull-off or tap note fretted before it reaches the hit
+- **What it does:** as in YARG, a hammer-on, pull-off or tap note fretted before it reaches the hit
   window counts as soon as it enters it. A HOPO still needs the note before it hit; a missed note or an overstrum
   clears it, so after a miss the fret is pressed again. Strummed notes are not changed.
 - **How** (`src/gameplay.cpp`, `hooks/gameplay.toml`): a player's input in each frame (`sub_82180BA0`) makes a hammer
@@ -336,11 +357,10 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
 
 ## Sustain drop leniency (launcher 3.38, Mods > Gameplay)
 
-- **What it does:** as Clone Hero's setting of that name, a sustained note's fret let go is still held for that long.
+- **What it does:** a sustained note's fret let go is still held for that long.
   A sustain let go a moment early to reach the next note, or a fret lifted for an instant, is not dropped; pressed
   again within it, the sustain goes on; a sustain that ends within it counts as held to the end.
-- **What it costs:** while a fret is forgiven the sustain scores as if held, at most the leniency's length each time
-  (Clone Hero stops scoring until the fret returns).
+- **What it costs:** while a fret is forgiven the sustain scores as if held, at most the leniency's length each time.
 - **How** (`src/gameplay.cpp`, `hooks/gameplay.toml`): a player's sustain in each frame (`sub_8218ED00`) reads the
   frets held and then ends each sustaining fret not held and, when what is held is not the note, the whole sustain.
   At `0x8218EFC8`, before both checks, the hook adds the sustaining frets let go less than the leniency ago. The open
@@ -579,6 +599,8 @@ Man's singer plays his acoustic (with "Banda en sus canciones" on).
   guitar; the same in WoR's map and venues). The importer had written a stand-in there, as Activision's GH Metallica
   import did, which hid those shots and once put a camera under the drum kit. They are kept now; a member's mocap camera
   its clip has no animation for still goes to the member's own shot. Songs imported again.
+- **Eddie's drill.** In Intruder / (Oh) Pretty Woman whoever plays guitar holds GH Van Halen's drill while the clips
+  put it in his hand (imported with the instruments; [song-props.md](song-props.md)). Instruments imported again.
 
 In a song with Alex's capture he plays one of his own five kits (imported with the characters): in GH Van Halen's
 imported venues the kit that venue gave him there; elsewhere the one chosen in Mods > Characters ("Alex's drum kit",

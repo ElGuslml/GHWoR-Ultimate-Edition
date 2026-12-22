@@ -1,15 +1,15 @@
 # The launcher on macOS
 
-GXNova Launcher 4.0.0 runs on macOS (Apple silicon) with the same pages, options and texts as on Windows.
+GXNova Launcher runs on macOS (Apple silicon) with the same pages, options and texts as on Windows.
 
 **How it is built.** `libgxnova.dylib`, beside the game's executable. `GHWoRRecomp` opens it, and Play starts the same
 program again with `--gxnova_play`; the launcher hides, leaves the Dock and is back when the game ends. A program that
 starts the game itself has to pass `--gxnova_play` too, or it opens another launcher (`src/startup.cpp`'s preparation of
 the shaders did). `-DGHWOR_LAUNCHER_IN_GAME=OFF`: the game alone.
 
-**The code.** The shared files are one for both systems: `recomp_launcher/platform.h` is `<windows.h>` on Windows and, on
+**The code.** The shared files are one for both systems: `recomp_launcher/include/platform.h` is `<windows.h>` on Windows and, on
 macOS, the few of its calls they use, with the same names and results. What is only macOS' has its own file
-(`*_mac.*`, `ui/gfx_metal.mm`, `net_curl.cpp`, `platform_posix.cpp`).
+(`*_mac.*` and `gfx_metal.mm`, `net_curl.cpp`, `platform_posix.cpp`, in the folders of the files they stand for).
 
 **Where things are.** A development build keeps everything in its folder, as on Windows. For the .app, which is signed:
 

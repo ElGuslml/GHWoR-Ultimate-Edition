@@ -6,7 +6,7 @@ outside its own folder. GXNova Launcher did all three. The game is listed there 
 
 ## What changes
 
-GXNova Launcher and the game read the same mode when they start (`recomp_launcher/gxnova_mode.h`):
+GXNova Launcher and the game read the same mode when they start (`recomp_launcher/include/gxnova_mode.h`):
 
 | Mode | When | What changes |
 |---|---|---|
@@ -37,7 +37,7 @@ profiles' store (saves, achievements, playtime) of this game alone. The game set
 
 ## The setup step
 
-`GHWoRRecomp.exe --prepare --game=<ISO or folder>` runs with no window (`recomp_launcher/prepare.cpp`): it checks the
+`GHWoRRecomp.exe --prepare --game=<ISO or folder>` runs with no window (`recomp_launcher/src/services/prepare.cpp`): it checks the
 copy as the first run does (a wrong one: `wrong-input game <why>`, in the launcher's language), extracts or copies the
 files into `assets\` (skipped when they are there), compiles the pipelines and writes `gxnova_prepared.toml` last. When
 both are already there for this version it prints `progress 1 Already built`. RecompLauncher runs it again after each
@@ -48,7 +48,7 @@ release, without `--game` (`keeps_copy`).
 A folder played standalone and then added to RecompLauncher starts with an empty data folder. GXNova offers once, at
 the start, to bring its data in, and Settings > Saves offers it again while there is something (RecompLauncher forbids
 doing it by itself): `userdata\` and the two settings files are moved in, and the shared profiles are copied (the other
-games still use them; `recomp_launcher/data_import.cpp`). The answer is kept in `gxnova_data_import.toml`. The same
+games still use them; `recomp_launcher/src/services/data_import.cpp`). The answer is kept in `gxnova_data_import.toml`. The same
 folder started by its own program (standalone) does not see `recompdata\`.
 
 ## Achievements (issue #24)

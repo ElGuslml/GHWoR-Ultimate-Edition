@@ -20,6 +20,7 @@ and 125 %.
 
 - with a singer in the band (the vocals highway has the lyrics already);
 - with four players (the game's own condition);
+- on the calibration screen (it plays its highway as a song does; they ran there, 2026-12-20);
 - for your own songs (Clone Hero, Rock Band) without lyrics (those with lyrics have them: see
   [singing your own songs](custom-song-vocals.md)).
 

@@ -17,7 +17,7 @@ The preview on the right shows the result with the game's own highway.
 
 Also in **Customize → Highway**:
 - **Scale** (40-120 %) and **width** (50-120 %): a smaller or larger highway.
-- **Length** (up to 170 %): the notes appear earlier, at the same speed, as in Clone Hero.
+- **Length** (up to 170 %): the notes appear earlier, at the same speed.
 - **Perspective** (25-150 %): flatter or steeper. **Notes at the console's speed** keeps the notes' speed the same.
 - **Style:** the original, or the community's dark highway. **Opacity:** see the stage through it.
 - **Note effects:** each one (the burst on a hit, Star Power's, the sustains' sparks, the open note's wave) can be
@@ -35,12 +35,24 @@ In **Customize → Hit window**, choose how the game judges your notes:
 | Preset | What it is |
 |---|---|
 | **Default (WoR)** | Warriors of Rock's own window, as on the console. |
-| **Casual** | Relaxed: a large window, more time for each strum, and the infinite front-end. |
-| **Precise** | A challenge, as YARG's Precision mode: a window that shrinks between close notes, ghost frets and stray strums counted against you. |
-| **Custom** | Set each value yourself. |
+| **Casual** | A 140 ms window centered on the buttons, time for each strum, early HOPOs and taps that count as they arrive, stray strums counted against you. |
+| **Precise** | Stricter: a window that shrinks between close notes, too many ghost frets counted against you. |
+| **Custom** | Casual's rules with each value set yourself. |
 
-- **Show the hit window** draws it on the highway as a gray band, as in Clone Hero.
-- **Center the window on the buttons** judges a note as it crosses the buttons (as in Clone Hero and YARG).
+- **Show the hit window** draws it on the highway as a gray band.
+- **Center the window on the buttons** (Default only) judges a note as it crosses the buttons. Casual, Precise and
+  Custom are always centered.
+
+## 🎛️ Custom Settings: modifiers and song speed
+
+In Quickplay+, press green on a song and choose **Custom Settings**:
+- **Modifiers**, for the whole band or for one player: All HOPOs, All Taps, All Strums, Mirror Mode, the shuffles,
+  Hyperspeed, Auto Kick, No Fail and more. **Turn All Off** is at the end.
+- **Song Speed**, from 50 % to 500 %. The music keeps its pitch.
+- **Special Characters:** who plays the imported games' songs: their bands, their looks and their guests.
+
+With most modifiers, or at any speed but 100 %, the score is not saved. Your choices stay until you
+close the game. The entry is hidden while you play online with someone.
 
 ## 🎮 Gameplay
 
@@ -50,6 +62,8 @@ In **Customize → Gameplay**:
 - **Sounds:** the whammy's sound effect, World Tour's Star Power echo, and how much of your instrument you still hear
   when you miss a note.
 
-In **Customize → Stage**, you can hide the crowd during songs.
+In **Customize → Stage**, you can hide the crowd during songs, and switch off any of the game's own stages under
+**GH WoR**: it is gone from the lobby's and Party Play's stage list, and the game never picks it by itself. The Quest
+keeps all of them.
 
 **Next:** [controls](controls.md) · [graphics and performance](graphics-and-performance.md)

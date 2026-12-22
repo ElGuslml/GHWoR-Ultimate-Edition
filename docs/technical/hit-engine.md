@@ -14,19 +14,28 @@ in a song with the split at 0.1, a 77 ms window closed 39 ms early; the same siz
 
 | | Default (WoR) | Casual | Precise | Custom |
 |---|---|---|---|---|
-| Window | WoR's sizes, around the note | WoR's whole window, never shortened | YARG's dynamic, 120 to 40 ms, 50 / 50 | `hit_window` (`wor`, `fixed`, `yarg`), `hit_window_ms`, `hit_window_min_ms` |
-| Strum leniency | 34 ms (the game's) | 60 ms | 40 ms | `strum_leniency_ms` |
-| A strum with no note in the window | an overstrum at once | waits 30 ms for one | waits 20 ms | waits half the strum leniency |
-| A strum that hits nothing | no penalty (the game's) | no penalty | an overstrum | `strum_miss_overstrum` |
-| HOPO leniency | the game's only | the game's and YARG's 80 ms | the game's and YARG's 80 ms | the game's and YARG's 80 ms |
-| Anti-ghosting | off | off | on | `anti_ghosting` |
-| Infinite front-end | off | on | off | `infinite_front_end` |
+| Window | WoR's sizes, around the note | 140 ms, 70 / 70 | dynamic, 42 to 100 ms by the gaps to the notes on either side, 50 / 50 | `hit_window` (`wor`, `fixed`, `yarg`, `dynamic`), `hit_window_ms`, `hit_window_min_ms` |
+| Centered on the buttons | only with `hit_window_centered` | always | always | always |
+| A strum's frets | its frame's and those of the 25 ms before it (`form_before_strumming`) | its frame's only | its frame's only | its frame's only |
+| Strum leniency | 34 ms (the game's) | 84 ms | 66 ms | `strum_leniency_ms` |
+| A strum with no note in the window | an overstrum at once | waits for a note opening within 48 ms | waits a third of the window | as Casual |
+| A strum that hits nothing | no penalty (the game's) | an overstrum; none before the first note, after the last, or while the first note in the window is a HOPO or tap and the streak lives | as Casual | `strum_miss_overstrum` (on: as Casual) |
+| A second strum while the first waits for its frets | the first note in the window is missed (the game's) | the first strum is an overstrum (forgiven as above), the note can still be hit | as Casual | as Casual |
+| A hit ends the strum's wait | the game's | always | always | always |
+| Sustain drop leniency when its setting is 0 | none | 5 ms | 5 ms | 5 ms |
+| HOPO leniency | the game's only | the game's, and every strum within 96 ms (48 if a strum was waiting) while no note is in the window | the game's and the first strum until the note's window closes | as Casual |
+| Anti-ghosting | off | off | on, more than 4 ghosts | `anti_ghosting` (on: as Precise) |
+| Infinite front-end | off | on | a third of the window after a fret change | `infinite_front_end` (off: as Precise) |
 | HOPO and tap chords | the game's | YARG's rules | YARG's rules | YARG's rules |
-| A strum whose frets match a later note | hits it, the notes before it are missed (the game's) | only when nearer to it | only when nearer to it | only when nearer to it |
+| A strum whose frets match a later note | hits it, the notes before it are missed (the game's) | never while the streak lives | never while the streak lives | never while the streak lives |
+| The debug menu's bot | the game's | plays each note as it enters its window | as Casual | as Casual |
 
-Casual and Precise are YARG's Casual and Precision. Casual keeps the game's own window instead of YARG's 140 ms, which
-is narrower. YARG's window sizes are the whole window: 140 ms is 70 before the note and 70 after. In Custom a fixed window
-of 216 ms is the game's whole one, Casual's (116 before, 100 after).
+Custom is Casual with its rows' values. In 2.0.0 Casual and Precise were YARG's Casual and Precision; those are kept in
+the game as `yarg_casual` and `yarg_precise` (not offered by the launcher). The leniencies count in real time. A HOPO
+is told by the note's own flag, a tap by the player's tap phrase (player + `0x18270`, stored by the game each frame).
+There is no double strum prevention of its own: the game reads the controller once a frame, and the SDK's debounce
+(`hid.sdl.debounce_ms`) keeps a switch's bounce from it. The window sizes are the whole window: 140 ms is 70 before the
+note and 70 after. In Custom a fixed window of 216 ms is the game's whole one (116 before, 100 after).
 
 **Fewer settings (2026-12-15).** Custom had eleven, some of them undoing others: three window types ignored the size, the
 early share moved the window as the centering switch does. Gone: the console's own window (the fault above), WoR's whole
@@ -70,22 +79,44 @@ nearest of what is left.
   note is hit without a strum only as the first one in the window, as in YARG, unless the streak is broken. A strummed
   hit leaves the front-end armed (YARG's), so frets already moved to the next HOPO still count.
 
+## At another song speed
+
+Custom Settings' song speed and practice's run the song's clock faster or slower. The game multiplies its window by the
+speed, so the window keeps its length in real time; at 300-500 % it then held several notes at once and the presets'
+rules met them together (the bot missed notes). Every preset but Default now has the window in
+the song's time (the same notes in it at any speed, so narrower in real time when faster), and the strum,
+"no note" and HOPO leniencies in real time (the game counts them down by `current_deltatime`, which the speed scales, so
+they are stored x the speed). Default keeps the console's. With Casual, Precise and Custom the debug menu's bot (its `bot_play`,
+player info + 216) plays each note as it enters its window: its frets are read as the first note not hit while that note is inside
+its window, plus the sustains it holds (`0x82188068`, where the input logic and the sustain's frame both read the
+controller), and it strums once in the first frame of that window with no strum waiting (`0x82181104`); its own
+strums and fret timing are dropped. Its window
+and every rule are a person's. WoR's bot, which strums, needs one strum to take two notes at high speeds (a strum's wait
+outlives its hit in WoR's engine), which these presets do not allow.
+
+After the song is unpaused a sustaining fret counts as held for 300 ms, so the fingers that left the
+neck for the pause menu find it again (`src/gameplay.cpp`, from `SAP_UnPause`). With every preset but Default, and with
+Default when the sustain drop leniency is on.
+
 ## The window on the highway
 
-`ghwor.hit_window_band` (off; launcher: Customize > Hit window > Show the hit window), as Clone Hero's "Show Hit
-Window": a gray band under the notes, from where a note is when its window opens to where it is when it closes. It is the
+`ghwor.hit_window_band` (off; launcher: Customize > Hit window > Show the hit window): a gray
+band under the notes, from where a note is when its window opens to where it is when it closes. It is the
 engine's window of the next note to hit, so YARG's dynamic one shrinks and grows on screen. `src/hit_window_band.cpp`,
 hook `0x8219F2E0`.
 
 - It is 24 flat white sprites made by our script `ghwor_hit_window_make` from the game's `setup_highway`, placed in each
   frame from the same position tables as the notes: the highway's scale, width, length, perspective and Hyperspeed are
   followed.
-- **It sits lower than Clone Hero's.** The game judges a note 16 ms after it crosses the buttons (its own constants: -45 ms
+- **With Default it sits a little low.** The game judges a note 16 ms after it crosses the buttons (its own constants: -45 ms
   for the notes, -61 for the input), so more of the window is past them.
-- **`ghwor.hit_window_centered`** (off; "Center the window on the buttons") judges every note those 16 ms earlier, with any
-  preset: the window's center is where a note crosses the buttons, as in Clone Hero and YARG. A player used to the game's
+- **`ghwor.hit_window_centered`** (off; "Center the window on the buttons", shown with Default only) judges every note
+  those 16 ms earlier: the window's center is where a note crosses the buttons, as in YARG. A player used to the game's
   own timing plays late for it: two recorded tries that hit the first solo of "Sudden Death" whole lost the streak in its
   first notes with it on, the first time by one fret about 5 ms late.
+- **Casual, Precise and Custom are always centered** (2026-12-20); the switch is for
+  Default. They also match a strum against the frets of its own frame only: the game's `form_before_strumming` (25 ms,
+  cached at `0x828B1FE8`) also takes the frets of the frames before the strum; 0 with them.
 
 ## Notes
 

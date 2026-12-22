@@ -20,7 +20,7 @@ The game's lyric font has Western Europe's letters but no `"`, curly quotes, `ã
 
 **Scan again** after updating: the songs are converted again (Custom > Songs > Scan again).
 
-**How.** `recomp_launcher/guitar_hero/vocal_chart.cpp` writes the `.note`'s six vocal sections; the game gets
+**How.** `recomp_launcher/modules/guitar_hero/vocal_chart.cpp` writes the `.note`'s six vocal sections; the game gets
 `vocals_difficulty_rating` and, without a chart, `doesnt_support_vocals` (`src/clonehero_songs.cpp`). The rules were
 read from the disc's songs (167 charts, 113 with lyrics) and checked against them: the disc's own lines are its
 syllables joined by these rules in 4,726 of 4,728 phrases.

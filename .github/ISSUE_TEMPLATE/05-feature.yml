@@ -1,0 +1,30 @@
+name: Feature request
+description: An idea or an improvement.
+title: "[Feature Request] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or Spanish. *Puedes escribir en inglés o en español.*
+
+        Please look through the open issues first: if the idea is already there, add your 👍 to it.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: One idea per issue.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it be good for?
+      description: The problem it solves, or how you would use it.
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Examples
+      description: How another game or program does it, pictures, links.

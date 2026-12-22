@@ -1,4 +1,4 @@
-// ghwor - the hit window drawn on the note highway, as Clone Hero's "Show Hit Window" (ghwor.hit_window_band, off;
+// ghwor - the hit window drawn on the note highway (ghwor.hit_window_band, off;
 // docs/technical/hit-engine.md, local_docs/160).
 //
 // A gray band under the notes, from where a note is when its window opens to where it is when the window closes: the
@@ -53,7 +53,7 @@ constexpr uint32_t kRowsY = 0x828B11E0;           // the position tables' height
 constexpr uint32_t kHighwayScaleX = 0x18C5C;      // a highway object's: its lanes' scale across (more than one player)
 constexpr int kStrikeRow = 1024, kLastRow = 1152;
 constexpr float kStripWidth = 100, kStripHeight = 10;  // ghwor_hit_window_make's dims
-constexpr float kAlpha = 0.18f;                        // Clone Hero's gray over the board, by eye
+constexpr float kAlpha = 0.18f;                        // a light gray over the board, by eye
 constexpr float kInsideRails = 0.985f;
 // The game's pictures of a gem and of a button have their base this share of the highway's width above the point they
 // are placed at (measured on a shot against the gems' places: 12 of 435 at the strike line): the band goes with them, so

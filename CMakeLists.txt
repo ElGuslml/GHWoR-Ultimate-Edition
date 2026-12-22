@@ -121,6 +121,9 @@ set(GHWOR_HOST_SOURCES
     src/song_clock.cpp
     src/song_lists.cpp
     src/song_search.cpp
+    src/custom_settings.cpp
+    src/venues.cpp
+    src/streamer.cpp
     src/song_sort.cpp
     src/song_sources.cpp
     src/song_sync.cpp

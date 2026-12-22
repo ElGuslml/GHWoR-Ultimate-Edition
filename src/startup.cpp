@@ -119,6 +119,9 @@ constexpr Default kDefaults[] = {
     // meanwhile is made up by dropping as many of its next frames: a short skip, and the music stays with the notes (the
     // SDK default, false, plays the rest of the song that much late, until a pause).
     {"apu.keep_time", "true"},
+    // The log says where a cut in the sound comes from ("[audio health]": the game's own mix, a late frame, the output),
+    // for the players' reports of short silences the log said nothing about (local_docs/178). No sound is stored.
+    {"apu.health_log", "true"},
     // GH Warriors of Rock Launcher's "Low latency audio" (Settings > Audio; audio_wasapi_exclusive, off by default) takes
     // the output device in exclusive mode, past Windows' audio engine. With it, 10 ms kept in the device's buffer and 2 of
     // the game's frames queued instead of 4: on a Focusrite Scarlett 2i2, 20 ms from the game's frame to the driver
@@ -201,6 +204,22 @@ constexpr Default kDefaults[] = {
     {"hid.sdl.guitar_ps3_protocol", "true"},
     // An Xbox 360 guitar reads its whammy bar half pressed until the bar first moves: at rest until then.
     {"hid.sdl.guitar_whammy_rest", "true"},
+    // The controllers read 1000 times a second on a thread of their own (SDK change next-11), each change timed as it
+    // is read. Step 0 of reading input apart from the frame rate (local_docs/181): for now it only measures what reading
+    // once a frame loses ([input timing] lines in the log every 30 s of play); the game's input is the same.
+#ifdef __APPLE__
+    // Off on macOS while it only measures: about 0.2-0.3 W of ~4.5 on a MacBook Air M5 in a song (docs/technical/
+    // macos-power.md). The debounce and the shortest press below work at each of the game's own reads.
+    {"hid.sdl.poll_rate_hz", "0"},
+#else
+    {"hid.sdl.poll_rate_hz", "1000"},
+#endif
+    // Step 1 (SDK change next-12): a button's change within 10 ms of its last one waits, so a switch's bounce (one
+    // report: ~4 ms on a wired Xbox 360 guitar, ~8 on a wireless one, local_docs/181) never reaches the game; the first
+    // change of each press and release is not delayed. A press is held at least 17 ms (a frame at 60 FPS), so that a
+    // quick strum let go between two of the game's reads is seen.
+    {"hid.sdl.debounce_ms", "10"},
+    {"hid.sdl.min_press_ms", "17"},
     // A controller or the keyboard playing guitar: the whammy bar at rest while the right stick is centred (or its keys
     // are up), and pressed as far as the stick goes from the centre, on either side. The stick's own value, 0 at rest,
     // is the bar held about half way for the game (GH Metallica's engine: its bar rests at -0.76 of the axis).
@@ -351,7 +370,7 @@ constexpr Default kDefaults[] = {
     {"ghwor.sustain_leniency_ms", "0"},
     // How guitar and bass notes are judged (src/hit_engine.cpp, docs/technical/hit-engine.md): "wor" (the game's own, its hit
     // window placed around the note: on the console a window shortened by close notes closed before the note),
-    // "casual", "precise" (YARG's presets) or "custom" (the settings below, and the infinite front-end).
+    // "casual", "precise" or "custom" (Casual's rules with the settings below).
     {"ghwor.hit_preset", "wor"},
     {"ghwor.hit_window", "wor"},
     {"ghwor.hit_window_ms", "140"},
@@ -360,7 +379,7 @@ constexpr Default kDefaults[] = {
     {"ghwor.strum_miss_overstrum", "false"},
     {"ghwor.anti_ghosting", "false"},
     // Infinite front-end (src/gameplay.cpp), with hit_preset "custom": HOPOs and taps fretted before they reach the hit
-    // window count as they enter it, as in Clone Hero and YARG; a miss or an overstrum clears it. false = as on the
+    // window count as they enter it, as in YARG; a miss or an overstrum clears it. false = as on the
     // console. The other presets set their own.
     {"ghwor.infinite_front_end", "false"},
     // The hit window centered where a note crosses the buttons, with any preset (src/hit_engine.cpp). false = the game's:
@@ -373,7 +392,7 @@ constexpr Default kDefaults[] = {
     // lyrics-only highway, which it never switches on. false = as on the console.
     {"ghwor.show_lyrics", "false"},
     {"ghwor.lyrics_size", "100"},
-    // Chords in a tap phrase, and notes on a lower fret than a sustain still held, are hit as in Clone Hero
+    // Chords in a tap phrase, and notes on a lower fret than a sustain still held, can be hit
     // (src/clonehero_notes.cpp); false = as on the console, where neither can be hit.
     {"ghwor.clonehero_notes", "true"},
     // With others online, the player's own songs that all of them have too, matched by their notes
@@ -419,9 +438,9 @@ constexpr Default kDefaults[] = {
     {"native_x_renderer.scene_scale", "0.666667"},
     {"native_x_renderer.scaling", "fsr"},
     // macOS: the SDK's threads and NativeXRenderer's at the user-interactive quality of service, no SCHED_FIFO for the
-    // guest's priorities (SDK next-16; local_docs/179). On a MacBook Air M5 no gain is shown yet: the runs that seemed to
+    // guest's priorities (SDK next-19; local_docs/179). On a MacBook Air M5 no gain is shown yet: the runs that seemed to
     // show one had drawn lighter venues (Quickplay+ picks one at random); to measure on one venue. (gpu.vblank_follows_display,
-    // above, follows the main display through CVDisplayLink here: SDK next-15, on the heavy venues 7-12 frames of two
+    // above, follows the main display through CVDisplayLink here: SDK next-18, on the heavy venues 7-12 frames of two
     // vertical blanks in 9000 against 26-31.)
     {"runtime.interactive_thread_qos", "true"},
     // But the job workers on the efficiency cores (src/thread_waits.cpp; local_docs/180).
@@ -429,7 +448,7 @@ constexpr Default kDefaults[] = {
     // No 3D scene behind the menus that cover it (docs/technical/menu-scene.md): the main menu 5.5 -> 2.6 W of chip.
     {"ghwor.menu_scene_off", "true"},
     // The command processor sleeps until the vertical blank that ends the game's wait for it, instead of asking ~100 times
-    // a frame (SDK next-17; docs/technical/macos-power.md): about 2 W of ~7 on a MacBook Air M5. It lost frames before
+    // a frame (SDK next-20; docs/technical/macos-power.md): about 2 W of ~7 on a MacBook Air M5. It lost frames before
     // NativeXRenderer's D-next-14; with it, none of 39,000 in the 13 venues.
     {"gpu.wait_reg_mem_on_vblank", "true"},
 #endif

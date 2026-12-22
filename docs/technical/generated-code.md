@@ -15,14 +15,14 @@ does not need.
 - 22 functions share their registers instead (`share_registers`, same file): `__chkstk` takes the frame's size in r12,
   two functions pass v31 between them, and the rest read a vector they have not set on some path (a variable the
   original left unset). They read what they read before.
-- The SDK: a caller takes back r0, r11 and r12 from such a function (next-18; the C runtime's `_lock_fhandle` needs it),
-  the flag is kept only where a game reads it (next-19), ARM's own instructions for four vector helpers (next-20).
-- macOS only, in `CMakeLists.txt`: no 0xE0000000 range (`REX_PHYSICAL_OFFSET_IN_CODE` off, next-21; the game's 45 or so
+- The SDK: a caller takes back r0, r11 and r12 from such a function (next-21; the C runtime's `_lock_fhandle` needs it),
+  the flag is kept only where a game reads it (next-22), ARM's own instructions for four vector helpers (next-23).
+- macOS only, in `CMakeLists.txt`: no 0xE0000000 range (`REX_PHYSICAL_OFFSET_IN_CODE` off, next-24; the game's 45 or so
   small allocations there come from 0xA0000000), and calls between the game's functions go straight to them, not through
   the dynamic linker's table.
 
 - macOS only: vector code keeps numbers too small to be normal, which the console takes as zero (`REX_PPC_KEEP_DENORMALS`,
-  next-22), so the processor's floating point mode is not switched back and forth: 7 % less CPU time. No difference seen in
+  next-25), so the processor's floating point mode is not switched back and forth: 7 % less CPU time. No difference seen in
   the picture; it was on in every macOS build since 2026-12-20.
 - macOS only: a Release build is optimized with a profile of the game playing two songs
   (`tools/pgo/ghwor-macos.profdata`, out of git; `GHWOR_PGO` in `CMakeLists.txt`): the compiler knows which code runs.

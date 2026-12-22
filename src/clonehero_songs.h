@@ -41,6 +41,13 @@ struct Chart {
   std::filesystem::path host;
   uint64_t packed_size = 0;     // compressed on the host: its size once inflated (0: as it is)
 };
+// A library song's texts for the streamer mode (src/streamer.cpp): false when the key is not one of the library's.
+struct SongText {
+  std::string title, artist, album, year, genre, playlist, charter;
+  std::filesystem::path folder;  // the song's own folder (its cover: album.png / .jpg there)
+};
+bool SongTextOf(uint32_t key, SongText& out);
+
 // The library's songs' charts; any thread.
 std::vector<Chart> Charts();
 // A chart's pak, whole and inflated; empty when it cannot be read.

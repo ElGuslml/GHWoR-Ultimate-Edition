@@ -24,6 +24,16 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, cloth_real_time, true,
               "Hair and clothes (cloth) step by the real time since their last step instead of a fixed 1/30 s: "
               "above 60 FPS they moved faster than real time. false = the game's own fixed step");
+  REX_SETTING(bool, cloth_follows_cuts, true,
+              "Hair and clothes go along when an animation clip starts or ends and the character jumps to another "
+              "pose, instead of being pulled over and bouncing; each step also moves them for its own length, not "
+              "the last one's. false = as the game does it (the two cloth_imported_* settings do nothing then)");
+  REX_SETTING(i32, cloth_imported_weight, 160,
+              "The weight of the imported characters' hair and clothes, in percent of their files' gravity (0-400): "
+              "160 is about what most of WoR's own have (-9.8 against the files' -6)");
+  REX_SETTING(f64, cloth_imported_damping, 3.0,
+              "How fast a swing of the imported characters' hair and clothes dies out, per second (0-60; 0 = as the "
+              "game, which never slows one down)");
   // src/clonehero_songs.cpp
   REX_SETTING(bool, clonehero_songs, true,
               "Clone Hero songs from the player's folders (the launcher's library, <user data>\\clonehero\\"
@@ -85,8 +95,8 @@ class Settings final : public rex::SettingOwner {
   // src/gameplay.cpp
   REX_SETTING(bool, infinite_front_end, false,
               "Custom (hit_preset): HOPOs and taps fretted before they reach the hit window count as they enter it, "
-              "as in Clone Hero and YARG (a miss clears it), the first note in the window only; false = as on the "
-              "console");
+              "a miss clears it, the first note in the window only; false = Precise's rule: only within a third of the "
+              "window after a fret change");
   REX_SETTING(i32, sustain_leniency_ms, 0,
               "Sustain drop leniency in milliseconds (0-200 by 5 in the launcher): a sustained note's fret let "
               "go is still held for that long, so letting go a moment early or lifting a fret for an instant "
@@ -94,38 +104,54 @@ class Settings final : public rex::SettingOwner {
   // src/hit_engine.cpp (docs/technical/hit-engine.md)
   REX_SETTING(std::string, hit_preset, "wor",
               "How guitar and bass notes are judged: \"wor\" (Warriors of Rock's own, its window placed around the "
-              "note), \"casual\" (YARG's Casual: the whole window, more strum and HOPO leniency, the infinite "
-              "front-end), \"precise\" (YARG's Precision: a 120-40 ms window by the notes' gaps, anti-ghosting, an "
-              "unmatched strum is an overstrum) or \"custom\" (the hit_* settings below)");
+              "note), \"casual\" (a 140 ms window centered on the buttons, 84 ms strum leniency, the infinite "
+              "front-end, an unmatched strum is an overstrum), \"precise\" (a 42-100 ms window by the notes' gaps, more "
+              "than 4 ghost frets block HOPOs) or \"custom\" (Casual's rules with the hit_* settings below). "
+              "\"yarg_casual\" and \"yarg_precise\", YARG's presets, are kept but not offered");
   REX_SETTING(std::string, hit_window, "wor",
               "Custom: the hit window. \"wor\" (the game's own: 116 ms before the note and 100 after, each side shorter "
-              "between close notes), \"fixed\" (hit_window_ms, half of it before the note) or \"yarg\" (YARG's dynamic "
-              "window, hit_window_ms to hit_window_min_ms by the gaps to the notes either side)");
+              "between close notes), \"fixed\" (hit_window_ms, half of it before the note), \"yarg\" (YARG's dynamic "
+              "window, hit_window_ms to hit_window_min_ms by the gaps to the notes either side) or \"dynamic\" "
+              "(Precise's window, 42-100 ms by the gaps)");
   REX_SETTING(i32, hit_window_ms, 140,
               "Custom, a fixed or YARG window: its whole size in milliseconds (early and late together); 216 fixed is the "
               "game's own never shortened, Casual's");
   REX_SETTING(i32, hit_window_min_ms, 40, "Custom, YARG's window: its smallest size in milliseconds");
   REX_SETTING(i32, strum_leniency_ms, 34,
-              "Custom: how long a strum waits for its frets, milliseconds (the game's own 34); half of it for a note to "
-              "enter the window when there is none, as in YARG's presets");
+              "Custom: how long a strum waits for its frets, milliseconds (the game's own 34; Casual's 84); with no "
+              "note in the window, a strum waits for one that opens within 48 ms");
   REX_SETTING(bool, strum_miss_overstrum, false,
-              "Custom: a strum that hit nothing in its leniency is an overstrum; false = as on the console (only a "
-              "strum with no note in the window is)");
+              "Custom: a strum that hit nothing in its leniency is an overstrum (not before the first "
+              "note, after the last, or while the first note in the window is a HOPO or tap and the streak lives); "
+              "false = as on the console (only a strum with no note in the window is)");
   REX_SETTING(bool, anti_ghosting, false,
-              "Custom: a wrong fret pressed above those held while a HOPO or tap is the first note in the window (a "
-              "ghost) makes that note need a strum, as in YARG; false = as on the console");
+              "Custom: Precise's anti-ghosting: with a streak, more than 4 frets pressed that the "
+              "first note in the window lacks (ghosts) make HOPOs and taps need a strum until a hit, a miss or an "
+              "overstrum; false = as on the console");
   REX_SETTING(bool, hit_window_centered, false,
-              "The hit window centered where a note crosses the buttons, for guitar and bass, with any preset; false = the "
-              "game's own, its centre 16 ms later");
+              "Default (hit_preset wor): the hit window centered where a note crosses the buttons, for guitar and bass; "
+              "false = the game's own, its centre 16 ms later. Casual, Precise and Custom are always centered");
   // src/hit_window_band.cpp
   REX_SETTING(bool, hit_window_band, false,
               "The hit window drawn on the note highway for guitar and bass, as a gray band under the notes: where a note "
               "can be hit, the next note's own window (a dynamic one changes size)");
   // src/clonehero_notes.cpp
   REX_SETTING(bool, clonehero_notes, true,
-              "Notes the game's own charts hardly use are hit as in Clone Hero: chords in a tap phrase, and a note "
+              "Notes the game's own charts hardly use can be hit: chords in a tap phrase, and a note "
               "on a lower fret than a sustain still held; false = as on the console (neither can be hit)");
   // src/lyrics.cpp
+  // src/custom_settings.cpp
+  REX_SETTING(bool, custom_settings, true,
+              "\"Custom Settings\" in the song list's options, in place of \"Download Similar Songs\": the "
+              "modifiers and the song's speed for the whole band, chosen without going back to the lobby "
+              "(local_docs/174). false = the game's own options");
+  REX_SETTING(bool, cheats_keep_sustains, true,
+              "Mirror and Note Shuffle on guitar and bass keep the sustained notes: the game's note builder set every "
+              "sustain's end to 1 (no tail) for most notes when either cheat is on. false = as the game does");
+  REX_SETTING(bool, speed_keep_pitch, true,
+              "Custom Settings' song speed keeps the music's pitch: the song's streams go through the game's own "
+              "pitch shifter, as practice's slow speeds do (50-500 %). false = the pitch rises and falls with the "
+              "speed");
   REX_SETTING(bool, show_lyrics, false,
               "The song's lyrics on screen while playing an instrument, with no singer in the band and at most "
               "three players (the game's own lyrics-only highway, never switched on in its release)");
@@ -212,6 +238,11 @@ class Settings final : public rex::SettingOwner {
               "imported from their discs carry their animations in the song pak, and their old-format clips "
               "(startnodes, anims, arms) are played in WoR's format. false = the clips are skipped and the band "
               "plays its loops, as with the official imports");
+  REX_SETTING(bool, imported_song_props, true,
+              "A prop a song's capture puts in a band member's hand (local_docs/182): GH Van Halen's drill in "
+              "Intruder / (Oh) Pretty Woman, imported with its instruments, given to whoever plays guitar there "
+              "(in the microphone slot) and shown while the clips put it in the hand. false = no prop, the "
+              "guitarist built as in any song");
   // src/imported_venues.cpp
   REX_SETTING(i32, imported_venue_brightness_bh, 100,
               "The brightness of the venues imported from Band Hero, in percent (80-200; 100 = as converted): a "
@@ -242,15 +273,31 @@ class Settings final : public rex::SettingOwner {
               "false = it starts with its stage as after the encore (restartencore, the transition GH5 plays "
               "for a song after the encore)");
   REX_SETTING(bool, imported_venue_own_cameras, true,
-              "In an imported venue the songs' own animated cameras (the mocap and band moment cameras, "
-              "made for their own game's stage) become the venue's own shots of the same band member (or its "
-              "stage shots for a moment): only the venue's cameras are used. The transitions' cameras stay "
-              "(the song outro's celebration). false = the songs' animated cameras as in WoR's venues (a "
-              "camera the venue lacks is the venue's nearest shot either way)");
+              "In an imported venue the band members' animated cameras (made for their own game's stage) "
+              "become the venue's own shots of the same member. Not in GH5's and Band Hero's venues, whose "
+              "games play them there; a band moment's and a transition's cameras stay everywhere. false = "
+              "the animated cameras in every imported venue, as in WoR's own (a camera the venue lacks is "
+              "the venue's nearest shot either way)");
+  REX_SETTING(bool, imported_venue_prop_lights, true,
+              "A prop of a venue imported from GH World Tour, GH Metallica, GH Smash Hits or GH Van Halen (Ozzfest's "
+              "tentacle, Strutter's Farm's Ferris wheel) whose profile names the light group none is lit by the "
+              "venue's lights of that group, as in its own game; false = black, as no light of the converted "
+              "venue is in it");
   REX_SETTING(bool, imported_venues, true,
               "Load the venues the launcher imported from other Guitar Hero games (data\\zones\\"
               "imported_venues_<game>.txt and their zone paks): the band lobby's venue menu lists them by game. "
               "false = not loaded");
+  REX_SETTING(bool, streamer, false,
+              "Streamer mode: the song playing written to <user data>\\streamer\\currentsong.txt for OBS (a Text source "
+              "reading the file); emptied between songs");
+  REX_SETTING(std::string, streamer_format, "%s%n%a%n%c",
+              "Streamer mode's text: %s the song, %a the artist, %b the album, "
+              "%y the year, %g the genre, %p the playlist, %c the charter, %i the cover picture's path, %n a new line");
+  REX_SETTING(std::string, venues_off, "",
+              "The game's own venues left out (the launcher's Customize > Stage, GH WoR): their LevelZones keys "
+              "(load_z_punkstage, ...), separated by |. Gone from the band lobby's venue list, Party Play's pause "
+              "menu and every venue the game picks by itself (the start's, the lobby's default, the random ones). "
+              "The Quest and a venue another player picks online are not changed");
   REX_SETTING(std::string, imported_venues_off, "",
               "The imported venues left out of the game (the launcher's switches): their ids in the "
               "definitions (load_z_vegas, ...), separated by |");

@@ -32,19 +32,19 @@ jump_address_on_true = 0x82181C78
 [[midasm_hook]]
 address = 0x82181FF4   # li r6,0 (a strum with no note in the window: the overstrum call follows)
 name = "GHWoRStrumNoNoteHook"
-registers = ["r27", "f29", "f30"]
+registers = ["r1", "r27", "f29", "f30"]
 jump_address_on_true = 0x82181DF0
 [[midasm_hook]]
 address = 0x821813B4   # lfs f0,0(r28) (a strum while the last one waits for its frets: the game's double strum
                        # misses the first note in the window next)
 name = "GHWoRDoubleStrumHook"
-registers = ["r27"]
+registers = ["r1", "r27"]
 jump_address_on_true = 0x82181408
 [[midasm_hook]]
 address = 0x82181D98   # lwz r11,152(r1) (a strum of the last HOPO's frets, no note in the window: the game's HOPO
                        # leniency next, else an overstrum)
 name = "GHWoRStrumHopoFretsHook"
-registers = ["r27", "f29", "f30"]
+registers = ["r1", "r27", "f29", "f30"]
 jump_address_on_true = 0x82181DF0
 [[midasm_hook]]
 address = 0x82181BB4   # cmpwi cr6,r31,1 (a chord outside a tap phrase: r31 = 1 a HOPO, its frets in r26, the note in
@@ -67,3 +67,13 @@ address = 0x82181AB0   # stw r26,100(r1) (a chord hit by a strum, r17 = 0, or an
 name = "GHWoRStrumSkipChordHook"
 registers = ["r1", "r17", "r20", "r23", "r27", "f30"]
 jump_address_on_true = 0x82181C78
+[[midasm_hook]]
+address = 0x82181104   # lwz r11,136(r1) (the strum [r1+136] and the frets [r1+144] of this frame read; r27 the player):
+                       # with Casual, Precise and Custom, the debug menu's bot's strums (src/hit_engine.cpp)
+name = "GHWoRBotStrumHook"
+registers = ["r1", "r27"]
+[[midasm_hook]]
+address = 0x82188068   # clrlwi r11,r3,24 (sub_82188020: the controller's frets just read into [r1+80]; r31 the player):
+                       # with Casual, Precise and Custom, the debug menu's bot's frets (src/hit_engine.cpp)
+name = "GHWoRBotFretsHook"
+registers = ["r1", "r31"]
