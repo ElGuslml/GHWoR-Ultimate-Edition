@@ -49,6 +49,9 @@
 // named struct components.
 
 #include "clonehero_songs.h"
+#ifdef __PROSPERO__
+#include "ps5/msvc_stdio.h"
+#endif
 
 #include "clonehero_audio.h"
 #include "clonehero_online.h"
