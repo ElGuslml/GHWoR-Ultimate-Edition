@@ -40,6 +40,44 @@ The build runs on x86-64 Linux. It needs:
 - `/app0/boot.txt`: each start-up step and any early crash.
 - `/app0/ps5-env.txt`: optional settings (see `ps5-env.example.txt`).
 
+- `/app0/userdata/`: saves, and the imported content (next section).
+- `/app0/dlc/`, `/app0/songs/`: Xbox 360 packages and Clone Hero songs, read where they are.
+
+## Imported content
+
+The console has no launcher. `ps5/import/` builds the launcher's importers as a Linux and macOS program, `ghwor-import`,
+that writes the same `userdata` folder. Copy the result into the title's folder, with the game closed.
+
+1. `recomp_launcher` is a submodule, so its few changes are a patch: `git -C recomp_launcher apply ../ps5/import/recomp_launcher.patch`.
+2. Build it: `ps5/import/build.sh <out>` (clang 17 or newer; on the NAS, in the port's container). `compat/` replaces the
+   few Windows functions that the importers call.
+3. Convert each game: `ghwor-import game <id> <disc image> <assets> <out>`. The ids are `gh3`, `gha`, `ghwt`, `ghm`, `ghsh`,
+   `ghvh`, `gh5` and `bh`. A folder of GHWT: Definitive Edition character mods is `ghwtde` (not tried).
+4. Songs: `ghwor-import songs /app0/songs -- <out>`. The library keeps the full path of each audio file, so run it where
+   the folder has the console's own path (a container with the songs mounted at `/app0/songs`).
+5. Packages: `ghwor-import dlc /app0/dlc <assets> <out> /app0/dlc`, after the games. It writes `content_packages.txt` and
+   the merged song index. World Tour's and Guitar Hero 5's packages work as well: the game names both as related titles.
+
+`ps5/import/nas/` has the scripts of the first full import. Results on 22 December 2026 (seconds on a 2 CPU limit):
+
+| Game | Characters | Stages | Highways | Songs | Time |
+|---|---|---|---|---|---|
+| Guitar Hero III | 75 | - | - | - | 30 s |
+| Aerosmith | 154 | - | 4 | - | 112 s |
+| World Tour | 9 | 17 | 16 | 86 | 140 s |
+| Metallica | 16 | 10 | 28 | 49 | 78 s |
+| Smash Hits | 1 | 8 | 23 | 48 | 32 s |
+| Van Halen | 8 | 8 | 21 | 47 | 65 s |
+| Guitar Hero 5 | 21 | 13 | - | 85 | 45 s |
+
+Not possible or not done: Band Hero (no disc image at hand), songs of the Rock Band discs (their audio is encrypted), the
+drum charts that the launcher makes with its AI, and the microphone.
+
+Packages are read with `pread` on the PS5 (`src/filesystem/container.cpp` in the SDK). A mapped file there costs the time of
+reading all of it: 14 packages of 3 GB took 12.7 s to list. `ps5/tests/package-reader-test.sh` compares both ways.
+
+A song's pause, BACK: the menu that picks an imported highway.
+
 ## Guitar: CRKD Gibson Les Paul
 
 Plug in the wireless adapter, set the guitar to **PC** and the dial to **9 (KEYJAM)**. The guitar is then a USB

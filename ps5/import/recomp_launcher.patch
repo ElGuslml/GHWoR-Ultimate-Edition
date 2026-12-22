@@ -1,0 +1,170 @@
+diff --git a/dlc.cpp b/dlc.cpp
+index b5e15d2..11a8f32 100644
+--- a/dlc.cpp
++++ b/dlc.cpp
+@@ -22,7 +22,9 @@
+ #include <utility>
+ 
+ #include "game.h"
++#ifdef _WIN32
+ #include "game_process.h"
++#endif
+ 
+ namespace launcher {
+ 
+@@ -1186,6 +1188,7 @@ std::vector<DlcPackage> FindDlcPackages(const std::filesystem::path& path, const
+   return result;
+ }
+ 
++#ifdef _WIN32  // the game extracts them
+ DlcInstall::~DlcInstall() {
+   if (worker_.joinable()) {
+     worker_.join();
+@@ -1274,5 +1277,6 @@ void DlcInstall::Run(std::filesystem::path exe_dir, std::vector<DlcPackage> pack
+   std::lock_guard lock(mutex_);
+   progress_.state = State::kDone;
+ }
++#endif
+ 
+ }  // namespace launcher
+diff --git a/guitar_hero/clonehero_import.cpp b/guitar_hero/clonehero_import.cpp
+index 9c01688..de469b2 100644
+--- a/guitar_hero/clonehero_import.cpp
++++ b/guitar_hero/clonehero_import.cpp
+@@ -4,7 +4,11 @@
+ #include "clonehero_import.h"
+ 
+ #include <windows.h>
++#ifdef _WIN32
+ #include <winioctl.h>
++#else
++#include <sys/stat.h>
++#endif
+ 
+ #include <algorithm>
+ #include <array>
+@@ -2959,12 +2963,14 @@ void SummarizeSongs(const std::vector<Work>& works, const std::vector<const Bloc
+ // What the kept rates are of: the processor, the graphics card the AI runs on and the detectors.
+ std::string DrumRatesKey() {
+   std::string processor;
++#ifdef _WIN32
+   wchar_t name[128] = {};
+   DWORD size = sizeof name;
+   if (RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"ProcessorNameString",
+                    RRF_RT_REG_SZ, nullptr, name, &size) == ERROR_SUCCESS) {
+     processor = Plain(NarrowOf(name));
+   }
++#endif
+   return OneLine(processor + ", " + std::to_string(HardwareThreads()) + " threads; " + DrumAiAdapter() + "; plain " +
+                  std::to_string(kDrumHitsVersion) + ", ai " + std::to_string(kDrumHitsAiVersion));
+ }
+@@ -3084,6 +3090,10 @@ struct Drive {
+ 
+ Drive DriveOf(const fs::path& dir) {
+   Drive d;
++#ifndef _WIN32
++  struct stat info {};
++  if (::stat(dir.c_str(), &info) == 0) d.key = Hex16(uint64_t(info.st_dev)).substr(8);
++#else
+   wchar_t volume[MAX_PATH] = {};
+   if (!GetVolumePathNameW(dir.c_str(), volume, MAX_PATH)) return d;
+   DWORD serial = 0;
+@@ -3105,18 +3115,21 @@ Drive DriveOf(const fs::path& dir) {
+       CloseHandle(h);
+     }
+   }
++#endif
+   return d;
+ }
+ 
+ // What the kept rates are of: the processor and its threads.
+ std::string ScanRatesKey() {
+   std::string processor;
++#ifdef _WIN32
+   wchar_t name[128] = {};
+   DWORD size = sizeof name;
+   if (RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"ProcessorNameString",
+                    RRF_RT_REG_SZ, nullptr, name, &size) == ERROR_SUCCESS) {
+     processor = Plain(NarrowOf(name));
+   }
++#endif
+   return OneLine(processor + ", " + std::to_string(HardwareThreads()) + " threads");
+ }
+ 
+diff --git a/guitar_hero/dlc_index.cpp b/guitar_hero/dlc_index.cpp
+index 1d3936c..7e7cc50 100644
+--- a/guitar_hero/dlc_index.cpp
++++ b/guitar_hero/dlc_index.cpp
+@@ -168,7 +168,7 @@ std::string Fingerprint(const std::vector<fs::path>& sources, const fs::path& pa
+   auto stamp = [&out](const fs::path& p) {
+     std::error_code ec;
+     const uintmax_t size = fs::file_size(p, ec);
+-    const auto time = fs::last_write_time(p, ec).time_since_epoch().count();
++    const auto time = int64_t(fs::last_write_time(p, ec).time_since_epoch().count());
+     out += U8(p) + "|" + std::to_string(size) + "|" + std::to_string(time) + "\n";
+   };
+   stamp(pab);
+diff --git a/iso.cpp b/iso.cpp
+index 3f032d8..d9160d5 100644
+--- a/iso.cpp
++++ b/iso.cpp
+@@ -14,7 +14,13 @@
+ #ifndef NOMINMAX
+ #define NOMINMAX
+ #endif
++#ifdef _WIN32
+ #include <windows.h>
++#else
++#include <fcntl.h>
++#include <sys/stat.h>
++#include <unistd.h>
++#endif
+ 
+ #include <array>
+ #include <cstring>
+@@ -31,6 +37,7 @@ constexpr int kMaxDepth = 32;
+ constexpr size_t kMaxEntries = 100000;
+ constexpr uint32_t kMaxDirectorySize = 64 * 1024 * 1024;
+ 
++#ifdef _WIN32
+ class Reader {
+  public:
+   explicit Reader(const std::filesystem::path& path) {
+@@ -67,6 +74,37 @@ class Reader {
+   HANDLE handle_ = INVALID_HANDLE_VALUE;
+   uint64_t size_ = 0;
+ };
++#else
++class Reader {
++ public:
++  explicit Reader(const std::filesystem::path& path) : file_(::open(path.c_str(), O_RDONLY)) {
++    struct stat info {};
++    if (file_ >= 0 && ::fstat(file_, &info) == 0) size_ = uint64_t(info.st_size);
++  }
++  ~Reader() {
++    if (file_ >= 0) ::close(file_);
++  }
++  bool ok() const { return file_ >= 0; }
++  uint64_t size() const { return size_; }
++
++  bool Read(uint64_t offset, void* out, size_t length) {
++    if (offset + length > size_) return false;
++    auto* bytes = static_cast<uint8_t*>(out);
++    while (length) {
++      const ssize_t read = ::pread(file_, bytes, std::min<size_t>(length, 64u * 1024 * 1024), off_t(offset));
++      if (read <= 0) return false;
++      bytes += read;
++      offset += uint64_t(read);
++      length -= size_t(read);
++    }
++    return true;
++  }
++
++ private:
++  int file_ = -1;
++  uint64_t size_ = 0;
++};
++#endif
+ 
+ uint16_t U16(const uint8_t* p) { return uint16_t(p[0] | (p[1] << 8)); }
+ uint32_t U32(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
