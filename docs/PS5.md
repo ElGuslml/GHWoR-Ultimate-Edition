@@ -210,6 +210,6 @@ names them `charts/<id>_song.pak.z` and the clean-up only knew `charts\`. Their 
 Build 30 knows both, deletes no chart when it converts chosen songs, and leaves a song without its chart out of the list. The files came back
 from the NAS (`.../PS5 port builds/content/gh3/clonehero/charts`).
 
-**Build 31 (staged, not installed):** the "Guitar Hero III" source, and 12,000 more items in each of the game's small pools (25 MB). They
+**Build 31 (installed 2026-12-23, first start not checked yet):** the "Guitar Hero III" source, and 12,000 more items in each of the game's small pools (25 MB). They
 ran out one after another in long sessions ("[script pools] ... ran out"), last before the crash of build 28. Not proven as its cause.
 
