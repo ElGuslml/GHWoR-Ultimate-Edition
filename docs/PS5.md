@@ -210,7 +210,7 @@ names them `charts/<id>_song.pak.z` and the clean-up only knew `charts\`. Their 
 Build 30 knows both, deletes no chart when it converts chosen songs, and leaves a song without its chart out of the list. The files came back
 from the NAS (`.../PS5 port builds/content/gh3/clonehero/charts`).
 
-**Build 35 (installed 2026-12-23, first start still to check):** the page "Timing" (`src/timing_report.cpp`, `GET /api/timing`, kept in
+**Build 35 (installed 2026-12-23):** the page "Timing" (`src/timing_report.cpp`, `GET /api/timing`, kept in
 `userdata/timing.txt`, the last 200 songs). `hit_engine::OnHit` gives how late each hit was: the reference time less the
 window's early side less the note's time. Only a person's strummed notes at full speed count: a held fret hits a hammer-on
 by itself. Grades as in Stage Tour's Judgements (35, 50, 65 ms, from fan guides), points 100/75/50/25 %, a miss 0.
