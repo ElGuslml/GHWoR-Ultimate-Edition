@@ -16,11 +16,14 @@
 
 #include "ingame_menu.h"
 
+#include "gem_colors.h"
 #include "guest_qb.h"
 #include "phone_page.h"
 #include "highway_images.h"
 #include "lyrics.h"
 #include "mods.h"
+#include "player_choices.h"
+#include "player_gem_colors.h"
 #include "settings.h"
 #include <native_x_renderer/native_x_renderer.h>
 #include <rex/kernel/title_runtime.h>
@@ -168,6 +171,7 @@ constexpr const char* kRandom = "<random>";
 std::filesystem::path g_options_path;
 std::map<std::string, std::string> g_changed;  // launcher name -> value written
 std::vector<std::string> g_pictures;           // the folder's pictures when the panel opened
+uint32_t g_opener = 0;                         // the user whose BACK opened it
 std::atomic<bool> g_open{false};
 
 std::string Lower(std::string s) {
@@ -291,6 +295,8 @@ std::atomic<int64_t> g_apply_due{0};  // steady-clock nanoseconds of the last st
 std::atomic<bool> g_apply_remake{false};  // a step of the shape among them: the highways made again
 std::atomic<uint32_t> g_relane{0};  // a bit a player: the gems on its highway to put on the new lanes (GHWoRMenuGemLanesHook)
 
+bool g_targets_old = false;  // the game's main thread
+
 void ApplyLater() {
   const int64_t now = std::chrono::steady_clock::now().time_since_epoch().count();
   g_apply_due.store(now ? now : 1, std::memory_order_release);
@@ -311,7 +317,7 @@ void ApplyLyricsSize() {
   SetFloat("ghwor_menu_lyrics_x", float(x));
   SetFloat("ghwor_menu_lyrics_y", float(y));
   SetFloat("ghwor_menu_lyrics_scale", float(scale));
-  RequestAction(2);
+  if (GetInt("ghwor_menu_paused") == 1) RequestAction(2);
 }
 
 template <typename T>
@@ -380,31 +386,68 @@ void SetOwnDim(const std::string& picture, const std::string& value) {
   if (Change(GetSettings().highway_image_dims, out, "ghwor_highway_image_dims", Quoted(out))) highway::Reconfigure();
 }
 
-// The pictures of ghwor_highway_folder, as the launcher's gallery lists them (the hidden ones left out).
-std::vector<std::string> FolderPictures() {
-  std::vector<std::string> out;
-  const std::string folder = GetSettings().highway_folder.Get();
-  if (folder.empty()) return out;
-  std::error_code error;
-  const std::string hidden = Lower("|" + GetSettings().highway_hidden.Get() + "|");
-  for (const auto& entry : std::filesystem::directory_iterator(std::filesystem::u8path(folder), error)) {
-    const std::string ext = Lower(entry.path().extension().string());
-    if (!entry.is_regular_file(error) || !(ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp" ||
-                                           ext == ".tga")) {
-      continue;
-    }
-    const std::u8string name8 = entry.path().filename().u8string();
-    std::string name(reinterpret_cast<const char*>(name8.data()), name8.size());
-    if (hidden.find("|" + Lower(name) + "|") != std::string::npos) continue;
-    out.push_back(std::move(name));
-  }
-  std::sort(out.begin(), out.end(), [](const std::string& a, const std::string& b) { return Lower(a) < Lower(b); });
-  return out;
+// The picture on the highway of the player who opened the menu: with ghwor.player_slots a player's own
+// (src/player_choices.cpp), else everyone's. Empty for the game's, kRandom for everyone's random one.
+std::string ShownPicture() {
+  return player_choices::On() ? highway::PictureOf(g_opener) : GetSettings().highway_image.Get();
 }
 
 std::string PictureName(const std::string& file) {
   const size_t dot = file.rfind('.');
   return dot == std::string::npos ? file : file.substr(0, dot);
+}
+
+// Everyone's picture, the launcher's.
+Row EveryonesPicture(const Texts& t) {
+  Row picture;
+  picture.kind = Row::Kind::kChoice;
+  picture.label = t.picture;
+  picture.values = {t.original, t.random};
+  for (const std::string& file : g_pictures) picture.values.push_back(PictureName(file));
+  picture.default_index = 0;
+  picture.get = [] {
+    const std::string image = GetSettings().highway_image.Get();
+    if (image.empty()) return 0;
+    if (image == kRandom) return 1;
+    for (size_t i = 0; i < g_pictures.size(); ++i) {
+      if (Lower(g_pictures[i]) == Lower(image)) return int(i) + 2;
+    }
+    return 0;
+  };
+  picture.set = [](rex::i32 index) {
+    const std::string value = index <= 0                              ? std::string()
+                              : index == 1                            ? std::string(kRandom)
+                              : size_t(index - 2) < g_pictures.size() ? g_pictures[size_t(index - 2)]
+                                                                      : std::string();
+    if (Change(GetSettings().highway_image, value, "ghwor_highway_image", Quoted(value))) highway::Reconfigure();
+  };
+  picture.picture = [] { return highway::PicturePath(GetSettings().highway_image.Get()); };
+  return picture;
+}
+
+// The darkening of the picture `shown` names.
+Row Darkening(const Texts& t, std::string (*shown)()) {
+  Row dim;
+  dim.kind = Row::Kind::kChoice;
+  dim.label = t.dim;
+  dim.values = {t.dim_as_all, t.dim_off, t.dim_auto};
+  for (size_t i = 3; i < kDims.size(); ++i) dim.values.push_back(std::string(kDims[i]) + " %");
+  dim.default_index = 0;
+  dim.get = [shown] {
+    const std::string own = Lower(OwnDim(shown()));
+    for (size_t i = 0; i < kDims.size(); ++i) {
+      if (own == kDims[i]) return int(i);
+    }
+    return 0;
+  };
+  dim.set = [shown](rex::i32 index) {
+    SetOwnDim(shown(), kDims[size_t(std::clamp<rex::i32>(index, 0, int(kDims.size()) - 1))]);
+  };
+  dim.shown = [shown] {
+    const std::string image = shown();
+    return !image.empty() && image != kRandom;
+  };
+  return dim;
 }
 
 rex::ui::GameMenuPage BuildPage(uint32_t language) {
@@ -413,68 +456,26 @@ rex::ui::GameMenuPage BuildPage(uint32_t language) {
   g_open = true;
   SetPauseHidden(true);
   highway::HoldSong(true);
-  g_pictures = FolderPictures();
+  g_pictures = highway::FolderPictures();
 
   rex::ui::GameMenuPage page;
   page.eyebrow = t.eyebrow;
   page.title = t.title;
+  // Not over the highway it changes.
+  page.left = player_choices::On() && highway::AtTheRight(g_opener);
   page.subtitle = t.subtitle;
   Settings& s = GetSettings();
 
   // The picture: NativeXRenderer draws it (nothing on the Xenos path).
   if (native_x_renderer::Renders()) {
     page.rows.push_back(Group(t.group_background));
-    Row picture;
-    picture.kind = Row::Kind::kChoice;
-    picture.label = t.picture;
-    picture.values = {t.original, t.random};
-    for (const std::string& file : g_pictures) picture.values.push_back(PictureName(file));
-    picture.default_index = 0;
-    picture.get = [] {
-      const std::string image = GetSettings().highway_image.Get();
-      if (image.empty()) return 0;
-      if (image == kRandom) return 1;
-      for (size_t i = 0; i < g_pictures.size(); ++i) {
-        if (Lower(g_pictures[i]) == Lower(image)) return int(i) + 2;
-      }
-      return 0;
-    };
-    picture.set = [](rex::i32 index) {
-      const std::string value = index <= 0                              ? std::string()
-                                : index == 1                            ? std::string(kRandom)
-                                : size_t(index - 2) < g_pictures.size() ? g_pictures[size_t(index - 2)]
-                                                                        : std::string();
-      if (Change(GetSettings().highway_image, value, "ghwor_highway_image", Quoted(value))) highway::Reconfigure();
-    };
-    picture.picture = [] {
-      const std::string image = GetSettings().highway_image.Get();
-      if (image.empty() || image == kRandom || Lower(image).find(".png") == std::string::npos) return std::string();
-      return (std::filesystem::u8path(GetSettings().highway_folder.Get()) / std::filesystem::u8path(image))
-          .generic_string();
-    };
-    page.rows.push_back(std::move(picture));
+    if (player_choices::On()) {
+      page.rows.push_back(player_choices::PictureRow(g_opener, language));
+    } else {
+      page.rows.push_back(EveryonesPicture(t));
+    }
 
-    Row dim;
-    dim.kind = Row::Kind::kChoice;
-    dim.label = t.dim;
-    dim.values = {t.dim_as_all, t.dim_off, t.dim_auto};
-    for (size_t i = 3; i < kDims.size(); ++i) dim.values.push_back(std::string(kDims[i]) + " %");
-    dim.default_index = 0;
-    dim.get = [] {
-      const std::string own = Lower(OwnDim(GetSettings().highway_image.Get()));
-      for (size_t i = 0; i < kDims.size(); ++i) {
-        if (own == kDims[i]) return int(i);
-      }
-      return 0;
-    };
-    dim.set = [](rex::i32 index) {
-      SetOwnDim(GetSettings().highway_image.Get(), kDims[size_t(std::clamp<rex::i32>(index, 0, int(kDims.size()) - 1))]);
-    };
-    dim.shown = [] {
-      const std::string image = GetSettings().highway_image.Get();
-      return !image.empty() && image != kRandom;
-    };
-    page.rows.push_back(std::move(dim));
+    page.rows.push_back(Darkening(t, ShownPicture));
   }
 
   page.rows.push_back(Group(t.group_shape));
@@ -498,6 +499,9 @@ rex::ui::GameMenuPage BuildPage(uint32_t language) {
   }
 
   page.rows.push_back(Group(t.group_look));
+  if (player_choices::On() && player_gem_colors::Ready()) {
+    page.rows.push_back(player_choices::NoteColorsRow(g_opener, language));
+  }
   {
     Row style;
     style.kind = Row::Kind::kChoice;
@@ -549,7 +553,12 @@ rex::ui::GameMenuPage BuildPage(uint32_t language) {
       } else if (look) {
         ApplyLook();
       }
-      if (Change(s.highway_image, std::string(), "ghwor_highway_image", "\"\"")) highway::Reconfigure();
+      if (player_choices::On()) {
+        player_choices::SetPicture(g_opener, player_choices::kOriginal);
+        player_choices::SetNoteColors(g_opener, gem_colors::kGameColors);
+      } else if (Change(s.highway_image, std::string(), "ghwor_highway_image", "\"\"")) {
+        highway::Reconfigure();
+      }
       if (s.show_lyrics.Get() && Change(s.lyrics_size, 100, "ghwor_lyrics_size", "100")) ApplyLyricsSize();
     };
     page.rows.push_back(std::move(console));
@@ -564,6 +573,7 @@ void Closed() {
   highway::HoldSong(false);
   g_open = false;
   SaveChanges();
+  if (player_choices::On()) player_choices::Save(g_opener);
 }
 
 // Where BACK opens the menu: a song's pause showing (our watcher's $ghwor_menu_paused), not in a song online with
@@ -655,6 +665,56 @@ Lanes PosTableLanes(const uint8_t* base, uint32_t player) {
 
 }  // namespace
 
+bool SongPaused() { return PauseShown(); }
+
+void ApplyHighway(Highway what) {
+  switch (what) {
+    case Highway::kShape:
+      return ApplyShape();
+    case Highway::kLook:
+      return ApplyLook();
+    case Highway::kLyrics:
+      return ApplyLyricsSize();
+  }
+}
+
+std::vector<rex::ui::GameMenuRow> PictureRows(uint32_t language) {
+  std::vector<Row> rows;
+  g_pictures = highway::FolderPictures();
+  if (!native_x_renderer::Renders() || g_pictures.empty()) return rows;
+  const Texts& t = TextsFor(language);
+  rows.push_back(EveryonesPicture(t));
+  rows.push_back(Darkening(t, [] { return GetSettings().highway_image.Get(); }));
+  return rows;
+}
+
+void Save() { SaveChanges(); }
+
+std::map<std::string, std::string> ReadOptions() {
+  std::map<std::string, std::string> values;
+  std::lock_guard lock(g_write_mutex);
+  std::ifstream in(g_options_path, std::ios::binary);
+  for (std::string line; std::getline(in, line);) {
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    const size_t start = line.find_first_not_of(" \t");
+    if (start == std::string::npos || line[start] == '#') continue;
+    if (line[start] == '[') break;
+    const size_t equals = line.find('=', start);
+    if (equals == std::string::npos) continue;
+    std::string value = line.substr(std::min(line.find_first_not_of(" \t", equals + 1), line.size()));
+    if (!value.empty() && value.front() == '"') {
+      std::string text;
+      for (size_t i = 1; i < value.size() && value[i] != '"'; ++i) {
+        if (value[i] == '\\' && i + 1 < value.size()) ++i;
+        text += value[i];
+      }
+      value = std::move(text);
+    }
+    values[line.substr(start, line.find_last_not_of(" \t", equals - 1) + 1 - start)] = std::move(value);
+  }
+  return values;
+}
+
 void SaveOptions(std::map<std::string, std::string> values) { WriteOptions(std::move(values)); }
 
 void Apply(std::string_view name) {
@@ -671,6 +731,12 @@ void Apply(std::string_view name) {
 }
 
 void OnMainFrame() {
+  // The shape changed with no highway paused (the settings menu): the next song's highways are made with it, and the
+  // targets the game works out once a session (init_morph_targets) again then.
+  if (g_targets_old && GetInt("playing_song") == 0) {
+    g_targets_old = false;
+    SetInt("g_has_inited_highway_scale_targets", 0);
+  }
   const int64_t due = g_apply_due.load(std::memory_order_acquire);
   if (!due) return;
   const auto since = std::chrono::steady_clock::now().time_since_epoch() - std::chrono::steady_clock::duration(due);
@@ -685,8 +751,12 @@ void OnMainFrame() {
     }
   }
   if (mods::ReapplyHighway()) {
-    if (remake) g_relane.store(0xF, std::memory_order_release);
-    RequestAction(remake ? 1 : 3);
+    if (GetInt("ghwor_menu_paused") == 1) {
+      if (remake) g_relane.store(0xF, std::memory_order_release);
+      RequestAction(remake ? 1 : 3);
+    } else if (remake) {
+      g_targets_old = true;
+    }
   }
 }
 
@@ -698,6 +768,7 @@ void Register(rex::ui::IUISystem& ui, const std::filesystem::path& options_path)
     g_options_path = options_path;
     rex::ui::GameMenuConfig config;
     config.build = BuildPage;
+    config.opening = [](rex::u32 user) { g_opener = user; };
     config.condition = PauseShown;
     config.hint = PauseShown;
     config.closed = Closed;

@@ -103,3 +103,14 @@ inline int _wdupenv_s(wchar_t** value, std::size_t* length, const wchar_t*) {
   *length = 0;
   return 0;
 }
+
+// The launcher's texts ask for the system's language; the game always names one itself.
+#ifndef PRIMARYLANGID
+#define PRIMARYLANGID(id) ((id) & 0x3FF)
+#define LANG_ENGLISH 0x09
+#define LANG_GERMAN 0x07
+#define LANG_SPANISH 0x0A
+#define LANG_FRENCH 0x0C
+#define LANG_ITALIAN 0x10
+inline unsigned short GetUserDefaultUILanguage() { return 0x0409; }
+#endif

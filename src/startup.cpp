@@ -353,6 +353,11 @@ constexpr Default kDefaults[] = {
 #else
     {"ghwor.skip_intro", "false"},
 #endif
+    // The launcher's settings inside the game (src/settings_menu.cpp, docs/technical/settings-menu.md).
+    {"ghwor.settings_menu", "true"},
+    // The other players join at the bottom of the main menu (src/player_slots.cpp, docs/technical/player-slots.md).
+    // false = as on the console, on the game's own screens.
+    {"ghwor.player_slots", "true"},
     // The online menus as on the PlayStation 3, as online play here is through Steam (src/online_text.cpp): "FIND ONLINE
     // PLAYERS" and the band lobby's other texts that name Xbox LIVE in the game's PS3 words (in the game's language), and
     // no Xbox LIVE Party item in Options (the console's party chat); with online play, no question about Facebook and
@@ -447,6 +452,9 @@ constexpr Default kDefaults[] = {
     {"ghwor.highway_favorites", ""},
     {"ghwor.highway_dim", "off"},
     {"ghwor.highway_image_dims", ""},
+    // The notes' colours (src/gem_colors.cpp; the launcher's Customize > Highway): a profile's file in the user data's
+    // GemColors folder, one of the disc's own sets ("<pink>", ...), or empty for the game's.
+    {"ghwor.gem_colors", ""},
     // The mouse cursor hidden over the game after 2 seconds without moving it (SDK 0.13's cursor timeout; before it the
     // fork's cursor_auto_hide and cursor_auto_hide_ms). 0 = always shown.
     {"ui.cursor_timeout", "2"},

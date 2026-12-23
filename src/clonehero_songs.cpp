@@ -26,6 +26,13 @@
 //                           banks made from the one Ogg Vorbis inside the package:
 //   package=<host path>  package_size=<bytes>  extents=<offset>+<size>,...   the package and where the Ogg is in it
 //   mix=<stem>|<channel>:<left>:<right>,...    the Ogg's channels that play in each stem's place
+//   source=wtde             a song made for Guitar Hero World Tour: Definitive Edition (local_docs/194): in the list's
+//                           "WT:DE" source; its banks are the game's own kind already (FSB4, MP3), read from the
+//                           player's folder and encrypted with the new name's key as the game reads them:
+//   bank=<1|2|3|preview>|<host path>|<size>[|<name>]   a bank; <name>: it is encrypted, with this name's key
+//   volume_db=-1.5  countoff=hihat01  vocals_scroll_speed=1.2  thin_8=1 180  thin_16=1 120   the song's own entry in
+//                           World Tour's list (the song's volume, its count-off's sound, how fast its lyrics go, the
+//                           tempos between which the highway shows the eighths' and the sixteenths' lines)
 // Nothing is copied into the game's data: the files are a read-only tree of ours (rex::filesystem::IFileSystemProvider)
 // laid over game: before the title loads, so the game finds them where it finds its own disc songs'. A disc song's pak
 // is data\compressed\songs\<name>_song.pak.xen (CHNK-compressed, listed in the disc's compress.toc); a song the toc
@@ -73,6 +80,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -85,6 +93,7 @@
 #include <shared_mutex>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -120,6 +129,13 @@ struct Song {
     uint64_t packed_size = 0;  // compressed on the host: the size the game sees (0: as it is)
   };
   std::vector<File> files;
+  struct SongBank {
+    std::string suffix;  // 1, 2, 3 or preview
+    std::filesystem::path host;
+    uint64_t size = 0;
+    std::string encrypted;  // the name whose key it is encrypted with (none: it is not)
+  };
+  std::vector<SongBank> banks;       // a WT:DE song's
   clonehero_audio::SongAudio audio;  // the song's own audio files (stem=<name>|<path>), its banks made from them
   std::string Get(const std::string& key) const {
     const auto it = fields.find(key);
@@ -135,9 +151,28 @@ std::mutex g_mutex;
 std::vector<Song> g_songs;  // the library read by CreateProvider, used by Register
 std::unordered_set<uint32_t> g_keys;  // their keys (Register)
 
-// Our props structs (clonehero_songlist_props, rockband_songlist_props) and their songs' components by key, made once by
-// Register and only read afterwards.
-constexpr int kPropsStructs = 3;
+// The sources: Clone Hero's songs, Rock Band's and World Tour: Definitive Edition's, each when it has any.
+struct Source {
+  const char *key, *name, *list, *props;  // the library's source=, the list's heading, our globals
+};
+constexpr Source kSources[] = {{"", "Clone Hero", "clonehero_songlist", "clonehero_songlist_props"},
+                               {"rockband", "Rock Band", "rockband_songlist", "rockband_songlist_props"},
+                               {"wtde", "WT:DE", "wtde_songlist", "wtde_songlist_props"},
+                               // A Guitar Hero III disc's (ps5/import/gh3_songs.py; song.ini's ghwor_game).
+                               {"gh3", "Guitar Hero III", "gh3disc_songlist", "gh3disc_songlist_props"}};
+
+// A song's place in kSources; a source this version does not know is not listed (-1).
+int SourceOf(const Song& song) {
+  const std::string key = song.Get("source");
+  for (size_t k = 0; k < std::size(kSources); ++k) {
+    if (key == kSources[k].key) return int(k);
+  }
+  return -1;
+}
+
+// Our props structs (the sources' props) and their songs' components by key, made once by Register and only read
+// afterwards.
+constexpr int kPropsStructs = int(std::size(kSources));
 std::array<std::atomic<uint32_t>, kPropsStructs> g_props{};
 std::array<std::unordered_map<uint32_t, uint32_t>, kPropsStructs> g_props_index;  // the last component of a key
 std::array<std::unordered_map<uint32_t, uint32_t>, kPropsStructs> g_props_first;  // the first
@@ -212,6 +247,16 @@ std::vector<Song> ReadLibrary(const std::filesystem::path& path) {
       if (bar == std::string::npos) continue;
       const std::u8string host(value.begin() + bar + 1, value.end());
       songs.back().audio.stems[value.substr(0, bar)].path = std::filesystem::path(host);
+    } else if (key == "bank") {
+      std::vector<std::string> parts;
+      for (size_t a = 0; a <= value.size();) {
+        const size_t b = std::min(value.find('|', a), value.size());
+        parts.push_back(value.substr(a, b - a));
+        a = b + 1;
+      }
+      if (parts.size() < 3) continue;
+      songs.back().banks.push_back({parts[0], std::filesystem::path(std::u8string(parts[1].begin(), parts[1].end())),
+                                    std::strtoull(parts[2].c_str(), nullptr, 10), parts.size() > 3 ? parts[3] : ""});
     } else if (key == "stem_part") {
       const size_t bar = value.find('|'), bar2 = bar == std::string::npos ? bar : value.find('|', bar + 1);
       if (bar2 == std::string::npos) continue;
@@ -313,6 +358,24 @@ class LibraryProvider final : public fs::IFileSystemProvider {
         return nullptr;
       }
       return std::make_unique<MemoryReader>(std::move(raw));
+    });
+  }
+  // A song's bank as another game's file has it: encrypted with `name`'s key as it is read (`encrypted`: the name whose
+  // key the file is encrypted with). Not opened here, as AddPacked's.
+  void AddBank(const std::string& name, const std::filesystem::path& host, uint64_t size, const std::string& encrypted) {
+    AddMade("data\\music\\" + name + ".fsb.xen", size, [=]() -> std::unique_ptr<fs::IFileReader> {
+      std::FILE* file = _wfopen(host.c_str(), L"rb");
+      if (!file) return nullptr;
+      _fseeki64(file, 0, SEEK_END);
+      if (uint64_t(_ftelli64(file)) != size) {
+        const std::u8string path = host.u8string();
+        REXLOG_WARN("[clone hero] {}: {} has changed: the launcher must scan the songs again", name,
+                    std::string(path.begin(), path.end()));
+        std::fclose(file);
+        return nullptr;
+      }
+      return std::make_unique<BankFileReader>(file, size, clonehero_audio::BankKey(name),
+                                              encrypted.empty() ? std::string() : clonehero_audio::BankKey(encrypted));
     });
   }
   // A file made by `open` at each opening, `size` bytes.
@@ -424,6 +487,39 @@ class LibraryProvider final : public fs::IFileSystemProvider {
     std::mutex mutex_;
   };
 
+  // A bank read from the host and encrypted with a key (GH5's scheme: each byte XORed with the key's, its bits then
+  // reversed), decrypted with another first when the file is encrypted.
+  class BankFileReader final : public fs::IFileReader {
+   public:
+    BankFileReader(std::FILE* file, uint64_t size, std::string key, std::string file_key)
+        : file_(file, size), key_(std::move(key)), file_key_(std::move(file_key)) {
+      for (int i = 0; i < 256; ++i) {
+        for (int bit = 0; bit < 8; ++bit) reversed_[size_t(i)] |= uint8_t((i >> bit & 1) << (7 - bit));
+      }
+    }
+    uint64_t GetSize() const override { return file_.GetSize(); }
+    rex::Result<size_t> Read(std::span<uint8_t> buffer, uint64_t offset) override {
+      rex::Result<size_t> got = file_.Read(buffer, offset);
+      if (!got) return got;
+      size_t k = size_t(offset % key_.size()), f = file_key_.empty() ? 0 : size_t(offset % file_key_.size());
+      for (size_t i = 0; i < *got; ++i) {
+        uint8_t b = buffer[i];
+        if (!file_key_.empty()) {
+          b = uint8_t(reversed_[b] ^ uint8_t(file_key_[f]));
+          if (++f == file_key_.size()) f = 0;
+        }
+        buffer[i] = reversed_[uint8_t(b ^ uint8_t(key_[k]))];
+        if (++k == key_.size()) k = 0;
+      }
+      return got;
+    }
+
+   private:
+    HostReader file_;
+    const std::string key_, file_key_;
+    std::array<uint8_t, 256> reversed_{};
+  };
+
   static fs::FileStat Describe(const Entry& e) {
     fs::FileStat info;
     info.name = e.name;
@@ -465,16 +561,24 @@ uint32_t SongProps(uint8_t* base, Arena& arena, const Song& song, uint32_t chall
   s.Add(QbKey("flags"), kTypeInteger, 0);
   s.Add(QbKey("leaderboard"), kTypeInteger, 0);
   s.Add(QbKey("original_artist"), kTypeInteger, 1);
-  s.Add(QbKey("thin_fretbar_8note_params_low_bpm"), kTypeInteger, 1);
-  s.Add(QbKey("thin_fretbar_8note_params_high_bpm"), kTypeInteger, 150);
-  s.Add(QbKey("thin_fretbar_16note_params_low_bpm"), kTypeInteger, 1);
-  s.Add(QbKey("thin_fretbar_16note_params_high_bpm"), kTypeInteger, 120);
+  for (const auto& [line, name, low, high] : {std::tuple{"thin_8", "thin_fretbar_8note_params_", 1, 150},
+                                              std::tuple{"thin_16", "thin_fretbar_16note_params_", 1, 120}}) {
+    int from = low, to = high;  // the song's own (a WT:DE song's) or the usual ones
+    if (const std::string own = song.Get(line); std::sscanf(own.c_str(), "%d %d", &from, &to) != 2) from = low, to = high;
+    s.Add(QbKey(std::string(name) + "low_bpm"), kTypeInteger, uint32_t(from));
+    s.Add(QbKey(std::string(name) + "high_bpm"), kTypeInteger, uint32_t(to));
+  }
   // The drum kit's sounds: WoR's generic kit (a song's own kick / snare are paks of its name, data\compressed\pak\
   // <name>_kick.pak.xen, which our songs do not have).
   for (const char* piece : {"cymbal", "drum_kit", "hihat", "kick", "snare", "tom1", "tom2"}) {
     s.Add(QbKey(piece), kTypeString, GuestString(base, arena, "ModernRock"));
   }
-  s.Add(QbKey("overall_song_volume"), kTypeFloat, 0);
+  auto number = [&](const char* line) { return std::bit_cast<uint32_t>(float(std::atof(song.Get(line).c_str()))); };
+  s.Add(QbKey("overall_song_volume"), kTypeFloat, number("volume_db"));
+  if (!song.Get("vocals_scroll_speed").empty()) {
+    s.Add(QbKey("vocals_scroll_speed"), kTypeFloat, number("vocals_scroll_speed"));
+  }
+  if (!song.Get("countoff").empty()) s.Add(QbKey("countoff"), kTypeString, GuestString(base, arena, song.Get("countoff")));
   if (challenges) s.Add(QbKey("challenge_props"), kTypeStruct, challenges);
   return s.address();
 }
@@ -484,6 +588,9 @@ void AddSongFiles(LibraryProvider& provider, Song& song) {
   for (const Song::File& file : song.files) {
     if (file.packed_size) provider.AddPacked(file.game_path, file.host, file.packed_size);
     else provider.AddFile(file.game_path, file.host);
+  }
+  for (const Song::SongBank& bank : song.banks) {
+    provider.AddBank(song.id + "_" + bank.suffix, bank.host, bank.size, bank.encrypted);
   }
   if (song.audio.empty()) return;
   // The launcher's index gives the rate, the length and the gain: the files are not opened at the start.
@@ -603,17 +710,6 @@ std::vector<uint32_t> FourLaneSongs() {
   return keys;
 }
 
-namespace {
-struct Source {
-  const char *key, *name, *list, *props;  // the library's source=, the list's heading, our globals
-};
-constexpr Source kSources[] = {{"", "Clone Hero", "clonehero_songlist", "clonehero_songlist_props"},
-                                      {"rockband", "Rock Band", "rockband_songlist", "rockband_songlist_props"},
-                                      // A Guitar Hero III disc's (ps5/import/gh3_songs.py; song.ini's ghwor_game).
-                                      {"gh3", "Guitar Hero III", "gh3disc_songlist", "gh3disc_songlist_props"}};
-static_assert(std::size(kSources) == kPropsStructs);
-}  // namespace
-
 int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
   std::lock_guard lock(g_mutex);
   if (g_songs.empty() || !base || !memory) return 0;
@@ -634,7 +730,6 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
     const uint32_t c = like_struct ? Component(base, like_struct, QbKey("challenge_props")) : 0;
     challenges = c && base[c + 2] == kTypeStruct ? L32(base, c + 8) : 0;
   }
-  // The sources: Clone Hero's songs and Rock Band's, each when it has any.
   for (size_t k = 0; k < std::size(kSources); ++k) {
     const Source& kind = kSources[k];
     StructBuilder props(base, arena);
@@ -681,7 +776,7 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
       if (song.Get("source") == "gh3") continue;  // one row, as another game of the song list
       song_lists::Song place;
       place.checksum = QbKey(song.id);
-      place.source = song.Get("source") == "rockband" ? 1 : 0;
+      place.source = SourceOf(song);
       const std::string list = song.Get("list");
       for (size_t a = 0; a <= list.size() && !list.empty();) {
         const size_t b = std::min(list.find('|', a), list.size());

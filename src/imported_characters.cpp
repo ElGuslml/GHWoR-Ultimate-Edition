@@ -51,10 +51,14 @@
 #include <vector>
 
 #include "clonehero_songs.h"
+#include "gem_colors.h"
 #include "guest_qb.h"
 #include "imported_edits.h"
 #include "imported_scripts.h"
+#include "player_gem_colors.h"
 #include "imported_venues.h"
+#include "player_slots.h"
+#include "settings_menu.h"
 #include "qb_script.h"
 #include "song_sources.h"
 #include "custom_settings.h"
@@ -2070,11 +2074,14 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
   for (const qb::Script& s : scripts) need += 12 + ((uint32_t(s.body.size()) + 3) & ~3u) + 20;
   need += 6 * 20 + 16;  // ghwor_jump_source, _page, _from, _to, _depth, _stack
-  need += 7 * 20;       // ghwor_menu_hide, _action, _paused, _lyrics_x, _y, _scale, ghwor_lyrics_highway_id
+  need += 8 * 20;  // ghwor_menu_hide, _action, _paused, _lyrics_x, _y, _scale, ghwor_lyrics_highway_id, ghwor_music_started
+  need += 20 + 16;  // ghwor_venue_bag, an empty struct
   need += 4 * 20 + 8 + 12 * 16 + 2048;  // the search's globals and texts (SongSearchTexts)
   need += custom_settings::GlobalsBytes();  // Custom Settings (src/custom_settings.cpp)
   need += wor_venues::GlobalsBytes();       // the game's venues switched off (src/venues.cpp)
   need += 5 * 20;                           // ghwor_phone_fresh, _random_draws, _stage_each_song, _stage_auto, _all_stages
+  need += ghwor::player_slots::GlobalsBytes();  // the main menu's players (src/player_slots.cpp)
+  need += ghwor::settings_menu::GlobalsBytes();  // the item of Options (src/settings_menu.cpp)
   const uint32_t block = memory->SystemHeapAlloc(need);
   if (!block) return 0;
   Arena arena(base, block, need);
@@ -2097,6 +2104,16 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
       !SetGlobal(base, arena, QbKey("ghwor_menu_lyrics_scale"), kTypeFloat, 0x3F800000) ||
       !SetGlobal(base, arena, QbKey("ghwor_lyrics_highway_id"), kTypeName, QbKey("none"))) {
     REXLOG_WARN("[ingame menu] ghwor_menu_hide not made: the pause stays shown under the panel");
+  }
+  // The song's music started (start_gem_scroller makes it 0, begin_song_after_intro 1 at SongAudioPlay): the lyrics'
+  // display is made hidden before it (src/imported_scripts.cpp, PatchLyricsSize). 1 until a song starts.
+  if (!SetGlobal(base, arena, QbKey("ghwor_music_started"), kTypeInteger, 1)) {
+    REXLOG_WARN("[lyrics] ghwor_music_started not made: the lyrics show from the song's intro");
+  }
+  // The random venue's round (our ghwor_venue_draw_*, local_docs/191): the venues drawn since every one last had its
+  // turn, {<LevelZones key> = 1}.
+  if (!SetGlobal(base, arena, QbKey("ghwor_venue_bag"), kTypeStruct, StructBuilder(base, arena).address())) {
+    REXLOG_WARN("[venues] ghwor_venue_bag not made: the random venue draws as the game does");
   }
   // The song list's search (src/song_search.cpp; our ghwor_song_search_*): its state and its texts in the game's
   // language.
@@ -2136,6 +2153,10 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   custom_settings::SetGlobals(base, arena);
   // The game's own venues switched off in the launcher (src/venues.cpp; our is_venue_unlocked).
   wor_venues::SetGlobals(base, arena);
+  // The players who joined on the main menu (src/player_slots.cpp; our ghwor_slots_*).
+  ghwor::player_slots::SetGlobals(base, arena);
+  // The launcher's settings in the game's Options (src/settings_menu.cpp; our ghwor_open_settings).
+  ghwor::settings_menu::SetGlobals(base, arena);
   {
     std::vector<uint32_t> strings;
     for (const std::string& m : manifests) strings.push_back(GuestString(base, arena, m));
@@ -2296,6 +2317,9 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   }
   // The names and icons the downloadable content gives the disc's sources (src/song_sources.cpp).
   song_sources::Apply(base, SystemHeap());
+  // The notes' colours (src/gem_colors.cpp): the game makes its materials from the scripts' sets after this.
+  ghwor::gem_colors::Apply(base);
+  ghwor::player_gem_colors::Prepare(base);
   std::vector<std::string> present;
   if (ghwor::GetSettings().imported_characters.Get()) {
     for (const char* name : kOurArchives) {

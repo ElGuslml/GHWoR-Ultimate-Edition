@@ -6,6 +6,9 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <vector>
+
+#include <rex/ui/game_menu.h>
 
 namespace rex::ui {
 class IUISystem;
@@ -30,6 +33,19 @@ void RequestAction(int action);
 void SaveOptions(std::map<std::string, std::string> values);
 // A setting (its name without "ghwor.") changed on the phone page: shown at once, as after a change in the menu.
 void Apply(std::string_view name);
+
+// The launcher's options file as it is: each key's value as text, without quotes.
+std::map<std::string, std::string> ReadOptions();
+
+// For the settings menu (src/settings_menu.cpp). Whether a song's pause shows, on this PC alone.
+bool SongPaused();
+// Everyone's highway picture and its darkening, the launcher's; empty without pictures. What they change is written by
+// Save.
+std::vector<rex::ui::GameMenuRow> PictureRows(uint32_t language);
+void Save();
+// A setting of the highway changed: applied to the paused song's highways, else from the next song on.
+enum class Highway { kShape, kLook, kLyrics };
+void ApplyHighway(Highway what);
 
 // Once a frame on the game's main thread (GHWoRMainFrameHook): the panel's changes of the highway's shape and look
 // made in the script globals, then the highways made again.

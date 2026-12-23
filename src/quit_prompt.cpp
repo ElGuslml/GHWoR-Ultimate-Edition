@@ -21,6 +21,7 @@
 
 #include "quit_prompt.h"
 
+#include "player_slots.h"
 #include "players.h"
 
 #include <rex/logging/log_category.h>
@@ -36,6 +37,7 @@ namespace {
 
 constexpr uint32_t kElementTable = 0x829A8854;  // the screen elements' table object (a pointer)
 constexpr uint32_t kMainMenuContainer = 0x55074978;  // GH5's 0xA7988D2C
+constexpr uint32_t kPlayMenu = 0xD84DF594;  // QBKey("mainmenu_play_id"), the main menu's Play
 constexpr uint32_t kDialogBox = 0xCC5FECBC;  // QBKey("dialog_box_container")
 
 // The UI system that shows the prompt (RegisterQuitPrompt; null before it). The app stops the title before the UI
@@ -103,6 +105,7 @@ void GHWoRQuitPromptHook() {
     last_state = state;
   }
   ghwor::UpdatePressWindow(dialog);
+  ghwor::player_slots::Update(main_menu, FindElement(base, kPlayMenu) != 0, dialog);
   if (main_menu && !dialog) {
     if (rex::ui::IUISystem* ui = g_ui.load(std::memory_order_acquire)) {
       ui->OfferQuitPrompt();

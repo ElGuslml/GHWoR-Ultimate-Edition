@@ -112,6 +112,12 @@ void GHWoRControllerPortHook(PPCRegister& r3) {
 
 namespace ghwor {
 
+namespace {
+bool g_press_window_done = false;  // the main thread's
+}  // namespace
+
+bool PressWindowDone() { return g_press_window_done; }
+
 void UpdatePressWindow(bool dialog) {
   // kPaused: a dialog box takes the presses, and the window comes back after it.
   enum class Window { kWaiting, kOpen, kPaused, kDone };
@@ -123,6 +129,7 @@ void UpdatePressWindow(bool dialog) {
   }
   if (!ghwor::GetSettings().profile_follows_press.Get()) {
     window = Window::kDone;
+    g_press_window_done = true;
     return;
   }
   const bool open = window == Window::kOpen;
@@ -135,6 +142,7 @@ void UpdatePressWindow(bool dialog) {
     if (pressed != 0) {
       SetPrimaryPressWindow(false);
       window = Window::kDone;
+      g_press_window_done = true;
       REXLOG_INFO("[players] the first press is user 0's, the profile's (buttons {:04X})", pressed);
       return;
     }

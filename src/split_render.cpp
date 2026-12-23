@@ -21,10 +21,20 @@
 // (468 and 416 in turn before), 0 failed draws, SMAA on both of each frame's scene copies (1200 in 600 frames, was
 // 900); at 160 FPS with a 3440x1440 internal resolution 155-159 FPS, the process 2.60 cores (was 1.74), NativeXRenderer's
 // thread 80 % of a core (was 44 %), the GPU about 65 % (was about 42 %).
+//
+// The band (ghwor_band_every_frame, on; only with the option above). The game poses two of the band's members in the even
+// frames and two in the odd ones: create_band_member gives musician1 and musician2 only_animate_on_frames = even, the
+// other two odd, kept at +140 of the animation tree (every other character: all). sub_8245E828 turns it into the mark at
+// +0x44 in each frame, and the pose and the cloth wait for that mark, while the tree's clock runs in every frame. With the
+// scene drawn once in two frames that is a new pose for every image. Drawn in every frame, the camera and the venue moved
+// each time and a member every second one: at 160 FPS a close guitarist went 9, 20, 10, 21 pixels between captures three
+// frames apart. So even and odd are read as all.
 
 #include "settings.h"
 #include <rex/logging/log_category.h>
 #include <rex/kernel/title_runtime.h>
+#include <rex/ppc/context.h>
+#include <rex/ppc/hook.h>
 
 #include <cstdint>
 #include <cstring>
@@ -35,6 +45,11 @@ namespace {
 // The split render mode (+1896) in the render thread's copy of the render state and in the main thread's.
 constexpr uint32_t kRenderModeRender = 0x829BBAB8;
 constexpr uint32_t kRenderModeMain = 0x829C0FD8;
+
+// only_animate_on_frames' values: the frames an animation tree is posed in.
+constexpr uint32_t kPoseEven = 0x30BFE08D;
+constexpr uint32_t kPoseOdd = 0x087BA112;
+constexpr uint32_t kPoseAll = 0xC4E78E22;
 
 uint8_t* GuestBase() {
   rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
@@ -65,4 +80,16 @@ void GHWoRSplitRenderHook() {
   const uint32_t off = 0;
   std::memcpy(base + kRenderModeMain, &off, 4);
   std::memcpy(base + kRenderModeRender, &off, 4);
+}
+
+// [[midasm_hook]] 0x8245E934 (sub_8245E828, an animation tree's mark for this frame): r11 = the tree's
+// only_animate_on_frames, just loaded from +140.
+void GHWoRBandPoseHook(PPCRegister& r11) {
+  if (r11.u32 != kPoseEven && r11.u32 != kPoseOdd) {
+    return;
+  }
+  const auto& settings = ghwor::GetSettings();
+  if (settings.scene_every_frame.Get() && settings.band_every_frame.Get()) {
+    r11.u64 = kPoseAll;
+  }
 }

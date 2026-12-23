@@ -5,9 +5,9 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd); game=$(cd "$here/../.." && pwd); L=$game/recomp_launcher
 out=${1:-$here/out}; mkdir -p "$out"
 CXX=${CXX:-clang++}; CC=${CC:-clang}; SDK=${REXGLUE_SDK:-$game/../rexglue-sdk}; J=${JOBS:-4}
-inc="-I$here/compat -I$L -I$L/guitar_hero -I$game/launcher -I$game/src -I$game/res -I$L/thirdparty/stb -I$L/thirdparty/meshoptimizer -I$L/thirdparty/dr_libs -I$L/thirdparty/opus/include"
-src=$(ls "$L"/guitar_hero/*.cpp | grep -vE '/page_|character_preview|drum_ai|gh_options|guitar_hero/guitar_hero\.cpp|guitar_hero/highway\.cpp')
-src="$src $L/iso.cpp $L/dlc.cpp $L/thirdparty/meshoptimizer/simplifier.cpp $L/thirdparty/meshoptimizer/allocator.cpp $here/compat/windows.cpp $here/main.cpp"
+inc="-I$here/compat -I$L -I$L/include -I$L/src -I$L/src/core -I$L/src/services -I$L/modules/guitar_hero -I$game/launcher -I$game/src -I$game/res -I$L/thirdparty/stb -I$L/thirdparty/meshoptimizer -I$L/thirdparty/dr_libs -I$L/thirdparty/opus/include"
+src=$(ls "$L"/modules/guitar_hero/*.cpp | grep -vE '/page_|character_preview|drum_ai|gh_options|guitar_hero/guitar_hero\.cpp|guitar_hero/highway\.cpp|highway_render|highway_scene|gem_profiles')
+src="$src $L/src/services/iso.cpp $L/src/services/dlc.cpp $L/thirdparty/meshoptimizer/simplifier.cpp $L/thirdparty/meshoptimizer/allocator.cpp $here/compat/windows.cpp $here/main.cpp"
 [ -f "$L/thirdparty/stb/stb_image.h" ] || inc="$inc -I$SDK/thirdparty/stb"
 rule() { objects="$objects $1"; printf '%s: %s\n\t%s\n' "$1" "$2" "$3" >>"$out/rules.mk"; }
 objects=; : >"$out/rules.mk"

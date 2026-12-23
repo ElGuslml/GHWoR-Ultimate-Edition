@@ -1,7 +1,195 @@
-diff --git a/dlc.cpp b/dlc.cpp
+diff --git a/modules/guitar_hero/clonehero_import.cpp b/modules/guitar_hero/clonehero_import.cpp
+index 2d29780..e985fad 100644
+--- a/modules/guitar_hero/clonehero_import.cpp
++++ b/modules/guitar_hero/clonehero_import.cpp
+@@ -4,7 +4,11 @@
+ #include "clonehero_import.h"
+ 
+ #include <windows.h>
++#ifdef _WIN32
+ #include <winioctl.h>
++#else
++#include <sys/stat.h>
++#endif
+ 
+ #include <algorithm>
+ #include <array>
+@@ -1940,7 +1944,7 @@ std::string PakFileOf(const Block& b) {
+   const size_t bar = file.find('|');
+   if (bar == std::string::npos) return b.Get("id") + "_song.pak.xen";
+   std::string host = file.substr(bar + 1, file.find('|', bar + 1) - bar - 1);
+-  if (host.starts_with("charts\\")) host.erase(0, 7);
++  if (host.starts_with("charts\\") || host.starts_with("charts/")) host.erase(0, 7);
+   return host;
+ }
+ 
+@@ -2648,6 +2652,7 @@ void Make(Work& w, const fs::path& charts, const DrumScan& scan, WtdeTools& tool
+   b.Add("title", OneLine(title));
+   b.Add("artist", OneLine(named("artist", "artist")));
+   b.Add("album", OneLine(named("album", "album")));
++  if (LowerAscii(Get(w.ini, "ghwor_game")) == "gh3") b.Add("source", "gh3");  // the song list's Guitar Hero III
+   b.Add("charter", OneLine(named(Get(w.ini, "charter").empty() ? "frets" : "charter", "charter")));
+   b.Add("playlist", OneLine(w.playlist));
+   b.Add("year", year);
+@@ -2781,6 +2786,22 @@ bool FindWtde(Work& w) {
+   return true;
+ }
+ 
++// The song of a .sng file under `root`.
++void AddSng(const fs::path& root, const fs::path& path, std::vector<Work>& works) {
++  Work sng;
++  sng.folder = path;
++  if (std::optional<SngFile> file = ReadSng(path); file && (file->files.count("notes.chart") || file->files.count("notes.mid"))) {
++    const fs::path relative = path.parent_path().lexically_relative(root);
++    if (!relative.empty() && relative != ".") sng.playlist = Utf8Of(*relative.begin());
++    sng.ini.insert(file->metadata.begin(), file->metadata.end());
++    for (auto& [inside, span] : file->files) sng.files.emplace(inside, std::move(span));
++  } else {
++    sng.LeaveOut("sng");
++    sng.out->title = Utf8Of(path.stem());
++  }
++  works.push_back(std::move(sng));
++}
++
+ // Every folder under `root` with a chart, every song of a Rock Band package or songs.dta and every .sng file.
+ // `categories`: World Tour: Definitive Edition's categories found, their names by their checksum.
+ void Find(const fs::path& root, std::vector<Work>& works, std::set<std::wstring>& seen, const std::atomic<bool>* cancel,
+@@ -2810,18 +2831,7 @@ void Find(const fs::path& root, std::vector<Work>& works, std::set<std::wstring>
+       const std::string name = LowerAscii(Utf8Of(it->path().filename()));
+       if (!only.empty() && PathKey(only) != PathKey(dir) && PathKey(it->path()) != PathKey(only)) continue;
+       if (name.size() > 4 && name.substr(name.size() - 4) == ".sng") {
+-        Work sng;
+-        sng.folder = it->path();
+-        if (std::optional<SngFile> file = ReadSng(it->path()); file && (file->files.count("notes.chart") || file->files.count("notes.mid"))) {
+-          const fs::path relative = dir.lexically_relative(root);
+-          if (!relative.empty() && relative != ".") sng.playlist = Utf8Of(*relative.begin());
+-          sng.ini.insert(file->metadata.begin(), file->metadata.end());
+-          for (auto& [inside, span] : file->files) sng.files.emplace(inside, std::move(span));
+-        } else {
+-          sng.LeaveOut("sng");
+-          sng.out->title = Utf8Of(it->path().stem());
+-        }
+-        works.push_back(std::move(sng));
++        AddSng(root, it->path(), works);
+         continue;
+       }
+       if ((only.empty() || PathKey(only) != PathKey(dir)) && (name == "songs.dta" || MayBePackage(name, *it))) {
+@@ -3153,12 +3163,14 @@ void SummarizeSongs(const std::vector<Work>& works, const std::vector<const Bloc
+ // What the kept rates are of: the processor, the graphics card the AI runs on and the detectors.
+ std::string DrumRatesKey() {
+   std::string processor;
++#ifdef _WIN32
+   wchar_t name[128] = {};
+   DWORD size = sizeof name;
+   if (RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"ProcessorNameString",
+                    RRF_RT_REG_SZ, nullptr, name, &size) == ERROR_SUCCESS) {
+     processor = Plain(NarrowOf(name));
+   }
++#endif
+   return OneLine(processor + ", " + std::to_string(HardwareThreads()) + " threads; " + DrumAiAdapter() + "; plain " +
+                  std::to_string(kDrumHitsVersion) + ", ai " + std::to_string(kDrumHitsAiVersion));
+ }
+@@ -3278,6 +3290,10 @@ struct Drive {
+ 
+ Drive DriveOf(const fs::path& dir) {
+   Drive d;
++#ifndef _WIN32
++  struct stat info {};
++  if (::stat(dir.c_str(), &info) == 0) d.key = Hex16(uint64_t(info.st_dev)).substr(8);
++#else
+   wchar_t volume[MAX_PATH] = {};
+   if (!GetVolumePathNameW(dir.c_str(), volume, MAX_PATH)) return d;
+   DWORD serial = 0;
+@@ -3299,18 +3315,21 @@ Drive DriveOf(const fs::path& dir) {
+       CloseHandle(h);
+     }
+   }
++#endif
+   return d;
+ }
+ 
+ // What the kept rates are of: the processor and its threads.
+ std::string ScanRatesKey() {
+   std::string processor;
++#ifdef _WIN32
+   wchar_t name[128] = {};
+   DWORD size = sizeof name;
+   if (RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"ProcessorNameString",
+                    RRF_RT_REG_SZ, nullptr, name, &size) == ERROR_SUCCESS) {
+     processor = Plain(NarrowOf(name));
+   }
++#endif
+   return OneLine(processor + ", " + std::to_string(HardwareThreads()) + " threads");
+ }
+ 
+@@ -3412,7 +3431,7 @@ struct Found {
+ };
+ 
+ void FindSongs(Found& f, const std::vector<fs::path>& roots, const fs::path& folder, const fs::path& only,
+-               const std::atomic<bool>* cancel, CloneHeroResult& result) {
++               const std::atomic<bool>* cancel, CloneHeroResult& result, const std::vector<fs::path>& files = {}) {
+   f.before = ReadBlocks(folder / L"library.txt");
+   f.left = ReadLeftOuts(folder);
+   fs::path one = only;
+@@ -3432,7 +3451,10 @@ void FindSongs(Found& f, const std::vector<fs::path>& roots, const fs::path& fol
+       f.missing.push_back(PathKey(root));
+       continue;
+     }
+-    Find(root, f.works, seen, cancel, {}, &f.categories);
++    if (files.empty()) Find(root, f.works, seen, cancel, {}, &f.categories);
++    for (const fs::path& file : files) {
++      if (fs::is_regular_file(file, ec)) AddSng(root, file, f.works);
++    }
+     f.read.push_back(PathKey(root));
+     f.drives.push_back(DriveOf(root));
+     f.drive_of.resize(f.works.size(), int(f.drives.size()) - 1);
+@@ -3493,7 +3515,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
+     const fs::path charts = folder / L"charts";
+     if (!analysis) fs::create_directories(charts);
+     Found f;
+-    FindSongs(f, roots, folder, how.only, cancel, result);
++    FindSongs(f, roots, folder, how.only, cancel, result, how.files);
+     std::vector<Work>& works = f.works;
+     const fs::path& only = how.only;
+     const std::wstring only_key = [&] {
+@@ -3773,7 +3795,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
+     // The charts of songs that are gone.
+     std::error_code ec;
+     std::vector<fs::path> stale;
+-    for (fs::directory_iterator it(charts, ec), end; !ec && it != end; it.increment(ec)) {
++    for (fs::directory_iterator it(charts, ec), end; how.files.empty() && !ec && it != end; it.increment(ec)) {
+       const std::string name = LowerAscii(Utf8Of(it->path().filename()));
+       if (IsPakName(name) && !files.count(name)) stale.push_back(it->path());
+     }
+diff --git a/modules/guitar_hero/clonehero_import.h b/modules/guitar_hero/clonehero_import.h
+index 771ea29..d9fb4ea 100644
+--- a/modules/guitar_hero/clonehero_import.h
++++ b/modules/guitar_hero/clonehero_import.h
+@@ -259,6 +259,7 @@ struct CloneHeroScan {
+   bool drum_again = false;
+   std::filesystem::path only;
+   const CloneHeroChoice* choice = nullptr;  // none: everything that changed
++  std::vector<std::filesystem::path> files;  // the .sng files to look at, and nothing else (with `choice`; no chart is deleted then); none: every folder
+   std::function<void(const CloneHeroProgress&)> progress;
+   const std::atomic<bool>* cancel = nullptr;
+ };
+diff --git a/modules/guitar_hero/dlc_index.cpp b/modules/guitar_hero/dlc_index.cpp
+index 4017978..102a34b 100644
+--- a/modules/guitar_hero/dlc_index.cpp
++++ b/modules/guitar_hero/dlc_index.cpp
+@@ -170,7 +170,7 @@ std::string Fingerprint(const std::vector<fs::path>& sources, const fs::path& pa
+   auto stamp = [&out](const fs::path& p) {
+     std::error_code ec;
+     const uintmax_t size = fs::file_size(p, ec);
+-    const auto time = fs::last_write_time(p, ec).time_since_epoch().count();
++    const auto time = int64_t(fs::last_write_time(p, ec).time_since_epoch().count());
+     out += U8(p) + "|" + std::to_string(size) + "|" + std::to_string(time) + "\n";
+   };
+   stamp(pab);
+diff --git a/src/services/dlc.cpp b/src/services/dlc.cpp
 index b5e15d2..11a8f32 100644
---- a/dlc.cpp
-+++ b/dlc.cpp
+--- a/src/services/dlc.cpp
++++ b/src/services/dlc.cpp
 @@ -22,7 +22,9 @@
  #include <utility>
  
@@ -27,198 +215,10 @@ index b5e15d2..11a8f32 100644
 +#endif
  
  }  // namespace launcher
-diff --git a/guitar_hero/clonehero_import.cpp b/guitar_hero/clonehero_import.cpp
-index 9c01688..73ef33a 100644
---- a/guitar_hero/clonehero_import.cpp
-+++ b/guitar_hero/clonehero_import.cpp
-@@ -4,7 +4,11 @@
- #include "clonehero_import.h"
- 
- #include <windows.h>
-+#ifdef _WIN32
- #include <winioctl.h>
-+#else
-+#include <sys/stat.h>
-+#endif
- 
- #include <algorithm>
- #include <array>
-@@ -1960,7 +1964,7 @@ std::string PakFileOf(const Block& b) {
-   const size_t bar = file.find('|');
-   if (bar == std::string::npos) return b.Get("id") + "_song.pak.xen";
-   std::string host = file.substr(bar + 1, file.find('|', bar + 1) - bar - 1);
--  if (host.starts_with("charts\\")) host.erase(0, 7);
-+  if (host.starts_with("charts\\") || host.starts_with("charts/")) host.erase(0, 7);
-   return host;
- }
- 
-@@ -2487,6 +2491,7 @@ void Make(Work& w, const fs::path& charts, const DrumScan& scan, bool analyze =
-   b.Add("title", OneLine(title));
-   b.Add("artist", OneLine(named("artist", "artist")));
-   b.Add("album", OneLine(named("album", "album")));
-+  if (LowerAscii(Get(w.ini, "ghwor_game")) == "gh3") b.Add("source", "gh3");  // the song list's Guitar Hero III
-   b.Add("charter", OneLine(named(Get(w.ini, "charter").empty() ? "frets" : "charter", "charter")));
-   b.Add("playlist", OneLine(w.playlist));
-   b.Add("year", year);
-@@ -2603,6 +2608,22 @@ bool MayBePackage(const std::string& name, const fs::directory_entry& file) {
-   return !ec && size > 0x10000;
- }
- 
-+// The song of a .sng file under `root`.
-+void AddSng(const fs::path& root, const fs::path& path, std::vector<Work>& works) {
-+  Work sng;
-+  sng.folder = path;
-+  if (std::optional<SngFile> file = ReadSng(path); file && (file->files.count("notes.chart") || file->files.count("notes.mid"))) {
-+    const fs::path relative = path.parent_path().lexically_relative(root);
-+    if (!relative.empty() && relative != ".") sng.playlist = Utf8Of(*relative.begin());
-+    sng.ini.insert(file->metadata.begin(), file->metadata.end());
-+    for (auto& [inside, span] : file->files) sng.files.emplace(inside, std::move(span));
-+  } else {
-+    sng.LeaveOut("sng");
-+    sng.out->title = Utf8Of(path.stem());
-+  }
-+  works.push_back(std::move(sng));
-+}
-+
- // Every folder under `root` with a chart, every song of a Rock Band package or songs.dta and every .sng file.
- void Find(const fs::path& root, std::vector<Work>& works, std::set<std::wstring>& seen, const std::atomic<bool>* cancel,
-           const fs::path& only = {}) {
-@@ -2628,18 +2649,7 @@ void Find(const fs::path& root, std::vector<Work>& works, std::set<std::wstring>
-       const std::string name = LowerAscii(Utf8Of(it->path().filename()));
-       if (!only.empty() && PathKey(only) != PathKey(dir) && PathKey(it->path()) != PathKey(only)) continue;
-       if (name.size() > 4 && name.substr(name.size() - 4) == ".sng") {
--        Work sng;
--        sng.folder = it->path();
--        if (std::optional<SngFile> file = ReadSng(it->path()); file && (file->files.count("notes.chart") || file->files.count("notes.mid"))) {
--          const fs::path relative = dir.lexically_relative(root);
--          if (!relative.empty() && relative != ".") sng.playlist = Utf8Of(*relative.begin());
--          sng.ini.insert(file->metadata.begin(), file->metadata.end());
--          for (auto& [inside, span] : file->files) sng.files.emplace(inside, std::move(span));
--        } else {
--          sng.LeaveOut("sng");
--          sng.out->title = Utf8Of(it->path().stem());
--        }
--        works.push_back(std::move(sng));
-+        AddSng(root, it->path(), works);
-         continue;
-       }
-       if ((only.empty() || PathKey(only) != PathKey(dir)) && (name == "songs.dta" || MayBePackage(name, *it))) {
-@@ -2959,12 +2969,14 @@ void SummarizeSongs(const std::vector<Work>& works, const std::vector<const Bloc
- // What the kept rates are of: the processor, the graphics card the AI runs on and the detectors.
- std::string DrumRatesKey() {
-   std::string processor;
-+#ifdef _WIN32
-   wchar_t name[128] = {};
-   DWORD size = sizeof name;
-   if (RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"ProcessorNameString",
-                    RRF_RT_REG_SZ, nullptr, name, &size) == ERROR_SUCCESS) {
-     processor = Plain(NarrowOf(name));
-   }
-+#endif
-   return OneLine(processor + ", " + std::to_string(HardwareThreads()) + " threads; " + DrumAiAdapter() + "; plain " +
-                  std::to_string(kDrumHitsVersion) + ", ai " + std::to_string(kDrumHitsAiVersion));
- }
-@@ -3084,6 +3096,10 @@ struct Drive {
- 
- Drive DriveOf(const fs::path& dir) {
-   Drive d;
-+#ifndef _WIN32
-+  struct stat info {};
-+  if (::stat(dir.c_str(), &info) == 0) d.key = Hex16(uint64_t(info.st_dev)).substr(8);
-+#else
-   wchar_t volume[MAX_PATH] = {};
-   if (!GetVolumePathNameW(dir.c_str(), volume, MAX_PATH)) return d;
-   DWORD serial = 0;
-@@ -3105,18 +3121,21 @@ Drive DriveOf(const fs::path& dir) {
-       CloseHandle(h);
-     }
-   }
-+#endif
-   return d;
- }
- 
- // What the kept rates are of: the processor and its threads.
- std::string ScanRatesKey() {
-   std::string processor;
-+#ifdef _WIN32
-   wchar_t name[128] = {};
-   DWORD size = sizeof name;
-   if (RegGetValueW(HKEY_LOCAL_MACHINE, L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0", L"ProcessorNameString",
-                    RRF_RT_REG_SZ, nullptr, name, &size) == ERROR_SUCCESS) {
-     processor = Plain(NarrowOf(name));
-   }
-+#endif
-   return OneLine(processor + ", " + std::to_string(HardwareThreads()) + " threads");
- }
- 
-@@ -3217,7 +3236,7 @@ struct Found {
- };
- 
- void FindSongs(Found& f, const std::vector<fs::path>& roots, const fs::path& folder, const fs::path& only,
--               const std::atomic<bool>* cancel, CloneHeroResult& result) {
-+               const std::atomic<bool>* cancel, CloneHeroResult& result, const std::vector<fs::path>& files = {}) {
-   f.before = ReadBlocks(folder / L"library.txt");
-   f.left = ReadLeftOuts(folder);
-   fs::path one = only;
-@@ -3237,7 +3256,10 @@ void FindSongs(Found& f, const std::vector<fs::path>& roots, const fs::path& fol
-       f.missing.push_back(PathKey(root));
-       continue;
-     }
--    Find(root, f.works, seen, cancel);
-+    if (files.empty()) Find(root, f.works, seen, cancel);
-+    for (const fs::path& file : files) {
-+      if (fs::is_regular_file(file, ec)) AddSng(root, file, f.works);
-+    }
-     f.read.push_back(PathKey(root));
-     f.drives.push_back(DriveOf(root));
-     f.drive_of.resize(f.works.size(), int(f.drives.size()) - 1);
-@@ -3294,7 +3316,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
-     const fs::path charts = folder / L"charts";
-     if (!analysis) fs::create_directories(charts);
-     Found f;
--    FindSongs(f, roots, folder, how.only, cancel, result);
-+    FindSongs(f, roots, folder, how.only, cancel, result, how.files);
-     std::vector<Work>& works = f.works;
-     const fs::path& only = how.only;
-     const std::wstring only_key = [&] {
-@@ -3573,7 +3595,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
-     // The charts of songs that are gone.
-     std::error_code ec;
-     std::vector<fs::path> stale;
--    for (fs::directory_iterator it(charts, ec), end; !ec && it != end; it.increment(ec)) {
-+    for (fs::directory_iterator it(charts, ec), end; how.files.empty() && !ec && it != end; it.increment(ec)) {
-       const std::string name = LowerAscii(Utf8Of(it->path().filename()));
-       if (IsPakName(name) && !files.count(name)) stale.push_back(it->path());
-     }
-diff --git a/guitar_hero/clonehero_import.h b/guitar_hero/clonehero_import.h
-index da914a7..b0f702b 100644
---- a/guitar_hero/clonehero_import.h
-+++ b/guitar_hero/clonehero_import.h
-@@ -257,6 +257,7 @@ struct CloneHeroScan {
-   bool drum_again = false;
-   std::filesystem::path only;
-   const CloneHeroChoice* choice = nullptr;  // none: everything that changed
-+  std::vector<std::filesystem::path> files;  // the .sng files to look at, and nothing else (with `choice`; no chart is deleted then); none: every folder
-   std::function<void(const CloneHeroProgress&)> progress;
-   const std::atomic<bool>* cancel = nullptr;
- };
-diff --git a/guitar_hero/dlc_index.cpp b/guitar_hero/dlc_index.cpp
-index 1d3936c..7e7cc50 100644
---- a/guitar_hero/dlc_index.cpp
-+++ b/guitar_hero/dlc_index.cpp
-@@ -168,7 +168,7 @@ std::string Fingerprint(const std::vector<fs::path>& sources, const fs::path& pa
-   auto stamp = [&out](const fs::path& p) {
-     std::error_code ec;
-     const uintmax_t size = fs::file_size(p, ec);
--    const auto time = fs::last_write_time(p, ec).time_since_epoch().count();
-+    const auto time = int64_t(fs::last_write_time(p, ec).time_since_epoch().count());
-     out += U8(p) + "|" + std::to_string(size) + "|" + std::to_string(time) + "\n";
-   };
-   stamp(pab);
-diff --git a/iso.cpp b/iso.cpp
+diff --git a/src/services/iso.cpp b/src/services/iso.cpp
 index 3f032d8..d9160d5 100644
---- a/iso.cpp
-+++ b/iso.cpp
+--- a/src/services/iso.cpp
++++ b/src/services/iso.cpp
 @@ -14,7 +14,13 @@
  #ifndef NOMINMAX
  #define NOMINMAX

@@ -251,3 +251,19 @@ game** (the Mac tests cover the conversion, the page and the scripts' compilatio
 **Build 31 (installed 2026-12-23, running):** the "Guitar Hero III" source, and 12,000 more items in each of the game's small pools (25 MB). They
 ran out one after another in long sessions ("[script pools] ... ran out"), last before the crash of build 28. Not proven as its cause.
 
+## Upstream 2.2.0 (build 36, compiled and staged, not installed)
+
+Branches `ps5-v2.2.0` (game) and `ps5-ghwor-v2.2.0` (SDK) hold a merge of upstream's tag v2.2.0 and its SDK (31c6649f). The
+content version is 02.002.0NN from here on, as `ps5/link-title.sh` takes it from the game's version.
+
+- `quickplay_choose_random_venue` takes one patch: `PatchVenueDraw` (upstream's fair draw) calls our `PatchRandomVenue`.
+- `src/hit_engine.cpp` keeps its times for each player now (`g_frame`); the Timing page's code reads them there.
+- `src/clonehero_songs.cpp`: upstream's `kSources` with our Guitar Hero III row; `AddSongFiles` adds WT:DE's banks too.
+- The launcher's files moved (`modules/guitar_hero`, `src/services`, `src/core`, `include`). An old copy beside the new one breaks
+  the build, as its headers are found first: move `recomp_launcher` aside on the build machine before a new version is copied.
+- `ghwor_launcher_texts` gives the settings menu its tables (`src/ps5/launcher_env.h` stands in for `_wdupenv_s`).
+- The new menus name OPTIONS and TOUCH PAD.
+- Not on a PS5: a highway picture for each player and the renderer's own graphics rows (NativeXRenderer), the launcher's pages
+  (Setlist Manager, the colour profiles' editor), and the import of WT:DE songs from the phone page (not tried).
+- Not tested on the console yet: all of it.
+- Licence: from 2.2.0 GPL-3.0 with additional terms (`LICENSE`, `ADDITIONAL-TERMS.md`). Who gets the port must get its source.

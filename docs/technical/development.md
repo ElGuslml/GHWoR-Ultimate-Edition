@@ -79,7 +79,7 @@ it used). The DLSS ones need DLSS: the launcher's Upscaling row (`launcher/game.
 
 ## The launcher
 
-GH Warriors of Rock Launcher is [RecompLauncher](https://github.com/ElGuslml/RecompLauncher) (`recomp_launcher/`, a
+GH Warriors of Rock Launcher is [GXNova Launcher](https://github.com/ElGuslml/GXNovaLauncher) (`recomp_launcher/`, a
 submodule: the launcher of every one of these recompilations, SDL3 + Dear ImGui) with this game's profile in
 `launcher/`: `launcher/game.h` (names, the disc, the look, the options), `launcher/game.cpp` (the game's own texts),
 `launcher/palette.h` (its colors) and `launcher/art/`, and its resources in `res/launcher.rc`.
@@ -90,7 +90,7 @@ shortcuts of players from before use it, and the launchers up to 1.2.0 refuse an
 ships it. `installer/ghwor.iss` is its Inno Setup installer. The icon is `res/icon.svg` and `res/icon_small.svg`;
 `res/make_icon.mjs` builds `res/icon.ico` from them, and `installer/make_images.ps1` the installer's images.
 
-**The importers' versions** (`recomp_launcher/guitar_hero/import_versions.cpp`): a number per source game and kind
+**The importers' versions** (`recomp_launcher/modules/guitar_hero/import_versions.cpp`): a number per source game and kind
 (characters, instruments, venues, highways, songs), 1 as launcher 4.0.0 shipped them. Each import records its numbers
 (`import_versions.txt` in the pack and in the songs' folder; none counts as 1), and DLC > Import marks a game whose
 number is lower. **A change to an importer that players only get by importing again raises its number in `kBumps`**, in

@@ -17,6 +17,7 @@
 //   (sub_822B78E0) is asked for nothing then: it answers 0, as it does when its 44 systems are all in use (the scripts
 //   already live with that), and fastdestroy2dparticlesystem finds no system of that id.
 
+#include "gem_colors.h"
 #include "mods.h"
 #include "settings.h"
 #include <rex/logging/log_category.h>
@@ -50,20 +51,16 @@ static_assert(kKickRing == 0x32910AD1 && kKickFourLanes == 0x1508AEA0 && kKickFi
 constexpr uint8_t kTypeName = 13;
 
 bool HitBurst() {
-  static const bool on = ghwor::GetSettings().fx_hit_burst.Get();
-  return on;
+  return ghwor::GetSettings().fx_hit_burst.Get();
 }
 bool StarPowerBurst() {
-  static const bool on = ghwor::GetSettings().fx_star_power_burst.Get();
-  return on;
+  return ghwor::GetSettings().fx_star_power_burst.Get();
 }
 bool Sustain() {
-  static const bool on = ghwor::GetSettings().fx_sustain.Get();
-  return on;
+  return ghwor::GetSettings().fx_sustain.Get();
 }
 bool OpenNote() {
-  static const bool on = ghwor::GetSettings().fx_open_note.Get();
-  return on;
+  return ghwor::GetSettings().fx_open_note.Get();
 }
 
 uint8_t* Base() {
@@ -146,9 +143,9 @@ void GHWoRWhammyFxHook(PPCRegister& r1) {
 bool GHWoRParticleSystemHook(PPCRegister& r3) {
   // The highway's particle systems at its scale (src/highway_effects.cpp), hidden or not.
   ghwor::mods::ScaleHighwayParticles(Base(), r3.u32);
-  if (OpenNote() && Sustain()) return false;
-  const uint8_t* base = Base();
+  uint8_t* base = Base();
   if (!base) return false;
+  ghwor::gem_colors::ColorParticles(base, r3.u32);  // in the notes' colours (src/gem_colors.cpp)
   const uint32_t material = NameParam(base, r3.u32, kMaterial);
   if (material != kKickRing && material != kKickFourLanes && material != kKickFiveLanes) return false;
   if (material == kKickFiveLanes && OpenSustainContainer(NameParam(base, r3.u32, kParent))) {

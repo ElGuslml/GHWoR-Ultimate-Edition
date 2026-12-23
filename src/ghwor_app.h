@@ -32,8 +32,10 @@
 #include "native_x_renderer_ghwor.h"
 #include "ingame_menu.h"
 #include "options.h"
+#include "player_slots.h"
 #include "project.h"
 #include "quit_prompt.h"
+#include "settings_menu.h"
 #include "settings.h"
 #include "startup.h"
 #include "widescreen.h"
@@ -111,6 +113,10 @@ class GhworApp : public rex::app::TitleApp {
     // (src/ingame_menu.cpp). The SDK's dialogs in this game's accent (the launcher's palette).
     GetUI().GetStyle().dialog.accent = rex::ui::Color::FromRGB8(0xF26B3A);
     ghwor::ingame_menu::Register(GetUI(), ghwor::OptionsPath());
+    // The launcher's settings in the game: START + BACK held, F1, Options (src/settings_menu.cpp).
+    ghwor::settings_menu::Register(GetUI());
+    // The other players join at the bottom of the main menu (src/player_slots.cpp).
+    ghwor::player_slots::Register(GetUI());
     // The keyboard as a guitar and the controllers' layouts, before the guest starts: the hooks ask the input system
     // (src/keyboard.cpp, src/controller_layout.cpp, src/players.cpp).
     ghwor::InitializeKeyboard(GetInput());

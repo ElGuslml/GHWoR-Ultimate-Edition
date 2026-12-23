@@ -21,7 +21,7 @@ BEGIN
       VALUE "ProductName", "GHWoR: Ultimate Edition"
       VALUE "ProductVersion", RECOMP_VERSION_STR
       VALUE "OriginalFilename", "GHWoRRecomp.exe"
-      VALUE "LegalCopyright", "GHWoR: Ultimate Edition code: MIT License. Game content belongs to its owners."
+      VALUE "LegalCopyright", "GHWoR: Ultimate Edition code: GPL 3.0. Game content belongs to its owners."
     END
   END
   BLOCK "VarFileInfo"
