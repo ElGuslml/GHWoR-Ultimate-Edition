@@ -265,5 +265,7 @@ content version is 02.002.0NN from here on, as `ps5/link-title.sh` takes it from
 - The new menus name OPTIONS and TOUCH PAD.
 - Not on a PS5: a highway picture for each player and the renderer's own graphics rows (NativeXRenderer), the launcher's pages
   (Setlist Manager, the colour profiles' editor), and the import of WT:DE songs from the phone page (not tried).
-- On the console it loads (`ghwor_038.log`). The new menus, players and note colours are not tried there yet.
+- On the console it loads (`ghwor_038.log`). The user confirmed: the player panel, the settings
+  menu, the note colours in the highway menu, a song with whammy and star power, a start from the phone page, and the guitar.
+  Not tried: two players.
 - Licence: from 2.2.0 GPL-3.0 with additional terms (`LICENSE`, `ADDITIONAL-TERMS.md`). Who gets the port must get its source.
