@@ -21,6 +21,7 @@
 #include "guest_qb.h"
 #include "phone_page.h"
 #include "settings.h"
+#include "timing_report.h"
 
 #include <rex/logging/log_category.h>
 
@@ -324,6 +325,7 @@ void SongStarted() {
     REXLOG_INFO("[streamer] the music starts but no player has a song: nothing written");
     return;
   }
+  if (phone) timing_report::Begin(song);
   const std::optional<Texts> texts = SongTexts(base, song);
   if (!texts) {
     REXLOG_INFO("[streamer] song {:08X} has no props: nothing written", song);
@@ -339,6 +341,7 @@ void SongStarted() {
 }
 
 void SongEnded() {
+  timing_report::End();
   phone_page::Playing({}, {});
   if (!On() || !g_showing) return;
   g_showing = false;

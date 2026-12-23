@@ -94,6 +94,10 @@ progress{width:100%;height:6px;margin-top:6px;accent-color:var(--fire)}
 .sw{position:relative;width:56px;height:32px;margin:6px 0;padding:0;border:1px solid var(--line);border-radius:99px;background:var(--raised)}.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--soft);transition:transform .15s}
 .sw[aria-checked=true]{background:var(--fire);border-color:transparent}.sw[aria-checked=true]::after{transform:translateX(24px);background:var(--on)}.sw::before{content:"";position:absolute;inset:-8px 0}
 @media(min-width:1000px){.form{max-width:760px}}
+#timing .note{padding:4px 16px 12px;margin:12px 0}#timing .note h3{margin:12px 0 4px}#timing .note p{margin:4px 0}#timing ol{margin:8px 0;padding-left:22px}#timing ol li{margin:4px 0}#timing ul{list-style:none;margin:0;padding:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:8px 0 16px}.tiles .card{padding:12px}.tiles b{display:block;font-size:19px;white-space:nowrap}.tiles span{color:var(--dim);font-size:14px}
+.bars{display:flex;gap:2px;height:160px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,transparent calc(50% - .5px),var(--dim) 0,var(--dim) calc(50% + .5px),transparent 0)}.bar{flex:1;display:flex;align-items:flex-end}.bar i{display:block;width:100%;background:var(--fire);border-radius:4px 4px 0 0}.bar:hover i{background:var(--light)}
+.axis{display:flex;justify-content:space-between;color:var(--dim);font-size:13px;margin-top:4px}.grades{width:100%;border-collapse:collapse;margin:8px 0;table-layout:auto}.grades td,.grades th{white-space:normal!important;overflow:visible!important}.grades th{text-align:left}.grades th,.grades td{padding:8px 4px;border-bottom:1px solid var(--line)}.grades td:nth-child(2){color:var(--dim)}.grades td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
 @media(min-width:1400px){#info{position:sticky;top:12px}}
 .wide{max-width:1560px}
 #lib{display:grid;gap:20px;padding-top:24px}#lib>*{min-width:0}#mid h2{margin:0;overflow-wrap:anywhere}
@@ -144,7 +148,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:#ffffff0a}tbody tr.on{backgrou
 <aside id="info" class="card empty" aria-label="Song"></aside></div>
 <div id="picks" class="card" role="region" aria-label="Chosen songs" hidden></div>
 </section>
-<section id="custom" class="page form" hidden></section><section id="controls" class="page form" hidden></section><section id="settings" class="page form" hidden></section>
+<section id="custom" class="page form" hidden></section><section id="controls" class="page form" hidden></section><section id="timing" class="page form" hidden></section><section id="settings" class="page form" hidden></section>
 </div></main>
 <dialog id="dialog" aria-labelledby="dt"><div id="sheet"><header><h2 id="dt">Filter and sort</h2><button id="reset" class="pill">Clear all</button></header><div id="groups"></div><footer><button id="done" class="fire">Show songs</button></footer></div></dialog>
 <div id="toast" role="alert"></div>
@@ -283,11 +287,11 @@ function change(q){if(live())send(q);else{queue=q;keep('queue',queue)}drawQueue(
 function toggle(id){change(list().includes(id)?list().filter(x=>x!==id):[...list(),id])}
 function move(i,by){const q=[...list()];[q[i],q[i+by]]=[q[i+by],q[i]];change(q)}
 // --- The launcher's other pages.
-const PAGES=[['home','Home'],['dlc','Songs'],['custom','Customize'],['controls','Controls'],['settings','Settings']];
+const PAGES=[['home','Home'],['dlc','Songs'],['custom','Customize'],['controls','Controls'],['timing','Timing'],['settings','Settings']];
 let page='home';
 $('nav').append(...PAGES.map(([id,name])=>{const b=el('button','',name);b.type='button';b.dataset.id=id;b.onclick=()=>open(id);return b}));
 function open(id){page=id;for(const [p] of PAGES)$(p).hidden=p!==id;for(const b of $('nav').children){if(b.dataset.id===id){b.setAttribute('aria-current','page');b.scrollIntoView({block:'nearest',inline:'center'})}else b.removeAttribute('aria-current')}
-  document.querySelector('main').classList.toggle('wide',id==='dlc');scrollTo(0,0);if(id==='dlc'){readLibrary();readLists();drawSongs()}else $('picks').hidden=true;if(id==='dlc'){}else if(id!=='home')readSettings()}
+  document.querySelector('main').classList.toggle('wide',id==='dlc');scrollTo(0,0);if(id==='dlc'){readLibrary();readLists();drawSongs()}else $('picks').hidden=true;if(id==='timing')readTiming();else if(id!=='dlc'&&id!=='home')readSettings()}
 async function send2(path,body){
   try{const r=await call(path,true,body);if(refused(r))return false;if(r.status===200)return true;
     toast({there:'That song is already in the list.',elsewhere:'This song is not in the songs folder.',limit:'That is too much at once.',changed:'The playlists changed on another device. Please try again.',value:'The game does not take this value.'}[r.body.error]||'The game did not take this.')}
@@ -499,6 +503,44 @@ settings:['Settings',[
 // The CRKD guitar's keys on dial 9 as the game gets them (src/ps5/ps5_keyboard.cpp).
 const KEYS={D:'Green fret',F:'Red fret',J:'Yellow fret',K:'Blue fret',L:'Orange fret',Up:'Strum up',Down:'Strum down',Left:'Knob left',Right:'Knob right',PageDown:'Tilt, CTRL or D-pad up',Space:'D-pad left or right',B:'D-pad down',Slash:'Whammy bar',Return:'Enter',Escape:'Escape',Backspace:'Backspace',X:'X'};
 let options=null,pictures=[],changed=false;
+// Timing: how early or late the strummed notes were (src/timing_report.cpp).
+let timing=null,timed=null;
+const GRADES=[['Perfect','within 35 ms'],['Great','within 50 ms'],['Good','within 65 ms'],['Okay','more than 65 ms']];
+const side=n=>n===0?'on time':Math.abs(n)+' ms '+(n>0?'late':'early');
+async function readTiming(){
+  try{const r=await call('timing');if(refused(r))return;if(r.status!==200)throw 0;timing=r.body}
+  catch(e){toast('No answer from the game.')}
+  drawTiming()}
+function advice(a){
+  const box=el('div','card note'),say=(t,...p)=>box.append(el('h3','',t),...p.map(x=>el('p','',x)));
+  if(a.state==='few')say('Calibration: play some more','The advice needs two songs and 150 strummed notes with the same calibration.'+(a.songs?' So far: '+a.songs+(a.songs===1?' song, ':' songs, ')+a.notes+' notes.':''));
+  else if(a.state==='mixed')say('Calibration: no clear answer yet','Your timing changed much from song to song. Play some more songs before you change the calibration.');
+  else if(a.state==='good')say('Your calibration is good','Your hits are '+side(a.shift)+' over the last '+a.songs+' songs. A change is not necessary.');
+  else{const has=a.to_audio!==undefined,by=(a.shift>0?'+':'\u2212')+Math.abs(a.shift)+' ms';
+    say('Change your calibration by '+by,'Your hits are '+side(a.shift)+' over the last '+a.songs+' songs ('+a.notes+' notes).');
+    const l=el('ol');for(const t of ['Open the calibration screen in the game\u2019s options.',has?'Set the audio lag from '+a.audio+' to '+a.to_audio+' ms.':'Change the audio lag by '+by+'.',has?'Set the video lag from '+a.video+' to '+a.to_video+' ms.':'Change the video lag by '+by+'.','Play two songs, then look here again.'])l.append(el('li','',t));
+    box.append(l,el('p','hint','Change both values by the same amount. Then the song looks and sounds the same, and only the judging moves.'))}
+  return box}
+function drawTiming(){
+  const box=$('timing'),out=[el('h2','','Timing')];
+  if(!timing){box.replaceChildren(out[0],el('p','hint','The report is not here yet.'));return}
+  out.push(advice(timing.advice));
+  if(!timing.songs.length){box.replaceChildren(...out,el('p','hint','Play a song. Its report shows here when the song ends.'));return}
+  const r=timing.songs.find(x=>x.at+'-'+x.player===timed)||timing.songs[0],name=x=>byId.get(x.song)?byId.get(x.song)[TITLE]:'Unknown song';
+  const many=new Set(timing.songs.map(x=>x.player)).size>1;
+  out.push(el('h3','',name(r)+(many?', player '+r.player:'')));
+  const tiles=el('div','tiles');for(const [v,t] of [[r.score.toLocaleString('en'),'score of 1,000,000'],[side(r.middle),'middle of your hits'],['\u00b1'+r.spread+' ms','most hits are this close to it']]){const d=el('div','card');d.append(el('b','',v),el('span','',t));tiles.append(d)}
+  const chart=el('div','bars'),top=Math.max(...r.bins),half=r.bins.length/2;chart.setAttribute('role','img');chart.setAttribute('aria-label','Hits by timing. The middle is '+side(r.middle)+'.');
+  r.bins.forEach((n,i)=>{const b=el('div','bar'),from=(i-half)*10,t=n+(n===1?' note, ':' notes, ')+(from<0?-from-10+' to '+-from+' ms early':from+' to '+(from+10)+' ms late');b.title=t;b.onclick=()=>{note.textContent=t};const f=el('i');f.style.height=n?Math.max(2,n/top*100)+'%':'0';b.append(f);chart.append(b)});
+  const axis=el('div','axis');axis.append(el('span','','Early 120 ms'),el('span','','On time'),el('span','','Late 120 ms'));
+  const note=el('p','hint','Each bar is 10 ms wide. Tap a bar for its number.');note.setAttribute('role','status');
+  const table=el('table','grades');for(const [i,[g,t]] of GRADES.entries()){const tr=el('tr');tr.append(el('th','',g),el('td','',t),el('td','',String(r.grades[i])),el('td','',Math.round(r.grades[i]/r.strums*100)+'%'));table.append(tr)}
+  const miss=el('tr');miss.append(el('th','','Missed'),el('td','',''),el('td','',String(r.misses)),el('td','',''));table.append(miss);
+  out.push(tiles,chart,axis,note,table,el('p','hint','Only strummed notes get a grade. '+r.others+' hammer-ons and taps were hit without a strum. The game checks the notes once for each picture, so one hit can be about 16 ms off. The middle of many hits is more exact.'));
+  out.push(el('h3','','Songs'));const ul=el('ul');
+  for(const x of timing.songs){const b=el('button','pill','Show');b.type='button';b.setAttribute('aria-label','Show '+name(x));b.disabled=x===r;b.onclick=()=>{timed=x.at+'-'+x.player;drawTiming();scrollTo(0,0)};
+    ul.append(row(name(x),x.score.toLocaleString('en')+' \u00b7 '+side(x.middle)+(many?' \u00b7 player '+x.player:'')+' \u00b7 '+new Date(x.at*1000).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}),b))}
+  out.push(ul);box.replaceChildren(...out)}
 async function readSettings(){
   try{const r=await call('settings');if(refused(r))return;if(r.status!==200)throw 0;options=new Map(r.body.settings.map(s=>[s.name,s]));pictures=r.body.pictures}
   catch(e){toast('No answer from the game.')}
@@ -551,7 +593,7 @@ async function tick(){
   const before=sends;
   try{let r=await call('state');
     if(refused(r))return;
-    const old=state,was=live()+list().join();state=r.body;
+    const old=state,was=live()+list().join();state=r.body;if(page==='timing'&&old&&(old.song!==state.song||old.title!==state.title)){timed=null;readTiming()}
     if((sending||before!==sends)&&old&&live()){state.next=old.next;state.edit=old.edit}  // an answer from before a change here
     // Back in the song list with songs left: they stay in the playlist. Not after a sleep: they may have been played.
     if(old&&old.running&&!live()&&Date.now()-seen<8000&&old.next.length){queue=[...old.next.filter(i=>!queue.includes(i)),...queue];keep('queue',queue)}

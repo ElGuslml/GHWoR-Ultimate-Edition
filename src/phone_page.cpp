@@ -8,6 +8,7 @@
 #include "web_settings.h"
 #include "settings.h"
 #include "song_search.h"
+#include "timing_report.h"
 #include "venues.h"
 
 #include <rex/logging/log_category.h>
@@ -66,6 +67,7 @@ void TellStarted(const uint8_t* base) {
   const std::string name = wor_venues::NameOf(venue);
   REXLOG_INFO("[phone page] song {:08X} plays, {} after it, stage {:08X} {}", song, next.size(), venue,
               name.empty() ? "(an imported one)" : name);
+  timing_report::Begin(song);
   phone::Server::SongStarted(song, std::move(next));
 }
 
@@ -106,8 +108,11 @@ void Start() {
                       [] { return clonehero_songs::Prepare() >= 0; });
   phone::Server::SetUploads(song_manager::UploadFolder(), song_manager::Received);
 #endif
+  timing_report::Start(ghwor::SettingValue<std::filesystem::path>("app.user_root", {}) / "timing.txt",
+                       [](const std::string& line) { REXLOG_INFO("{}", line); });
   phone::Server::SetManager([](std::string_view method, std::string_view path, const std::string& body) {
     if (path == "/settings" || path.starts_with("/setting/")) return web_settings::Handle(method, path, body);
+    if (method == "GET" && path == "/timing") return std::pair<int, std::string>{200, timing_report::Json()};
     song_manager::Reply r = song_manager::Handle(method, path, body);
     return std::pair<int, std::string>{r.status, std::move(r.json)};
   });

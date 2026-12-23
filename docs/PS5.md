@@ -210,7 +210,18 @@ names them `charts/<id>_song.pak.z` and the clean-up only knew `charts\`. Their 
 Build 30 knows both, deletes no chart when it converts chosen songs, and leaves a song without its chart out of the list. The files came back
 from the NAS (`.../PS5 port builds/content/gh3/clonehero/charts`).
 
-**Build 34 (staged, not installed):** every stage of the game open in Quickplay and Party Play (`ghwor.all_stages`,
+**Build 35 (staged, not installed):** the page "Timing" (`src/timing_report.cpp`, `GET /api/timing`, kept in
+`userdata/timing.txt`, the last 200 songs). `hit_engine::OnHit` gives how late each hit was: the reference time less the
+window's early side less the note's time. Only a person's strummed notes at full speed count: a held fret hits a hammer-on
+by itself. Grades as in Stage Tour's Judgements (35, 50, 65 ms, from fan guides), points 100/75/50/25 %, a miss 0.
+- The advice: the note-weighted middle of the last 5 songs with the same calibration (at least 2 songs and 150 notes, no
+  more than 25 ms between them). Both lags move by it. `gem_scroller` takes the audio lag from the judging and the
+  drawing, and the video lag from the drawing only, so equal steps move only the judging.
+- To check in the game: the log line `[timing] player ...` holds the misses counted by the hook and by the notes' numbers
+  (the game drops notes before a later hit without the hook), and the two lags as read. Compare the lags with the
+  calibration screen. Not tested in the game: only the module and the page on a Mac.
+
+**Build 34 (installed 2026-12-23):** every stage of the game open in Quickplay and Party Play (`ghwor.all_stages`,
 Customize > Venues, on). This was the cause of the many "Wormhole" songs, not the random numbers: `is_venue_unlocked` reads
 the save, which had opened only two stages, so build 33 went between CBGB's and Wormhole (`console-logs/b033-game.log`).
 Our script answers yes for the 13 stages. The save is not written and the Quest does not ask this script. Not tested in
