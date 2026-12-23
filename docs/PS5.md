@@ -251,7 +251,7 @@ game** (the Mac tests cover the conversion, the page and the scripts' compilatio
 **Build 31 (installed 2026-12-23, running):** the "Guitar Hero III" source, and 12,000 more items in each of the game's small pools (25 MB). They
 ran out one after another in long sessions ("[script pools] ... ran out"), last before the crash of build 28. Not proven as its cause.
 
-## Upstream 2.2.0 (build 36, compiled and staged, not installed)
+## Upstream 2.2.0 (build 36, installed 2026-12-24)
 
 Branches `ps5-v2.2.0` (game) and `ps5-ghwor-v2.2.0` (SDK) hold a merge of upstream's tag v2.2.0 and its SDK (31c6649f). The
 content version is 02.002.0NN from here on, as `ps5/link-title.sh` takes it from the game's version.
@@ -265,5 +265,5 @@ content version is 02.002.0NN from here on, as `ps5/link-title.sh` takes it from
 - The new menus name OPTIONS and TOUCH PAD.
 - Not on a PS5: a highway picture for each player and the renderer's own graphics rows (NativeXRenderer), the launcher's pages
   (Setlist Manager, the colour profiles' editor), and the import of WT:DE songs from the phone page (not tried).
-- Not tested on the console yet: all of it.
+- On the console it loads (`ghwor_038.log`). The new menus, players and note colours are not tried there yet.
 - Licence: from 2.2.0 GPL-3.0 with additional terms (`LICENSE`, `ADDITIONAL-TERMS.md`). Who gets the port must get its source.
