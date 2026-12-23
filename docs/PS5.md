@@ -210,7 +210,7 @@ names them `charts/<id>_song.pak.z` and the clean-up only knew `charts\`. Their 
 Build 30 knows both, deletes no chart when it converts chosen songs, and leaves a song without its chart out of the list. The files came back
 from the NAS (`.../PS5 port builds/content/gh3/clonehero/charts`).
 
-**Build 33 (staged, not installed):** a new stage for every start from the Quickplay song list (`ghwor.stage_each_song`,
+**Build 33 (installed 2026-12-23):** a new stage for every start from the Quickplay song list (`ghwor.stage_each_song`,
 Customize > Venues on the page, on). The game picks one of its 13 stages at its start and keeps it for the session. On
 the PS5 "Wormhole" (`load_z_visualizer`, a visualiser without a band) was seen in session after session, in the log of
 build 32 too. `ghwor_stage_shuffle` (in `songlist_continue`) picks another one and changes only the lobby's venue, as the
