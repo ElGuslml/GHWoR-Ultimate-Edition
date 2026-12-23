@@ -95,7 +95,7 @@ progress{width:100%;height:6px;margin-top:6px;accent-color:var(--fire)}
 .sw[aria-checked=true]{background:var(--fire);border-color:transparent}.sw[aria-checked=true]::after{transform:translateX(24px);background:var(--on)}.sw::before{content:"";position:absolute;inset:-8px 0}
 @media(min-width:1000px){.form{max-width:760px}}
 #timing .note{padding:4px 16px 12px;margin:12px 0}#timing .note h3{margin:12px 0 4px}#timing .note p{margin:4px 0}#timing ol{margin:8px 0;padding-left:22px}#timing ol li{margin:4px 0}#timing ul{list-style:none;margin:0;padding:0}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:8px 0 16px}.tiles .card{padding:12px}.tiles b{display:block;font-size:19px;white-space:nowrap}.tiles span{color:var(--dim);font-size:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:8px 0 16px}.tiles .card{padding:12px}.tiles b{display:block;font-size:clamp(15px,4.4vw,22px);white-space:nowrap}.tiles span{color:var(--dim);font-size:14px}
 .bars{display:flex;gap:2px;height:160px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,transparent calc(50% - .5px),var(--dim) 0,var(--dim) calc(50% + .5px),transparent 0)}.bar{flex:1;display:flex;align-items:flex-end}.bar i{display:block;width:100%;background:var(--fire);border-radius:4px 4px 0 0}.bar:hover i{background:var(--light)}
 .axis{display:flex;justify-content:space-between;color:var(--dim);font-size:13px;margin-top:4px}.grades{width:100%;border-collapse:collapse;margin:8px 0;table-layout:auto}.grades td,.grades th{white-space:normal!important;overflow:visible!important}.grades th{text-align:left}.grades th,.grades td{padding:8px 4px;border-bottom:1px solid var(--line)}.grades td:nth-child(2){color:var(--dim)}.grades td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
 @media(min-width:1400px){#info{position:sticky;top:12px}}
@@ -526,7 +526,7 @@ function drawTiming(){
   if(!timing){box.replaceChildren(out[0],el('p','hint','The report is not here yet.'));return}
   out.push(advice(timing.advice));
   if(!timing.songs.length){box.replaceChildren(...out,el('p','hint','Play a song. Its report shows here when the song ends.'));return}
-  const r=timing.songs.find(x=>x.at+'-'+x.player===timed)||timing.songs[0],name=x=>byId.get(x.song)?byId.get(x.song)[TITLE]:'Unknown song';
+  const r=timing.songs.find(x=>x.at+'-'+x.player+'-'+x.song===timed)||timing.songs[0],name=x=>byId.get(x.song)?byId.get(x.song)[TITLE]:'Unknown song';
   const many=new Set(timing.songs.map(x=>x.player)).size>1;
   out.push(el('h3','',name(r)+(many?', player '+r.player:'')));
   const tiles=el('div','tiles');for(const [v,t] of [[r.score.toLocaleString('en'),'score of 1,000,000'],[side(r.middle),'middle of your hits'],['\u00b1'+r.spread+' ms','most hits are this close to it']]){const d=el('div','card');d.append(el('b','',v),el('span','',t));tiles.append(d)}
@@ -538,7 +538,7 @@ function drawTiming(){
   const miss=el('tr');miss.append(el('th','','Missed'),el('td','',''),el('td','',String(r.misses)),el('td','',''));table.append(miss);
   out.push(tiles,chart,axis,note,table,el('p','hint','Only strummed notes get a grade. '+r.others+' hammer-ons and taps were hit without a strum. The game checks the notes once for each picture, so one hit can be about 16 ms off. The middle of many hits is more exact.'));
   out.push(el('h3','','Songs'));const ul=el('ul');
-  for(const x of timing.songs){const b=el('button','pill','Show');b.type='button';b.setAttribute('aria-label','Show '+name(x));b.disabled=x===r;b.onclick=()=>{timed=x.at+'-'+x.player;drawTiming();scrollTo(0,0)};
+  for(const x of timing.songs){const b=el('button','pill','Show');b.type='button';b.setAttribute('aria-label','Show '+name(x));b.disabled=x===r;b.onclick=()=>{timed=x.at+'-'+x.player+'-'+x.song;drawTiming();scrollTo(0,0)};
     ul.append(row(name(x),x.score.toLocaleString('en')+' \u00b7 '+side(x.middle)+(many?' \u00b7 player '+x.player:'')+' \u00b7 '+new Date(x.at*1000).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}),b))}
   out.push(ul);box.replaceChildren(...out)}
 async function readSettings(){
