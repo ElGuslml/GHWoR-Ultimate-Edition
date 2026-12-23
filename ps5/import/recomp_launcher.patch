@@ -28,7 +28,7 @@ index b5e15d2..11a8f32 100644
  
  }  // namespace launcher
 diff --git a/guitar_hero/clonehero_import.cpp b/guitar_hero/clonehero_import.cpp
-index 9c01688..1c1f3f8 100644
+index 9c01688..0255bf3 100644
 --- a/guitar_hero/clonehero_import.cpp
 +++ b/guitar_hero/clonehero_import.cpp
 @@ -4,7 +4,11 @@
@@ -43,6 +43,15 @@ index 9c01688..1c1f3f8 100644
  
  #include <algorithm>
  #include <array>
+@@ -1960,7 +1964,7 @@ std::string PakFileOf(const Block& b) {
+   const size_t bar = file.find('|');
+   if (bar == std::string::npos) return b.Get("id") + "_song.pak.xen";
+   std::string host = file.substr(bar + 1, file.find('|', bar + 1) - bar - 1);
+-  if (host.starts_with("charts\\")) host.erase(0, 7);
++  if (host.starts_with("charts\\") || host.starts_with("charts/")) host.erase(0, 7);
+   return host;
+ }
+ 
 @@ -2603,6 +2607,22 @@ bool MayBePackage(const std::string& name, const fs::directory_entry& file) {
    return !ec && size > 0x10000;
  }
@@ -164,15 +173,24 @@ index 9c01688..1c1f3f8 100644
      std::vector<Work>& works = f.works;
      const fs::path& only = how.only;
      const std::wstring only_key = [&] {
+@@ -3573,7 +3594,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
+     // The charts of songs that are gone.
+     std::error_code ec;
+     std::vector<fs::path> stale;
+-    for (fs::directory_iterator it(charts, ec), end; !ec && it != end; it.increment(ec)) {
++    for (fs::directory_iterator it(charts, ec), end; how.files.empty() && !ec && it != end; it.increment(ec)) {
+       const std::string name = LowerAscii(Utf8Of(it->path().filename()));
+       if (IsPakName(name) && !files.count(name)) stale.push_back(it->path());
+     }
 diff --git a/guitar_hero/clonehero_import.h b/guitar_hero/clonehero_import.h
-index da914a7..0ca59c0 100644
+index da914a7..b0f702b 100644
 --- a/guitar_hero/clonehero_import.h
 +++ b/guitar_hero/clonehero_import.h
 @@ -257,6 +257,7 @@ struct CloneHeroScan {
    bool drum_again = false;
    std::filesystem::path only;
    const CloneHeroChoice* choice = nullptr;  // none: everything that changed
-+  std::vector<std::filesystem::path> files;  // the .sng files to look at, and nothing else (with `choice`); none: every folder
++  std::vector<std::filesystem::path> files;  // the .sng files to look at, and nothing else (with `choice`; no chart is deleted then); none: every folder
    std::function<void(const CloneHeroProgress&)> progress;
    const std::atomic<bool>* cancel = nullptr;
  };

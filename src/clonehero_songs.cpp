@@ -482,6 +482,18 @@ std::shared_ptr<rex::filesystem::IFileSystemProvider> CreateProvider() {
                 error ? "is not there" : "has changed");
     return true;
   });
+#ifdef __PROSPERO__
+  // A song whose chart is gone would load for ever.
+  std::erase_if(g_songs, [](const Song& song) {
+    for (const Song::File& file : song.files) {
+      std::error_code error;
+      if (std::filesystem::file_size(file.host, error); !error) continue;
+      REXLOG_WARN("[clone hero] {}: its chart {} is not there: left out", song.id, file.host.string());
+      return true;
+    }
+    return false;
+  });
+#endif
   auto provider = std::make_shared<LibraryProvider>();
   for (Song& song : g_songs) {
     for (const Song::File& file : song.files) {
