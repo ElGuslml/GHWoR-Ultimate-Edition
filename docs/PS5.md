@@ -219,13 +219,17 @@ by itself. Grades as in Stage Tour's Judgements (35, 50, 65 ms, from fan guides)
   drawing, and the video lag from the drawing only, so equal steps move only the judging.
 - To check in the game: the log line `[timing] player ...` holds the misses counted by the hook and by the notes' numbers
   (the game drops notes before a later hit without the hook), and the two lags as read. Compare the lags with the
-  calibration screen. Not tested in the game: only the module and the page on a Mac.
+  calibration screen.
+- First songs in the game (2026-12-23, `console-logs/b035-game.log`): Black Magic Woman 409 strums, middle -56 ms, misses 45
+  by the hook and 44 by the notes' numbers. La Grange 509 strums, middle -26 ms, misses 18 and 18. Both lags read as 0 (not
+  yet compared with the calibration screen). 30 ms between the two songs, so the page gives no advice yet. A possible cause
+  of the early hits: the game's own base offsets (-75 ms drawing, -91 ms judging) were made for the Xbox 360's delay.
 
 **Build 34 (installed 2026-12-23):** every stage of the game open in Quickplay and Party Play (`ghwor.all_stages`,
 Customize > Venues, on). This was the cause of the many "Wormhole" songs, not the random numbers: `is_venue_unlocked` reads
 the save, which had opened only two stages, so build 33 went between CBGB's and Wormhole (`console-logs/b033-game.log`).
-Our script answers yes for the 13 stages. The save is not written and the Quest does not ask this script. Not tested in
-the game.
+Our script answers yes for the 13 stages. The save is not written and the Quest does not ask this script. Seen in the
+game (build 35): "Rush - 2112", then "Beast Dethroned".
 
 **Build 33 (installed 2026-12-23):** a new stage for every start from the Quickplay song list (`ghwor.stage_each_song`,
 Customize > Venues on the page, on). The game picks one of its 13 stages at its start and keeps it for the session. On
