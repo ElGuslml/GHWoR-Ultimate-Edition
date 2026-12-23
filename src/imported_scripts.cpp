@@ -448,14 +448,21 @@ void PatchVenueUnlocked(Text& t) {
            "if StructureContains structure = $ghwor_venues_off <venue>\n"
            "    return struct{false}\n"
            "endif");
-  if (!g_with_imports) return;
-  t.Insert(Need(t.Find(kDebug), kDebug),
+  if (g_with_imports) t.Insert(Need(t.Find(kDebug), kDebug),
            "// Imported venues (src/imported_venues.cpp): unlocked, with no tag in the save; never online with others.\n"
            "if StructureContains structure = $imported_venue_ids <venue>\n"
            "    if imported_online_with_others\n"
            "        return struct{false}\n"
            "    endif\n"
            "    return struct{true}\n"
+           "endif");
+  // Last: the text holds kDebug's own line. A save that has opened two stages gave only those two in Quickplay.
+  t.Insert(Need(t.Find(kDebug), kDebug),
+           "// Every stage of the game open in Quickplay and Party Play (ghwor.all_stages); the save is not changed.\n"
+           "if ( $ghwor_all_stages = 1 )\n"
+           "    if NOT StructureContains structure = ( $LevelZones . <venue> ) debug_only\n"
+           "        return struct{true}\n"
+           "    endif\n"
            "endif");
 }
 

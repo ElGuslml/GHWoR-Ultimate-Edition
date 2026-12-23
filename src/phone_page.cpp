@@ -141,11 +141,14 @@ bool OnResolve(uint8_t* base, uint32_t component) {
   const uint32_t name = L32(base, component + 8);
   static const uint32_t queue = QbKey("ghwor_phone_queue"), started = QbKey("ghwor_phone_started"),
                         fresh = QbKey("ghwor_phone_fresh"), draws = QbKey("ghwor_random_draws"),
-                        each_song = QbKey("ghwor_stage_each_song");
+                        each_song = QbKey("ghwor_stage_each_song"), all_stages = QbKey("ghwor_all_stages");
   static uint32_t asked = 0;  // the song given last
-  if (name == queue || name == started || name == fresh || name == draws || name == each_song) {
+  if (name == queue || name == started || name == fresh || name == draws || name == each_song ||
+      name == all_stages) {
     int32_t value = 0;
-    if (name == each_song) {
+    if (name == all_stages) {
+      value = ghwor::GetSettings().all_stages.Get() ? 1 : 0;
+    } else if (name == each_song) {
       value = ghwor::GetSettings().stage_each_song.Get() ? 1 : 0;
     } else if (name == draws) {
       std::random_device random;  // with the clock, should the device give the same numbers at each start

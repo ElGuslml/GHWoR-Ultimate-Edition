@@ -298,6 +298,9 @@ class Settings final : public rex::SettingOwner {
               "(load_z_punkstage, ...), separated by |. Gone from the band lobby's venue list, Party Play's pause "
               "menu and every venue the game picks by itself (the start's, the lobby's default, the random ones). "
               "The Quest and a venue another player picks online are not changed");
+  REX_SETTING(bool, all_stages, true,
+              "Every stage of the game open in Quickplay and Party Play, those too that the save has not unlocked "
+              "yet (the save and the Quest are not changed). false = only the unlocked ones, as the game does");
   REX_SETTING(bool, stage_each_song, true,
               "Another stage of the game's own, picked at random, each time that songs are started from the Quickplay "
               "song list; a stage chosen in the band lobby is kept. false = one stage from start to end, as the game does");

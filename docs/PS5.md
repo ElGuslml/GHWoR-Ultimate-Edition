@@ -210,10 +210,16 @@ names them `charts/<id>_song.pak.z` and the clean-up only knew `charts\`. Their 
 Build 30 knows both, deletes no chart when it converts chosen songs, and leaves a song without its chart out of the list. The files came back
 from the NAS (`.../PS5 port builds/content/gh3/clonehero/charts`).
 
+**Build 34 (staged, not installed):** every stage of the game open in Quickplay and Party Play (`ghwor.all_stages`,
+Customize > Venues, on). This was the cause of the many "Wormhole" songs, not the random numbers: `is_venue_unlocked` reads
+the save, which had opened only two stages, so build 33 went between CBGB's and Wormhole (`console-logs/b033-game.log`).
+Our script answers yes for the 13 stages. The save is not written and the Quest does not ask this script. Not tested in
+the game.
+
 **Build 33 (installed 2026-12-23):** a new stage for every start from the Quickplay song list (`ghwor.stage_each_song`,
 Customize > Venues on the page, on). The game picks one of its 13 stages at its start and keeps it for the session. On
 the PS5 "Wormhole" (`load_z_visualizer`, a visualiser without a band) was seen in session after session, in the log of
-build 32 too. `ghwor_stage_shuffle` (in `songlist_continue`) picks another one and changes only the lobby's venue, as the
+build 32 too. (The cause: see build 34.) `ghwor_stage_shuffle` (in `songlist_continue`) picks another one and changes only the lobby's venue, as the
 lobby's own menu does. A stage chosen in the lobby is kept until the game closes. A playlist keeps one stage. Before each
 pick a number of the game's random draws that the host picks is thrown away. Imported venues are not in the draw, as in
 the original game. Not tested in the game.
