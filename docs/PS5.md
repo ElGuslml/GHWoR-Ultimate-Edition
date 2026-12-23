@@ -210,7 +210,7 @@ names them `charts/<id>_song.pak.z` and the clean-up only knew `charts\`. Their 
 Build 30 knows both, deletes no chart when it converts chosen songs, and leaves a song without its chart out of the list. The files came back
 from the NAS (`.../PS5 port builds/content/gh3/clonehero/charts`).
 
-**Build 32 (staged, not installed):** a song downloaded from the web page plays without a restart. The worker reads the
+**Build 32 (installed 2026-12-23):** a song downloaded from the web page plays without a restart. The worker reads the
 library again after a conversion and lays the new song's files over `game:` (`clonehero_songs::Prepare`). With the song
 list open, the game's thread makes the song's props and links them (`AddPrepared`), up to 64 songs a session. The game's
 own song list is made at the start, so the song shows there after the next start. A song needs tags before it plays (its
