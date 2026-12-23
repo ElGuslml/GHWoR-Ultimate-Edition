@@ -202,6 +202,8 @@ std::string SettingName(const std::string& key) {
   constexpr std::string_view kOurs = "ghwor_", kRenderers = "native_x_renderer_";
   if (key.starts_with(kOurs)) return "ghwor." + key.substr(kOurs.size());
   if (key.starts_with(kRenderers)) return "native_x_renderer." + key.substr(kRenderers.size());
+  // By its old name the SDK would note at each read, every frame here, what it is called now.
+  if (key == "anisotropic_override") return "gpu." + key;
   return key;
 }
 
