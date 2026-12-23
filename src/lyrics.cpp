@@ -12,7 +12,9 @@
 // - nobody to attach it to (the game would leak the object), a singer in the band (who has the lyrics already), one
 //   of the player's own songs without a vocals chart (no lyrics), or the calibration screen: not made;
 // - its message handler (sub_821B17B8) writes through the player's struct for some messages, and this highway has no
-//   player: those two left out for it.
+//   player: those two left out for it;
+// - it is made before the band's intro and shows the first phrase at once: made hidden, it fades in when the music
+//   starts (the scripts' ghwor_music_started; src/imported_scripts.cpp, PatchLyricsSize and PatchMusicStart).
 
 #include "lyrics.h"
 

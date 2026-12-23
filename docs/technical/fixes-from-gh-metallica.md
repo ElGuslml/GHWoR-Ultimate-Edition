@@ -24,6 +24,11 @@ File for this Song" in some songs). Hooks: the script interpreter's two expressi
 script's name is at +244 of the interpreter's script, as in GH5. None of these scripts is one of the 98 the game runs
 compiled to native code. The log says "[debug menu] script ... offers the debug menu" for each menu.
 
+**Change Venue with the imported venues** (issue #31; 2026-12-21, branch `feat/venues-and-bands`): its list was
+`LevelZoneArray`'s, which never has an imported venue. Our `debug_menu_build_change_venue_menu` adds every imported entry
+after the game's (an encore entry named "(Encore)" by our name builder); choosing one is the game's `debug_select_venue`,
+which loads the venue and, in a song, plays it again there.
+
 ## Shorter videos at the start
 
 **Option, off by default:** Settings → Game → Starting the game → "Skip the intro videos", or `ghwor_skip_intro = true`. This game's start

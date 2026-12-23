@@ -322,6 +322,11 @@ constexpr Default kDefaults[] = {
     // loaded, and the intro movie after them is not played: the autosave notice and the main menu right after the loading.
     // false = as on the console.
     {"ghwor.skip_intro", "false"},
+    // The launcher's settings inside the game (src/settings_menu.cpp, docs/technical/settings-menu.md).
+    {"ghwor.settings_menu", "true"},
+    // The other players join at the bottom of the main menu (src/player_slots.cpp, docs/technical/player-slots.md).
+    // false = as on the console, on the game's own screens.
+    {"ghwor.player_slots", "true"},
     // The online menus as on the PlayStation 3, as online play here is through Steam (src/online_text.cpp): "FIND ONLINE
     // PLAYERS" and the band lobby's other texts that name Xbox LIVE in the game's PS3 words (in the game's language), and
     // no Xbox LIVE Party item in Options (the console's party chat); with online play, no question about Facebook and
@@ -414,6 +419,9 @@ constexpr Default kDefaults[] = {
     {"ghwor.highway_favorites", ""},
     {"ghwor.highway_dim", "off"},
     {"ghwor.highway_image_dims", ""},
+    // The notes' colours (src/gem_colors.cpp; the launcher's Customize > Highway): a profile's file in the user data's
+    // GemColors folder, one of the disc's own sets ("<pink>", ...), or empty for the game's.
+    {"ghwor.gem_colors", ""},
     // The mouse cursor hidden over the game after 2 seconds without moving it (SDK 0.13's cursor timeout; before it the
     // fork's cursor_auto_hide and cursor_auto_hide_ms). 0 = always shown.
     {"ui.cursor_timeout", "2"},
@@ -438,9 +446,9 @@ constexpr Default kDefaults[] = {
     {"native_x_renderer.scene_scale", "0.666667"},
     {"native_x_renderer.scaling", "fsr"},
     // macOS: the SDK's threads and NativeXRenderer's at the user-interactive quality of service, no SCHED_FIFO for the
-    // guest's priorities (SDK next-19; local_docs/179). On a MacBook Air M5 no gain is shown yet: the runs that seemed to
+    // guest's priorities (SDK mac-6; local_docs/179). On a MacBook Air M5 no gain is shown yet: the runs that seemed to
     // show one had drawn lighter venues (Quickplay+ picks one at random); to measure on one venue. (gpu.vblank_follows_display,
-    // above, follows the main display through CVDisplayLink here: SDK next-18, on the heavy venues 7-12 frames of two
+    // above, follows the main display through CVDisplayLink here: SDK mac-5, on the heavy venues 7-12 frames of two
     // vertical blanks in 9000 against 26-31.)
     {"runtime.interactive_thread_qos", "true"},
     // But the job workers on the efficiency cores (src/thread_waits.cpp; local_docs/180).
@@ -448,8 +456,8 @@ constexpr Default kDefaults[] = {
     // No 3D scene behind the menus that cover it (docs/technical/menu-scene.md): the main menu 5.5 -> 2.6 W of chip.
     {"ghwor.menu_scene_off", "true"},
     // The command processor sleeps until the vertical blank that ends the game's wait for it, instead of asking ~100 times
-    // a frame (SDK next-20; docs/technical/macos-power.md): about 2 W of ~7 on a MacBook Air M5. It lost frames before
-    // NativeXRenderer's D-next-14; with it, none of 39,000 in the 13 venues.
+    // a frame (SDK mac-7; docs/technical/macos-power.md): about 2 W of ~7 on a MacBook Air M5. It lost frames before
+    // NativeXRenderer's D-mac-9; with it, none of 39,000 in the 13 venues.
     {"gpu.wait_reg_mem_on_vblank", "true"},
 #endif
 };

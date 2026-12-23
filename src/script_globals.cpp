@@ -48,6 +48,7 @@ constexpr uint8_t kTypeVector2 = 5;
 constexpr uint8_t kTypeVector3 = 6;
 constexpr uint8_t kTypeStruct = 10;
 constexpr uint8_t kTypeArray = 12;
+constexpr uint8_t kTypeName = 13;
 constexpr uint8_t kTypeAlias = 26;
 
 uint8_t* Base() {
@@ -142,9 +143,9 @@ void Store8(uint32_t address, uint8_t value) {
 }
 
 struct Step {
-  enum Kind { kField, kIndex, kEveryStruct, kEveryElement } kind;
-  uint32_t key = 0;
-  uint32_t index = 0;
+  enum Kind { kField, kIndex, kEveryStruct, kEveryElement, kNamed } kind;
+  uint32_t key = 0;    // kField: its name; kNamed: the field that names the element
+  uint32_t index = 0;  // kIndex; kNamed: the name asked for
 };
 
 struct Change {
@@ -210,8 +211,13 @@ bool Parse(const std::string& path, Change& change) {
         return false;
       }
       Step step{Step::kIndex};
+      const size_t equals = path.find('=', i);
       if (path[i + 1] == '*') {
         step.kind = Step::kEveryElement;
+      } else if (equals != std::string::npos && equals < close) {
+        step.kind = Step::kNamed;
+        step.key = QbKey(path.substr(i + 1, equals - i - 1));
+        step.index = QbKey(path.substr(equals + 1, close - equals - 1));
       } else {
         step.index = uint32_t(std::strtoul(path.c_str() + i + 1, nullptr, 10));
       }
@@ -295,6 +301,19 @@ void Walk(uint8_t type, uint32_t slot, const std::vector<Step>& steps, size_t at
       return;
     }
     Walk(kTypeFloat, value + 4 + step.index * 4, steps, at + 1, path, f);
+    return;
+  }
+  if (step.kind == Step::kNamed) {
+    const uint32_t count = type == kTypeArray && Load8(value + 2) == kTypeStruct ? Load32(value + 4) : 0;
+    for (uint32_t index = 0; index < std::min<uint32_t>(count, 4096); ++index) {
+      const uint32_t element = count == 1 ? value + 8 : Load32(value + 8) + index * 4;
+      int guard = 0;
+      for (uint32_t c = FirstComponent(Load32(element)); c && guard < 512; c = Load32(c + 12), ++guard) {
+        if (Load32(c + 4) != step.key) continue;
+        if (Load8(c + 2) == kTypeName && Load32(c + 8) == step.index) Walk(kTypeStruct, element, steps, at + 1, path, f);
+        break;
+      }
+    }
     return;
   }
   if (step.kind == Step::kIndex || step.kind == Step::kEveryElement) {

@@ -1,6 +1,6 @@
 # Third-party notices
 
-GHWoRRecomp's own code is under the MIT license (see `LICENSE`). The executables built from this
+GHWoRRecomp's own code is under the GNU GPL version 3 (see `LICENSE` and `ADDITIONAL-TERMS.md`). The executables built from this
 repository also contain the following software, each under its own license. Full license texts are in the
 `thirdparty/rexglue-sdk` submodule at the paths given below; binary releases ship them in a `licenses/`
 folder.
@@ -8,7 +8,7 @@ folder.
 ## NativeXRenderer
 
 The renderer, [NativeXRenderer](https://github.com/ElGuslml/NativeXRenderer) (`native_x_renderer/`, a submodule),
-is MIT. It brings DiligentCore (Apache 2.0), SPIRV-Cross (Apache 2.0), volk (MIT), NVIDIA DLSS and NGX (NVIDIA RTX
+is GPL 3.0 with additional terms. It brings DiligentCore (Apache 2.0), SPIRV-Cross (Apache 2.0), volk (MIT), NVIDIA DLSS and NGX (NVIDIA RTX
 SDKs License; `nvngx_dlss.dll` is shipped only when the game offers a DLSS mode), SMAA (MIT-style), AMD FidelityFX
 FSR 1 and CAS and NVIDIA Image Scaling (MIT), and the AMD FidelityFX API (MIT; `amd_fidelityfx_vk.dll` is shipped
 only when the game offers AMD FSR 3.1). Their notices:

@@ -84,6 +84,8 @@
 
 #include "mods.h"
 
+#include "gem_colors.h"
+
 #include "settings.h"
 #include <rex/kernel/title_runtime.h>
 #include <rex/logging/log_category.h>
@@ -348,8 +350,11 @@ static std::string HighwayChanges() {
     script::Set("highway_starpower[1]", 0);
     script::Set("highway_starpower[2]", 0);
     summary += " highway style dark";
-  } else if (style != "original" && !style.empty()) {
-    REXLOG_WARN("[mods] ghwor_highway_style \"{}\": not a style (original, dark); the original", style);
+  } else {
+    gem_colors::TintHighway();  // Star Power's tint in the notes' colours (src/gem_colors.cpp)
+    if (style != "original" && !style.empty()) {
+      REXLOG_WARN("[mods] ghwor_highway_style \"{}\": not a style (original, dark); the original", style);
+    }
   }
   // The highway's opacity: the alpha of its colors (the normal one, Star Power's after a miss, a miss's flash), and
   // the game's cut-out of the venue under it left out (GHWoRHighwayPrepassHook).

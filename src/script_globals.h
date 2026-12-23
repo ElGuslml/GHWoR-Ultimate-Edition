@@ -14,9 +14,11 @@ namespace ghwor::script {
 uint32_t QbKey(std::string_view name);
 
 // A global's value changed at a path, before the game reads it: "global", ".field", "[index]" (an array's element or a
-// vector's component), "[*]" (every element) and ".*" (every field that is a struct), e.g.
-// "difficulty_list_props.*.scroll_time" or "highway_scale_chart[0].hw_y_scale". An integer stays an integer (rounded). Applied once, at the first "$" read of any changed global (every global is
-// loaded at the start and kept), so the change reaches the scripts the interpreter runs and the compiled ones alike.
+// vector's component), "[*]" (every element), "[field=name]" (the structs of an array whose field is that name) and ".*"
+// (every field that is a struct), e.g. "difficulty_list_props.*.scroll_time", "highway_scale_chart[0].hw_y_scale" or
+// "standard_gems[element=col_green].color[0]". An integer stays an integer (rounded). Applied once, at the first "$"
+// read of any changed global (every global is loaded at the start and kept), so the change reaches the scripts the
+// interpreter runs and the compiled ones alike.
 void Set(std::string path, double value);
 void Scale(std::string path, double factor);
 // An integer global (not a path inside one) scaled and made a float, so that no value is lost to rounding.

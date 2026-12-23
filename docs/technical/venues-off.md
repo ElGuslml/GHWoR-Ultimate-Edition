@@ -30,3 +30,19 @@ An earlier try (branch `feat/quickplay-venues`, 2026-11-27) only took them out o
 ## Turning it off
 
 Switch the venues on again, or set `ghwor_venues_off = ""` in `ghwor_options.toml`.
+
+## The random venue: imported venues too, each in its turn
+
+**Status: built (2026-12-21, branch `feat/venues-and-bands`).**
+
+The game picks a venue at random at its start, when Party Play starts with none loaded, every few songs in Party Play,
+and for an online host. It drew among its own venues unlocked and switched on, the same one possibly again soon. Our
+`quickplay_choose_random_venue` (always loaded) now draws:
+- among those and the imported venues switched on (not online with someone else: the other side needs the venue);
+- a venue with an encore stage once, then plays it on its encore stage half the time;
+- from the venues not drawn yet in this round: no venue comes twice until every one has had its turn
+  (`ghwor_venue_bag`, kept until the game closes); the venue playing is left out when the game asks so (Party Play's
+  changes).
+
+The scripts are `ghwor_venue_draw_candidates` and `ghwor_venue_draw_chosen` (`src/imported_scripts.cpp`); the venues'
+encore entries come from `imported_venue_encore_of` / `imported_venue_base_of` (`src/imported_venues.cpp`).

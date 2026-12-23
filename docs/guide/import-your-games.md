@@ -11,7 +11,7 @@ all mixed with the game's own. Any band, on any stage, playing any song.
 | Guitar Hero: Aerosmith | | ✅ | | | ✅ |
 | Guitar Hero World Tour | ✅ | ✅ | ✅ | | ✅ |
 | Guitar Hero: Metallica | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Guitar Hero Smash Hits | ✅ | ✅ | | ✅ | |
+| Guitar Hero Smash Hits | ✅ | ✅ | ✅ | ✅ | |
 | Guitar Hero: Van Halen | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Guitar Hero 5 | ✅ | ✅ | ✅ | ✅ | |
 | Band Hero | ✅ | ✅ | ✅ | ✅ | |
@@ -50,8 +50,10 @@ working with what you imported before.
   lets you give them other instruments.
 - **Band members:** in the lobby, your card's **Band Lineup** chooses the drummer, the singer and the bassist the game
   plays.
-- **Stages:** in the lobby, **Venue**, sorted by game. Stages with an encore are listed twice: as they start, and with
-  their encore (Tushino with the S&M orchestra, for example).
+- **Stages:** in the lobby, **Venue**, sorted by game, and in Party Play's pause menu (**Options → Venue**), sorted the
+  same way. Stages with an encore are listed twice: as they start, and with their encore (Tushino with the S&M
+  orchestra, for example). When the game picks a stage itself (at its start, and every few songs in Party Play) it
+  picks among yours too, each in its turn: no stage comes twice until every one has played.
 - **Highways:** in the launcher's highway gallery (**Customize → Highway**).
 
 ## ⚙️ Options

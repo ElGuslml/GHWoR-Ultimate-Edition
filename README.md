@@ -111,9 +111,10 @@ comes with this project.
   </tr>
 </table>
 
-- 🎼 **Clone Hero and Rock Band songs**, read from your folders where they are: the launcher converts the charts, the
-  audio is never copied. `.chart`, `.mid` and `.sng`, with `.ogg`, `.opus`, `.mp3` or `.wav` audio, and Rock Band's
-  Xbox 360 packages ([how to add them](docs/guide/custom-songs.md)).
+- 🎼 **Clone Hero, Rock Band and GHWT: Definitive Edition songs**, read from your folders where they are: the launcher
+  converts the charts, the audio is never copied. `.chart`, `.mid` and `.sng`, with `.ogg`, `.opus`, `.mp3` or `.wav`
+  audio, Rock Band's Xbox 360 packages, and Definitive Edition's songs with their own animations
+  ([how to add them](docs/guide/custom-songs.md)).
 - 📂 **Your playlists** as in Clone Hero, a **song search** in the game, and thousands of songs in one list.
 - 🟣 **Open notes, taps and four-lane drums** as their charts have them, and **vocals** with their lyrics, to sing with
   a microphone.
@@ -161,13 +162,25 @@ the game's own songs have it:
   Guitar Hero III), the keyboard, and any microphone. Every button can be reassigned.
 - 🛣️ **Your note highway:** your own pictures, its size, width, length and perspective, its look, even changed in the
   middle of a song (press **Back** in the pause menu).
+- 🎨 **Your notes' colors:** make your own profiles, with every note, button, flame and spark in the color you like.
+- 👥 **Everyone plays their way:** the players join on the main menu, and each one has their own hit window, note colors
+  and highway picture.
 - 🎯 **The hit window you like:** Warriors of Rock's own, **Casual**, **Precise** or your own values, and the window
   drawn on the highway.
 - 🎛️ **Custom Settings for each song:** modifiers for one player or the whole band (All Taps, All Strums, Mirror,
   Hyperspeed...), and the song's speed from 50 % to 500 % with its pitch kept.
+- 🛠️ **The settings, without leaving the game:** hold **Start + Back** for a second.
 - 🎤 **Lyrics on screen** while you play guitar, bass or drums, karaoke style.
 
 <table>
+  <tr>
+    <td><img src="docs/images/players-own-highways.jpg" alt="Two players in a song, each with a highway picture of their own"></td>
+    <td><img src="docs/images/note-colors.jpg" alt="Four moments of a song with the notes in colors of a profile"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Two players, each with their own highway</sub></td>
+    <td align="center"><sub>The notes, in the colors you choose</sub></td>
+  </tr>
   <tr>
     <td><img src="docs/images/highway-menu.jpg" alt="The highway menu over a paused song: a longer, flatter highway"></td>
     <td><img src="docs/images/hit-window.jpg" alt="The hit window drawn on the highway as a gray band"></td>
@@ -185,7 +198,7 @@ the game's own songs have it:
 
 **🏠 It feels at home on PC**
 - 💿 **Downloadable content:** point the launcher at your folder of Xbox 360 packages, and their songs join the list
-  ([details](docs/technical/dlc.md)).
+  ([details](docs/technical/dlc.md)). The **Setlist Manager** sorts them by the game they come from.
 - 🌐 **Online with your friends (experimental):** the game's online modes through Steam
   ([how it works](docs/guide/online.md)).
 - 🏆 **All 50 achievements**, 👤 **profiles** shared by all the ElGus Recomps launchers, and 💾 **automatic backups**
@@ -210,8 +223,8 @@ them, and the launcher comes back when you quit the game.
 | Tab | What you find there |
 |---|---|
 | 🏠 **Home** | Start the game, and see your hours, achievements and display at a glance. |
-| 🎶 **DLC** | **Official DLC:** your folder of Xbox 360 packages. **Import:** your other Guitar Hero games. **Custom:** community characters and your Clone Hero and Rock Band songs. |
-| 🎨 **Customize** | **Highway:** pictures, shape and look, with a preview. **Gameplay:** lyrics on screen, sustain leniency, sounds. **Hit window:** presets and values. **Stage:** the crowd. **Packs:** mod packs. |
+| 🎶 **DLC** | **Official DLC:** your folder of Xbox 360 packages. **Import:** your other Guitar Hero games. **Custom:** community characters and your Clone Hero, Rock Band and GHWT: Definitive Edition songs. **Setlist Manager:** your downloaded songs sorted by the game they come from. |
+| 🎨 **Customize** | **Highway:** pictures, shape, look and the notes' colors, with a preview. **Gameplay:** lyrics on screen, sustain leniency, sounds. **Hit window:** presets and values. **Stage:** the crowd. **Packs:** mod packs. |
 | 🎮 **Controls** | Your guitars, drum kits, controllers, keyboard and microphone: what each button does, and what each one plays. |
 | ⚙️ **Settings** | **General:** languages, the intro, online play. **Display**, **Graphics** and **Effects:** your screen, frame rate, renderer, upscaling, antialiasing, shadows, ambient occlusion and screen effects. **Audio**, **Saves** (backups) and **Updates**. |
 | 👤 **Profile** | Your picture at the top right: hours played, streaks, your games and favorite achievements. |
@@ -243,8 +256,8 @@ Let's take GHWoR: Ultimate Edition to its full potential! 🤘
   **Share your own work only** (charts, pictures, settings, tools), never the game's files or those of the other
   Guitar Hero games.
 - 🔧 **Improve the game:** fixes and new features are welcome as pull requests ([how to contribute](CONTRIBUTING.md)).
-- 🙏 **Using this work in your own project?** Keep the license, and please credit GHWoR: Ultimate Edition and its
-  contributors with a link here ([details](CONTRIBUTING.md#-license-and-credit)).
+- 🙏 **Using this work in your own project?** It has to be open source under GPL 3.0 and credit GHWoR: Ultimate Edition
+  and its contributors with a link here ([details](CONTRIBUTING.md#-license-and-credit)).
 - 📚 **Read the docs:** [the guide](docs/guide/README.md) for players and modders, and
   [the technical notes](docs/technical/README.md) for developers: each problem found and how it was solved.
 - 💬 **Share what you make** on [Discord](https://discord.gg/XQtM5TmNs8).
@@ -299,7 +312,8 @@ More Xbox 360 classics running natively: [ElGus Recomps](https://github.com/ElGu
 - 💛 **LaCuevaDelZen:** thank you for your support, for testing the game and for encouraging me to keep going. Without
   your words and your community, this recompilation would not exist. A huge hug! 🫂
 - 🎶 **Jazzverso:** thank you for testing the game for hours and hours! Your huge library of custom songs uncovered
-  bugs that only happened in customs, and showed me the game could be taken to the next level. 🚀
+  bugs that only happened in customs, and showed me the game could be taken to the next level. And thank you for the
+  **Setlist Manager**, which you designed and wrote! 🚀
 - 🎛️ **[AletheiaXeno](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues/19):** thank you for your fix for guitars on a
   Raphnet adapter! Without your comment on GitHub I wouldn't have known the bug existed, and you left the way to the
   solution already paved. And thank you for the achievements in RecompLauncher: you
@@ -310,6 +324,11 @@ More Xbox 360 classics running natively: [ElGus Recomps](https://github.com/ElGu
 - ⚡ [LuisText](https://github.com/LuisText), for contributions that made the game run faster.
 - 🧑‍🎤 [KleitonMustaine](https://github.com/KleitonMustaine/Guitar-Hero-WoR-Character-conversion), whose research into
   the character formats the GHWT:DE importer rests on.
+- 🎸 [PlasticBand](https://github.com/TheNathannator/PlasticBand) (TheNathannator) and Rosalie Wanders' work on the
+  Linux kernel's `hid-sony`, whose descriptions of the PS4 Rock Band guitars' reports told where their whammy bar and
+  tilt are ([#23](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues/23)).
+- 🎸 The makers of the community's **Hendrix Pack for WoR**, whose charts told how Jimi Hendrix's World Tour downloads
+  have to be for Warriors of Rock.
 - 💬 **Everyone in our [Discord](https://discord.gg/XQtM5TmNs8) community**, for testing, reporting problems and
   cheering the project on.
 - The [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk), whose runtime is derived from [Xenia](https://xenia.jp).
@@ -336,7 +355,11 @@ If something doesn't run as well as it should, it's a bug like any other: tell u
 
 ## 📜 License
 
-MIT for this project's own code, by Gustavo Garcia and the [GHWoR: Ultimate Edition contributors](AUTHORS.md) (see
-[`LICENSE`](LICENSE)). The ReXGlue SDK and the other components keep their own
-licenses (see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)). Guitar Hero: Warriors of Rock, the other Guitar
+This project's own code is under the [GNU General Public License version 3](LICENSE) (GPL 3.0 only), by Gustavo Garcia
+and the [GHWoR: Ultimate Edition contributors](AUTHORS.md), with [two additional terms](ADDITIONAL-TERMS.md): a
+permission to combine it with the game's recompiled code and some proprietary libraries, and a credit that derived works
+must keep. Versions up to and including 2.1.0 were released under the [MIT license](licenses/MIT-up-to-2.1.0.txt).
+The launcher ([GXNova Launcher](https://github.com/ElGuslml/GXNovaLauncher)) and the renderer are under the same
+terms; the ReXGlue SDK and the other components keep their own licenses (see
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)). Guitar Hero: Warriors of Rock, the other Guitar
 Hero games, their music, their code and their assets belong to their respective owners.

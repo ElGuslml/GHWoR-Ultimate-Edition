@@ -21,9 +21,11 @@
 #include "ingame_menu.h"
 #include "framerate.h"
 #include "keyboard.h"
+#include "player_gem_colors.h"
 
 #include <native_x_renderer/native_x_renderer.h>
 #include "settings.h"
+#include "settings_menu.h"
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 #include <rex/kernel/title_runtime.h>
@@ -137,7 +139,9 @@ void GHWoRMainFrameHook() {
   // NativeXRenderer's summary line counts a song's frames apart (its D181): a player's log then measures the play.
   native_x_renderer::SetMainActivity(ghwor::PlayingSong());
   ghwor::ingame_menu::OnMainFrame();
+  ghwor::player_gem_colors::OnMainFrame();
   custom_settings::OnMainFrame();
+  ghwor::settings_menu::OnMainFrame();
 }
 
 // The frames of a song by the vertical blanks each took, for the log: at a fixed rate a frame that misses its blank waits

@@ -8,4 +8,7 @@ namespace ghwor {
 // someone presses a button, the first controller to press becomes the profile's.
 void UpdatePressWindow(bool dialog);
 
+// Whether that press has come (or ghwor.profile_follows_press is off): user 0 is who it stays.
+bool PressWindowDone();
+
 }  // namespace ghwor

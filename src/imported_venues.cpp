@@ -44,6 +44,8 @@
 //   imported_venue_encore_zones  {<id>_encore = 1, ...}: the entries (LevelZones keys, $current_level) that play their
 //                        encore transition at their first song, then their encore stage (restartencore), as GH5 after
 //                        an encore; the venue's normal entry plays its normal stage (as its own game's Quickplay)
+//   imported_venue_encore_of  {<id> = <id>_encore}, imported_venue_base_of {<id>_encore = <id>}: the random venue's
+//                        draw (ghwor_venue_draw_*) takes a venue once, then its encore stage half the time
 //   imported_venue_encore_post2  {<id>_encore = 1, ...}: the encore entries whose stage is made on LS_ENCORE_POST2,
 //                        not LS_ENCORE_POST (encore_flag=LS_ENCORE_POST2: GH Metallica's Tushino, its S&M orchestra;
 //                        local_docs/110 "The orchestra")
@@ -269,6 +271,10 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
   // is listed twice, normal and "(Encore)" (Gustavo, 2026-12-05; local_docs/110 "Normal and encore").
   StructBuilder encore_zones(base, arena);
   StructBuilder encore_post2(base, arena);
+  // A venue's encore entry and back, for the random venue (our ghwor_venue_draw_*: a venue is drawn once, then played
+  // on its encore stage half the time; local_docs/191).
+  StructBuilder encore_of(base, arena);
+  StructBuilder base_of(base, arena);
   StructBuilder visualizer_zones(base, arena);
   StructBuilder zones(base, arena);
   StructBuilder tone_maps(base, arena);
@@ -349,6 +355,8 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
       } else {
         ids.Add(QbKey(encore_id), kTypeInteger, 1);
         encore_zones.Add(QbKey(encore_id), kTypeInteger, 1);
+        encore_of.Add(QbKey(id), kTypeName, QbKey(encore_id));
+        base_of.Add(QbKey(encore_id), kTypeName, QbKey(id));
         if (v.Get("encore_flag") == "LS_ENCORE_POST2") encore_post2.Add(QbKey(encore_id), kTypeInteger, 1);
         with_encore.insert(&v);
       }
@@ -468,6 +476,8 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
       !SetGlobal(base, arena, QbKey("imported_venue_crowd_configs"), kTypeStruct, crowd_configs.address()) ||
       !SetGlobal(base, arena, QbKey("imported_venue_encore_zones"), kTypeStruct, encore_zones.address()) ||
       !SetGlobal(base, arena, QbKey("imported_venue_encore_post2"), kTypeStruct, encore_post2.address()) ||
+      !SetGlobal(base, arena, QbKey("imported_venue_encore_of"), kTypeStruct, encore_of.address()) ||
+      !SetGlobal(base, arena, QbKey("imported_venue_base_of"), kTypeStruct, base_of.address()) ||
       // the entry Load_Venue last loaded (our Load_Venue, src/imported_scripts.cpp: another entry of the same zone
       // loads it again)
       !SetGlobal(base, arena, QbKey("imported_loaded_level"), kTypeName, QbKey("none")) ||

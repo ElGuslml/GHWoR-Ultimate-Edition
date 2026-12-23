@@ -21,14 +21,15 @@ includes = ["hooks/song_sync.toml", "hooks/perf_measure.toml", "hooks/lighting_j
             "hooks/imported_songs.toml", "hooks/game_memory.toml", "hooks/song_sort.toml", "hooks/song_lists.toml", "hooks/song_search.toml",
             "hooks/clonehero.toml", "hooks/clonehero_notes.toml",
             "hooks/lyrics.toml", "hooks/hit_engine.toml", "hooks/ingame_menu.toml",
-            "hooks/hit_window_band.toml", "hooks/script_pools.toml", "hooks/custom_settings.toml"]
+            "hooks/hit_window_band.toml", "hooks/script_pools.toml", "hooks/custom_settings.toml",
+            "hooks/player_slots.toml", "hooks/player_gem_colors.toml"]
 
 # Codegen: the registers no call passes on are local variables of each function, not fields of the PPCContext, so
 # the compiler keeps them in host registers and the __savegprlr/__restgprlr helpers are elided, as in GH5, GH Van
 # Halen, KameoRecomp, GRAWRecomp and POTCAWERecomp. Since 2026-12-22 the volatile ones no call takes (r0, r11, r12, f0,
 # v32-v63) and the non-volatile vectors (v14-v31, v64-v127) too: a quarter less generated code
 # (docs/technical/generated-code.md). Both were off: the exception handlers read r12 and leave r11 for their owner, which the SDK
-# passes since its change next-21, and GH5's compiler passes values to its callees in v92, outside the calling
+# passes since its change mac-8, and GH5's compiler passes values to its callees in v92, outside the calling
 # convention. recomp-tools' tools/codegen/reg_conv.py looks for that here after a codegen, through every call: the few
 # functions it names share their registers below.
 non_argument_as_local = true
@@ -293,6 +294,12 @@ name = "GHWoRMainFrameHook"
 [[midasm_hook]]
 address = 0x8242C46C   # lwz r11,1896(r31) (sub_8242C450: the main thread's frame, the split render mode)
 name = "GHWoRSplitRenderHook"
+# With it, the band posed in every frame too (ghwor_band_every_frame, on): the game poses two members in the even frames
+# and two in the odd ones (their animation tree's only_animate_on_frames, at +140).
+[[midasm_hook]]
+address = 0x8245E934   # ori r9,r10,41234 (sub_8245E828: which frames this tree is posed in; r11 = its key, just loaded)
+name = "GHWoRBandPoseHook"
+registers = ["r11"]
 # D3D's fence stamps in the header of the vertex or index buffer SetStreamSource or SetIndices unbinds, written through
 # the view of physical memory the page watches do not protect (src/fence_stamps.cpp); true skips the game's store.
 [[midasm_hook]]

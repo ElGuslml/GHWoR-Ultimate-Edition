@@ -9,7 +9,7 @@ ms of GPU in that venue, of the 33.3 ms two refreshes last. NativeXRenderer gave
 it was shown. With V-Sync, MoltenVK holds that piece until the display frees an image, so the GPU sat idle for about 9 ms
 with the frame's whole work ready, and the heavy frame then ended after its refresh.
 
-**Fix.** NativeXRenderer D-next-14 (`native_x_renderer.submit_before_present`, on on macOS, off elsewhere): the frame's
+**Fix.** NativeXRenderer D-mac-9 (`native_x_renderer.submit_before_present`, on on macOS, off elsewhere): the frame's
 drawing goes to the GPU as soon as it is recorded, and only the last step, the picture into the window, waits for the
 display.
 

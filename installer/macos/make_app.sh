@@ -5,7 +5,8 @@
 #   out/release/macos/GHWoRRecomp/GHWoRRecomp.app   the game, its libraries, the Vulkan loader and MoltenVK
 #   out/release/macos/GHWoRRecomp/assets/          where the player copies the disc's files (README.txt inside)
 #   out/release/macos/GHWoRRecomp/README.txt       installer/macos/README.txt
-#   out/release/macos/GHWoRRecomp/LICENSE.txt, THIRD_PARTY_NOTICES.md, licenses/   as the Windows packages
+#   out/release/macos/GHWoRRecomp/LICENSE.txt, ADDITIONAL-TERMS.md, THIRD_PARTY_NOTICES.md, licenses/   as the
+#                                                  Windows packages
 #   out/release/GHWoRRecomp-v<version>-macos-arm64.zip, and its .sha256
 #
 # Usage: installer/macos/make_app.sh   (after cmake --build --preset mac-arm64-release)
@@ -55,7 +56,7 @@ fi
 # file of the same name in ~/Library/Application Support/ghwor.
 cp $ROOT/res/gamecontrollerdb.txt $C/Resources/
 
-# The Vulkan loader (found by NativeXRenderer in Contents/Frameworks) and MoltenVK with its manifest (D-next-8: the
+# The Vulkan loader (found by NativeXRenderer in Contents/Frameworks) and MoltenVK with its manifest (D-mac-3: the
 # library chooses it in Resources/vulkan/share/vulkan/icd.d; the path is from the manifest's folder).
 cp -L $VULKAN_SDK_MACOS/lib/libvulkan.1.dylib $C/Frameworks/
 cp -L $VULKAN_SDK_MACOS/lib/libMoltenVK.dylib $C/Frameworks/
@@ -83,7 +84,7 @@ printf 'Copy the files of your Guitar Hero: Warriors of Rock disc here, so that 
 # The licenses, as recomp-tools' Package-Release.ps1 puts them in the Windows packages, and those of what only this one
 # has (MoltenVK, the Vulkan loader, libusb). A file that is missing stops the packaging.
 cp $ROOT/LICENSE $STAGE/LICENSE.txt
-cp $ROOT/THIRD_PARTY_NOTICES.md $STAGE/
+cp $ROOT/ADDITIONAL-TERMS.md $ROOT/THIRD_PARTY_NOTICES.md $STAGE/
 mkdir -p $STAGE/licenses
 SDK=$ROOT/thirdparty/rexglue-sdk
 NXR=$ROOT/native_x_renderer
@@ -108,7 +109,10 @@ typeset -A LICENSES=(
   xxHash.txt                            $SDK/thirdparty/xxHash/LICENSE
   Vulkan-Headers.md                     $SDK/thirdparty/Vulkan-Headers/LICENSE.md
   Barlow-fonts.txt                      $SDK/resources/fonts/OFL.txt
+  GHWoRRecomp-MIT-up-to-2.1.0.txt       $ROOT/licenses/MIT-up-to-2.1.0.txt
   NativeXRenderer.txt                   $NXR/LICENSE
+  NativeXRenderer-ADDITIONAL-TERMS.md   $NXR/ADDITIONAL-TERMS.md
+  GXNova-Launcher-ADDITIONAL-TERMS.md   $ROOT/recomp_launcher/ADDITIONAL-TERMS.md
   NativeXRenderer-THIRD_PARTY_NOTICES.md $NXR/THIRD_PARTY_NOTICES.md
   DiligentCore.txt                      $NXR/thirdparty/diligent-core/License.txt
   SPIRV-Cross.txt                       $NXR/thirdparty/diligent-core/ThirdParty/SPIRV-Cross/LICENSE

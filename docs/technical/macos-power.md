@@ -7,7 +7,7 @@ processor, whose performance cores ran at 4.1 GHz with little to do.
 interrupt sets. The SDK looked at that word about 100 times a frame, for about 11 of the frame's 16.7 ms, and every look
 woke a thread: enough for macOS to keep the cores at a high clock.
 
-**Fix.** `gpu.wait_reg_mem_on_vblank` (the SDK's change next-20), on in macOS's defaults (`src/startup.cpp`), off
+**Fix.** `gpu.wait_reg_mem_on_vblank` (the SDK's change mac-7), on in macOS's defaults (`src/startup.cpp`), off
 elsewhere: once eight waits in a row on the same word have ended at a vertical blank, the thread sleeps until the next one.
 A wait that ends at another time puts the word back to being looked at. The log says so: `wait_reg_mem_on_vblank: 1FCA3006
 is set at the vertical blank, waited for on it`.

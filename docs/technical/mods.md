@@ -21,6 +21,7 @@ Every option is off by default, which means the game is as on the console, and e
 | Folder (pictures) | `ghwor_highway_folder` | a folder; the launcher's default is `Highways` in the game's user data folder |
 | Image | `ghwor_highway_image` | `""` (the game's own), a file of the folder, `"<random>"` (one at each song) |
 | Random among | `ghwor_highway_random_from` | `"all"`, `"favorites"` (`ghwor_highway_favorites`, names separated by `\|`) |
+| Note colors ([gem-colors.md](gem-colors.md)) | `ghwor_gem_colors` | `""` (the game's), a profile's file in `GemColors`, or a set of the disc (`"<pink>"`) |
 | Dim bright pictures | `ghwor_highway_dim` | `"off"`, `"auto"`, `"90"`-`"40"`; each picture's own in `ghwor_highway_image_dims` (`name:value`) |
 | Infinite front-end (Hit window, Custom; [hit-engine.md](hit-engine.md)) | `ghwor_infinite_front_end` | `false`, the console's; `true` on |
 | Center the window on the buttons (Hit window; [hit-engine.md](hit-engine.md)) | `ghwor_hit_window_centered` | `false`, the console's; `true` judges each note 16 ms earlier |
@@ -51,7 +52,15 @@ highways' scaling, the highway's geometry, and a cheat.
   the line than the console does: it looked steeper than the chosen perspective, and higher up.
 - **The effects** have sizes of their own, scaled one by one: the sprites and particle systems the scripts make (Star
   Power, band moments, revival, the Quest characters' flaming rails, the open note's wave: `src/highway_effects.cpp`),
-  a hit's burst (`NoteFX`), a sustain's flash, and the sparks' particle definitions.
+  a hit's burst (`NoteFX`), a sustain's flash, and the sparks' particle definitions. The beams up the middle (Star
+  Power, band moments, revival) are moved with the strike line too: the scripts place them from the screen's top, so on
+  a small highway Star Power's stood in the air above it (seen at 65 %, fixed 2026-12-22).
+- **The kick's wave floating up (issue #29):** at any scale but 100 % the drums' kick wave rose higher and higher
+  through a song, at 60 FPS as at 144. A script can hand an effect the same params at every call (the wave's friction is
+  a vector at one address of the game's image), and the scale was applied where the values were: 1.1 times again at
+  each kick (its friction 10, 11, 12.1 ... 38 by the fifteenth). Each value changed is now remembered with what it was,
+  and scaled from that once (`StoreOnce`); measured at 110 %: the friction stays 11 and the speed 0.275 over 350
+  waves, and the wave stays on the strike line as at 100 %.
 - **Why not the game's multiplayer scaling:** the first version changed the one-player row of `highway_scale_chart`. That
   cuts the far end off and narrows the highway again: at 40 % the strike line was 24 % of its width and the gems were
   stretched.
@@ -175,8 +184,12 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
   sets the picture's own darkening, A uses it. The preview at the right draws the highway animated with the game's
   own textures, read from the installed game (`data/compressed/ZONES/z_in_game.pak.xen`, its
   `pak\highway\basic_gems\basic_gems.tex`), with the length, perspective, scale, style, opacity and darkening
-  chosen. It is an approximation (the gems are sprites, not the game's), and no file of the game ships with the
-  launcher.
+  chosen. No file of the game ships with the launcher.
+- **What the preview draws** (`kHighwayScene` in `launcher/game.h`; the launcher's `highway_scene.cpp` and
+  `highway_render.cpp`): the game's own sprites in its order, with its materials' math, from its scripts
+  (`guitar_highway.qb`, `guitar_events.qb`, `guitar_starpower.qb`) and checked against captures of its frames. A loop of
+  16 seconds whose notes are all hit; the Note effects rows hide their part. Left out: the HUD, the venue, the hit
+  window's band and the stars that fly off as Star Power starts.
 - **Moving the game:** the default folder is written whole; a launcher in another place that finds it gone uses its
   own default.
 
@@ -315,6 +328,21 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
   Meadowlands' and The Forum's stage monitors (`ls_perf_standard`). Our `Load_Venue` makes the flags and our
   `Progression_SetProgressionNodeFlags` sets them; a Metallica song is one whose artist is "Metallica". The stage in
   the round (cables and eight mic stands for six songs) stays off until a song brings GH Metallica's own capture of it.
+
+## Imported venues in Party Play
+
+- **Symptom:** Party Play's pause menu (Options > Venue) listed only WoR's venues the profile's Quest had unlocked (two
+  in a new save: CBGB's and Metallic Lab); the imported ones were missing, though the lobby had them.
+- **Cause:** `freeplay_pause_generate_entries_venue` walks `LevelZoneArray`, which never holds an imported venue (they
+  are kept out of it for the save's checksum).
+- **Fix** (`src/imported_scripts.cpp`): with imported venues the menu opens a games level first, as the lobby's: "GH WoR"
+  (the game's own list) and each game with venues switched on, each opening its list (encore entries too). Choosing one
+  is the game's own change (`freeplay_change_venue`: the song again in that venue). Two menu states of ours are added
+  to `freeplay_menu_states`; `create_freeplay_menu` scrolls them as its venue list. Each player's level is kept in
+  their own menu stack.
+- **Not changed:** WoR's venues still unlock through the Quest, in the lobby and here alike; Party Play's own venue
+  changes every few songs still pick among WoR's.
+- **Turning it off:** it is there only with imported venues (DLC > Import).
 
 ## DLC > Import: switching off a song, a venue's encore stage or a highway (GXNova)
 

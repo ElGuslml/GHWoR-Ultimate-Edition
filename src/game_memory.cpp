@@ -49,8 +49,10 @@ using namespace guest_qb;
 constexpr uint32_t kMiB = 1024 * 1024;
 
 // The heaps moved out of the block: the CPU reads them only (see the header). heap_win_lose_anim is cut from
-// heap_musician_anim and the anim pools from heap_animnode, so they follow their parents.
-constexpr std::string_view kVirtualHeaps[] = {"heap_song", "heap_musician_anim", "heap_animnode", "heap_skeleton"};
+// heap_musician_anim and the anim pools from heap_animnode, so they follow their parents. heap_ghwor_colors is ours, the
+// players' copies of the notes' materials (src/player_gem_colors.cpp).
+constexpr std::string_view kVirtualHeaps[] = {"heap_song", "heap_musician_anim", "heap_animnode", "heap_skeleton",
+                                              "heap_ghwor_colors"};
 
 struct Block {
   std::string name;

@@ -44,6 +44,7 @@ The keyboard is a guitar, played as in Guitar Hero III: pressing a fret strums i
 - Frets: D, F, J, K, L (green, red, yellow, blue, orange).
 - Start (pause): Return. Star Power: Space. Whammy bar: Right arrow.
 - In the menus: D to choose, F to go back, the arrow keys to move.
+- The launcher's settings inside the game: hold Return and Space for a second, or press Fn+F1.
 - Quit: Cmd+Q.
 
 
@@ -55,5 +56,8 @@ KNOWN LIMITS OF THIS FIRST MAC BUILD
 - The picture is 16:9 with black bars on 16:10 Mac displays.
 
 GHWoRRecomp.app/Contents/MacOS/libusb-1.0.dylib is libusb (https://libusb.info, LGPL 2.1), unchanged, used to read
-wired Xbox 360 controllers and guitars. You may replace it with your own build of libusb. The licenses of everything
-in this package are in THIRD_PARTY_NOTICES.md and the "licenses" folder.
+wired Xbox 360 controllers and guitars. You may replace it with your own build of libusb.
+
+GHWoRRecomp's own code is under the GNU GPL version 3 with additional terms (LICENSE.txt and ADDITIONAL-TERMS.md); its
+source is at https://github.com/ElGuslml/GHWoR-Ultimate-Edition. The licenses of the other components are in
+THIRD_PARTY_NOTICES.md and the "licenses" folder.

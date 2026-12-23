@@ -11,7 +11,27 @@ In **Customize → Highway**:
   song.
 - **Dim bright pictures:** darkens them so the notes stand out (for all, or per picture in the gallery).
 
-The preview on the right shows the result with the game's own highway.
+The preview on the right shows the result as the game draws it, with notes being hit: a note effect you switch off goes
+there too.
+
+## 🎨 The notes' colors
+
+**Customize → Highway → Note colors** opens your color profiles:
+- The game's own colors, your profiles, and twelve color sets that are on the game's disc and it never uses (pink,
+  pastel, gold, stealth...). The highway beside the list shows each one with its notes, flames and sparks.
+- **New profile**, or **Edit a copy** of any of them: every lane's note, rim and button, the open note, the star notes,
+  Star Power, the flames and the sparks, each with its hue, saturation and brightness, or a color code (#FF8800).
+- **Save profile** asks for its name (with a controller or a guitar, on the on-screen keyboard) and puts it in use.
+  Until then nothing is written; leaving with changes asks first. Save with another name to rename a profile.
+- **‹ Highway**, at the top, goes back to the highway's options.
+- Each profile is a file in the `GemColors` folder of the game's `userdata` folder. To use another player's, copy their
+  file there.
+
+The profile is for every player in the game, and the game takes it when it starts.
+
+You can change it in the game too: **Note colors** in your panel (hold **Back** on the main menu), or in the highway menu
+of a song's pause. Playing alone, that is the launcher's profile, and everything follows it at once, the flames and the
+sparks too. With more than one player, each has their own notes; the flames and the sparks stay the launcher's for everyone.
 
 ## 📐 The highway's shape and look
 
@@ -26,7 +46,17 @@ Also in **Customize → Highway**:
 ## ⏸️ Change it in the middle of a song
 
 Pause a song and press **Back** (a guitar's Star Power button, the keyboard's Backspace): a panel opens with the
-highway's options, and the paused highway changes as you go. Your choices are saved for the launcher too.
+highway's options, and the paused highway changes as you go. Your choices are saved for the launcher too. With more than
+one player, the picture and the note colors you choose there are only yours
+([players on the main menu](controls.md#-playing-together)).
+
+## 🛠️ The settings, without leaving the game
+
+Hold **Start + Back** for a second, anywhere in the game (or press **F1**, or go to the game's **Options → Ultimate Edition**).
+A menu opens with the highway, the gameplay, the songs' bands and the graphics; in a song, the game pauses first. Each option says
+whether it applies at once, from the next song or the next time you open the game. The launcher shows your changes too.
+A small reminder stays in the top right corner of the menus. During a song the highway is not in this menu: pause and press
+**Back** instead.
 
 ## 🎯 The hit window
 

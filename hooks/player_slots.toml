@@ -1,0 +1,7 @@
+# Each player's own highway picture (src/highway_images.cpp, src/player_choices.cpp, docs/technical/player-slots.md; nothing
+# with ghwor.player_slots off).
+[[midasm_hook]]
+address = 0x8250E660   # mr r3,r30 (sub_8250E4B0, a material's texture property: the texture found in r5, its name's key
+                       # at [r1+84], the material in r30; then bl sub_824C8168, which puts it in the material)
+name = "GHWoRMaterialTextureHook"
+registers = ["r1", "r5", "r30"]

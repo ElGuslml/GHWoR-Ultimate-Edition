@@ -41,6 +41,7 @@
 #include "intro.h"
 #include "mods.h"
 #include "online_text.h"
+#include "player_gem_colors.h"
 #include "script_globals.h"
 
 
@@ -160,6 +161,10 @@ void GHWoRScriptEvalLeaveHook() {
 bool GHWoRGlobalResolveHook(PPCRegister& r3) {
   // The song list's search (src/song_search.cpp): $ghwor_song_search_count, whatever else is on.
   if (uint8_t* base = GuestBase(); base && r3.u32 && song_search::OnResolve(base, r3.u32)) {
+    return true;
+  }
+  // Each player's own notes' colours (src/player_gem_colors.cpp): $ghwor_gem_ask and $ghwor_gem_done.
+  if (uint8_t* base = GuestBase(); base && r3.u32 && ghwor::player_gem_colors::OnResolve(base, r3.u32)) {
     return true;
   }
   const bool active = Active();

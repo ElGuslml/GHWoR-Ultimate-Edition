@@ -12,6 +12,8 @@
   - The heaps that only the CPU reads take their memory from that unused virtual memory, outside the block: the song
     heap, the musicians' animations, the anim nodes and the skeletons. The song heap is 64 MiB there, so a song pak
     no longer reaches the bottom-up heap.
+  - A heap of ours there too: the players' own copies of the notes' materials ([gem-colors.md](gem-colors.md)), 2 MiB, made only
+    when a player's first copy is.
   - The zone heap's 4 MiB more for imported venues ([mods.md](mods.md), "the zone heap") is set here too.
 
   In the bot's songs: the bottom-up heap 77.9 MiB free (was 26.5), the song heap 38-42 MiB free with the largest

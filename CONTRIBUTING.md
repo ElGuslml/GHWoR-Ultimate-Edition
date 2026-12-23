@@ -32,15 +32,15 @@ of the other Guitar Hero games, or links to them.
 
 ## 📜 License and credit
 
-By contributing, you agree that your contribution is released under the project's [MIT license](LICENSE), and you
-are credited in the README's **Thanks**.
+By contributing, you agree that your contribution is released under the project's [GPL 3.0 license](LICENSE) with its
+[additional terms](ADDITIONAL-TERMS.md), and you are credited in the README's **Thanks**.
 
-**Using this work in another project?** You're welcome to: that is what open source is for. The MIT license asks you
-to keep the copyright notice and the license text with any copy or substantial portion of the code. Beyond that, we
-kindly ask you to:
+**Using this work in another project?** You're welcome to, as long as your project is open source: a work you share that
+contains this code has to be under GPL 3.0, with its complete source. You also have to:
 
-- credit **GHWoR: Ultimate Edition** and its contributors where your users can see it (your README or your credits),
-  with a link to <https://github.com/ElGuslml/GHWoR-Ultimate-Edition>;
-- say which parts you took, so the people who did that work are recognized too.
+- keep the copyright notices, and include the credit that [`ADDITIONAL-TERMS.md`](ADDITIONAL-TERMS.md) gives;
+- mark the files you changed.
+
+We also kindly ask you to say which parts you took, so the people who did that work are recognized too.
 
 A lot of people put many hours into this project. A line of credit costs nothing and means a lot. 🧡

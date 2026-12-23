@@ -120,7 +120,10 @@ hook `0x8219F2E0`.
 
 ## Notes
 
-Guitar and bass only; the drums keep their own window. One preset for every player.
+Guitar and bass only; the drums keep their own window. One preset for every player, or each their own with
+[the players on the main menu](player-slots.md): the config is picked as a player's frame begins (`Select`: the hit window's
+hook, the frets' read and the sustain's frame), and the two values the game keeps once for everybody
+(`strum_before_forming`, `form_before_strumming`) are written in each player's frame before it reads them.
 
 **Corrected 2026-12-14** (`local_docs/157`): the anti-ghosting, the infinite front-end's first note and the HOPO
 leniency above. Before, the ghost was judged in every frame against the last note hit, so a wrong fret pressed before
