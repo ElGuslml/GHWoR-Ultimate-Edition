@@ -173,8 +173,8 @@ The boot's intro movie is off on a PS5 from build 22 (`ghwor.skip_intro`), and t
   converts it (`src/song_import.h`, a library of its own in `CMakeLists.txt`). Since build 28 it converts only the songs that
   the page added: the importer compares dates and paths, which differ for songs converted on a PC. The first change copies
   `library.txt` to `library.txt.bak-before-phone`. In build 28 no download was converted on the console: the importer's search
-  did not see the new file, though the same code lists folders elsewhere (probably `lstat`, which only this search uses; not
-  proven). Build 29 hands the files to the importer itself (`CloneHeroScan::files`) and logs what `stat`, `lstat` and the
+  did not see the new file. A title may not call `lstat` (error 1, EPERM, in build 29's log), while `stat` and folder lists
+  work. Build 29 hands the files to the importer itself (`CloneHeroScan::files`) and logs what `stat`, `lstat` and the
   folder's list answer. The game reads its library only at its start, so a
   new song shows after the next one. A song taken out is moved to `/app0/songs-removed/` at the next start, never deleted.
 - `src/phone_page.cpp`: the game's side. The PIN is random, in `phone-pin.txt` in the user data. Deleting the file changes it.
