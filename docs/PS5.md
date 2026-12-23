@@ -197,7 +197,7 @@ with `qb::CompileFile` (`src/qb_script.cpp`).
 
 Build 27: the launcher's pages (DLC, Customize, Controls, Settings) and a search for charts.
 
-**Build 30 (staged, not installed):** Find new songs shows a Difficulty column (the chart's own level, and the most notes in one second)
+**Build 30 (installed 2026-12-23):** Find new songs shows a Difficulty column (the chart's own level, and the most notes in one second)
 and hides overcharts: "overchart" in the title, album, genre or charter, or level 8 and above, or 30 notes a second and above in the part
 shown. Build 29 deleted charts: a conversion on the console removed the 77 older files of `userdata/clonehero/charts/`, because `library.txt`
 names them `charts/<id>_song.pak.z` and the clean-up only knew `charts\`. Their songs then loaded for ever ("could not be read from" in the log).
