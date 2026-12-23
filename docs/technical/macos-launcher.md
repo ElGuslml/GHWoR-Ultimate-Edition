@@ -9,7 +9,8 @@ the shaders did). `-DGHWOR_LAUNCHER_IN_GAME=OFF`: the game alone.
 
 **The code.** The shared files are one for both systems: `recomp_launcher/include/platform.h` is `<windows.h>` on Windows and, on
 macOS, the few of its calls they use, with the same names and results. What is only macOS' has its own file
-(`*_mac.*` and `gfx_metal.mm`, `net_curl.cpp`, `platform_posix.cpp`, in the folders of the files they stand for).
+(`*_mac.*` and `gfx_metal.mm`, `net_curl.cpp`, `platform_posix.cpp`, in the folders of the files they stand for). The
+highway's preview is Direct3D 11 on Windows and Metal here (`highway_render_mac.mm`): a change to one goes to the other.
 
 **Where things are.** A development build keeps everything in its folder, as on Windows. For the .app, which is signed:
 
@@ -21,6 +22,7 @@ macOS, the few of its calls they use, with the same names and results. What is o
 
 **The defaults** (the launcher's `settings.h`, the game's `src/startup.cpp`): the game in fullscreen at the panel's own
 pixels, 16:9 with bars, the keyboard playing; the launcher in a window (F11 or Ctrl+Cmd+F fills the screen).
+Its settings inside the game open with Return and Space held for a second, or Fn+F1.
 
 **Not on macOS:** the launcher updating the game, online play (no Steam helper), DLSS and FSR 3.1, GameInput (Xbox One
 guitars as SDL gives them). Drums heard by the AI need `libonnxruntime.dylib` and the model, not shipped.
