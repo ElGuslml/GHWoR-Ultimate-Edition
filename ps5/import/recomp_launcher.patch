@@ -28,7 +28,7 @@ index b5e15d2..11a8f32 100644
  
  }  // namespace launcher
 diff --git a/guitar_hero/clonehero_import.cpp b/guitar_hero/clonehero_import.cpp
-index 9c01688..0255bf3 100644
+index 9c01688..73ef33a 100644
 --- a/guitar_hero/clonehero_import.cpp
 +++ b/guitar_hero/clonehero_import.cpp
 @@ -4,7 +4,11 @@
@@ -52,7 +52,15 @@ index 9c01688..0255bf3 100644
    return host;
  }
  
-@@ -2603,6 +2607,22 @@ bool MayBePackage(const std::string& name, const fs::directory_entry& file) {
+@@ -2487,6 +2491,7 @@ void Make(Work& w, const fs::path& charts, const DrumScan& scan, bool analyze =
+   b.Add("title", OneLine(title));
+   b.Add("artist", OneLine(named("artist", "artist")));
+   b.Add("album", OneLine(named("album", "album")));
++  if (LowerAscii(Get(w.ini, "ghwor_game")) == "gh3") b.Add("source", "gh3");  // the song list's Guitar Hero III
+   b.Add("charter", OneLine(named(Get(w.ini, "charter").empty() ? "frets" : "charter", "charter")));
+   b.Add("playlist", OneLine(w.playlist));
+   b.Add("year", year);
+@@ -2603,6 +2608,22 @@ bool MayBePackage(const std::string& name, const fs::directory_entry& file) {
    return !ec && size > 0x10000;
  }
  
@@ -75,7 +83,7 @@ index 9c01688..0255bf3 100644
  // Every folder under `root` with a chart, every song of a Rock Band package or songs.dta and every .sng file.
  void Find(const fs::path& root, std::vector<Work>& works, std::set<std::wstring>& seen, const std::atomic<bool>* cancel,
            const fs::path& only = {}) {
-@@ -2628,18 +2648,7 @@ void Find(const fs::path& root, std::vector<Work>& works, std::set<std::wstring>
+@@ -2628,18 +2649,7 @@ void Find(const fs::path& root, std::vector<Work>& works, std::set<std::wstring>
        const std::string name = LowerAscii(Utf8Of(it->path().filename()));
        if (!only.empty() && PathKey(only) != PathKey(dir) && PathKey(it->path()) != PathKey(only)) continue;
        if (name.size() > 4 && name.substr(name.size() - 4) == ".sng") {
@@ -95,7 +103,7 @@ index 9c01688..0255bf3 100644
          continue;
        }
        if ((only.empty() || PathKey(only) != PathKey(dir)) && (name == "songs.dta" || MayBePackage(name, *it))) {
-@@ -2959,12 +2968,14 @@ void SummarizeSongs(const std::vector<Work>& works, const std::vector<const Bloc
+@@ -2959,12 +2969,14 @@ void SummarizeSongs(const std::vector<Work>& works, const std::vector<const Bloc
  // What the kept rates are of: the processor, the graphics card the AI runs on and the detectors.
  std::string DrumRatesKey() {
    std::string processor;
@@ -110,7 +118,7 @@ index 9c01688..0255bf3 100644
    return OneLine(processor + ", " + std::to_string(HardwareThreads()) + " threads; " + DrumAiAdapter() + "; plain " +
                   std::to_string(kDrumHitsVersion) + ", ai " + std::to_string(kDrumHitsAiVersion));
  }
-@@ -3084,6 +3095,10 @@ struct Drive {
+@@ -3084,6 +3096,10 @@ struct Drive {
  
  Drive DriveOf(const fs::path& dir) {
    Drive d;
@@ -121,7 +129,7 @@ index 9c01688..0255bf3 100644
    wchar_t volume[MAX_PATH] = {};
    if (!GetVolumePathNameW(dir.c_str(), volume, MAX_PATH)) return d;
    DWORD serial = 0;
-@@ -3105,18 +3120,21 @@ Drive DriveOf(const fs::path& dir) {
+@@ -3105,18 +3121,21 @@ Drive DriveOf(const fs::path& dir) {
        CloseHandle(h);
      }
    }
@@ -143,7 +151,7 @@ index 9c01688..0255bf3 100644
    return OneLine(processor + ", " + std::to_string(HardwareThreads()) + " threads");
  }
  
-@@ -3217,7 +3235,7 @@ struct Found {
+@@ -3217,7 +3236,7 @@ struct Found {
  };
  
  void FindSongs(Found& f, const std::vector<fs::path>& roots, const fs::path& folder, const fs::path& only,
@@ -152,7 +160,7 @@ index 9c01688..0255bf3 100644
    f.before = ReadBlocks(folder / L"library.txt");
    f.left = ReadLeftOuts(folder);
    fs::path one = only;
-@@ -3237,7 +3255,10 @@ void FindSongs(Found& f, const std::vector<fs::path>& roots, const fs::path& fol
+@@ -3237,7 +3256,10 @@ void FindSongs(Found& f, const std::vector<fs::path>& roots, const fs::path& fol
        f.missing.push_back(PathKey(root));
        continue;
      }
@@ -164,7 +172,7 @@ index 9c01688..0255bf3 100644
      f.read.push_back(PathKey(root));
      f.drives.push_back(DriveOf(root));
      f.drive_of.resize(f.works.size(), int(f.drives.size()) - 1);
-@@ -3294,7 +3315,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
+@@ -3294,7 +3316,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
      const fs::path charts = folder / L"charts";
      if (!analysis) fs::create_directories(charts);
      Found f;
@@ -173,7 +181,7 @@ index 9c01688..0255bf3 100644
      std::vector<Work>& works = f.works;
      const fs::path& only = how.only;
      const std::wstring only_key = [&] {
-@@ -3573,7 +3594,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
+@@ -3573,7 +3595,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
      // The charts of songs that are gone.
      std::error_code ec;
      std::vector<fs::path> stale;

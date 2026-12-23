@@ -62,6 +62,12 @@ that writes the same `userdata` folder. Copy the result into the title's folder,
    the folder has the console's own path (a container with the songs mounted at `/app0/songs`).
 5. Packages: `ghwor-import dlc /app0/dlc <assets> <out> /app0/dlc`, after the games. It writes `content_packages.txt` and
    the merged song index. World Tour's and Guitar Hero 5's packages work as well: the game names both as related titles.
+6. Guitar Hero III's songs: the launcher's importer takes only that disc's characters. `ps5/import/gh3_disc.py <image> <files>`
+   and `ps5/import/gh3_songs.py <files> <out> --ini <folders for genre, album, cover>` (needs ffmpeg) make song folders: the
+   notes from the disc's charts, the sound decoded to WAV (9.2 GB). Then `ghwor-import songs`, and `ps5/import/merge_songs.py`
+   adds them to the console's `library.txt`. `ghwor_game = gh3` in song.ini puts a song under its own "Guitar Hero III" in the
+   song list. 73 songs and 2 co-op versions. Checked against the Clone Hero charts used before (rips of the same disc): 414,605 notes
+   in 600 parts, all within 2 ms, 61 other frets, 21 other HOPOs.
 
 `ps5/import/nas/` has the scripts of the first full import. Results on 22 December 2026 (seconds on a 2 CPU limit):
 
@@ -203,4 +209,7 @@ shown. Build 29 deleted charts: a conversion on the console removed the 77 older
 names them `charts/<id>_song.pak.z` and the clean-up only knew `charts\`. Their songs then loaded for ever ("could not be read from" in the log).
 Build 30 knows both, deletes no chart when it converts chosen songs, and leaves a song without its chart out of the list. The files came back
 from the NAS (`.../PS5 port builds/content/gh3/clonehero/charts`).
+
+**Build 31 (staged, not installed):** the "Guitar Hero III" source, and 12,000 more items in each of the game's small pools (25 MB). They
+ran out one after another in long sessions ("[script pools] ... ran out"), last before the crash of build 28. Not proven as its cause.
 

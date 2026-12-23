@@ -135,7 +135,7 @@ std::unordered_set<uint32_t> g_keys;  // their keys (Register)
 
 // Our props structs (clonehero_songlist_props, rockband_songlist_props) and their songs' components by key, made once by
 // Register and only read afterwards.
-constexpr int kPropsStructs = 2;
+constexpr int kPropsStructs = 3;
 std::array<std::atomic<uint32_t>, kPropsStructs> g_props{};
 std::array<std::unordered_map<uint32_t, uint32_t>, kPropsStructs> g_props_index;  // the last component of a key
 std::array<std::unordered_map<uint32_t, uint32_t>, kPropsStructs> g_props_first;  // the first
@@ -600,7 +600,10 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
     const char *key, *name, *list, *props;  // the library's source=, the list's heading, our globals
   };
   static constexpr Source kSources[] = {{"", "Clone Hero", "clonehero_songlist", "clonehero_songlist_props"},
-                                        {"rockband", "Rock Band", "rockband_songlist", "rockband_songlist_props"}};
+                                        {"rockband", "Rock Band", "rockband_songlist", "rockband_songlist_props"},
+                                        // A Guitar Hero III disc's (ps5/import/gh3_songs.py; song.ini's ghwor_game).
+                                        {"gh3", "Guitar Hero III", "gh3disc_songlist", "gh3disc_songlist_props"}};
+  static_assert(std::size(kSources) == kPropsStructs);
   for (size_t k = 0; k < std::size(kSources); ++k) {
     const Source& kind = kSources[k];
     StructBuilder props(base, arena);
@@ -644,6 +647,7 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
     std::vector<song_lists::Song> places;
     places.reserve(g_songs.size());
     for (const Song& song : g_songs) {
+      if (song.Get("source") == "gh3") continue;  // one row, as another game of the song list
       song_lists::Song place;
       place.checksum = QbKey(song.id);
       place.source = song.Get("source") == "rockband" ? 1 : 0;
@@ -829,6 +833,13 @@ namespace {
 // a little short spills into the next. About 20 % above what was seen.
 constexpr uint32_t kSmallPoolPer1000[32] = {0, 100, 600, 1200, 1300, 1300, 600, 200, 100, 1200, 1200, 200, 200, 200, 0, 200,
                                             0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+#ifdef __PROSPERO__
+// The game keeps about 1.2 MB of small items an hour: a session of 55 minutes ran nine pools out one after another, and
+// it crashed two minutes after the last. Up to 25 MB of the virtual memory more, for many hours.
+constexpr uint32_t kSmallPoolSpare = 12000;
+#else
+constexpr uint32_t kSmallPoolSpare = 0;
+#endif
 }  // namespace
 
 // [[midasm_hook]] 0x823927F8 (sub_823926D8, the engine's small pools of 4 to 128 bytes: r28 their 32 counts, from the
@@ -839,7 +850,7 @@ void GHWoRSmallPoolCountsHook(PPCRegister& r28) {
   if (!songs || !base) return;
   for (uint32_t i = 0; i < 32; ++i) {
     const uint32_t count = L32(base, r28.u32 + 4 * i);
-    if (count) S32(base, r28.u32 + 4 * i, count + uint32_t(uint64_t(kSmallPoolPer1000[i]) * songs / 1000));
+    if (count) S32(base, r28.u32 + 4 * i, count + kSmallPoolSpare + uint32_t(uint64_t(kSmallPoolPer1000[i]) * songs / 1000));
   }
 }
 
