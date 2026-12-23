@@ -368,9 +368,10 @@ async function search(more){
   asking=false;$('go').disabled=$('dmore').disabled=false;drawSongs()}
 const hasPart=(s,i)=>s.has?s.has[i]:s.levels[i]>0;
 function parts(s){const d=el('div','parts');d.setAttribute('role','img');d.setAttribute('aria-label',PARTS.filter((n,i)=>hasPart(s,i)).join(', ')||'No part');PARTS.forEach((n,i)=>d.append(el('i',hasPart(s,i)?'y':'',n[0])));return d}
-function stateOf(s){const j=have&&s.md5&&have.jobs.find(j=>j.md5===s.md5);if(j)return{waiting:'Waiting',loading:'Loading '+j.percent+' %',converting:have.playing?'Converts after this song':'Converting',done:'Ready after a restart',failed:'Failed'}[j.state];
+const readyOf=l=>(l?l.new:1)&&!have.live?'Ready after a restart':!l?'Ready: see Custom songs':l.new?'Ready when the song list is open on the TV':'Ready to play';
+function stateOf(s){const j=have&&s.md5&&have.jobs.find(j=>j.md5===s.md5);if(j)return{waiting:'Waiting',loading:'Loading '+j.percent+' %',converting:have.playing?'Converts after this song':'Converting',done:readyOf(have.songs.find(x=>same(x)===same(s))),failed:'Failed'}[j.state];
   return s.md5&&have&&have.songs.some(x=>same(x)===same(s))?'In your songs':''}
-const tagOf=s=>s.md5?stateOf(s):s.lib&&s.lib.removed?'Taken out at the next start':s.lib&&s.lib.new?'New: ready after a restart':s.gone?'Not in the game now':'';
+const tagOf=s=>s.md5?stateOf(s):s.lib&&s.lib.removed?'Taken out at the next start':s.lib&&s.lib.new?'New: '+readyOf(s.lib).toLowerCase().replace(' tv',' TV'):s.lib&&s.lib.late?'New: plays from this page':s.gone?'Not in the game now':'';
 
 const HEADS=[['title','Song'],['artist','Artist'],['year','Year'],['genre','Genre'],['length','Length'],['parts','Parts']];
 const rank=s=>{const d=level(s);return d?Math.max(0,d.level)*1000+d.speed:0};
@@ -415,10 +416,12 @@ function drawSongs(){
   $('go').hidden=!net;$('dfind').placeholder=net?'Song, artist, album or charter':'Search by song, artist, album, genre or game';
   $('dparts').replaceChildren(...PARTS.map(p=>{const v=p.toLowerCase();return pill(p,null,partOf===v,()=>{partOf=partOf===v?'':v;shownDlc=PAGE;if(net&&asked&&$('dfind').value.trim())search();else drawSongs()})}),...(net?[pill('Hide overcharts',over||null,hideOver,()=>{hideOver=!hideOver;keep('hideOver',hideOver);drawSongs()})]:[]));
   $('msort').replaceChildren(...(own||net?[new Option(own?'List order':'Best match','')]:[]),...heads.flatMap(([id,n])=>[new Option(n,id),new Option(n+', reversed',id+'-')]));$('msort').value=order?order[0]+(order[1]?'-':''):'';
-  const lib=have?have.songs:[],add=lib.filter(s=>s.new).length,cut=lib.filter(s=>s.removed).length;$('restart').hidden=!add&&!cut;
-  $('restart').textContent='Close the game on the PS5 and start it again to finish: '+[add&&many(add,'new song'),cut&&many(cut,'song')+' to take out'].filter(Boolean).join(', ')+'.';
+  const lib=have?have.songs:[],add=lib.filter(s=>s.new).length,cut=lib.filter(s=>s.removed).length;const late=lib.filter(s=>s.late).length,soon=add&&have.live;$('restart').hidden=!add&&!cut&&!late;
+  $('restart').textContent=[add&&!soon||cut?'Close the game on the PS5 and start it again to finish: '+[add&&!soon&&many(add,'new song'),cut&&many(cut,'song')+' to take out'].filter(Boolean).join(', ')+'.':'',
+    soon?'Open the song list on the TV to get '+many(add,'new song')+' ready to play.':'',
+    late?'You can play '+many(late,'new song')+' from this page now. The song list on the TV shows '+(late===1?'it':'them')+' after the next start of the game.':''].filter(Boolean).join(' ');
   const jobs=have&&(net||view==='custom')?have.jobs:[];
-  $('jobs').replaceChildren(...(jobs.length?[el('h3','','Downloads'),...[...jobs].reverse().map(j=>{const t={waiting:'Waiting',loading:'Loading '+j.percent+' %',converting:have.playing?'Converts when this song ends':'Converting for the game',done:'Ready after the next start of the game',failed:'Failed: '+j.error}[j.state];
+  $('jobs').replaceChildren(...(jobs.length?[el('h3','','Downloads'),...[...jobs].reverse().map(j=>{const t={waiting:'Waiting',loading:'Loading '+j.percent+' %',converting:have.playing?'Converts when this song ends':'Converting for the game',done:readyOf(have.songs.find(s=>s.title===j.title)),failed:'Failed: '+j.error}[j.state];
     const li=row(j.title,t);if(j.state==='loading'){const p=el('progress');p.max=100;p.value=j.percent;li.firstChild.append(p)}
     if(j.state==='failed'&&j.md5)li.append(pill('Try again',null,null,async()=>{if(await send2('get/'+j.md5,j.title))readLibrary()}));return li}),
     ...(jobs.some(j=>j.state==='done'||j.state==='failed')?[pill('Clear finished',null,null,async()=>{if(await send2('clear'))readLibrary()})]:[])]:[]));
@@ -457,7 +460,9 @@ function drawInfo(){
   if(s.game)out.push(el('span','tag',s.game));out.push(el('h2','',s.title));const dl=el('dl');
   for(const [n,v] of [['Artist',s.artist],['Album',s.album],['Year',s.year],['Charter',s.charter],['Length',s.length?time(s.length):''],['Genre',s.genre],['Difficulty',PARTS.map((p,i)=>hasPart(s,i)?p[0]+' '+(s.levels[i]>=0?s.levels[i]:'?'):'').filter(Boolean).join('  ')],['Fastest part',s.md5&&level(s)&&level(s).speed?level(s).speed+' notes a second':''],['Played',s.plays?s.plays+(s.plays===1?' time':' times'):'']])if(v){const d=el('div');d.append(el('dt','',n),el('dd','',v));dl.append(d)}
   out.push(dl);
-  if(s.md5){const st=stateOf(s),b=el('button','fire',st&&st!=='Failed'?st:'Download to the PS5');b.type='button';b.disabled=!!st&&st!=='Failed'&&st!=='In your songs';if(st==='In your songs')b.textContent='Download again';b.onclick=()=>get(s);out.push(b)}
+  const mine=s.md5&&have&&have.songs.find(x=>same(x)===same(s)),mineId=mine&&qbKey(mine.id);
+  if(mine&&byId.has(mineId)){const b=el('button','fire go',live()?'Play next':'Play');b.type='button';b.onclick=()=>playOne({...s,id:mineId});out.push(b)}
+  else if(s.md5){const st=stateOf(s),b=el('button','fire',st&&st!=='Failed'?st:'Download to the PS5');b.type='button';b.disabled=!!st&&st!=='Failed'&&st!=='In your songs';if(st==='In your songs')b.textContent='Download again';b.onclick=()=>get(s);out.push(b)}
   else{if(byId.has(s.id)){const b=el('button','fire go',live()?'Play next':'Play');b.type='button';b.onclick=()=>playOne(s);out.push(b)}
     out.push(adder(()=>[s.id]));
     if(s.lib)out.push(pill(s.lib.removed?'Keep this song':'Take out of the game',null,null,async()=>{

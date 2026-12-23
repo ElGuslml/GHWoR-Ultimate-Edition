@@ -2074,6 +2074,7 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   need += 4 * 20 + 8 + 12 * 16 + 2048;  // the search's globals and texts (SongSearchTexts)
   need += custom_settings::GlobalsBytes();  // Custom Settings (src/custom_settings.cpp)
   need += wor_venues::GlobalsBytes();       // the game's venues switched off (src/venues.cpp)
+  need += 20;                               // ghwor_phone_fresh
   const uint32_t block = memory->SystemHeapAlloc(need);
   if (!block) return 0;
   Arena arena(base, block, need);
@@ -2122,6 +2123,7 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
         !SetGlobal(base, arena, QbKey("ghwor_phone_next"), kTypeName, QbKey("none")) ||
         !SetGlobal(base, arena, QbKey("ghwor_phone_current"), kTypeName, QbKey("none")) ||
         !SetGlobal(base, arena, QbKey("ghwor_phone_queue"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_fresh"), kTypeInteger, 0) ||
         !SetGlobal(base, arena, QbKey("ghwor_phone_started"), kTypeInteger, 0)) {
       REXLOG_WARN("[phone page] its globals not made: the phone cannot start a song");
     }

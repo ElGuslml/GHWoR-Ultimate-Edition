@@ -4441,6 +4441,15 @@ begin
                 // it was when none can.
                 <chosen> = 0
                 begin
+                    // A song downloaded while the game runs has no tags yet; without them its end would crash the game.
+                    <playable> = 1
+                    if ( $ghwor_phone_fresh = 1 )
+                        SetGlobalTags savegame = <savegame> <song> params = ( $ghwor_song_tags )
+                        if ( $ghwor_phone_fresh = 1 )
+                            <playable> = 0
+                        endif
+                    endif
+                    if ( <playable> = 1 )
                     if IsSongSelectable song = <song> savegame = <savegame>
                         if ( <chosen> = 0 )
                             songlist_clear
@@ -4448,6 +4457,7 @@ begin
                         <chosen> = ( <chosen> + 1 )
                         AddArrayElement array = ( $current_playlist ) element = <song>
                         Change current_playlist = <array>
+                    endif
                     endif
                     <song> = ( $ghwor_phone_next )
                     if ( <song> = none )
@@ -4517,9 +4527,19 @@ if ( $ghwor_phone_queue = 1 )
         if ( <song> = none )
             break
         endif
+        // A song downloaded while the game runs has no tags yet; without them its end would crash the game.
+        <playable> = 1
+        if ( $ghwor_phone_fresh = 1 )
+            SetGlobalTags savegame = <savegame> <song> params = ( $ghwor_song_tags )
+            if ( $ghwor_phone_fresh = 1 )
+                <playable> = 0
+            endif
+        endif
+        if ( <playable> = 1 )
         if IsSongSelectable song = <song> savegame = <savegame>
             Playlist_AddSong song = <song>
             AddArrayElement array = <array> element = <song>
+        endif
         endif
     repeat
     Change current_playlist = <array>

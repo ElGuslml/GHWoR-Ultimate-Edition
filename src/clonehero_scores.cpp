@@ -31,6 +31,8 @@
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstring>
 #include <map>
@@ -65,15 +67,62 @@ using Record = std::map<uint32_t, Field>;  // by the field's key, in order
 
 std::mutex g_mutex;
 std::map<uint32_t, std::string> g_ids;            // song key -> id
+// The keys of AddSong's songs: the find hook reads them and g_ids without the lock, so g_ids keeps the songs of the start
+// and g_late_ids has these.
+constexpr uint32_t kLateSongs = 64;
+std::array<uint32_t, kLateSongs> g_late;
+std::atomic<uint32_t> g_late_count{0};
+std::map<uint32_t, std::string> g_late_ids;
 std::unordered_map<uint32_t, Record> g_records;   // song key -> its saved fields
 std::string g_others;                             // the blocks of songs not in the library now, kept as they are
 std::atomic<uint32_t> g_table{0};                 // our table in guest memory, 0 until Init
 rex::kernel::ISystemHeap* g_memory = nullptr;
+std::atomic<bool> g_defaults{false};  // $ghwor_song_tags made
 std::vector<Arena> g_clones;                      // the structs made for SetupSongtags
 std::vector<PackedBlock> g_packed;
 std::unordered_map<uint32_t, std::vector<uint32_t>> g_packed_free;  // aligned item size -> reusable slots
 thread_local bool t_in_setup = false;
 thread_local uint32_t t_own_set_frame = 0;
+
+bool Ours(uint32_t key) {
+  if (g_ids.count(key)) return true;
+  const uint32_t count = g_late_count.load(std::memory_order_acquire);
+  return std::find(g_late.begin(), g_late.begin() + count, key) != g_late.begin() + count;
+}
+
+// Whether a tag table has a key, as sub_822A96D0 looks (a node: +0 the key, +12 the next).
+bool HasTag(const uint8_t* base, uint32_t table, uint32_t key) {
+  const uint32_t count = L32(base, table + 4);
+  uint32_t node = count ? L32(base, L32(base, table) + key % count * 4) : 0;
+  for (; node; node = L32(base, node + 12)) {
+    if (L32(base, node) == key) return true;
+  }
+  return false;
+}
+
+// The values that SetupSongtags gives a song, kept as $ghwor_song_tags for the songs added later.
+void KeepDefaults(uint8_t* base, uint32_t params) {
+  static bool done = false;
+  if (done || !g_memory) return;
+  done = true;
+  std::vector<uint32_t> drop;
+  int kept = 0;
+  for (uint32_t c = params ? L32(base, params + 4) : 0, guard = 0; c && guard < 1000; c = L32(base, c + 12), ++guard) {
+    const uint8_t type = base[c + 2];
+    if (type == kTypeInteger || type == kTypeFloat || type == kTypeName) ++kept;
+    else drop.push_back(L32(base, c + 4));  // its value would point to memory of the game that it may free
+  }
+  const uint32_t block = g_memory->SystemHeapAlloc(kCloneBlock);
+  if (!block) return;
+  Arena arena(base, block, kCloneBlock);
+  const uint32_t made = CloneStruct(base, arena, params, drop, {});
+  if (!made || !SetGlobal(base, arena, QbKey("ghwor_song_tags"), kTypeStruct, made)) {
+    REXLOG_WARN("[clone hero] ghwor_song_tags not made: a new song needs a restart");
+    return;
+  }
+  g_defaults = true;
+  REXLOG_INFO("[clone hero] a song's first tags kept for new songs: {} fields, {} left out", kept, drop.size());
+}
 
 std::filesystem::path ScoresPath() {
   return ghwor::SettingValue<std::filesystem::path>("app.user_root", {}) / "clonehero" / "scores.txt";
@@ -82,7 +131,9 @@ std::filesystem::path ScoresPath() {
 void Read() {
   std::ifstream in(ScoresPath(), std::ios::binary);
   std::map<std::string, uint32_t> by_id;
-  for (const auto& [key, id] : g_ids) by_id[id] = key;
+  for (const auto* ids : {&g_ids, &g_late_ids}) {
+    for (const auto& [key, id] : *ids) by_id[id] = key;
+  }
   std::string line;
   Record* record = nullptr;
   bool other = false;
@@ -117,7 +168,9 @@ void Write() {
   {
     std::ofstream out(temp, std::ios::binary | std::ios::trunc);
     out << "# The Clone Hero songs' scores (GHWoRRecomp, local_docs/132): their tags as the game sets them.\n";
-    for (const auto& [key, id] : g_ids) {
+    std::map<uint32_t, std::string> ids = g_ids;
+    ids.insert(g_late_ids.begin(), g_late_ids.end());
+    for (const auto& [key, id] : ids) {
       const auto it = g_records.find(key);
       if (it == g_records.end() || it->second.empty()) continue;
       out << "[" << id << "]\n";
@@ -217,6 +270,23 @@ bool Init(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::map<uint32
   return true;
 }
 
+bool AddSong(uint32_t key, const std::string& id) {
+  std::lock_guard lock(g_mutex);
+  const uint32_t at = g_late_count.load(std::memory_order_relaxed);
+  if (!g_table.load() || !g_defaults || at >= kLateSongs) return false;
+  g_late_ids[key] = id;
+  g_late[at] = key;
+  g_late_count.store(at + 1, std::memory_order_release);
+  Read();  // its record, if it was in the library before
+  return true;
+}
+
+bool NeedsTag(const uint8_t* base, uint32_t key) {
+  const uint32_t table = g_table.load(std::memory_order_acquire);
+  std::lock_guard lock(g_mutex);
+  return table && g_late_ids.count(key) && !HasTag(base, table, key);
+}
+
 }  // namespace clonehero_scores
 
 using namespace clonehero_scores;
@@ -236,7 +306,7 @@ void GHWoRCloneHeroSetupTagsLeave(PPCRegister& r3) {
 // r4 = the key. A Clone Hero song's key is looked for in our table.
 void GHWoRCloneHeroTagFindHook(PPCRegister& r3, PPCRegister& r4) {
   const uint32_t table = g_table.load(std::memory_order_acquire);
-  if (table && g_ids.count(r4.u32)) r3.u32 = table;  // g_ids is read-only once g_table is set
+  if (table && Ours(r4.u32)) r3.u32 = table;  // g_ids is read-only once g_table is set
 }
 
 // [[midasm_hook]] 0x822A9944 (hooks/clonehero.toml; sub_822A9938 sets a global tag, after its prologue): r3 = the
@@ -247,10 +317,13 @@ bool GHWoRCloneHeroTagHook(PPCRegister& r3, PPCRegister& r4, PPCRegister& r5, PP
   const uint32_t table = g_table.load(std::memory_order_acquire);
   if (!table) return false;
   std::lock_guard lock(g_mutex);
-  if (!g_ids.count(r4.u32)) return false;
+  if (!Ours(r4.u32)) return false;
   uint8_t* base = GuestBase();
   if (!base) return true;
-  if (t_in_setup) {
+  if (t_in_setup) KeepDefaults(base, r5.u32);
+  // A song added while the game runs gets its first tag from our script, as SetupSongtags gives the others theirs.
+  const bool first = t_in_setup || !HasTag(base, table, r4.u32);
+  if (first) {
     const auto it = g_records.find(r4.u32);
     if (it != g_records.end() && !it->second.empty()) {
       const uint32_t params = WithRecord(base, r5.u32, it->second);
@@ -268,11 +341,13 @@ bool GHWoRCloneHeroTagHook(PPCRegister& r3, PPCRegister& r4, PPCRegister& r5, PP
   }
   t_own_set_frame = r1.u32;
   r3.u32 = table;
-  if (t_in_setup) return false;
+  if (first) return false;
   Record& record = g_records[r4.u32];
   Capture(base, r5.u32, record);
   Write();
-  REXLOG_INFO("[clone hero] {}: its scores kept ({} fields)", g_ids[r4.u32], record.size());
+  const auto id = g_ids.find(r4.u32);
+  REXLOG_INFO("[clone hero] {}: its scores kept ({} fields)", id != g_ids.end() ? id->second : g_late_ids[r4.u32],
+              record.size());
   return false;
 }
 

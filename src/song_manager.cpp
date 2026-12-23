@@ -59,6 +59,9 @@ std::condition_variable g_changed;
 std::deque<Job> g_jobs;
 song_import::Library g_have;
 std::set<std::string> g_at_start;  // the ids that the running game has
+std::set<std::string> g_added;     // those of them that it got after its start: not in its own song list
+bool (*g_converted)() = nullptr;
+bool g_live = false;  // whether the running game takes new songs
 std::set<std::string> g_removed;   // marked: taken out at the next start
 std::string g_scan_error;
 
@@ -368,7 +371,9 @@ void Convert() {
     r.error = e.what();
   }
   song_import::Library have = song_import::Read(g_library);
+  const bool live = r.ok && g_converted && g_converted();
   std::lock_guard lock(g_mutex);
+  g_live = live;
   g_have = std::move(have);
   g_scan_error = r.ok ? "" : r.error.empty() ? "the songs could not be converted" : r.error;
   for (Job& j : g_jobs) {
@@ -445,7 +450,7 @@ std::string LibraryJson() {
   bool restart = !g_removed.empty(), first = true;
   for (const song_import::Song& s : g_have.songs) {
     const bool fresh = !g_at_start.count(s.id);
-    restart = restart || fresh;
+    restart = restart || (fresh && !g_live);
     if (!first) out += ',';
     first = false;
     out += "{\"id\":";
@@ -457,7 +462,7 @@ std::string LibraryJson() {
     }
     out += ",\"length\":" + std::to_string(s.duration) + ",\"levels\":[";
     for (int i = 0; i < 4; ++i) out += (i ? "," : "") + std::to_string(s.levels[i]);
-    out += "],\"new\":" + std::string(fresh ? "true" : "false") + ",\"removed\":" + (g_removed.count(s.id) ? "true" : "false") + "}";
+    out += "],\"new\":" + std::string(fresh ? "true" : "false") + ",\"late\":" + (g_added.count(s.id) ? "true" : "false") + ",\"removed\":" + (g_removed.count(s.id) ? "true" : "false") + "}";
   }
   out += "],\"left_out\":[";
   for (size_t i = 0; i < g_have.left_out.size(); ++i) {
@@ -479,7 +484,8 @@ std::string LibraryJson() {
     AppendJson(out, j.error);
     out += "}";
   }
-  out += "],\"playing\":" + std::string(g_playing ? "true" : "false") + ",\"restart\":" + (restart ? "true" : "false");
+  out += "],\"playing\":" + std::string(g_playing ? "true" : "false") + ",\"live\":" + (g_live ? "true" : "false") +
+         ",\"restart\":" + (restart ? "true" : "false");
   std::error_code ec;
   const fs::space_info space = fs::space(g_songs, ec);
   out += ",\"free\":" + std::to_string(ec ? 0 : space.available / (1 << 20)) + "}";
@@ -515,10 +521,17 @@ int ApplyRemovals(const fs::path& songs, const fs::path& library) {
   return int(moved.size());
 }
 
-void Start(const fs::path& songs, const fs::path& library, void (*log)(const std::string&)) {
+void Added(const std::vector<std::string>& ids) {
+  std::lock_guard lock(g_mutex);
+  g_at_start.insert(ids.begin(), ids.end());
+  g_added.insert(ids.begin(), ids.end());
+}
+
+void Start(const fs::path& songs, const fs::path& library, void (*log)(const std::string&), bool (*converted)()) {
   g_songs = songs;
   g_library = library;
   g_log = log;
+  g_converted = converted;
   std::error_code ec;
   fs::create_directories(songs, ec);
   fs::create_directories(UploadFolder(), ec);
@@ -650,7 +663,8 @@ void Received(const fs::path& file, const std::string& name) {
 
 namespace ghwor::song_manager {
 int ApplyRemovals(const std::filesystem::path&, const std::filesystem::path&) { return 0; }
-void Start(const std::filesystem::path&, const std::filesystem::path&, void (*)(const std::string&)) {}
+void Start(const std::filesystem::path&, const std::filesystem::path&, void (*)(const std::string&), bool (*)()) {}
+void Added(const std::vector<std::string>&) {}
 void SetPlaying(bool) {}
 Reply Handle(std::string_view, std::string_view, const std::string&) { return {404, "{}"}; }
 std::filesystem::path UploadFolder() { return {}; }

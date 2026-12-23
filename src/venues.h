@@ -3,12 +3,16 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace guest_qb {
 class Arena;
 }
 
 namespace wor_venues {
+
+// The name of a venue of the game by its LevelZones key ($current_level); empty for another.
+std::string NameOf(uint32_t level);
 
 // The guest memory SetGlobals needs.
 uint32_t GlobalsBytes();

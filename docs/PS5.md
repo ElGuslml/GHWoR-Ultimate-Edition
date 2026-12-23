@@ -210,6 +210,15 @@ names them `charts/<id>_song.pak.z` and the clean-up only knew `charts\`. Their 
 Build 30 knows both, deletes no chart when it converts chosen songs, and leaves a song without its chart out of the list. The files came back
 from the NAS (`.../PS5 port builds/content/gh3/clonehero/charts`).
 
-**Build 31 (installed 2026-12-23, first start not checked yet):** the "Guitar Hero III" source, and 12,000 more items in each of the game's small pools (25 MB). They
+**Build 32 (staged, not installed):** a song downloaded from the web page plays without a restart. The worker reads the
+library again after a conversion and lays the new song's files over `game:` (`clonehero_songs::Prepare`). With the song
+list open, the game's thread makes the song's props and links them (`AddPrepared`), up to 64 songs a session. The game's
+own song list is made at the start, so the song shows there after the next start. A song needs tags before it plays (its
+end crashes without them): `ghwor_phone_watch` sets them from `$ghwor_song_tags`, the values that `SetupSongtags` gives
+every song, and leaves the song out if they are still missing. Not covered: Rock Band packages, four-lane drum marks, and
+a start without any custom song. The log line "song ... plays" now names the stage. The memory part is **not tested in the
+game** (the Mac tests cover the conversion, the page and the scripts' compilation).
+
+**Build 31 (installed 2026-12-23, running):** the "Guitar Hero III" source, and 12,000 more items in each of the game's small pools (25 MB). They
 ran out one after another in long sessions ("[script pools] ... ran out"), last before the crash of build 28. Not proven as its cause.
 

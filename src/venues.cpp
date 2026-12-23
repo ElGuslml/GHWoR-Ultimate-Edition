@@ -73,6 +73,13 @@ std::vector<std::string> Off() {
 
 namespace wor_venues {
 
+std::string NameOf(uint32_t level) {
+  for (const Venue& v : kVenues) {
+    if (QbKey(v.key) == level) return v.title;
+  }
+  return "";
+}
+
 uint32_t GlobalsBytes() { return 20 + 8 + 16 * uint32_t(std::size(kVenues)); }
 
 bool SetGlobals(uint8_t* base, Arena& arena) {
