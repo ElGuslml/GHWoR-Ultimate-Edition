@@ -61,6 +61,7 @@ Result Scan(const std::filesystem::path& songs, const std::filesystem::path& lib
   launcher::CloneHeroScan how;
   how.drums = launcher::CloneHeroDrums::kPlain;
   how.choice = &choice;
+  how.files = chosen;
   const launcher::CloneHeroResult r = launcher::ScanCloneHero({songs}, library, how);
   return {r.ok, r.error, r.songs, r.converted, r.left_out};
 }

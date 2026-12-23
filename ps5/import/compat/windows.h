@@ -42,7 +42,8 @@ BOOL GetStringTypeW(DWORD type, const wchar_t* text, int length, WORD* types);
 constexpr DWORD INVALID_FILE_ATTRIBUTES = 0xFFFFFFFF, FILE_ATTRIBUTE_DIRECTORY = 0x10, FILE_ATTRIBUTE_REPARSE_POINT = 0x400;
 inline DWORD GetFileAttributesW(const std::filesystem::path& path) {
   std::error_code ec;
-  const auto link = std::filesystem::symlink_status(path, ec);
+  auto link = std::filesystem::symlink_status(path, ec);
+  if (ec) link = std::filesystem::status(path, ec);  // where lstat is refused: a drive without links
   if (ec || link.type() == std::filesystem::file_type::not_found) return INVALID_FILE_ATTRIBUTES;
   DWORD attributes = std::filesystem::is_symlink(link) ? FILE_ATTRIBUTE_REPARSE_POINT : 0;
   if (std::filesystem::is_directory(path, ec)) attributes |= FILE_ATTRIBUTE_DIRECTORY;

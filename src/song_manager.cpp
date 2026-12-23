@@ -17,9 +17,11 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <fstream>
+#include <iterator>
 #include <mutex>
 #include <set>
 #include <system_error>
@@ -95,6 +97,51 @@ std::set<std::string> ReadMarks(const fs::path& library) {
     if (!line.empty()) ids.insert(line);
   }
   return ids;
+}
+
+// The playlists made on the page: a line each, "<name>\t<song>,<song>,..." with the songs' checksums.
+fs::path PlaylistsFile(const fs::path& library) { return library / "phone-playlists.txt"; }
+std::string g_playlists;
+uint32_t g_playlists_edit = 1;  // counts the changes: a phone that saw an older list does not write over a newer one
+
+bool GoodPlaylists(std::string_view text) {
+  if (text.empty()) return true;
+  if (text.back() != '\n') return false;
+  while (!text.empty()) {
+    const size_t end = text.find('\n'), tab = text.find('\t');
+    if (tab == std::string_view::npos || tab == 0 || tab > end || tab > 200) return false;
+    if (text.substr(tab + 1, end - tab - 1).find_first_not_of("0123456789,") != std::string_view::npos) return false;
+    for (const char c : text.substr(0, tab)) {
+      if (static_cast<unsigned char>(c) < 0x20) return false;
+    }
+    text.remove_prefix(end + 1);
+  }
+  return true;
+}
+
+std::string PlaylistsJson() {
+  std::string out = "{\"edit\":" + std::to_string(g_playlists_edit) + ",\"playlists\":[";
+  std::string_view text = g_playlists;
+  for (bool first = true; !text.empty(); first = false) {
+    const size_t end = text.find('\n'), tab = text.find('\t');
+    if (!first) out += ',';
+    out += "{\"name\":";
+    AppendJson(out, text.substr(0, tab));
+    out += ",\"ids\":[";
+    std::string_view ids = text.substr(tab + 1, end - tab - 1);
+    for (bool one = true; !ids.empty();) {
+      const size_t comma = std::min(ids.find(','), ids.size());
+      if (comma && comma <= 10) {
+        if (!one) out += ',';
+        one = false;
+        out += std::to_string(std::strtoull(std::string(ids.substr(0, comma)).c_str(), nullptr, 10));
+      }
+      ids.remove_prefix(std::min(comma + 1, ids.size()));
+    }
+    out += "]}";
+    text.remove_prefix(end + 1);
+  }
+  return out + "]}";
 }
 
 bool WriteMarks(const fs::path& library, const std::set<std::string>& ids) {
@@ -297,6 +344,22 @@ void Convert() {
     }
   }
   Log("[songs] converting " + std::to_string(chosen.size()) + " new songs");
+  for (const fs::path& p : chosen) {  // what the console answers for each: a song it cannot see is not converted
+    std::error_code status, link, size;
+    (void)fs::status(p, status);
+    (void)fs::symlink_status(p, link);
+    const auto bytes = fs::file_size(p, size);
+    std::error_code list;
+    int seen = 0;
+    bool there = false;
+    for (fs::directory_iterator it(p.parent_path(), list), end; !list && it != end; it.increment(list)) {
+      ++seen;
+      there |= it->path().filename() == p.filename();
+    }
+    Log("[songs] " + Text(p.filename()) + ": " + (size ? "no size" : std::to_string(bytes) + " bytes") + ", stat " +
+        std::to_string(status.value()) + ", lstat " + std::to_string(link.value()) + ", folder " +
+        std::to_string(list.value()) + " with " + std::to_string(seen) + " files, " + (there ? "listed" : "not listed"));
+  }
   Backup(g_library);
   song_import::Result r;
   try {
@@ -465,6 +528,10 @@ void Start(const fs::path& songs, const fs::path& library, void (*log)(const std
     g_have = std::move(have);
     for (const song_import::Song& s : g_have.songs) g_at_start.insert(s.id);
     g_removed = ReadMarks(library);
+    if (std::ifstream in(PlaylistsFile(library), std::ios::binary); in) {
+      std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+      if (GoodPlaylists(text)) g_playlists = std::move(text);
+    }
     // Downloads that the game was closed on before it converted them.
     const auto known = [](const auto& list, const fs::path& p) {
       return std::any_of(list.begin(), list.end(), [&](const auto& s) { return s.folder.lexically_normal() == p.lexically_normal(); });
@@ -489,6 +556,10 @@ void SetPlaying(bool playing) {
 
 Reply Handle(std::string_view method, std::string_view path, const std::string& body) {
   if (method == "GET" && path == "/library") return {200, LibraryJson()};
+  if (method == "GET" && path == "/playlists") {
+    std::lock_guard lock(g_mutex);
+    return {200, PlaylistsJson()};
+  }
   if (method != "POST") return Bad(404, "page");
   const auto after = [&](std::string_view start) {
     return path.substr(0, start.size()) == start ? std::string(path.substr(start.size())) : std::string();
@@ -526,6 +597,19 @@ Reply Handle(std::string_view method, std::string_view path, const std::string& 
     if (!WriteMarks(g_library, marks)) return Bad(500, "file");
     g_removed = std::move(marks);
     return {200, "{\"ok\":true}"};
+  }
+  if (const std::string edit = after("/playlists/"); !edit.empty()) {
+    if (!GoodPlaylists(body)) return Bad(400, "playlists");
+    std::lock_guard lock(g_mutex);
+    if (edit != std::to_string(g_playlists_edit)) return Bad(409, "changed");
+    std::error_code ec;
+    fs::copy_file(PlaylistsFile(g_library), PlaylistsFile(g_library).string() + ".bak", fs::copy_options::overwrite_existing, ec);
+    std::ofstream out(PlaylistsFile(g_library), std::ios::binary | std::ios::trunc);
+    out << body;
+    out.close();
+    if (!out) return Bad(500, "file");
+    g_playlists = body;
+    return {200, "{\"edit\":" + std::to_string(++g_playlists_edit) + "}"};
   }
   if (path == "/clear") {
     std::lock_guard lock(g_mutex);

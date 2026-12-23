@@ -165,12 +165,17 @@ The boot's intro movie is off on a PS5 from build 22 (`ghwor.skip_intro`), and t
 - `src/web_settings.cpp`: Customize, Controls and Settings. A chosen list of the registry's settings, each checked and saved to
   `ghwor_options.toml` as the in-game menu does. The page has their names. The highway changes at once, most others at the
   next start.
-- `src/song_manager.cpp`: the DLC page. The phone itself asks Chorus Encore (`https://api.enchor.us/v1/search`, open to any
+- `src/song_manager.cpp`: the Songs page (DLC until build 28): one table of every song, sorted by any heading, with the lists on
+  the left. Its playlists are in `userdata/clonehero/phone-playlists.txt`, a line each (name, tab, the songs' checksums), the
+  version before beside it as `.bak`. The phone itself asks Chorus Encore (`https://api.enchor.us/v1/search`, open to any
   page). The PS5 downloads the chart (`http://files.enchor.us/<md5>.sng`, plain HTTP: no TLS library here; no other host is ever
   asked) to `/app0/songs/Downloads/`, or takes a `.sng` file that the phone sends. Between songs, the launcher's importer
   converts it (`src/song_import.h`, a library of its own in `CMakeLists.txt`). Since build 28 it converts only the songs that
   the page added: the importer compares dates and paths, which differ for songs converted on a PC. The first change copies
-  `library.txt` to `library.txt.bak-before-phone`. The game reads its library only at its start, so a
+  `library.txt` to `library.txt.bak-before-phone`. In build 28 no download was converted on the console: the importer's search
+  did not see the new file, though the same code lists folders elsewhere (probably `lstat`, which only this search uses; not
+  proven). Build 29 hands the files to the importer itself (`CloneHeroScan::files`) and logs what `stat`, `lstat` and the
+  folder's list answer. The game reads its library only at its start, so a
   new song shows after the next one. A song taken out is moved to `/app0/songs-removed/` at the next start, never deleted.
 - `src/phone_page.cpp`: the game's side. The PIN is random, in `phone-pin.txt` in the user data. Deleting the file changes it.
   Five wrong PINs lock the page for a minute, for every phone. The log never has the PIN.
