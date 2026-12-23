@@ -1607,6 +1607,21 @@ void PatchPhoneNext(Text& t) {
 }
 void PatchPhoneQueue(Text& t) { t.Insert(1, "ghwor_phone_queue_sync"); }
 
+void PatchStageShuffle(Text& t) {
+  constexpr std::string_view kAfter = "songlist_deinit_music_store";
+  t.Insert(Need(t.Find(kAfter), kAfter) + 1, "ghwor_stage_shuffle");
+}
+
+// The stage picked at the start stays for the whole session. On the PS5 the same one came at start after start, so a
+// number of draws that the host picks (src/phone_page.cpp) is thrown away first.
+void PatchRandomVenue(Text& t) {
+  constexpr std::string_view kDraw = "Randomize";
+  t.Insert(Need(t.Find(kDraw), kDraw) + 1, R"qb(<ghwor_draws> = ( $ghwor_random_draws )
+begin
+    GetRandomValue a = 0 b = 1000 integer name = ghwor_draw
+repeat <ghwor_draws>)qb");
+}
+
 // --- Custom Settings (src/custom_settings.cpp, local_docs/174; our scripts ghwor_cs_* in kCustomSettingsScripts) ----
 // The panel's pages of our types are ours (ghwor_cs_panel), and the song's options are our list (ghwor_cs_main_array:
 // the game's with our item after "Play Song" and without "Download Similar Songs").
@@ -1953,6 +1968,8 @@ constexpr Patcher kPatchers[] = {
     {"GuitarEvent_SongWon_Spawned", PatchPhoneQueue, true},
     {"GuitarEvent_SongFailed_Spawned", PatchPhoneQueue, true},
     {"quickplay_skip_song", PatchPhoneQueue, true},
+    {"quickplay_choose_random_venue", PatchRandomVenue, true},
+    {"songlist_continue", PatchStageShuffle, true},
     // Custom Settings (local_docs/174).
     {"ui_create_songlist_options", PatchCustomSettingsFlags, true},
     {"invalidate_globaltags", PatchCustomSettingsLocked, true},
@@ -4484,6 +4501,37 @@ begin
     endif
     wait struct{1,gameframe}
 repeat
+endscript
+
+// A new stage for each start from the song list (songlist_continue, after songlist_deinit_music_store): the game picks one
+// at its start and keeps it for the whole session. A stage chosen in the band lobby is kept: it is not the last one that
+// was picked here ($ghwor_stage_auto) or at the start. Only the lobby's venue changes, as its own menu does it:
+// quickplay_start_song sets $current_level from it.
+script ghwor_stage_shuffle
+if NOT ( $ghwor_stage_each_song = 1 )
+    return
+endif
+gamemode_gettype
+if NOT ( <type> = quickplay )
+    return
+endif
+if ( $is_network_game = 1 )
+    return
+endif
+<now> = ( $g_band_lobby_current_level )
+<before> = ( $current_level )
+<picked> = ( $ghwor_stage_auto )
+if ( <picked> = none )
+    <picked> = <before>
+endif
+if NOT ( <now> = <picked> )
+    return
+endif
+quickplay_choose_random_venue struct{allow_current_venue=false}
+<picked> = ( $current_level )
+Change current_level = <before>
+Change g_band_lobby_current_level = <picked>
+Change ghwor_stage_auto = <picked>
 endscript
 
 // The live queue: a song of Quickplay started: the first line of quickplay_song_started (only the first song of a

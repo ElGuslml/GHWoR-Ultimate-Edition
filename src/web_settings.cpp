@@ -63,6 +63,7 @@ constexpr Known kKnown[] = {
     {"ghwor.show_lyrics", "", false},
     {"ghwor.lyrics_size", "50|75|100|125", true},
     {"ghwor.songlist_ignore_the", "", false},
+    {"ghwor.stage_each_song", "", true},
     {"ghwor.skip_intro", "", false},
     {"ghwor.miss_lower", "", true},
     {"ghwor.miss_volume", "0:100:10", true},

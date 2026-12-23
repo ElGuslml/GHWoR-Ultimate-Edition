@@ -140,11 +140,20 @@ bool OnResolve(uint8_t* base, uint32_t component) {
   if (type != kTypeName && type != 26) return false;
   const uint32_t name = L32(base, component + 8);
   static const uint32_t queue = QbKey("ghwor_phone_queue"), started = QbKey("ghwor_phone_started"),
-                        fresh = QbKey("ghwor_phone_fresh");
+                        fresh = QbKey("ghwor_phone_fresh"), draws = QbKey("ghwor_random_draws"),
+                        each_song = QbKey("ghwor_stage_each_song");
   static uint32_t asked = 0;  // the song given last
-  if (name == queue || name == started || name == fresh) {
+  if (name == queue || name == started || name == fresh || name == draws || name == each_song) {
     int32_t value = 0;
-    if (name == fresh) {
+    if (name == each_song) {
+      value = ghwor::GetSettings().stage_each_song.Get() ? 1 : 0;
+    } else if (name == draws) {
+      std::random_device random;  // with the clock, should the device give the same numbers at each start
+      const auto now = std::chrono::system_clock::now().time_since_epoch();
+      const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
+      value = 1 + int32_t((random() ^ uint32_t(ms)) % 97);
+      REXLOG_INFO("[stage] a random stage is picked, after {} draws", value);
+    } else if (name == fresh) {
       value = asked && clonehero_scores::NeedsTag(base, asked) ? 1 : 0;
     } else if (g_on && name == queue) {
       value = phone::Server::TakeQueue() ? 1 : 0;
