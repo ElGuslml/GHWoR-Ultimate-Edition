@@ -173,7 +173,8 @@ First songs measured, 25 December 2026, log `ghwor_052.log` (averages in ms, a f
   uses its processor time, as for `render`.
 - The stages known as slow (EE2AA4B7, 6A52338F) are not measured yet.
 
-Build 45, the same day, log `ghwor_053.log` (`main` is right now, about 5 ms). Imported stages, which ones is not in the log:
+Build 45, the same day, log `ghwor_053.log` (`main` is right now, about 5 ms). The log does not
+name the stages. The first song's was an imported one (World Tour's bloom), the second's is not known:
 
 | Song | Frames | Late | main | render | translate | graphics (longest) | Late with graphics too long |
 |---|---|---|---|---|---|---|---|
