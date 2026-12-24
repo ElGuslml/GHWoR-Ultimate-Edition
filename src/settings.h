@@ -306,6 +306,12 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, all_stages, true,
               "Every stage of the game open in Quickplay and Party Play, those too that the save has not unlocked "
               "yet (the save and the Quest are not changed). false = only the unlocked ones, as the game does");
+  REX_SETTING(bool, hide_duplicate_songs, true,
+              "A song that several games, the downloadable content or the player's own songs have is listed once: the "
+              "games' first, then a Guitar Hero III disc's, then Clone Hero's. Nothing is deleted. false = all of them");
+  REX_SETTING(bool, dlc_with_its_game, true,
+              "The downloadable songs in the song list under the game they were sold for (Warriors of Rock, Guitar "
+              "Hero 5, World Tour). false = one heading, \"Downloadable Content\", as the game does");
   REX_SETTING(bool, stage_each_song, true,
               "Another stage of the game's own, picked at random, each time that songs are started from the Quickplay "
               "song list; a stage chosen in the band lobby is kept. false = one stage from start to end, as the game does");

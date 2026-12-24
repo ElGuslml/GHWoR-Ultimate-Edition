@@ -260,11 +260,26 @@ lobby's own menu does. A stage chosen in the lobby is kept until the game closes
 pick a number of the game's random draws that the host picks is thrown away. Imported venues are not in the draw, as in
 the original game. Not tested in the game.
 
+**Build 39 (not tested in the game):**
+- Downloadable songs stand under the game they were sold for (`ghwor.dlc_with_its_game`). The disc has three download
+  sources (`gh6_dlc`, `gh5_dlc`, `gh4_dlc`), all with the text "Downloadable Content", and the list makes a heading only
+  where that text changes. `song_sources::NameDownloads` gives each its game's text.
+- One entry a song (`ghwor.hide_duplicate_songs`, `src/song_duplicates.cpp`, `src/song_match.h`). `issongavailable`
+  answers no for a song when a better version was answered yes, so a song that is not installed never hides another. The
+  best first: the sources in `gh_songlist`'s order, the Guitar Hero III disc, Clone Hero. Live versions, remixes and
+  overcharts stay. Two songs of one of the game's own sources stay ("Z_???" is its placeholder). Nothing is deleted.
+  With the song texts of 24 December 2026, on the Mac: 93 left out (74 Clone Hero, 14 Guitar Hero III, 5 others).
+- **Open:** a song added while the game runs still does not start. With build 38 its chart opens ("Unshaken",
+  `ch_0fcf0e2f30c82da0`, 19:00:27) but its music never does. The same song played after a restart (19:02:47). The cause is
+  not known. Not the cause: the chart's parts, the file entry's size, `get_song_encryption_type`. Build 39 writes each step
+  of a song's start to the log (`[song start]`, `$ghwor_start_1` to `_6`).
+
 **Build 38:** builds 32 to 37 added a downloaded song to the running game's lists, but the song never loaded: the screen
 stayed at the loading picture (24 December 2026, `NtCreateFile failed ... ch_ed0ea7b99500895a_song.pak.xen`). The SDK lists
 a mount's files once. For a file that is not in the list it asked only the write layer and the lowest layer, and the
 library lies between them. It now asks every layer that gains files (`Layer::GainsFiles`, `Provider::LookupMissing`), also
 in a folder that the library did not have. SDK test: "A file that a provider overlay gains after the mount is found".
+This was not enough: see build 39.
 
 **Build 32 (installed 2026-12-23):** a song downloaded from the web page plays without a restart. The worker reads the
 library again after a conversion and lays the new song's files over `game:` (`clonehero_songs::Prepare`). With the song

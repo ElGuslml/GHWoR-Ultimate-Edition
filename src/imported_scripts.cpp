@@ -867,7 +867,24 @@ void PatchZoneCompare(Text& t) {
 }
 
 // start_gem_scroller: the music not started yet (the lyrics' display waits for it, below), and the zone's compare.
+// How far a song's start comes (src/phone_page.cpp writes each step to the log): a song added while the game runs
+// stopped between its chart and its music (24 December 2026), with nothing in the log.
+std::string StartStep(int step) {
+  return "if ( $ghwor_start_" + std::to_string(step) + " = 1 )\nendif";
+}
+
+void PatchLoadSong(Text& t) {
+  int step = 1;
+  for (const std::string_view line : {"load_songqpak song_name = <song>", "LoadDrumKitAll percussion = 0", "SongAudioInit",
+                                      "cache_song_end_time"}) {
+    t.Insert(Need(t.Find(line, 0, true), line) + 1, StartStep(step++));
+  }
+}
+
 void PatchGemScrollerStart(Text& t) {
+  constexpr std::string_view kLoad = "guitar_support_load_song", kStream = "Change struct{g_start_streamload=1}";
+  t.Insert(Need(t.Find(kLoad, 0, true), kLoad), StartStep(5));
+  t.Insert(Need(t.Find(kStream, 0, true), kStream) + 1, StartStep(6));
   t.Insert(1, "// The music not started yet: the lyrics' display stays hidden until it does (local_docs/191).\n"
               "Change ghwor_music_started = 0");
   if (g_with_imports) PatchZoneCompare(t);
@@ -2121,6 +2138,7 @@ constexpr Patcher kPatchers[] = {
     {"Default_Kit_anims", PatchDefaultKitAnims, true},
     {"Downloads_EnumContent", PatchDownloadsEnum, true},
     {"is_song_downloaded", PatchSongDownloaded, true},
+    {"guitar_support_load_song", PatchLoadSong, true},
     {"guitar_support_init_players", PatchInitPlayers, true},
     {"create_main_menu_elements", PatchMainMenu, true},
     {"create_visualizer", PatchCreateVisualizer},

@@ -2079,6 +2079,7 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   need += 4 * 20 + 8 + 12 * 16 + 2048;  // the search's globals and texts (SongSearchTexts)
   need += custom_settings::GlobalsBytes();  // Custom Settings (src/custom_settings.cpp)
   need += wor_venues::GlobalsBytes();       // the game's venues switched off (src/venues.cpp)
+  need += 6 * 20;                           // ghwor_start_1 to _6 (src/phone_page.cpp)
   need += 5 * 20;                           // ghwor_phone_fresh, _random_draws, _stage_each_song, _stage_auto, _all_stages
   need += ghwor::player_slots::GlobalsBytes();  // the main menu's players (src/player_slots.cpp)
   need += ghwor::settings_menu::GlobalsBytes();  // the item of Options (src/settings_menu.cpp)
@@ -2143,6 +2144,12 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
         !SetGlobal(base, arena, QbKey("ghwor_phone_fresh"), kTypeInteger, 0) ||
         !SetGlobal(base, arena, QbKey("ghwor_random_draws"), kTypeInteger, 1) ||
         !SetGlobal(base, arena, QbKey("ghwor_stage_each_song"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_start_1"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_start_2"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_start_3"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_start_4"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_start_5"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_start_6"), kTypeInteger, 0) ||
         !SetGlobal(base, arena, QbKey("ghwor_all_stages"), kTypeInteger, 0) ||
         !SetGlobal(base, arena, QbKey("ghwor_stage_auto"), kTypeName, QbKey("none")) ||
         !SetGlobal(base, arena, QbKey("ghwor_phone_started"), kTypeInteger, 0)) {
@@ -2317,6 +2324,7 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   }
   // The names and icons the downloadable content gives the disc's sources (src/song_sources.cpp).
   song_sources::Apply(base, SystemHeap());
+  song_sources::NameDownloads(base);
   // The notes' colours (src/gem_colors.cpp): the game makes its materials from the scripts' sets after this.
   ghwor::gem_colors::Apply(base);
   ghwor::player_gem_colors::Prepare(base);

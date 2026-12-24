@@ -14,6 +14,7 @@
 #include <rex/logging/log_category.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -148,6 +149,17 @@ bool OnResolve(uint8_t* base, uint32_t component) {
                         fresh = QbKey("ghwor_phone_fresh"), draws = QbKey("ghwor_random_draws"),
                         each_song = QbKey("ghwor_stage_each_song"), all_stages = QbKey("ghwor_all_stages");
   static uint32_t asked = 0;  // the song given last
+  static const std::array<uint32_t, 6> steps = {QbKey("ghwor_start_1"), QbKey("ghwor_start_2"), QbKey("ghwor_start_3"),
+                                                QbKey("ghwor_start_4"), QbKey("ghwor_start_5"), QbKey("ghwor_start_6")};
+  if (const auto step = std::find(steps.begin(), steps.end(), name); step != steps.end()) {
+    static constexpr const char* kDone[] = {"its chart is loaded", "the drum kit is asked for", "the audio is ready",
+                                            "its end is known", "the stage is ready, the song's load begins",
+                                            "the music may load"};
+    REXLOG_INFO("[song start] {}", kDone[step - steps.begin()]);
+    base[component + 2] = kTypeInteger;
+    S32(base, component + 8, 0);
+    return true;
+  }
   if (name == queue || name == started || name == fresh || name == draws || name == each_song ||
       name == all_stages) {
     int32_t value = 0;

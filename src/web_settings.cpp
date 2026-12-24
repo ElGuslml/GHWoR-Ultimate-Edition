@@ -63,6 +63,8 @@ constexpr Known kKnown[] = {
     {"ghwor.show_lyrics", "", false},
     {"ghwor.lyrics_size", "50|75|100|125", true},
     {"ghwor.songlist_ignore_the", "", false},
+    {"ghwor.hide_duplicate_songs", "", true},
+    {"ghwor.dlc_with_its_game", "", false},
     {"ghwor.stage_each_song", "", true},
     {"ghwor.all_stages", "", true},
     {"ghwor.skip_intro", "", false},
