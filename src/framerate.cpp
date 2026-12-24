@@ -21,12 +21,14 @@
 #include "ingame_menu.h"
 #include "framerate.h"
 #include "keyboard.h"
+#include "phone_page.h"
 #include "player_gem_colors.h"
 
 #include <native_x_renderer/native_x_renderer.h>
 #include "settings.h"
 #include "settings_menu.h"
 #include <rex/frame_parts.h>
+#include <rex/frame_steps.h>
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 #include <rex/kernel/title_runtime.h>
@@ -163,6 +165,18 @@ void GHWoRMainFrameHook() {
   last = now;
   // NativeXRenderer's summary line counts a song's frames apart (its D181): a player's log then measures the play.
   native_x_renderer::SetMainActivity(ghwor::PlayingSong());
+  static bool playing = false;  // only the main thread
+  if (ghwor::PlayingSong() != playing) {
+    playing = !playing;
+    if (playing) {
+      ghwor::phone_page::LogStage();
+      // A pause ends in the same song: its sums go on.
+      if (rex::frame_parts::Enabled() && !rex::frame_steps::g_active.load(std::memory_order_relaxed)) {
+        rex::frame_steps::g_steps.Start();
+        rex::frame_steps::g_active.store(true, std::memory_order_relaxed);
+      }
+    }
+  }
   ghwor::ingame_menu::OnMainFrame();
   ghwor::player_gem_colors::OnMainFrame();
   custom_settings::OnMainFrame();
@@ -273,6 +287,12 @@ void FrameBlanksSongEnded() {
   if (song.frames >= uint64_t(VblankRate())) {
     LogFrameBlanks(song, "the song");
     LogParts(parts, "the song");
+    // The steps of a frame that cost the graphics chip most (rex/frame_steps.h).
+    if (rex::frame_steps::g_active.exchange(false, std::memory_order_relaxed)) {
+      for (const std::string& line : rex::frame_steps::g_steps.Lines(24)) {
+        REXLOG_INFO("[steps] {}", line);
+      }
+    }
   }
 }
 

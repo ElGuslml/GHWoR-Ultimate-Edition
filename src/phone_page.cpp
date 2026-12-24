@@ -12,6 +12,7 @@
 #include "timing_report.h"
 #include "venues.h"
 
+#include <rex/kernel/title_runtime.h>
 #include <rex/logging/log_category.h>
 
 #include <algorithm>
@@ -241,6 +242,18 @@ bool OnResolve(uint8_t* base, uint32_t component) {
   base[component + 2] = kTypeName;
   S32(base, component + 8, song ? song : none);
   return true;
+}
+
+void LogStage() {
+  using namespace guest_qb;
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  const uint8_t* base = runtime ? runtime->GetMembase().GetBase() : nullptr;
+  if (!base) return;
+  const uint32_t song = GlobalNode(base, QbKey("current_song")), level = GlobalNode(base, QbKey("current_level"));
+  const uint32_t venue = level ? L32(base, level + 12) : 0;
+  const std::string name = wor_venues::NameOf(venue);
+  REXLOG_INFO("[stage] song {:08X} on stage {:08X} {}", song ? L32(base, song + 12) : 0, venue,
+              name.empty() ? "(an imported one)" : name);
 }
 
 }  // namespace ghwor::phone_page

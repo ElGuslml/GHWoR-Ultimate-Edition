@@ -19,6 +19,8 @@ void Playing(const std::string& title, const std::string& artist);
 // From src/debug_menu.cpp's "$name" hook: $ghwor_phone_song reads as the song asked for on the phone, once, else
 // none, and $ghwor_phone_next as each further song of a playlist. $ghwor_phone_queue is 1 when the phone changed the songs after
 // the one playing. Reading $ghwor_phone_started tells the phone that $ghwor_phone_current plays, from $current_playlist.
+// The song that starts and its stage, for the log (from the main thread, however the song was started).
+void LogStage();
 bool OnResolve(uint8_t* base, uint32_t component);
 
 }  // namespace ghwor::phone_page

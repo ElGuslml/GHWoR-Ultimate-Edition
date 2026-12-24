@@ -187,6 +187,19 @@ name the stages. The first song's was an imported one (World Tour's bloom), the 
 - A graphics time over 16.7 ms does not always make a frame late: the renderer keeps up to three frames.
 - A second frame in flight in the game would not lower the graphics chip's work. Next: which passes of these stages cost it.
 
+## Which drawing steps cost the graphics chip its time (build 46, staged 2026-12-25, not installed)
+
+- `[steps]` in the game's log at a song's end: the time of a frame by kind (draw, resolve, target transfer, texture load,
+  upload, finish), then the 24 longest steps. A draw step is a pixel shader with its target's size, samples, number of
+  textures, blending and depth writes.
+- One frame in 60 is timed, while a song plays. A timestamp stands at each change of step: a step's time runs from the end
+  of all work before it to the end of its own.
+- `[stage]` names the song and its stage at each start, also from the game's own list.
+- The code: `rexglue-sdk/include/rex/frame_steps.h`, `MarkStep` in the SDK's Vulkan command processor. Test:
+  `ps5/tests/frame-steps-test.sh`. The setting that turns `[parts]` off turns this off too.
+- Not in it: the presenter's own pass (the sharpening).
+- Nothing measured yet.
+
 ## Frames in step with the TV (build 37)
 
 Small stutters were reported on 24 December 2026 (build 36). The game was late for its own vertical blank on only 6 of
