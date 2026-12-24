@@ -260,7 +260,7 @@ lobby's own menu does. A stage chosen in the lobby is kept until the game closes
 pick a number of the game's random draws that the host picks is thrown away. Imported venues are not in the draw, as in
 the original game. Not tested in the game.
 
-**Build 42 (songs added while the game runs, the cause found):** build 41's list showed `SongAudioLoad` waiting in its
+**Build 42 (installed 2026-12-24, songs added while the game runs, the cause found, not played yet):** build 41's list showed `SongAudioLoad` waiting in its
 error path: `SAP_Load` had failed, and that path waits for the song's start to end, which waits for it. The game's
 stream open (`sub_823A9BB8`) first searches the folder for the file's name (`sub_8256C870`, `FindFirstFile`), and a
 search saw only the files known at the mount. Build 38 had made only an open by path find a new file, as the chart's
