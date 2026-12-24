@@ -346,6 +346,7 @@ Open: where the main thread waits those 11 ms. That decides whether 120 new pict
   code: the thread is held up by others. A single sample can be wrong (the reads race with the thread).
 - `[trace]` counts the main thread's frames and splits the render thread's by "with a new one" and "without", in place of
   the scene's halves. The late line says "longer than 8.34 ms themselves" and "shorter but begun after a blank".
+- Build 50: the same two summaries "outside a song" (the menus, the game's own songs), each 7,200 frames.
 
 Limits: calls to functions the compiler of the game built in have no address, the samples do not say if a thread is on a
 core, and the looking thread itself takes a little time. Test: `ps5/tests/thread-places-test.sh`.

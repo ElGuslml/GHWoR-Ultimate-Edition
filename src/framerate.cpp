@@ -151,14 +151,17 @@ void ScaleVblankRate(PPCRegister& rate) {
 }
 
 // Where the two threads are (src/thread_places.h). Each gives its context and the top of its stack at its own hook; the
-// thread that looks starts with the first song and only looks while one is played.
+// thread that looks starts with the first frame. What it sees while no player's song is played (the menus, the game's own
+// songs) is kept apart: LogOutside.
 struct Watched {
   std::atomic<const PPCContext*> context{nullptr};
   std::atomic<uint32_t> top{0};
 };
 Watched g_watched[2];  // main, render
 std::mutex g_places_mutex;
-ghwor::thread_places::Places g_places[2];  // under g_places_mutex
+ghwor::thread_places::Places g_places[2];          // under g_places_mutex
+ghwor::thread_places::Places g_outside_places[2];  // the same
+rex::frame_trace::Song g_outside_trace;            // only the render thread
 
 uint32_t StackWord(const uint8_t* base, uint32_t address) {
   return __builtin_bswap32(__atomic_load_n(reinterpret_cast<const uint32_t*>(base + address), __ATOMIC_RELAXED));
@@ -171,10 +174,6 @@ const uint8_t* StackBase() {
 
 void LookForPlaces() {
   while (true) {
-    if (!ghwor::PlayingSong()) {
-      std::this_thread::sleep_for(std::chrono::milliseconds(20));
-      continue;
-    }
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
     const uint8_t* base = StackBase();
     for (size_t thread = 0; base && thread < 2; ++thread) {
@@ -187,9 +186,38 @@ void LookForPlaces() {
       const auto chain = ghwor::thread_places::Walk(lr, sp, g_watched[thread].top.load(std::memory_order_relaxed),
                                                     [&](uint32_t address) { return StackWord(base, address); });
       std::lock_guard lock(g_places_mutex);
-      g_places[thread].Add(chain);
+      (ghwor::PlayingSong() ? g_places : g_outside_places)[thread].Add(chain);
     }
   }
+}
+
+void LogPlaces(const ghwor::thread_places::Places (&places)[2], size_t most, const char* where) {
+  for (size_t thread = 0; thread < 2; ++thread) {
+    for (const std::string& line : places[thread].Lines(thread ? "render" : "main", most)) {
+      REXLOG_INFO("[places] {}{}", where, line);
+    }
+  }
+}
+
+// A frame while no player's song is played: a summary each 7,200 of them. By the render thread.
+void TraceOutside(uint64_t took) {
+  static uint64_t frames = 0;
+  g_outside_trace.Add(rex::frame_trace::Last(), took, uint64_t(1e9 / VblankRate()));
+  if (++frames % 7200) {
+    return;
+  }
+  for (const std::string& line : g_outside_trace.Lines(uint64_t(1e9 / VblankRate()))) {
+    if (!line.starts_with("around")) {
+      REXLOG_INFO("[trace] outside a song, {}", line);
+    }
+  }
+  g_outside_trace = {};
+  ghwor::thread_places::Places places[2];
+  {
+    std::lock_guard lock(g_places_mutex);
+    std::swap(places, g_outside_places);
+  }
+  LogPlaces(places, 12, "outside a song, ");
 }
 
 // By the thread itself, at its frame's end.
@@ -305,10 +333,16 @@ void GHWoRFrameBlanksHook(PPCRegister& r3) {
   PublishProcessorTime(rex::frame_parts::kRender, last_processor_time);
   rex::frame_trace::EndFrame(rex::frame_trace::kRender);
   WatchThisThread(1);
-  if (last == 0 || blank <= last || VblankRate() >= 1000.0 || !ghwor::PlayingSong()) {
+  if (last == 0 || blank <= last || VblankRate() >= 1000.0) {
     return;
   }
   const uint64_t took = blank - last;
+  if (!ghwor::PlayingSong()) {
+    if (rex::frame_trace::Enabled()) {
+      TraceOutside(took);
+    }
+    return;
+  }
   FrameBlanks line;
   rex::frame_parts::Song parts;
   bool log = false;
@@ -372,11 +406,7 @@ void FrameBlanksSongEnded() {
       std::lock_guard places_lock(g_places_mutex);
       std::swap(places, g_places);
     }
-    for (size_t thread = 0; thread < 2; ++thread) {
-      for (const std::string& line : places[thread].Lines(thread ? "render" : "main", 12)) {
-        REXLOG_INFO("[places] {}", line);
-      }
-    }
+    LogPlaces(places, 12, "");
     // The steps of a frame that cost the graphics chip most (rex/frame_steps.h).
     if (rex::frame_steps::g_active.exchange(false, std::memory_order_relaxed)) {
       for (const std::string& line : rex::frame_steps::g_steps.Lines(24)) {
