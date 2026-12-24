@@ -228,7 +228,7 @@ Codex's review of 25 December 2026 found two faults in the numbers above. The so
   (`src/split_render.cpp`), so all samples of a song probably show the same half.
 
 Also seen: the last song of `ghwor_054.log` ran 240 s, about 14,400 frames. `[steps]` has 240 samples, which fits.
-`[frames]` and `[parts]` counted only 7,843. The cause is not known (A2).
+`[frames]` and `[parts]` counted only 7,843. The cause is below.
 
 `REX_GPU_XENOS_TRACE_SWAP=true` in `/app0/ps5-env.txt` (default false, read at the game's start, needs
 `time_frame_parts`): one frame in 61, and marks of their own for gamma, FXAA, the fallback draw, transitions and the
@@ -241,7 +241,32 @@ The old grouping is made again from the same intervals, so "old and split sums d
 mistake in the sums, not a cost of the measurement. Only off/on/off on the console shows that cost.
 
 Tests: `ps5/tests/frame-steps-test.sh`, `ps5/tests/frame-parts-test.sh`. Build 47 (eboot CRC32 1306271630) is on the console
-since 25 December 2026 and starts normally with the trace on (60 FPS, log `ghwor_055.log`). Not done: all console checks.
+since 25 December 2026 and starts normally with the trace on (60 FPS, log `ghwor_055.log`).
+
+First results, 25 December 2026, 60 FPS, 2560x1440, trace on, three plays, all on imported stage E8CF2347 (Mac copy
+`console-logs/b047-game.log`). Mean ms of a sampled frame:
+
+| Play, frames counted | Parity | Samples | Total | texture load old | corrected | swap in it | gamma | FXAA |
+|---|---|---|---|---|---|---|---|---|
+| 08:38, 13,093 (11 late) | even | 139 | 11.268 | 5.928 | 5.631 | 0.297 | 0.127 | 0.168 |
+| | odd | 140 | 10.822 | 5.572 | 5.281 | 0.291 | 0.127 | 0.162 |
+| 08:47, 3,877 (3 late) | even | 32 | 8.736 | 4.032 | 3.755 | 0.277 | 0.123 | 0.152 |
+| | odd | 32 | 13.622 | 7.652 | 7.353 | 0.299 | 0.138 | 0.155 |
+| 08:48, 14,338 (12 late) | even | 191 | 8.879 | 4.087 | 3.804 | 0.283 | 0.124 | 0.155 |
+| | odd | 190 | 13.990 | 7.829 | 7.537 | 0.291 | 0.127 | 0.159 |
+
+- No sample was lost: 0 failed reads, 0 lost marks, 0 skipped, 0.002-0.003 ms unmarked.
+- **The swap in the old label is small:** 0.28-0.30 ms, about 5 % of it. Texture loads are still about half of the time.
+- **The parity matters much more:** in two plays the odd frames cost 57 % more than the even ones, and nearly all of that
+  is not the swap. So one frame in 60 can give a number for one half only. In the first play the two are nearly equal.
+  A change of which half is odd during the play would do that. Not checked (A2).
+- **Both halves are over 8.34 ms**, before the presenter's own pass. Without any texture load the dear one would have
+  about 6.4 ms.
+- **Fault in `[steps]`, build 46 too:** it samples until the song unloads, so pauses and the time after the play count.
+  `[frames]` and `[parts]` stop. That explains 7,843 frames against 240 samples above, and 14,338 against 381 here
+  (paused until 08:53:32). Only the play at 08:47 is free of it (64 samples, 3,877 frames).
+
+Not done: off/on/off for the trace's own cost, 120 FPS, 1x1, a built-in stage.
 
 ## Frames in step with the TV (build 37)
 
