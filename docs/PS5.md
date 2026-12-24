@@ -169,9 +169,22 @@ First songs measured, 25 December 2026, log `ghwor_052.log` (averages in ms, a f
 - The one late frame: the renderer's thread took 28.2 ms. Why is not known.
 - **`main` is wrong in build 44:** 16.6 to 17.6 ms, about the whole frame, with no frame late. The main thread waits
   somewhere that the two wait hooks do not see. Builds 14 and 18 measured 13 to 24 % of a core for it (2 to 4 ms a frame).
-  So "no part alone too long" is wrong too. Build 45 (installed on 25 December 2026, no song measured yet)
+  So "no part alone too long" is wrong too. Build 45 (installed on 25 December 2026)
   uses its processor time, as for `render`.
 - The stages known as slow (EE2AA4B7, 6A52338F) are not measured yet.
+
+Build 45, the same day, log `ghwor_053.log` (`main` is right now, about 5 ms). Imported stages, which ones is not in the log:
+
+| Song | Frames | Late | main | render | translate | graphics (longest) | Late with graphics too long |
+|---|---|---|---|---|---|---|---|
+| "Cowboys From Hell (Live)" | in time | | 5.1 | 3.5 | 7.3 | 15.5 (18.3) | |
+| | late | 24 of 13,811 | 5.4 | 8.6 | 8.9 | 17.3 (18.0) | 21 of 24 |
+| "Savor The Kill" | in time | | 5.1 | 3.6 | 7.1 | 15.9 (18.3) | |
+| | late | 14 of 10,668 | 5.7 | 8.6 | 7.6 | 16.5 (17.8) | 12 of 14 |
+
+- **The graphics chip is the limit**: too long in 33 of the 38 late frames, no other part in any. No single part in 5.
+- A graphics time over 16.7 ms does not always make a frame late: the renderer keeps up to three frames.
+- A second frame in flight in the game would not lower the graphics chip's work. Next: which passes of these stages cost it.
 
 ## Frames in step with the TV (build 37)
 
