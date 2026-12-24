@@ -241,7 +241,7 @@ The old grouping is made again from the same intervals, so "old and split sums d
 mistake in the sums, not a cost of the measurement. Only off/on/off on the console shows that cost.
 
 Tests: `ps5/tests/frame-steps-test.sh`, `ps5/tests/frame-parts-test.sh`. Build 47 (eboot CRC32 1306271630) is on the console
-since 25 December 2026, not started yet. Not done: all console checks.
+since 25 December 2026 and starts normally with the trace on (60 FPS, log `ghwor_055.log`). Not done: all console checks.
 
 ## Frames in step with the TV (build 37)
 
