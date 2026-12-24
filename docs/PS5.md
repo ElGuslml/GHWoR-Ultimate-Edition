@@ -260,7 +260,7 @@ lobby's own menu does. A stage chosen in the lobby is kept until the game closes
 pick a number of the game's random draws that the host picks is thrown away. Imported venues are not in the draw, as in
 the original game. Not tested in the game.
 
-**Build 41 (only more log lines):** build 40 showed that the suspicion below was wrong. The notes of a new song
+**Build 41 (installed 2026-12-24, only more log lines):** build 40 showed that the suspicion below was wrong. The notes of a new song
 (`B35727BD`) were read and taken into the table, no look-up failed, and the start stopped at the same place. The mark
 "the audio is ready" has two `Yield`s and the start of `SongAudioLoad` between it and `cache_song_end_time`, so the stop
 can be at any of them. A start that has not ended after 10 seconds now has all its running scripts written to the log
