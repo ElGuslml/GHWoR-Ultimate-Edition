@@ -67,7 +67,8 @@ int main() {
   Song song;
   Check("no lines without a frame", song.Lines(kPeriod).empty());
   std::uint64_t count = 0;
-  const auto add = [&](std::uint64_t work, std::uint64_t swap, std::uint64_t other, std::uint64_t blanks, std::uint64_t skip = 0) {
+  std::uint64_t main_count = 0;
+  const auto add = [&](std::uint64_t work, std::uint64_t swap, std::uint64_t other, std::uint64_t blanks, std::uint64_t skip = 0, std::uint64_t steps = 1) {
     std::array<FrameTimes, kThreadCount> threads;
     ++count;
     FrameTimes& render = threads[kRender];
@@ -76,26 +77,28 @@ int main() {
     render.processor = work;
     render.waits[kSwap] = swap;
     render.waits[kBlank] = render.wall - work - swap - other;
-    threads[kMain] = {.count = count, .wall = render.wall, .processor = 5 * kMs, .waits = {}};
+    main_count += steps;
+    threads[kMain] = {.count = main_count, .wall = render.wall, .processor = 5 * kMs, .waits = {}};
     threads[kTranslate] = {.count = count + skip, .wall = render.wall, .processor = 6 * kMs, .waits = {}};
     threads[kTranslate].waits[kIdle] = 1 * kMs;
-    song.Add(threads, blanks, 1 + (count & 1), kPeriod);
+    song.Add(threads, blanks, kPeriod);
   };
   for (int i = 0; i < 700; ++i) add(4 * kMs, 1 * kMs, 0, 1);
   add(4 * kMs, 6 * kMs, 0, 2);           // the swap came late
   add(9 * kMs, 1 * kMs, 0, 2);           // too much work
   add(2 * kMs, 1 * kMs, 6 * kMs, 2);     // off the processor somewhere
   add(3 * kMs, 1 * kMs, 0, 2, 1);        // ready, and still late. The renderer's count jumps
-  for (int i = 0; i < 6; ++i) add(4 * kMs, 1 * kMs, 0, 1);
+  for (int i = 0; i < 6; ++i) add(4 * kMs, 1 * kMs, 0, 1, 0, i == 2 ? 0 : i == 3 ? 2 : 1);  // one drawn again, then two at once
   const auto lines = song.Lines(kPeriod);
   for (const auto& line : lines) std::printf("    %s\n", line.c_str());
   Check("the frames in time", lines[0] == "in time, render: 706 frames, mean 8.34 ms: work 4.00 (longest 4.00), waits for blank 3.34, "
                                           "waits for swap 1.00, other 0.00. Processor time while waiting 0.00");
   Check("the late frames", lines[3].starts_with("late, render: 4 frames, mean 16.68 ms: work 4.50 (longest 9.00)"));
-  Check("the reasons", lines[6] == "late frames: 3 not ready within 8.34 ms, 1 ready in time. The render thread's longest part: "
+  Check("the reasons", lines[6] == "late frames: 3 longer than 8.34 ms themselves, 1 shorter but begun after a blank. The render thread's longest part: "
                                    "swap 1 work 2 other 1");
-  Check("the halves", lines[7] == "by half of the scene: [1] 355 frames, 2 late, render work 4.01 ms [2] 355 frames, 2 late, render work 3.99 ms");
-  Check("the joins are checked", lines[8] == "frame counts that did not go up by one: main 0, render 0, translate 2");
+  Check("new frames and frames drawn again", lines[7] == "6.0 s: the render thread's frames 119.2 a second, the main thread's 119.0. "
+                                                        "With a new one: 709, 4 late, render work 4.00 ms. Without: 1, 0 late, render work 4.00 ms.");
+  Check("the joins are checked", lines[8] == "frame counts that did not go up by one: main 2, render 0, translate 2");
   Check("7 frames before the first late one, 4 after", lines.size() == 9 + 12 && lines[9 + 7].starts_with("around a late frame: 2 blanks") &&
                                                           lines[9 + 6].starts_with("around a late frame: 1 blanks"));
   std::printf("%s\n", g_bad ? "FAILED" : "all checks passed");

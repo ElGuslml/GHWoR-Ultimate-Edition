@@ -27,11 +27,13 @@
 #include <native_x_renderer/native_x_renderer.h>
 #include "settings.h"
 #include "settings_menu.h"
+#include "thread_places.h"
 #include <rex/frame_parts.h>
 #include <rex/frame_trace.h>
 #include <rex/frame_steps.h>
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
+#include <rex/kernel/thread_state.h>
 #include <rex/kernel/title_runtime.h>
 
 #include <algorithm>
@@ -42,6 +44,7 @@
 #include <ctime>
 #include <iterator>
 #include <mutex>
+#include <thread>
 #include <unordered_map>
 
 // src/song_sync.cpp's: begin_song_after_intro (below) runs every frame with it.
@@ -147,6 +150,67 @@ void ScaleVblankRate(PPCRegister& rate) {
   }
 }
 
+// Where the two threads are (src/thread_places.h). Each gives its context and the top of its stack at its own hook; the
+// thread that looks starts with the first song and only looks while one is played.
+struct Watched {
+  std::atomic<const PPCContext*> context{nullptr};
+  std::atomic<uint32_t> top{0};
+};
+Watched g_watched[2];  // main, render
+std::mutex g_places_mutex;
+ghwor::thread_places::Places g_places[2];  // under g_places_mutex
+
+uint32_t StackWord(const uint8_t* base, uint32_t address) {
+  return __builtin_bswap32(__atomic_load_n(reinterpret_cast<const uint32_t*>(base + address), __ATOMIC_RELAXED));
+}
+
+const uint8_t* StackBase() {
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
+}
+
+void LookForPlaces() {
+  while (true) {
+    if (!ghwor::PlayingSong()) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(20));
+      continue;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    const uint8_t* base = StackBase();
+    for (size_t thread = 0; base && thread < 2; ++thread) {
+      const PPCContext* context = g_watched[thread].context.load(std::memory_order_acquire);
+      if (!context) {
+        continue;
+      }
+      const uint32_t lr = uint32_t(__atomic_load_n(&context->lr, __ATOMIC_RELAXED));
+      const uint32_t sp = __atomic_load_n(&context->r1.u32, __ATOMIC_RELAXED);
+      const auto chain = ghwor::thread_places::Walk(lr, sp, g_watched[thread].top.load(std::memory_order_relaxed),
+                                                    [&](uint32_t address) { return StackWord(base, address); });
+      std::lock_guard lock(g_places_mutex);
+      g_places[thread].Add(chain);
+    }
+  }
+}
+
+// By the thread itself, at its frame's end.
+void WatchThisThread(size_t thread) {
+  if (!rex::frame_trace::Enabled() || g_watched[thread].context.load(std::memory_order_relaxed)) {
+    return;
+  }
+  rex::kernel::ThreadState* state = rex::kernel::ThreadState::Get();
+  const PPCContext* context = state ? state->GetContext() : nullptr;
+  const uint8_t* base = StackBase();
+  if (!context || !base || !context->r1.u32) {
+    return;
+  }
+  g_watched[thread].top.store(
+      ghwor::thread_places::Top(context->r1.u32, [&](uint32_t address) { return StackWord(base, address); }),
+      std::memory_order_relaxed);
+  g_watched[thread].context.store(context, std::memory_order_release);
+  static std::once_flag once;
+  std::call_once(once, [] { std::thread(LookForPlaces).detach(); });
+}
+
 }  // namespace
 
 // [[midasm_hook]] 0x8242C57C (sub_8242C450, the main thread's frame, at its end: "addi r1,r1,128"; GH5's 0x82413BCC
@@ -156,6 +220,7 @@ void GHWoRMainFrameHook() {
   static uint64_t last_processor_time = 0;  // only the main thread
   PublishProcessorTime(rex::frame_parts::kMain, last_processor_time);
   rex::frame_trace::EndFrame(rex::frame_trace::kMain);
+  WatchThisThread(0);
   rex::frame_steps::g_paused.store(!ghwor::PlayingSong(), std::memory_order_relaxed);
   static std::chrono::steady_clock::time_point last;  // only the main thread
   const auto now = std::chrono::steady_clock::now();
@@ -210,18 +275,6 @@ FrameBlanks g_blanks;
 rex::frame_parts::Song g_parts;  // under g_blanks_mutex
 rex::frame_trace::Song g_trace;  // under g_blanks_mutex
 
-// Which half of its 3D scene the frame drew (src/split_render.cpp): the render thread's copy of the kind.
-uint32_t SceneKind() {
-  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
-  const uint8_t* base = runtime ? runtime->GetMembase().GetBase() : nullptr;
-  if (!base) {
-    return 0;
-  }
-  uint32_t kind;
-  std::memcpy(&kind, base + 0x829BBABC, 4);
-  return __builtin_bswap32(kind);
-}
-
 void LogParts(const rex::frame_parts::Song& parts, const char* when) {
   if (!rex::frame_parts::Enabled()) {
     return;
@@ -251,6 +304,7 @@ void GHWoRFrameBlanksHook(PPCRegister& r3) {
   static uint64_t last_processor_time = 0;  // only the render thread
   PublishProcessorTime(rex::frame_parts::kRender, last_processor_time);
   rex::frame_trace::EndFrame(rex::frame_trace::kRender);
+  WatchThisThread(1);
   if (last == 0 || blank <= last || VblankRate() >= 1000.0 || !ghwor::PlayingSong()) {
     return;
   }
@@ -269,7 +323,7 @@ void GHWoRFrameBlanksHook(PPCRegister& r3) {
       g_parts.Add(times, took >= 2, uint64_t(1e9 / VblankRate()));
     }
     if (rex::frame_trace::Enabled()) {
-      g_trace.Add(rex::frame_trace::Last(), took, SceneKind(), uint64_t(1e9 / VblankRate()));
+      g_trace.Add(rex::frame_trace::Last(), took, uint64_t(1e9 / VblankRate()));
     }
     if (took == 2) {
       ++g_blanks.two;
@@ -312,6 +366,16 @@ void FrameBlanksSongEnded() {
     LogParts(parts, "the song");
     for (const std::string& line : trace.Lines(uint64_t(1e9 / VblankRate()))) {
       REXLOG_INFO("[trace] {}", line);
+    }
+    ghwor::thread_places::Places places[2];
+    if (rex::frame_trace::Enabled()) {
+      std::lock_guard places_lock(g_places_mutex);
+      std::swap(places, g_places);
+    }
+    for (size_t thread = 0; thread < 2; ++thread) {
+      for (const std::string& line : places[thread].Lines(thread ? "render" : "main", 12)) {
+        REXLOG_INFO("[places] {}", line);
+      }
     }
     // The steps of a frame that cost the graphics chip most (rex/frame_steps.h).
     if (rex::frame_steps::g_active.exchange(false, std::memory_order_relaxed)) {

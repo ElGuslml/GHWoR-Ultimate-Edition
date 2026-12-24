@@ -337,6 +337,19 @@ either. Do not use these two lines.
 
 Open: where the main thread waits those 11 ms. That decides whether 120 new pictures a second are possible.
 
+**Addition after build 48 (written, not built for the PS5 yet), same setting:**
+
+- `[places]` lines (`src/thread_places.h`): while a song is played, a thread reads once a millisecond where the main and the
+  render thread are: the return address in the thread's context and its callers' on the game's stack, six at most. The
+  log gets each thread's most frequent places as addresses of the game. They also show where a thread stands while it
+  waits, whatever for. A few places with most of the samples: a wait there. Samples spread over the thread's working
+  code: the thread is held up by others. A single sample can be wrong (the reads race with the thread).
+- `[trace]` counts the main thread's frames and splits the render thread's by "with a new one" and "without", in place of
+  the scene's halves. The late line says "longer than 8.34 ms themselves" and "shorter but begun after a blank".
+
+Limits: calls to functions the compiler of the game built in have no address, the samples do not say if a thread is on a
+core, and the looking thread itself takes a little time. Test: `ps5/tests/thread-places-test.sh`.
+
 Not in A2: which half of the scene a sampled graphics frame is, the display counters of Codex's plan, and the song's id in
 `[stage]`. Tests: `ps5/tests/frame-trace-test.sh`. Build 48
 (eboot CRC32 978152735) is on the console and starts cleanly with the trace on (log `ghwor_058.log`). Not done: a measured song, and the cost of the
