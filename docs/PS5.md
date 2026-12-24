@@ -293,6 +293,31 @@ copy `console-logs/b047-120-720p-game.log`). Another song and stage than the run
 
 Not done: off/on/off for the trace's own cost, the same song at both resolutions, a built-in stage.
 
+### Where each thread spends a frame (build A2, not built for the console yet)
+
+Question: why do frames miss 8.34 ms at 1280x720, where the graphics chip has time to spare? `[parts]` cannot tell: its
+render value is all of the thread's processor time, with the checks of its waits in it.
+
+`REX_GPU_XENOS_TRACE_FRAMES=true` in `/app0/ps5-env.txt` (default false, read at the game's start, needs
+`time_frame_parts`). `rexglue-sdk/include/rex/frame_trace.h` records each frame of the game's main thread, its render
+thread and the renderer: time on the clock, work, and each wait by name. At the song's end the log gets `[trace]` lines:
+
+- in time and late frames apart, plain means by frame (not the longest of four, as in `[parts]`);
+- for the late ones, whether the render thread was ready before the blank, and its longest part;
+- the two halves of the scene, by the game's own number for them (0x829BBABC, the render thread's copy);
+- the 7 frames before the song's first late one (from frame 600), it, and the 4 after.
+
+The render thread's waits: `gpu` (the D3D library's fences, sub_822D5D60), `swap` (0x8298C1F0), `blank` (0x8298C1E0),
+`kernel`, `lock`, `sleep`. "Other" is time off the processor in a place without a name, or taken by another thread. A wait
+under 0.05 ms counts its checks as work. The three threads' frames stand side by side as each one's last: they can be one
+off, and the log counts how often a number did not go up by one.
+
+**Pause fault fixed, with all switches off too:** `[steps]` now samples only while a song is played. Averages from build 47
+and before can hold pauses.
+
+Not in A2: which half of the scene a sampled graphics frame is, the display counters of Codex's plan, and the song's id in
+`[stage]`. Tests: `ps5/tests/frame-trace-test.sh`. Not done: the PS5 build and all console checks.
+
 ## Frames in step with the TV (build 37)
 
 Small stutters were reported on 24 December 2026 (build 36). The game was late for its own vertical blank on only 6 of

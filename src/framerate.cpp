@@ -28,6 +28,7 @@
 #include "settings.h"
 #include "settings_menu.h"
 #include <rex/frame_parts.h>
+#include <rex/frame_trace.h>
 #include <rex/frame_steps.h>
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
@@ -154,6 +155,8 @@ void ScaleVblankRate(PPCRegister& rate) {
 void GHWoRMainFrameHook() {
   static uint64_t last_processor_time = 0;  // only the main thread
   PublishProcessorTime(rex::frame_parts::kMain, last_processor_time);
+  rex::frame_trace::EndFrame(rex::frame_trace::kMain);
+  rex::frame_steps::g_paused.store(!ghwor::PlayingSong(), std::memory_order_relaxed);
   static std::chrono::steady_clock::time_point last;  // only the main thread
   const auto now = std::chrono::steady_clock::now();
   if (last != std::chrono::steady_clock::time_point{}) {
@@ -205,6 +208,19 @@ FrameBlanks g_blanks;
 // other threads do for it are not in it), the renderer's its time less its waits, and the graphics chip's comes from timestamps (the presenter's own pass,
 // the sharpening, is not in it).
 rex::frame_parts::Song g_parts;  // under g_blanks_mutex
+rex::frame_trace::Song g_trace;  // under g_blanks_mutex
+
+// Which half of its 3D scene the frame drew (src/split_render.cpp): the render thread's copy of the kind.
+uint32_t SceneKind() {
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  const uint8_t* base = runtime ? runtime->GetMembase().GetBase() : nullptr;
+  if (!base) {
+    return 0;
+  }
+  uint32_t kind;
+  std::memcpy(&kind, base + 0x829BBABC, 4);
+  return __builtin_bswap32(kind);
+}
 
 void LogParts(const rex::frame_parts::Song& parts, const char* when) {
   if (!rex::frame_parts::Enabled()) {
@@ -234,6 +250,7 @@ void GHWoRFrameBlanksHook(PPCRegister& r3) {
   g_last_blank = blank;
   static uint64_t last_processor_time = 0;  // only the render thread
   PublishProcessorTime(rex::frame_parts::kRender, last_processor_time);
+  rex::frame_trace::EndFrame(rex::frame_trace::kRender);
   if (last == 0 || blank <= last || VblankRate() >= 1000.0 || !ghwor::PlayingSong()) {
     return;
   }
@@ -250,6 +267,9 @@ void GHWoRFrameBlanksHook(PPCRegister& r3) {
         times[part] = rex::frame_parts::g_last[part].load(std::memory_order_relaxed);
       }
       g_parts.Add(times, took >= 2, uint64_t(1e9 / VblankRate()));
+    }
+    if (rex::frame_trace::Enabled()) {
+      g_trace.Add(rex::frame_trace::Last(), took, SceneKind(), uint64_t(1e9 / VblankRate()));
     }
     if (took == 2) {
       ++g_blanks.two;
@@ -274,12 +294,15 @@ namespace ghwor {
 void FrameBlanksSongEnded() {
   FrameBlanks song;
   rex::frame_parts::Song parts;
+  rex::frame_trace::Song trace;
   {
     std::lock_guard lock(g_blanks_mutex);
     song = g_blanks;
     g_blanks = {};
     parts = g_parts;
     g_parts = {};
+    trace = std::move(g_trace);
+    g_trace = {};
   }
   // The frames after the music's stop still have the players' updates until the results screen: the next of the three
   // hooks (SAP_Unload when the results are left) found about a fifth of a second of them and logged them as another
@@ -287,6 +310,9 @@ void FrameBlanksSongEnded() {
   if (song.frames >= uint64_t(VblankRate())) {
     LogFrameBlanks(song, "the song");
     LogParts(parts, "the song");
+    for (const std::string& line : trace.Lines(uint64_t(1e9 / VblankRate()))) {
+      REXLOG_INFO("[trace] {}", line);
+    }
     // The steps of a frame that cost the graphics chip most (rex/frame_steps.h).
     if (rex::frame_steps::g_active.exchange(false, std::memory_order_relaxed)) {
       for (const std::string& line : rex::frame_steps::g_steps.Lines(24)) {
