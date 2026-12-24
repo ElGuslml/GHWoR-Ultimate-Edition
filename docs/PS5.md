@@ -187,7 +187,7 @@ name the stages. The first song's was an imported one (World Tour's bloom), the 
 - A graphics time over 16.7 ms does not always make a frame late: the renderer keeps up to three frames.
 - A second frame in flight in the game would not lower the graphics chip's work. Next: which passes of these stages cost it.
 
-## Which drawing steps cost the graphics chip its time (build 46, staged 2026-12-25, not installed)
+## Which drawing steps cost the graphics chip its time (build 46, installed 2026-12-25)
 
 - `[steps]` in the game's log at a song's end: the time of a frame by kind (draw, resolve, target transfer, texture load,
   upload, finish), then the 24 longest steps. A draw step is a pixel shader with its target's size, samples, number of
