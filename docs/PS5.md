@@ -117,7 +117,11 @@ frame can stay on the TV for one or three refreshes of 119.88 Hz instead of two.
 - The display's handle comes from the driver's own call (`--wrap=sceVideoOutOpen`, `src/ps5/ps5_video_out.cpp`). The rest
   is in the SDK: `src/gpu/xenos/display_vblank.cpp` and `display_refreshes.h`.
 - `[display] 30 s:` in the game's log says for how many refreshes the frames stayed on the TV.
-- A simulation (0.8 ms of jitter): 7 to 13 % uneven frames with the timer, 0.01 % or less now. Not measured on the console yet.
+- A simulation (0.8 ms of jitter): 7 to 13 % uneven frames with the timer, 0.01 % or less now.
+- On the console, the first 30 s with the loading and no song: a refresh every 8.344 ms, 1,783 frames, 1,764 of them for
+  two refreshes, none for one, 2 for three, 17 for four or more. No song measured yet.
+- Not solved by this: a song of build 36 on an imported stage (18:24, stage EE2AA4B7) where the game itself was late on 417
+  of 14,149 frames (2.9 %). The cause is not known.
 - Off: `REX_GPU_VBLANK_FOLLOWS_DISPLAY=false` in `/app0/ps5-env.txt`.
 
 ## Guitar: CRKD Gibson Les Paul
