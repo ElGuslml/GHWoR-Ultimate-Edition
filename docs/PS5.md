@@ -337,7 +337,7 @@ either. Do not use these two lines.
 
 Open: where the main thread waits those 11 ms. That decides whether 120 new pictures a second are possible.
 
-**Addition after build 48 (written, not built for the PS5 yet), same setting:**
+**Addition in build 49 (eboot CRC32 1770429910, starts cleanly, no song measured yet), same setting:**
 
 - `[places]` lines (`src/thread_places.h`): while a song is played, a thread reads once a millisecond where the main and the
   render thread are: the return address in the thread's context and its callers' on the game's stack, six at most. The
