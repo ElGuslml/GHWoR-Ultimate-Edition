@@ -260,7 +260,7 @@ lobby's own menu does. A stage chosen in the lobby is kept until the game closes
 pick a number of the game's random draws that the host picks is thrown away. Imported venues are not in the draw, as in
 the original game. Not tested in the game.
 
-**Build 40 (only more log lines):** "Dangerous Woman", added while build 39 ran, stopped after `SongAudioInit`, at
+**Build 40 (installed 2026-12-24, only more log lines):** "Dangerous Woman", added while build 39 ran, stopped after `SongAudioInit`, at
 `cache_song_end_time` (`SongFileManager func = get_song_end_time`). That look-up (`sub_821AE590`) has no answer for a song
 whose notes are not in its table, and goes on with any address. The likely state is that a new song's notes are not in
 the table. Why is not known. The build logs whether the notes file is read (`0x8242FE7C`), whether it is taken into the
