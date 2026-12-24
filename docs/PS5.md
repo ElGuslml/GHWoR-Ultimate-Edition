@@ -169,7 +169,7 @@ First songs measured, 25 December 2026, log `ghwor_052.log` (averages in ms, a f
 - The one late frame: the renderer's thread took 28.2 ms. Why is not known.
 - **`main` is wrong in build 44:** 16.6 to 17.6 ms, about the whole frame, with no frame late. The main thread waits
   somewhere that the two wait hooks do not see. Builds 14 and 18 measured 13 to 24 % of a core for it (2 to 4 ms a frame).
-  So "no part alone too long" is wrong too. Build 45 (staged on 25 December 2026, not installed)
+  So "no part alone too long" is wrong too. Build 45 (installed on 25 December 2026, no song measured yet)
   uses its processor time, as for `render`.
 - The stages known as slow (EE2AA4B7, 6A52338F) are not measured yet.
 
