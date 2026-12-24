@@ -122,6 +122,8 @@ frame can stay on the TV for one or three refreshes of 119.88 Hz instead of two.
   two refreshes, none for one, 2 for three, 17 for four or more. No song measured yet.
 - Not solved by this: a song of build 36 on an imported stage (18:24, stage EE2AA4B7) where the game itself was late on 417
   of 14,149 frames (2.9 %). The cause is not known.
+- Songs measured on build 37: three plays on stages 515A974A and 00D1E721, 6 of about 32,400 frames uneven. One on stage
+  6A52338F: the game itself late on 162 of 14,736 frames (1.1 %), and 206 of 14,259 frames uneven on the TV (1.4 %).
 - Off: `REX_GPU_VBLANK_FOLLOWS_DISPLAY=false` in `/app0/ps5-env.txt`.
 
 ## Guitar: CRKD Gibson Les Paul
@@ -257,6 +259,12 @@ build 32 too. (The cause: see build 34.) `ghwor_stage_shuffle` (in `songlist_con
 lobby's own menu does. A stage chosen in the lobby is kept until the game closes. A playlist keeps one stage. Before each
 pick a number of the game's random draws that the host picks is thrown away. Imported venues are not in the draw, as in
 the original game. Not tested in the game.
+
+**Build 38:** builds 32 to 37 added a downloaded song to the running game's lists, but the song never loaded: the screen
+stayed at the loading picture (24 December 2026, `NtCreateFile failed ... ch_ed0ea7b99500895a_song.pak.xen`). The SDK lists
+a mount's files once. For a file that is not in the list it asked only the write layer and the lowest layer, and the
+library lies between them. It now asks every layer that gains files (`Layer::GainsFiles`, `Provider::LookupMissing`), also
+in a folder that the library did not have. SDK test: "A file that a provider overlay gains after the mount is found".
 
 **Build 32 (installed 2026-12-23):** a song downloaded from the web page plays without a restart. The worker reads the
 library again after a conversion and lays the new song's files over `game:` (`clonehero_songs::Prepare`). With the song
