@@ -1,5 +1,5 @@
 diff --git a/modules/guitar_hero/clonehero_import.cpp b/modules/guitar_hero/clonehero_import.cpp
-index 2d29780..e985fad 100644
+index 2d29780..f1ba464 100644
 --- a/modules/guitar_hero/clonehero_import.cpp
 +++ b/modules/guitar_hero/clonehero_import.cpp
 @@ -4,7 +4,11 @@
@@ -14,7 +14,35 @@ index 2d29780..e985fad 100644
  
  #include <algorithm>
  #include <array>
-@@ -1940,7 +1944,7 @@ std::string PakFileOf(const Block& b) {
+@@ -32,6 +36,7 @@
+ #include "dlc.h"
+ #include "drum_ai.h"
+ #include "drum_hits.h"
++#include "easier_levels.h"
+ #include "gh_formats.h"
+ #include "launcher_log.h"
+ #include "loudness.h"
+@@ -1315,11 +1320,17 @@ Converted Convert(const Source& source, const Ini& ini, const std::string& id, i
+   for (const auto& [name, part, rate] : {std::tuple{"guitar", &guitar, &out.guitar_rate},
+                                          std::tuple{"bass", &bass, &out.bass_rate},
+                                          std::tuple{"drums", &source.drums, &out.drums_rate}}) {
++    // A difficulty the chart lacks is made easier from the next harder one (easier_levels.h); with none harder, the
++    // hardest there is.
++    Part levels = *part;
++    for (int d = 2; d >= 0; --d) {
++      if (levels[size_t(d)] || !levels[size_t(d) + 1]) continue;
++      levels[size_t(d)] = easier_levels::Make(*levels[size_t(d) + 1], d, part == &source.drums, map, source.signatures, res);
++    }
+     for (int d = 0; d < 4; ++d) {
+-      // A difficulty the chart lacks plays its Expert (Gustavo), else the hardest.
+       const Track* t = nullptr;
+       for (int from : {d, 3, 2, 1, 0}) {
+-        if (!t && (*part)[size_t(from)]) t = &*(*part)[size_t(from)];
++        if (!t && levels[size_t(from)]) t = &*levels[size_t(from)];
+       }
+       if (!t) continue;
+       const std::string key = std::string(name) + kDiffs[d];
+@@ -1940,7 +1951,7 @@ std::string PakFileOf(const Block& b) {
    const size_t bar = file.find('|');
    if (bar == std::string::npos) return b.Get("id") + "_song.pak.xen";
    std::string host = file.substr(bar + 1, file.find('|', bar + 1) - bar - 1);
@@ -23,7 +51,7 @@ index 2d29780..e985fad 100644
    return host;
  }
  
-@@ -2648,6 +2652,7 @@ void Make(Work& w, const fs::path& charts, const DrumScan& scan, WtdeTools& tool
+@@ -2648,6 +2659,7 @@ void Make(Work& w, const fs::path& charts, const DrumScan& scan, WtdeTools& tool
    b.Add("title", OneLine(title));
    b.Add("artist", OneLine(named("artist", "artist")));
    b.Add("album", OneLine(named("album", "album")));
@@ -31,7 +59,7 @@ index 2d29780..e985fad 100644
    b.Add("charter", OneLine(named(Get(w.ini, "charter").empty() ? "frets" : "charter", "charter")));
    b.Add("playlist", OneLine(w.playlist));
    b.Add("year", year);
-@@ -2781,6 +2786,22 @@ bool FindWtde(Work& w) {
+@@ -2781,6 +2793,22 @@ bool FindWtde(Work& w) {
    return true;
  }
  
@@ -54,7 +82,7 @@ index 2d29780..e985fad 100644
  // Every folder under `root` with a chart, every song of a Rock Band package or songs.dta and every .sng file.
  // `categories`: World Tour: Definitive Edition's categories found, their names by their checksum.
  void Find(const fs::path& root, std::vector<Work>& works, std::set<std::wstring>& seen, const std::atomic<bool>* cancel,
-@@ -2810,18 +2831,7 @@ void Find(const fs::path& root, std::vector<Work>& works, std::set<std::wstring>
+@@ -2810,18 +2838,7 @@ void Find(const fs::path& root, std::vector<Work>& works, std::set<std::wstring>
        const std::string name = LowerAscii(Utf8Of(it->path().filename()));
        if (!only.empty() && PathKey(only) != PathKey(dir) && PathKey(it->path()) != PathKey(only)) continue;
        if (name.size() > 4 && name.substr(name.size() - 4) == ".sng") {
@@ -74,7 +102,7 @@ index 2d29780..e985fad 100644
          continue;
        }
        if ((only.empty() || PathKey(only) != PathKey(dir)) && (name == "songs.dta" || MayBePackage(name, *it))) {
-@@ -3153,12 +3163,14 @@ void SummarizeSongs(const std::vector<Work>& works, const std::vector<const Bloc
+@@ -3153,12 +3170,14 @@ void SummarizeSongs(const std::vector<Work>& works, const std::vector<const Bloc
  // What the kept rates are of: the processor, the graphics card the AI runs on and the detectors.
  std::string DrumRatesKey() {
    std::string processor;
@@ -89,7 +117,7 @@ index 2d29780..e985fad 100644
    return OneLine(processor + ", " + std::to_string(HardwareThreads()) + " threads; " + DrumAiAdapter() + "; plain " +
                   std::to_string(kDrumHitsVersion) + ", ai " + std::to_string(kDrumHitsAiVersion));
  }
-@@ -3278,6 +3290,10 @@ struct Drive {
+@@ -3278,6 +3297,10 @@ struct Drive {
  
  Drive DriveOf(const fs::path& dir) {
    Drive d;
@@ -100,7 +128,7 @@ index 2d29780..e985fad 100644
    wchar_t volume[MAX_PATH] = {};
    if (!GetVolumePathNameW(dir.c_str(), volume, MAX_PATH)) return d;
    DWORD serial = 0;
-@@ -3299,18 +3315,21 @@ Drive DriveOf(const fs::path& dir) {
+@@ -3299,18 +3322,21 @@ Drive DriveOf(const fs::path& dir) {
        CloseHandle(h);
      }
    }
@@ -122,7 +150,7 @@ index 2d29780..e985fad 100644
    return OneLine(processor + ", " + std::to_string(HardwareThreads()) + " threads");
  }
  
-@@ -3412,7 +3431,7 @@ struct Found {
+@@ -3412,7 +3438,7 @@ struct Found {
  };
  
  void FindSongs(Found& f, const std::vector<fs::path>& roots, const fs::path& folder, const fs::path& only,
@@ -131,7 +159,7 @@ index 2d29780..e985fad 100644
    f.before = ReadBlocks(folder / L"library.txt");
    f.left = ReadLeftOuts(folder);
    fs::path one = only;
-@@ -3432,7 +3451,10 @@ void FindSongs(Found& f, const std::vector<fs::path>& roots, const fs::path& fol
+@@ -3432,7 +3458,10 @@ void FindSongs(Found& f, const std::vector<fs::path>& roots, const fs::path& fol
        f.missing.push_back(PathKey(root));
        continue;
      }
@@ -143,7 +171,7 @@ index 2d29780..e985fad 100644
      f.read.push_back(PathKey(root));
      f.drives.push_back(DriveOf(root));
      f.drive_of.resize(f.works.size(), int(f.drives.size()) - 1);
-@@ -3493,7 +3515,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
+@@ -3493,7 +3522,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
      const fs::path charts = folder / L"charts";
      if (!analysis) fs::create_directories(charts);
      Found f;
@@ -152,7 +180,7 @@ index 2d29780..e985fad 100644
      std::vector<Work>& works = f.works;
      const fs::path& only = how.only;
      const std::wstring only_key = [&] {
-@@ -3773,7 +3795,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
+@@ -3773,7 +3802,7 @@ CloneHeroResult ScanSongs(const std::vector<fs::path>& roots, const fs::path& fo
      // The charts of songs that are gone.
      std::error_code ec;
      std::vector<fs::path> stale;
@@ -186,6 +214,189 @@ index 4017978..102a34b 100644
      out += U8(p) + "|" + std::to_string(size) + "|" + std::to_string(time) + "\n";
    };
    stamp(pab);
+diff --git a/modules/guitar_hero/easier_levels.h b/modules/guitar_hero/easier_levels.h
+new file mode 100644
+index 0000000..acbc7f4
+--- /dev/null
++++ b/modules/guitar_hero/easier_levels.h
+@@ -0,0 +1,177 @@
++#pragma once
++// An easier level made from a harder one, for a chart whose author did not write it (Clone Hero charts often have only
++// Expert). Hard: two notes at most in a chord, no runs faster than about six notes a second. Medium: four frets, about
++// three a second. Easy: three frets, one note at a time, under two a second. The notes on the strong beats stay, and the
++// ones held long. An author's own level is never changed.
++
++#include <algorithm>
++#include <array>
++#include <bit>
++#include <cstdint>
++#include <iterator>
++#include <numeric>
++#include <set>
++#include <utility>
++#include <vector>
++
++namespace easier_levels {
++
++inline constexpr std::array<double, 3> kGuitarGapMs = {560.0, 300.0, 160.0};  // easy, medium, hard
++inline constexpr std::array<double, 3> kDrumGapMs = {480.0, 240.0, 120.0};
++
++// How strong a tick is in its measure: 5 the measure's start, 3 a beat (4 every second one), 2 half a beat, 1 a quarter
++// or a third, 0 anything else.
++template <class Signatures>
++int Strength(int64_t tick, const Signatures& signatures, int res) {
++  int64_t start = 0;
++  int beats = 4, unit = 4;
++  for (const auto& s : signatures) {
++    if (s.tick > tick) break;
++    start = s.tick, beats = std::max(1, s.beats), unit = std::max(1, s.unit);
++  }
++  const int64_t beat = std::max<int64_t>(1, int64_t(res) * 4 / unit), near = std::max<int64_t>(1, res / 24);
++  const auto on = [&](int64_t step) {
++    if (step <= 0) return false;
++    const int64_t past = (tick - start) % step;
++    return past <= near || step - past <= near;
++  };
++  if (on(beat * beats)) return 5;
++  if (beats % 2 == 0 && on(beat * 2)) return 4;
++  if (on(beat)) return 3;
++  if (on(beat / 2)) return 2;
++  return on(beat / 4) || on(beat / 3) ? 1 : 0;
++}
++
++// The notes that stay: the strongest first, each at least `gap` ms from those kept already.
++template <class Notes, class Map, class Signatures>
++std::vector<size_t> Thin(const Notes& notes, const Map& map, const Signatures& signatures, int res, double gap) {
++  std::vector<int> score(notes.size());
++  std::vector<double> ms(notes.size());
++  for (size_t i = 0; i < notes.size(); ++i) {
++    score[i] = Strength(notes[i].tick, signatures, res) * 2 + (notes[i].length >= res ? 3 : 0);
++    ms[i] = map.Ms(notes[i].tick);
++  }
++  std::vector<size_t> order(notes.size());
++  std::iota(order.begin(), order.end(), size_t(0));
++  std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return score[a] > score[b]; });
++  std::set<std::pair<double, size_t>> kept;
++  for (const size_t i : order) {
++    const auto next = kept.lower_bound({ms[i], 0});
++    if (next != kept.end() && next->first - ms[i] < gap) continue;
++    if (next != kept.begin() && ms[i] - std::prev(next)->first < gap) continue;
++    kept.insert({ms[i], i});
++  }
++  std::vector<size_t> out;
++  for (const auto& k : kept) out.push_back(k.second);
++  std::sort(out.begin(), out.end());
++  return out;
++}
++
++// The lowest and the highest fret of a note, 1 to 5; 0 and 0 the open note.
++inline std::pair<int, int> Ends(uint32_t frets) {
++  const uint32_t f = frets & 0x1F;
++  return f ? std::pair{std::countr_zero(f) + 1, int(std::bit_width(f))} : std::pair{0, 0};
++}
++
++// A phrase's frets on the first `n`: as they are when they fit, else in the same order, as near as they can be.
++inline std::array<int, 6> Fit(const std::set<int>& used, int n) {
++  std::array<int, 6> to{};
++  const int k = int(used.size());
++  const bool fits = !used.empty() && *used.begin() > 0 && *used.rbegin() <= n;
++  int i = 0;
++  for (const int v : used) {
++    if (fits) to[size_t(v)] = v;
++    else if (k <= n) to[size_t(v)] = std::max(std::min(v, n - (k - 1 - i)), i + 1);
++    else to[size_t(v)] = 1 + (2 * i * (n - 1) + (k - 1)) / (2 * (k - 1));
++    ++i;
++  }
++  return to;
++}
++
++// Level `level` (0 easy, 1 medium, 2 hard) of a guitar's or a bass's, or of the drums', from the next harder one.
++template <class Track, class Map, class Signatures>
++Track Make(const Track& from, int level, bool drums, const Map& map, const Signatures& signatures, int res) {
++  Track source = from;
++  if (drums) {  // the second kick is Expert's
++    for (auto& n : source.notes) n.frets &= ~0x40u;
++    std::erase_if(source.notes, [](const auto& n) { return !n.frets; });
++  }
++  if (source.notes.empty()) return from;
++  const std::vector<size_t> stay =
++      Thin(source.notes, map, signatures, res, (drums ? kDrumGapMs : kGuitarGapMs)[size_t(level)]);
++  Track out;
++  for (const size_t i : stay) out.notes.push_back(source.notes[i]);
++
++  if (drums) {
++    for (auto& n : out.notes) {
++      const uint32_t kick = n.frets & 0x20;
++      uint32_t hands = n.frets & 0x1F;
++      const int most = level == 2 ? 2 : level == 1 && !kick ? 2 : 1;
++      if (level == 0 && hands & 0x02) hands = 0x02;  // the snare before a cymbal
++      while (std::popcount(hands) > most) hands &= ~(1u << (std::bit_width(hands) - 1));
++      n.frets = level == 0 && hands ? hands : hands | kick;
++    }
++  } else if (level == 2) {
++    for (size_t k = 0; k < out.notes.size(); ++k) {
++      auto& n = out.notes[k];
++      const auto [low, high] = Ends(n.frets);
++      if (low) {
++        int top = high;
++        if (high - low > 3) {  // out of a hand's easy reach: the next fret of the chord, else one nearer
++          top = low + 3;
++          for (int f = low + 1; f <= low + 3; ++f) {
++            if (n.frets >> (f - 1) & 1) top = f;
++          }
++        }
++        n.frets = 1u << (low - 1) | 1u << (top - 1);
++      }
++      // Pulled off or hammered on only from the note it was so from.
++      const bool follows = k && stay[k] == stay[k - 1] + 1 && std::popcount(n.frets & 0x9Fu) == 1 &&
++                           n.frets != out.notes[k - 1].frets;
++      n.hopo = (n.hopo || n.tap) && follows;
++      n.tap = false;
++    }
++  } else {
++    const int n_frets = level == 0 ? 3 : 4;
++    for (size_t a = 0; a < out.notes.size();) {
++      std::set<int> used;
++      size_t b = a;
++      do {
++        const auto [low, high] = Ends(out.notes[b].frets);
++        used.insert(low);
++        if (level == 1) used.insert(high);
++        ++b;
++      } while (b < out.notes.size() && out.notes[b].tick - out.notes[b - 1].tick < int64_t(res) * 3);
++      const std::array<int, 6> to = Fit(used, n_frets);
++      for (; a < b; ++a) {
++        auto& n = out.notes[a];
++        const auto [low, high] = Ends(n.frets);
++        int first = to[size_t(low)];
++        n.hopo = n.tap = false;
++        if (level == 1 && high > low) {
++          int second = std::clamp(to[size_t(high)], first + 1, first + 2);
++          if (second > n_frets) second = n_frets, first = std::min(first, n_frets - 1);
++          n.frets = 1u << (first - 1) | 1u << (second - 1);
++        } else {
++          n.frets = 1u << (first - 1);
++        }
++      }
++    }
++  }
++
++  // A held note ends before the next one starts.
++  for (size_t k = 0; !drums && k + 1 < out.notes.size(); ++k) {
++    auto& n = out.notes[k];
++    const int64_t room = out.notes[k + 1].tick - n.tick - res / 8;
++    if (n.length > room) n.length = room > res / 4 ? room : 0;
++  }
++  // Star power whose notes are all gone could not be earned.
++  for (const auto& s : source.star) {
++    const auto at = std::lower_bound(out.notes.begin(), out.notes.end(), s.first,
++                                     [](const auto& n, int64_t tick) { return n.tick < tick; });
++    if (at != out.notes.end() && at->tick < s.first + std::max<int64_t>(1, s.second)) out.star.push_back(s);
++  }
++  return out;
++}
++
++}  // namespace easier_levels
 diff --git a/src/services/dlc.cpp b/src/services/dlc.cpp
 index b5e15d2..11a8f32 100644
 --- a/src/services/dlc.cpp

@@ -105,6 +105,26 @@ To turn a part off, add its line to `/app0/ps5-env.txt` and restart the game:
 | `REX_GPU_XENOS_PRESENT_SHARPNESS=0` | No sharpening |
 | `REX_GPU_VULKAN_ASYNC_NO_WAIT=false` | Waits for each new shader |
 
+## Easier levels made for charts that lack them (build 43)
+
+Many Clone Hero charts have only Expert, and the converter copied it to the other levels. `easier_levels.h` (in the
+launcher's patch) now makes a missing level from the next harder one, for guitar, bass and drums. An author's own level
+is never changed.
+
+| Level | Notes at least | Frets | Chords |
+|---|---|---|---|
+| Hard | 160 ms apart | all five and the open note | two notes |
+| Medium | 300 ms apart | the first four | two notes |
+| Easy | 560 ms apart | the first three | none |
+
+The notes on the strong beats and the long ones stay first. Hammer-ons stay on Hard only. Star power without a note left
+is dropped. `ps5/tests/easier-levels-test.sh <notes.chart>...` checks this and prints the levels beside the author's own:
+"Unshaken" has 448 Medium and 213 Easy notes by its author, 401 and 219 made. The converter's version stays 13, so songs
+converted before are not converted again. Six of the user's songs were converted again on the Mac
+(`content/b043-easier-levels` beside the builds, with the files from before).
+
+`ps5/import/build.sh` on the NAS fails at `game.h` (`HighwayScene`), as its tree has old launcher files. On the Mac it builds.
+
 ## 120 frames a second, tested on build 42 (24 December 2026)
 
 `REX_GHWOR_FRAME_RATE=120` in `/app0/ps5-env.txt` sets it, without a new build. The blank then follows each refresh.
