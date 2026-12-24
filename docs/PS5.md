@@ -133,6 +133,10 @@ the game cannot tell them apart: other keys can be set in the CRKD CTRL app.
 - Picture quality, note timing through a full song, and saves are not confirmed on a console.
 - The controller layer reports every pad as a DualSense: only a guitar that plays as a USB keyboard works.
 - NativeXRenderer and online play are not ported.
+- Small stutters reported on 24 December 2026 (build 36, a 5 minute song). The game was late for its own vertical blank on
+  6 of 19,074 frames (4 of them in the first 50 s), so that explains few of them. Likely cause, not measured: the vertical
+  blank runs on a timer at 59.94 Hz, because `display_vblank.cpp` follows a display only on Windows. The timer and the
+  TV's refresh can drift apart, and a frame is then shown one refresh too long or too short. The log does not count that.
 
 ## Licences
 
