@@ -105,6 +105,21 @@ To turn a part off, add its line to `/app0/ps5-env.txt` and restart the game:
 | `REX_GPU_XENOS_PRESENT_SHARPNESS=0` | No sharpening |
 | `REX_GPU_VULKAN_ASYNC_NO_WAIT=false` | Waits for each new shader |
 
+## Frames in step with the TV (build 37)
+
+Small stutters were reported on 24 December 2026 (build 36). The game was late for its own vertical blank on only 6 of
+19,074 frames. Up to build 36 that blank ran on a timer at 59.94 Hz that did not know the TV: the two drift apart, and a
+frame can stay on the TV for one or three refreshes of 119.88 Hz instead of two. The log did not count this.
+
+- The blank now waits for the TV (`sceVideoOutWaitVblank`): every second refresh at 119.88 Hz, each one at 59.94 Hz. A
+  late thread counts the refreshes by the time, so the blank stays on the same half.
+- The driver shows each frame for at least two refreshes (`wsi_videoout_set_flip_rate(1)`).
+- The display's handle comes from the driver's own call (`--wrap=sceVideoOutOpen`, `src/ps5/ps5_video_out.cpp`). The rest
+  is in the SDK: `src/gpu/xenos/display_vblank.cpp` and `display_refreshes.h`.
+- `[display] 30 s:` in the game's log says for how many refreshes the frames stayed on the TV.
+- A simulation (0.8 ms of jitter): 7 to 13 % uneven frames with the timer, 0.01 % or less now. Not measured on the console yet.
+- Off: `REX_GPU_VBLANK_FOLLOWS_DISPLAY=false` in `/app0/ps5-env.txt`.
+
 ## Guitar: CRKD Gibson Les Paul
 
 Plug in the wireless adapter, set the guitar to **PC** and the dial to **9 (KEYJAM)**. The guitar is then a USB
@@ -133,10 +148,6 @@ the game cannot tell them apart: other keys can be set in the CRKD CTRL app.
 - Picture quality, note timing through a full song, and saves are not confirmed on a console.
 - The controller layer reports every pad as a DualSense: only a guitar that plays as a USB keyboard works.
 - NativeXRenderer and online play are not ported.
-- Small stutters reported on 24 December 2026 (build 36, a 5 minute song). The game was late for its own vertical blank on
-  6 of 19,074 frames (4 of them in the first 50 s), so that explains few of them. Likely cause, not measured: the vertical
-  blank runs on a timer at 59.94 Hz, because `display_vblank.cpp` follows a display only on Windows. The timer and the
-  TV's refresh can drift apart, and a frame is then shown one refresh too long or too short. The log does not count that.
 
 ## Licences
 
