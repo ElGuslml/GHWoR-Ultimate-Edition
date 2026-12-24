@@ -198,7 +198,24 @@ name the stages. The first song's was an imported one (World Tour's bloom), the 
 - The code: `rexglue-sdk/include/rex/frame_steps.h`, `MarkStep` in the SDK's Vulkan command processor. Test:
   `ps5/tests/frame-steps-test.sh`. The setting that turns `[parts]` off turns this off too.
 - Not in it: the presenter's own pass (the sharpening).
-- Nothing measured yet.
+
+First songs measured, 25 December 2026, log `ghwor_054.log` (Mac copy `console-logs/b046-game.log`), 60 FPS, 2560x1440.
+Average ms of a sampled frame:
+
+| Stage (imported) | Late frames | All steps | texture load | target transfer | draw | resolve | upload |
+|---|---|---|---|---|---|---|---|
+| DE9F55F8 | 112 of 6,057 | 11.82 | 7.36 | 1.43 | 2.13 | 0.67 | 0.23 |
+| 0916724F | 0 of 1,943 | 8.07 | 4.28 | 1.29 | 1.82 | 0.52 | 0.16 |
+| 0916724F | 13 of 7,843 | 10.20 | 5.26 | 1.85 | 2.24 | 0.64 | 0.21 |
+
+- **Texture loads take 52 to 62 % of the timed work**, the draws about 20 %. Which textures, and why, is not known. An
+  idea, not checked: what the game draws and then reads as a texture is copied into the scaled resolve buffer and loaded
+  from there by a compute shader, at four times the pixels.
+- A step also holds the barriers and image transitions after it, up to the next mark, so "texture load" may be more than
+  the load shaders. `finish` never appeared: the swap's own draw is not marked, or it takes another way.
+- `[parts]` gives more for the graphics chip than `[steps]`: it takes the longest of four frames, this the average.
+- A target's height (4096 to 16384) is the framebuffer's limit, not what is drawn.
+- `[stage]` gives the song as 00000000: `current_song` is not where it is read from. The stage is right.
 
 ## Frames in step with the TV (build 37)
 
