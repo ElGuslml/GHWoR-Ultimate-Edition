@@ -266,7 +266,19 @@ First results, 25 December 2026, 60 FPS, 2560x1440, trace on, three plays, all o
   `[frames]` and `[parts]` stop. That explains 7,843 frames against 240 samples above, and 14,338 against 381 here
   (paused until 08:53:32). Only the play at 08:47 is free of it (64 samples, 3,877 frames).
 
-Not done: off/on/off for the trace's own cost, 120 FPS, 1x1, a built-in stage.
+**120 FPS**, 2560x1440, trace on, "Children Of The Grave" (3E44B0BD) on imported stage DE9F55F8, no pause (log
+`ghwor_056.log`, Mac copy `console-logs/b047-120-game.log`): 19,343 frames in 280 s, about 69 a second. 5,102 took two
+blanks and 3,795 three or more: 45.996 % late. The TV got 62 to 78 pictures a second, held for one, two or three refreshes.
+
+- Longest of four frames, mean, frames in time / late: main 5.4 / 5.6 ms, render 8.7 / 8.8, translate 16.0 / 18.6, graphics
+  14.5 / 17.5. Only 349 of 8,896 late frames had no part over 8.3 ms.
+- 322 samples, 161 of each parity, none lost. Mean 10.50 ms: texture load 6.04 (corrected: even 5.330, odd 6.265), draw 2.15,
+  target transfer 1.41, resolve 0.67. The whole swap is about 0.28 ms. The longest sample: 22.110 ms, 14.102 of it loads.
+- So the graphics chip is over 8.34 ms on average, but its 10.5 ms do not explain a frame every 14.5 ms alone. The renderer's
+  thread is a second suspect. Its number is time on the clock less the known waits, so it can hold waits nobody
+  marked (`vkQueuePresentKHR` and the submits have no mark). What it is made of is not known.
+
+Not done: off/on/off for the trace's own cost, 120 FPS at 1x1, a built-in stage.
 
 ## Frames in step with the TV (build 37)
 
