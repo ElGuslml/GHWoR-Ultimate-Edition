@@ -1,0 +1,14 @@
+# What becomes of a song's notes as its pak loads (src/song_start_trace.cpp): only the log.
+
+[[midasm_hook]]
+address = 0x8242FE7C   # clrlwi r11,r3,24 (sub_8242FE10, a pak's notes file: r3 = it was read; r31 its object)
+name = "GHWoRSongNotesReadHook"
+registers = ["r3", "r31"]
+[[midasm_hook]]
+address = 0x8242FEA0   # clrlwi r9,r3,24 (it was put into the game's table of songs' notes, four at most)
+name = "GHWoRSongNotesAddedHook"
+registers = ["r3", "r31"]
+[[midasm_hook]]
+address = 0x821AE5F8   # lwz r11,-16(r1) (sub_821AE590, the table's look-up: no such song, and it goes on with any address)
+name = "GHWoRSongNotesMissingHook"
+registers = ["r3", "r4"]

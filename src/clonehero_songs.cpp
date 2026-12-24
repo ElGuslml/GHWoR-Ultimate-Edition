@@ -357,7 +357,7 @@ class LibraryProvider final : public fs::IFileSystemProvider {
         REXLOG_WARN("[clone hero] {} could not be read from {}", game_path, host.string());
         return nullptr;
       }
-      return std::make_unique<MemoryReader>(std::move(raw));
+      return std::make_unique<MemoryReader>(std::move(raw), game_path);
     });
   }
   // A song's bank as another game's file has it: encrypted with `name`'s key as it is read (`encrypted`: the name whose
@@ -453,17 +453,26 @@ class LibraryProvider final : public fs::IFileSystemProvider {
   // Bytes in memory read at offsets.
   class MemoryReader final : public fs::IFileReader {
    public:
-    explicit MemoryReader(std::vector<uint8_t> data) : data_(std::move(data)) {}
+    MemoryReader(std::vector<uint8_t> data, std::string name) : data_(std::move(data)), name_(std::move(name)) {}
+    ~MemoryReader() override {
+      REXLOG_INFO("[song start] {} closed: {} of its {} bytes read in {} reads", name_, bytes_.load(), data_.size(),
+                  reads_.load());
+    }
     uint64_t GetSize() const override { return data_.size(); }
     rex::Result<size_t> Read(std::span<uint8_t> buffer, uint64_t offset) override {
       if (offset >= data_.size()) return size_t(0);
       const size_t n = std::min<size_t>(buffer.size(), data_.size() - size_t(offset));
       std::memcpy(buffer.data(), data_.data() + offset, n);
+      bytes_ += n;
+      ++reads_;
       return n;
     }
 
    private:
     std::vector<uint8_t> data_;
+    std::string name_;
+    std::atomic<uint64_t> bytes_{0};
+    std::atomic<uint32_t> reads_{0};
   };
 
   // A host file read at offsets, from any thread.
