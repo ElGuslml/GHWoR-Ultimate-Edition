@@ -217,7 +217,7 @@ Average ms of a sampled frame:
 - A target's height (4096 to 16384) is the framebuffer's limit, not what is drawn.
 - `[stage]` gives the song as 00000000: `current_song` is not where it is read from. The stage is right.
 
-### The swap apart, and both halves of the scene (build A1, not built for the console yet)
+### The swap apart, and both halves of the scene (build A1 = build 47)
 
 Codex's review of 25 December 2026 found two faults in the numbers above. The source agrees with both:
 
@@ -240,7 +240,8 @@ is not known (A2).
 The old grouping is made again from the same intervals, so "old and split sums differ" is 0 by construction. It finds a
 mistake in the sums, not a cost of the measurement. Only off/on/off on the console shows that cost.
 
-Tests: `ps5/tests/frame-steps-test.sh`, `ps5/tests/frame-parts-test.sh`. Not done: the PS5 build and all console checks.
+Tests: `ps5/tests/frame-steps-test.sh`, `ps5/tests/frame-parts-test.sh`. Build 47 (eboot CRC32 1306271630) is on the console
+since 25 December 2026, not started yet. Not done: all console checks.
 
 ## Frames in step with the TV (build 37)
 
