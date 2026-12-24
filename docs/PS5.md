@@ -143,7 +143,7 @@ The user saw no difference from 60 in the first run. The default stays 60.
 `[parts]` in the game's log, after each `[frames]` line of a song: the average and the longest work of each part, for the
 frames in time and for the late ones, and in how many frames a part alone took longer than a frame may.
 
-- `main`: the main thread's time less its waits for the render thread. The jobs it waits for count.
+- `main`: the main thread's processor time (from build 45). The jobs that other threads do for it are not in it.
 - `render`: the render thread's processor time.
 - `translate`: the renderer's thread, its time less its waits (the game's commands, the graphics chip, the TV).
 - `graphics`: the graphics chip, from two timestamps a submission. The presenter's own pass (the sharpening) is not in it.
@@ -153,7 +153,7 @@ The parts work on different frames at the same time, so a part's time for a fram
 two after. "no part alone too long" in the late frames: these are the ones that a second frame in flight could help. The
 game itself allows one (`sub_825840F0` waits for the swap counter), the renderer three.
 
-The code: `rexglue-sdk/include/rex/frame_parts.h`, `src/framerate.cpp`, `src/thread_waits.cpp` and the SDK's Vulkan command
+The code: `rexglue-sdk/include/rex/frame_parts.h`, `src/framerate.cpp` and the SDK's Vulkan command
 processor. Test: `ps5/tests/frame-parts-test.sh`. Off: `REX_GPU_XENOS_TIME_FRAME_PARTS=false` in `/app0/ps5-env.txt` (not
 tried on the console).
 
@@ -169,7 +169,8 @@ First songs measured, 25 December 2026, log `ghwor_052.log` (averages in ms, a f
 - The one late frame: the renderer's thread took 28.2 ms. Why is not known.
 - **`main` is wrong in build 44:** 16.6 to 17.6 ms, about the whole frame, with no frame late. The main thread waits
   somewhere that the two wait hooks do not see. Builds 14 and 18 measured 13 to 24 % of a core for it (2 to 4 ms a frame).
-  So "no part alone too long" is wrong too. To fix: its processor time, as for `render`.
+  So "no part alone too long" is wrong too. Build 45 (staged on 25 December 2026, not installed)
+  uses its processor time, as for `render`.
 - The stages known as slow (EE2AA4B7, 6A52338F) are not measured yet.
 
 ## Frames in step with the TV (build 37)

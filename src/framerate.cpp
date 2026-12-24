@@ -112,6 +112,27 @@ double LastFrameSeconds() {
   return last > 0.0 ? last : FrameSeconds();
 }
 
+// The calling thread's processor time, in nanoseconds.
+uint64_t ThreadProcessorTime() {
+#ifdef _WIN32
+  return 0;
+#else
+  timespec time{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time);
+  return uint64_t(time.tv_sec) * 1000000000ull + uint64_t(time.tv_nsec);
+#endif
+}
+
+// A part's processor time since its last frame, for the log's [parts]. `last` is the calling thread's own.
+void PublishProcessorTime(rex::frame_parts::Part part, uint64_t& last) {
+  if (!rex::frame_parts::Enabled()) {
+    return;
+  }
+  const uint64_t time = ThreadProcessorTime();
+  rex::frame_parts::Publish(part, last && time > last ? time - last : 0);
+  last = time;
+}
+
 // The game's vertical blanks per second scaled to the emulated rate (unchanged at 60 Hz).
 void ScaleVblankRate(PPCRegister& rate) {
   if (!ghwor::GetSettings().frame_rate_fix.Get()) {
@@ -129,10 +150,8 @@ void ScaleVblankRate(PPCRegister& rate) {
 // in sub_82413AA0). A sample is kept between a 4000th and a 20th of a second: a load that stops the main thread is not
 // a frame.
 void GHWoRMainFrameHook() {
-  if (rex::frame_parts::Enabled()) {
-    rex::frame_parts::Publish(rex::frame_parts::kMain,
-                              ghwor::MainThreadClock().EndFrame(rex::frame_parts::Now()));
-  }
+  static uint64_t last_processor_time = 0;  // only the main thread
+  PublishProcessorTime(rex::frame_parts::kMain, last_processor_time);
   static std::chrono::steady_clock::time_point last;  // only the main thread
   const auto now = std::chrono::steady_clock::now();
   if (last != std::chrono::steady_clock::time_point{}) {
@@ -168,20 +187,10 @@ struct FrameBlanks {
 std::mutex g_blanks_mutex;
 FrameBlanks g_blanks;
 // The same frames by the work of each part (rex/frame_parts.h): which one made the late frames late. The main thread's
-// is its time less its waits for the render thread, so the jobs it waits for count, the render thread's is its processor
-// time, the renderer's its time less its waits, and the graphics chip's comes from timestamps (the presenter's own pass,
+// and the render thread's are their processor time (the main thread waits in places no hook here sees, and the jobs that
+// other threads do for it are not in it), the renderer's its time less its waits, and the graphics chip's comes from timestamps (the presenter's own pass,
 // the sharpening, is not in it).
 rex::frame_parts::Song g_parts;  // under g_blanks_mutex
-
-uint64_t ThreadProcessorTime() {
-#ifdef _WIN32
-  return 0;
-#else
-  timespec time{};
-  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time);
-  return uint64_t(time.tv_sec) * 1000000000ull + uint64_t(time.tv_nsec);
-#endif
-}
 
 void LogParts(const rex::frame_parts::Song& parts, const char* when) {
   if (!rex::frame_parts::Enabled()) {
@@ -209,12 +218,8 @@ void GHWoRFrameBlanksHook(PPCRegister& r3) {
   const uint64_t blank = r3.u64;
   const uint64_t last = g_last_blank;
   g_last_blank = blank;
-  if (rex::frame_parts::Enabled()) {
-    static uint64_t last_time = 0;  // only the render thread
-    const uint64_t time = ThreadProcessorTime();
-    rex::frame_parts::Publish(rex::frame_parts::kRender, last_time && time > last_time ? time - last_time : 0);
-    last_time = time;
-  }
+  static uint64_t last_processor_time = 0;  // only the render thread
+  PublishProcessorTime(rex::frame_parts::kRender, last_processor_time);
   if (last == 0 || blank <= last || VblankRate() >= 1000.0 || !ghwor::PlayingSong()) {
     return;
   }
@@ -251,11 +256,6 @@ void GHWoRFrameBlanksHook(PPCRegister& r3) {
 }
 
 namespace ghwor {
-
-rex::frame_parts::WorkClock& MainThreadClock() {
-  static rex::frame_parts::WorkClock clock;
-  return clock;
-}
 
 void FrameBlanksSongEnded() {
   FrameBlanks song;
