@@ -315,6 +315,28 @@ off, and the log counts how often a number did not go up by one.
 **Pause fault fixed, with all switches off too:** `[steps]` now samples only while a song is played. Averages from build 47
 and before can hold pauses.
 
+**Result, 25 December 2026** (build 48, 120 FPS, 1280x720, "Across 5 Oceans" `51080BC6`, stage 7787338E, log
+`ghwor_058.log`; 12,255 frames = 128.7 s of the song's 203 s, the highway was not running in the rest):
+
+- 25.9 % of the frames took two blanks, about 95 frames a second.
+- **The game itself updates only about 62 times a second.** The main thread's round lasts 16.2 ms: 4.4 ms of work and
+  11.1 ms off the processor in a place without a name. Its frame number did not go up in 4,263 of 12,255 frames (35 %).
+  The song clock's updates, a separate count, agree: 60.9 a second in build 47's song at 1280x720, 56.6 at 2560x1440,
+  60 at 60 FPS (game's own demo songs at 120: 72 to 75).
+- The render thread has two kinds of frame: about 8.2 ms of work with a new update and about 1.6 ms without one. The
+  1.6 ms frames are probably the last update drawn again. Seen in the 3 of the 12 printed frames, and the shares fit:
+  0.65 x 8.2 + 0.35 x 1.6 = 5.9 ms, the measured mean. Not proven that such a picture equals the one before.
+- The render thread's 8 ms are work, not checks of its waits (0.04 ms). The idea in `thread_waits.cpp`'s old note does
+  not hold here: its wait for the graphics chip is 0.00 ms.
+- Its wait for the swap (3.1 ms in frames in time) while the renderer waits for commands (5.9 to 7.3 ms): the two
+  threads partly take turns instead of working at the same time.
+
+**Fault in the trace:** "ready in time" compares with a frame that begins at a blank. A frame after a long swap wait begins
+later, so "300 not ready, 2876 ready in time" says nothing. The label of the scene's half does not alternate as expected
+either. Do not use these two lines.
+
+Open: where the main thread waits those 11 ms. That decides whether 120 new pictures a second are possible.
+
 Not in A2: which half of the scene a sampled graphics frame is, the display counters of Codex's plan, and the song's id in
 `[stage]`. Tests: `ps5/tests/frame-trace-test.sh`. Build 48
 (eboot CRC32 978152735) is on the console and starts cleanly with the trace on (log `ghwor_058.log`). Not done: a measured song, and the cost of the
