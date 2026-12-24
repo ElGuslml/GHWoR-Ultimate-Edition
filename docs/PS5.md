@@ -119,7 +119,8 @@ is never changed.
 
 The notes on the strong beats and the long ones stay first. Hammer-ons stay on Hard only. Star power without a note left
 is dropped. `ps5/tests/easier-levels-test.sh <notes.chart>...` checks this and prints the levels beside the author's own:
-"Unshaken" has 448 Medium and 213 Easy notes by its author, 401 and 219 made. The converter's version stays 13, so songs
+"Unshaken" has 448 Medium and 213 Easy notes by its author, 401 and 219 made. Played on the console: "Dirty Diana" on
+Medium, 299 of 321 notes hit. The converter's version stays 13, so songs
 converted before are not converted again. Six of the user's songs were converted again on the Mac
 (`content/b043-easier-levels` beside the builds, with the files from before).
 
