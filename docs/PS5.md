@@ -155,7 +155,22 @@ game itself allows one (`sub_825840F0` waits for the swap counter), the renderer
 
 The code: `rexglue-sdk/include/rex/frame_parts.h`, `src/framerate.cpp`, `src/thread_waits.cpp` and the SDK's Vulkan command
 processor. Test: `ps5/tests/frame-parts-test.sh`. Off: `REX_GPU_XENOS_TIME_FRAME_PARTS=false` in `/app0/ps5-env.txt` (not
-tried on the console). No song measured yet.
+tried on the console).
+
+First songs measured, 25 December 2026, log `ghwor_052.log` (averages in ms, a frame may take 16.7):
+
+| Song | Stage | Late frames | render | translate | graphics (longest) |
+|---|---|---|---|---|---|
+| "Burn" | F3314E55 Rush - 2112 | 0 of 21,991 | 4.0 | 7.3 | 7.1 (8.6) |
+| "A-Punk" | B866B9A7 The Stage of Kings | 1 of 8,523 | 3.4 | 8.3 | 7.1 (9.1) |
+| "Ain't Got Nothin'" | 7787338E (imported) | 0 of 8,254 | 3.9 | 8.4 | 14.5 (17.3) |
+
+- The graphics chip works twice as long on that imported stage, and was over 16.7 ms in 90 windows of frames.
+- The one late frame: the renderer's thread took 28.2 ms. Why is not known.
+- **`main` is wrong in build 44:** 16.6 to 17.6 ms, about the whole frame, with no frame late. The main thread waits
+  somewhere that the two wait hooks do not see. Builds 14 and 18 measured 13 to 24 % of a core for it (2 to 4 ms a frame).
+  So "no part alone too long" is wrong too. To fix: its processor time, as for `render`.
+- The stages known as slow (EE2AA4B7, 6A52338F) are not measured yet.
 
 ## Frames in step with the TV (build 37)
 
