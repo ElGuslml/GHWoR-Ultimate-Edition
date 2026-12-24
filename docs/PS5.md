@@ -138,6 +138,25 @@ converted before are not converted again. Six of the user's songs were converted
 The scenes differ, so the two do not compare exactly. The resolution counts for much, and is probably not the only limit.
 The user saw no difference from 60 in the first run. The default stays 60.
 
+## Which part makes a frame late (build 44, installed 2026-12-25)
+
+`[parts]` in the game's log, after each `[frames]` line of a song: the average and the longest work of each part, for the
+frames in time and for the late ones, and in how many frames a part alone took longer than a frame may.
+
+- `main`: the main thread's time less its waits for the render thread. The jobs it waits for count.
+- `render`: the render thread's processor time.
+- `translate`: the renderer's thread, its time less its waits (the game's commands, the graphics chip, the TV).
+- `graphics`: the graphics chip, from two timestamps a submission. The presenter's own pass (the sharpening) is not in it.
+  A tick's length is measured against the processor's clock, so the first two seconds have no value.
+
+The parts work on different frames at the same time, so a part's time for a frame is its longest from a frame before to
+two after. "no part alone too long" in the late frames: these are the ones that a second frame in flight could help. The
+game itself allows one (`sub_825840F0` waits for the swap counter), the renderer three.
+
+The code: `rexglue-sdk/include/rex/frame_parts.h`, `src/framerate.cpp`, `src/thread_waits.cpp` and the SDK's Vulkan command
+processor. Test: `ps5/tests/frame-parts-test.sh`. Off: `REX_GPU_XENOS_TIME_FRAME_PARTS=false` in `/app0/ps5-env.txt` (not
+tried on the console). No song measured yet.
+
 ## Frames in step with the TV (build 37)
 
 Small stutters were reported on 24 December 2026 (build 36). The game was late for its own vertical blank on only 6 of

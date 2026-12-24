@@ -26,6 +26,7 @@
 #include <native_x_renderer/native_x_renderer.h>
 #include "settings.h"
 #include "settings_menu.h"
+#include <rex/frame_parts.h>
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 #include <rex/kernel/title_runtime.h>
@@ -35,6 +36,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <ctime>
 #include <iterator>
 #include <mutex>
 #include <unordered_map>
@@ -127,6 +129,10 @@ void ScaleVblankRate(PPCRegister& rate) {
 // in sub_82413AA0). A sample is kept between a 4000th and a 20th of a second: a load that stops the main thread is not
 // a frame.
 void GHWoRMainFrameHook() {
+  if (rex::frame_parts::Enabled()) {
+    rex::frame_parts::Publish(rex::frame_parts::kMain,
+                              ghwor::MainThreadClock().EndFrame(rex::frame_parts::Now()));
+  }
   static std::chrono::steady_clock::time_point last;  // only the main thread
   const auto now = std::chrono::steady_clock::now();
   if (last != std::chrono::steady_clock::time_point{}) {
@@ -161,6 +167,30 @@ struct FrameBlanks {
 };
 std::mutex g_blanks_mutex;
 FrameBlanks g_blanks;
+// The same frames by the work of each part (rex/frame_parts.h): which one made the late frames late. The main thread's
+// is its time less its waits for the render thread, so the jobs it waits for count, the render thread's is its processor
+// time, the renderer's its time less its waits, and the graphics chip's comes from timestamps (the presenter's own pass,
+// the sharpening, is not in it).
+rex::frame_parts::Song g_parts;  // under g_blanks_mutex
+
+uint64_t ThreadProcessorTime() {
+#ifdef _WIN32
+  return 0;
+#else
+  timespec time{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time);
+  return uint64_t(time.tv_sec) * 1000000000ull + uint64_t(time.tv_nsec);
+#endif
+}
+
+void LogParts(const rex::frame_parts::Song& parts, const char* when) {
+  if (!rex::frame_parts::Enabled()) {
+    return;
+  }
+  REXLOG_INFO("[parts] {}, too long is over {:.1f} ms, in time: {}", when, 1000.0 / VblankRate(), parts.Text(false));
+  REXLOG_INFO("[parts] {}, late: {}", when, parts.Text(true));
+}
+
 uint64_t g_last_blank = 0;  // the last frame's count (only the render thread, the hook's caller)
 
 void LogFrameBlanks(const FrameBlanks& blanks, const char* when) {
@@ -179,15 +209,29 @@ void GHWoRFrameBlanksHook(PPCRegister& r3) {
   const uint64_t blank = r3.u64;
   const uint64_t last = g_last_blank;
   g_last_blank = blank;
+  if (rex::frame_parts::Enabled()) {
+    static uint64_t last_time = 0;  // only the render thread
+    const uint64_t time = ThreadProcessorTime();
+    rex::frame_parts::Publish(rex::frame_parts::kRender, last_time && time > last_time ? time - last_time : 0);
+    last_time = time;
+  }
   if (last == 0 || blank <= last || VblankRate() >= 1000.0 || !ghwor::PlayingSong()) {
     return;
   }
   const uint64_t took = blank - last;
   FrameBlanks line;
+  rex::frame_parts::Song parts;
   bool log = false;
   {
     std::lock_guard lock(g_blanks_mutex);
     ++g_blanks.frames;
+    if (rex::frame_parts::Enabled()) {
+      rex::frame_parts::Song::Times times;
+      for (size_t part = 0; part < times.size(); ++part) {
+        times[part] = rex::frame_parts::g_last[part].load(std::memory_order_relaxed);
+      }
+      g_parts.Add(times, took >= 2, uint64_t(1e9 / VblankRate()));
+    }
     if (took == 2) {
       ++g_blanks.two;
     } else if (took > 2) {
@@ -196,28 +240,39 @@ void GHWoRFrameBlanksHook(PPCRegister& r3) {
     if (g_blanks.frames >= g_blanks.next_line) {
       g_blanks.next_line += 3000;
       line = g_blanks;
+      parts = g_parts;
       log = true;
     }
   }
   if (log) {
     LogFrameBlanks(line, "the song so far");
+    LogParts(parts, "the song so far");
   }
 }
 
 namespace ghwor {
 
+rex::frame_parts::WorkClock& MainThreadClock() {
+  static rex::frame_parts::WorkClock clock;
+  return clock;
+}
+
 void FrameBlanksSongEnded() {
   FrameBlanks song;
+  rex::frame_parts::Song parts;
   {
     std::lock_guard lock(g_blanks_mutex);
     song = g_blanks;
     g_blanks = {};
+    parts = g_parts;
+    g_parts = {};
   }
   // The frames after the music's stop still have the players' updates until the results screen: the next of the three
   // hooks (SAP_Unload when the results are left) found about a fifth of a second of them and logged them as another
   // "song". A count under a second's frames is no song (local_docs/71, step 1.0).
   if (song.frames >= uint64_t(VblankRate())) {
     LogFrameBlanks(song, "the song");
+    LogParts(parts, "the song");
   }
 }
 

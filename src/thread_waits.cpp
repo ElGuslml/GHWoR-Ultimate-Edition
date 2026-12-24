@@ -40,7 +40,9 @@
 // at 120 the render thread spent half its time in the present's (measured in GH Van Halen in a song with
 // NativeXRenderer: 47 % of its samples there). They spin and sleep in slices like the loops above.
 
+#include "framerate.h"
 #include "settings.h"
+#include <rex/frame_parts.h>
 #include <rex/ppc/context.h>
 #include <rex/kernel/object/event_object.h>
 #include <rex/kernel/object/kernel_thread.h>
@@ -379,6 +381,7 @@ void GHWoRJobGroupWaitHook(PPCRegister& r31, PPCRegister& r30) {
 // field the loop waits on (0 = go on).
 void GHWoRFrameWaitHook(PPCRegister& r3) {
   if (r3.u32 != 0) {
+    const rex::frame_parts::WaitScope wait(ghwor::MainThreadClock());
     SpinOrSleep(t_frame_wait);
   }
 }
@@ -387,6 +390,7 @@ void GHWoRFrameWaitHook(PPCRegister& r3) {
 // "cmplw cr6,r11,r10", r11 and r10 = the frame counters (go on once they differ).
 void GHWoRRenderWaitHook(PPCRegister& r11, PPCRegister& r10) {
   if (r11.u32 == r10.u32) {
+    const rex::frame_parts::WaitScope wait(ghwor::MainThreadClock());
     SpinOrSleep(t_render_wait);
   }
 }

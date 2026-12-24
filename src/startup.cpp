@@ -4,6 +4,7 @@
 
 #include "settings.h"
 
+#include <rex/platform.h>
 #include <rex/logging/log_category.h>
 #include <rex/platform/file.h>
 #include <rex/settings_registry.h>
@@ -126,6 +127,10 @@ constexpr Default kDefaults[] = {
     // three frames). "immediate" and false = V-Sync off (tearing, or a G-Sync / FreeSync display following the game).
     {"native_x_renderer.present_mode", "vsync"},
     {"gpu.vblank_follows_display", "true"},
+#if REX_PLATFORM_PS5
+    // [parts] in the log: how long each part of a frame works (src/framerate.cpp).
+    {"gpu.xenos.time_frame_parts", "true"},
+#endif
     // V-Sync in a window that does not cover its display (NativeXRenderer D182; local_docs/74, 2.1b): MAILBOX there, the
     // compositor or a display plane showing one whole picture a refresh. Measured at 160 FPS in a 1280x720 window on a
     // display plane: every frame shown, the shown frames' 1 % low 158.3-158.7 FPS (FIFO 151.6-158.6) and 2.6-3.1 ms from
