@@ -105,6 +105,18 @@ To turn a part off, add its line to `/app0/ps5-env.txt` and restart the game:
 | `REX_GPU_XENOS_PRESENT_SHARPNESS=0` | No sharpening |
 | `REX_GPU_VULKAN_ASYNC_NO_WAIT=false` | Waits for each new shader |
 
+## 120 frames a second, tested on build 42 (24 December 2026)
+
+`REX_GHWOR_FRAME_RATE=120` in `/app0/ps5-env.txt` sets it, without a new build. The blank then follows each refresh.
+
+| Drawn at | Song and stage | Frames a second | Late frames |
+|---|---|---|---|
+| 2560x1440 | 956A87F6 on 08B048F7 (imported) | 78 to 92 | 33.5 % of 18,000 |
+| 1280x720 | C49445C2 on 629B86F2 (imported) | 103 to 106 | 14.8 % of 9,000 |
+
+The scenes differ, so the two do not compare exactly. The resolution counts for much, and is probably not the only limit.
+The user saw no difference from 60 in the first run. The default stays 60.
+
 ## Frames in step with the TV (build 37)
 
 Small stutters were reported on 24 December 2026 (build 36). The game was late for its own vertical blank on only 6 of
