@@ -1,3 +1,4 @@
+#include "song_start_trace.h"
 #include "phone_page.h"
 
 #include "clonehero_scores.h"
@@ -156,6 +157,7 @@ bool OnResolve(uint8_t* base, uint32_t component) {
                                             "its end is known", "the stage is ready, the song's load begins",
                                             "the music may load"};
     REXLOG_INFO("[song start] {}", kDone[step - steps.begin()]);
+    song_start_trace::OnStep(int(step - steps.begin()) + 1);
     base[component + 2] = kTypeInteger;
     S32(base, component + 8, 0);
     return true;
