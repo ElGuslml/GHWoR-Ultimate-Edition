@@ -317,7 +317,8 @@ and before can hold pauses.
 
 Not in A2: which half of the scene a sampled graphics frame is, the display counters of Codex's plan, and the song's id in
 `[stage]`. Tests: `ps5/tests/frame-trace-test.sh`. Build 48
-(eboot CRC32 978152735) is on the console, not started yet. Not done: all console checks.
+(eboot CRC32 978152735) is on the console and starts cleanly with the trace on (log `ghwor_058.log`). Not done: a measured song, and the cost of the
+trace itself.
 
 ## Frames in step with the TV (build 37)
 
