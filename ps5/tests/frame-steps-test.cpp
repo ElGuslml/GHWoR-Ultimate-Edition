@@ -1,6 +1,7 @@
 // The sums of rex/frame_steps.h with known times. Run: ps5/tests/frame-steps-test.sh
 #include <rex/frame_steps.h>
 
+#include <cmath>
 #include <cstdio>
 
 using namespace rex::frame_steps;
@@ -9,6 +10,108 @@ static int g_bad = 0;
 static void Check(const char* what, bool good) {
   std::printf("%s %s\n", good ? "ok " : "BAD", what);
   g_bad += good ? 0 : 1;
+}
+
+static bool Near(double a, double b) { return std::abs(a - b) < 1e-9; }
+static double Of(const TracedFrame& frame, Kind kind) { return frame.kinds[static_cast<std::size_t>(kind)]; }
+
+// gpu.xenos.trace_swap. One tick is 10 ns: 100,000 are 1 ms.
+static void TraceTests() {
+  Check("off: one frame in 60, on: one in 61", SampleEvery(false) == 60 && SampleEvery(true) == 61);
+  int even = 0, odd = 0, old_odd = 0;
+  for (std::uint64_t frame = 1; frame <= 61 * 40; ++frame) {
+    if (frame % SampleEvery(true) == 0) ++((frame + 1) & 1 ? odd : even);  // armed at the end of the frame before
+    if (frame % SampleEvery(false) == 0) old_odd += (frame + 1) & 1;
+  }
+  Check("on: both parities in turn", even == 20 && odd == 20);
+  Check("off: always the same parity", old_odd == 61 * 40 / 60);
+
+  const Key draw{Kind::kDraw, 0xABCD, 2560, 1440, 2, 3, true, false};
+  const Key load{.kind = Kind::kTextureLoad}, transition{.kind = Kind::kSwapTransition}, gamma{.kind = Kind::kGamma},
+      fxaa{.kind = Kind::kFxaa}, fallback{.kind = Kind::kFallbackDraw}, tail{.kind = Kind::kSwapTail};
+  // Draw 2 ms and load 1 ms in one submission of 3.5 ms. Then load 1, transition 0.1, gamma 0.4, transition 0.1,
+  // FXAA 0.8, tail 0.1 ms in one of 3 ms.
+  const auto first = [&](std::uint64_t frame) {
+    return TracedSubmission{frame, true, false, false, 0, 1000000, 1350000, {{draw, 3, 9}, {load, 0, 0}},
+                            {1020000, 1220000, 1320000}};
+  };
+  const auto last = [&](std::uint64_t frame) {
+    return TracedSubmission{frame, false, true, false, 0, 1400000, 1700000,
+                            {{load, 0, 0}, {transition, 0, 0}, {gamma, 0, 0}, {transition, 0, 0}, {fxaa, 0, 0}, {tail, 0, 0}},
+                            {1410000, 1510000, 1520000, 1560000, 1570000, 1650000, 1660000}};
+  };
+  Steps steps;
+  steps.AddTraced(first(62), 10.0);
+  Check("a frame with a submission still to come does not count", steps.traced_frames().empty());
+  steps.AddTraced(last(62), 10.0);
+  steps.AddTraced(first(123), 10.0);
+  steps.AddTraced(last(123), 10.0);
+  auto frames = steps.traced_frames();
+  Check("two submissions, one frame, with its own number", frames.size() == 2 && frames[0].frame == 62 && frames[1].frame == 123);
+  const TracedFrame& a = frames[0];
+  Check("first and last tick, marks", a.first_tick == 1000000 && a.last_tick == 1700000 && a.marks == 8);
+  Check("the spans of both submissions, not the gap between", Near(a.total, 6.5));
+  Check("the split parts", Near(Of(a, Kind::kTextureLoad), 2.0) && Near(Of(a, Kind::kGamma), 0.4) &&
+                               Near(Of(a, Kind::kFxaa), 0.8) && Near(Of(a, Kind::kSwapTransition), 0.2) &&
+                               Near(Of(a, Kind::kSwapTail), 0.1) && Of(a, Kind::kFallbackDraw) == 0.0);
+  Check("the old label holds the swap", Near(a.old_load, 3.5) && Near(a.swap_in_load, 1.5));
+  Check("old and split sums agree, the rest is unmarked",
+        Near(a.old_sum, 5.5) && Near(a.split_sum, 5.5) && Near(a.unmarked, 1.0));
+  Check("the label before the swap", a.swap_labelled && a.before_swap == Kind::kTextureLoad);
+  const auto lines = steps.Lines(1);
+  for (const auto& line : lines) std::printf("    %s\n", line.c_str());
+  // The same frame's marks as the old code sets them, through the old path.
+  Steps old;
+  for (int i = 0; i < 2; ++i) {
+    old.Add({{draw, 3, 9}, {load, 0, 0}}, {1020000, 1220000, 1320000}, 10.0);
+    old.Add({{load, 0, 0}}, {1410000, 1660000}, 10.0);
+    old.EndFrame();
+  }
+  Check("on: the old report is made again", old.Lines(24)[0] == steps.Lines(24)[0] && old.Lines(24)[1] == steps.Lines(24)[1]);
+  Check("off: no trace lines", old.Lines(24).size() == 3);
+
+  // The fallback: transition 0.1 after a draw, the draw 0.3, tail 0.1.
+  steps.Start();
+  steps.AddTraced({184, true, true, false, 0, 0, 100000, {{draw, 1, 3}, {transition, 0, 0}, {fallback, 0, 0}, {tail, 0, 0}},
+                   {10000, 30000, 40000, 70000, 80000}}, 10.0);
+  frames = steps.traced_frames();
+  Check("fallback draw: its own part, nothing in the loads", frames.size() == 1 && Near(Of(frames[0], Kind::kFallbackDraw), 0.3) &&
+                                                                 frames[0].old_load == 0.0 && frames[0].before_swap == Kind::kDraw);
+  Check("fallback draw: draw and finish in the old report",
+        steps.Lines(24)[0] == "1 frames timed, 0.70 ms a frame in 2 steps: draw 0.30 finish 0.40");
+  // A swap alone in its submission had no label before it.
+  steps.Start();
+  steps.AddTraced({184, true, true, false, 0, 0, 100000, {{transition, 0, 0}, {gamma, 0, 0}, {tail, 0, 0}},
+                   {10000, 20000, 60000, 70000}}, 10.0);
+  Check("no label before the swap", !steps.traced_frames()[0].swap_labelled && steps.traced_frames()[0].swap_in_load == 0.0);
+
+  // What must not count, and never as zero.
+  steps.Start();
+  const auto add = [&](auto change) {
+    TracedSubmission bad = last(245);
+    change(bad);
+    steps.AddTraced(first(245), 10.0);
+    steps.AddTraced(bad, 10.0);
+  };
+  add([](TracedSubmission& s) { s.read_failed = true; });
+  add([](TracedSubmission& s) { s.dropped = 7; });
+  add([](TracedSubmission& s) { s.begin = s.end = 0; });
+  add([](TracedSubmission& s) { s.ticks[2] = 5; });
+  steps.AddTraced(first(306), 10.0);
+  steps.AddTraced(last(306), 0.0);
+  steps.AddTraced(last(367), 10.0);  // its first was never seen
+  steps.CountSkipped();
+  const auto counts = steps.counts();
+  Check("each fault is counted", counts.read_failed == 1 && counts.dropped == 1 && counts.dropped_marks == 7 &&
+                                     counts.no_span == 1 && counts.bad_ticks == 1 && counts.no_period == 1 &&
+                                     counts.partial == 1 && counts.skipped == 1);
+  Check("and none is a sample", steps.traced_frames().empty() && steps.Lines(1).size() == 1);
+  std::printf("    %s\n", steps.Lines(1)[0].c_str());
+  steps.AddTraced(first(428), 10.0);
+  steps.AddTraced(last(428), 10.0);
+  Check("a good frame after them counts", steps.traced_frames().size() == 1);
+  steps.Start();
+  Check("a new song starts empty, with the trace too", steps.Lines(5).empty() && steps.counts().partial == 0);
 }
 
 int main() {
@@ -37,6 +140,7 @@ int main() {
   Check("a counter that goes back adds nothing", steps.Lines(1)[0].find("14.00 ms") != std::string::npos);
   steps.Start();
   Check("a new song starts empty", steps.Lines(5).empty());
+  TraceTests();
   std::printf("%s\n", g_bad ? "FAILED" : "all checks passed");
   return g_bad ? 1 : 0;
 }
