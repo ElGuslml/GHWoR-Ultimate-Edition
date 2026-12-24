@@ -293,7 +293,7 @@ copy `console-logs/b047-120-720p-game.log`). Another song and stage than the run
 
 Not done: off/on/off for the trace's own cost, the same song at both resolutions, a built-in stage.
 
-### Where each thread spends a frame (build A2, not built for the console yet)
+### Where each thread spends a frame (build A2 = build 48)
 
 Question: why do frames miss 8.34 ms at 1280x720, where the graphics chip has time to spare? `[parts]` cannot tell: its
 render value is all of the thread's processor time, with the checks of its waits in it.
@@ -316,7 +316,8 @@ off, and the log counts how often a number did not go up by one.
 and before can hold pauses.
 
 Not in A2: which half of the scene a sampled graphics frame is, the display counters of Codex's plan, and the song's id in
-`[stage]`. Tests: `ps5/tests/frame-trace-test.sh`. Not done: the PS5 build and all console checks.
+`[stage]`. Tests: `ps5/tests/frame-trace-test.sh`. Build 48
+(eboot CRC32 978152735) is staged on the NAS. Not done: the install and all console checks.
 
 ## Frames in step with the TV (build 37)
 
