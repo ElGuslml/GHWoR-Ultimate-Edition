@@ -278,7 +278,20 @@ blanks and 3,795 three or more: 45.996 % late. The TV got 62 to 78 pictures a se
   thread is a second suspect. Its number is time on the clock less the known waits, so it can hold waits nobody
   marked (`vkQueuePresentKHR` and the submits have no mark). What it is made of is not known.
 
-Not done: off/on/off for the trace's own cost, 120 FPS at 1x1, a built-in stage.
+**120 FPS at 1280x720**, trace on, "Until The End" (0817D9FD) on imported stage 5BB2A563, no pause (log `ghwor_057.log`, Mac
+copy `console-logs/b047-120-720p-game.log`). Another song and stage than the run before, so not an exact comparison.
+24,510 frames in 252 s, about 97 a second: 5,602 took two blanks, none three: 22.856 % late.
+
+- Longest of four frames, mean, in time / late: main 4.6 / 4.6 ms, render 8.3 / 8.7, translate 5.5 / 6.0, graphics 2.7 / 3.7
+  (never over 7.1). Render was over 8.3 ms in 2,629 of 5,601 late frames, and in 2,959 no part was.
+- 404 samples, 202 of each parity, none lost. Mean 2.34 ms: draw 1.00, texture load 0.72, target transfer 0.34. Both
+  parities are nearly equal. The swap in the load label is 0.05 ms.
+- **The graphics chip was not the limit here, and nearly one frame in four was still late.** What is left is the
+  processor side: the game's render thread, and the waits between the threads (one frame of the game in flight).
+- Render's processor time was 3.4 to 5.0 ms a frame at 60 FPS on other stages. Why it is 8.3 ms and more at 120 is not known. The waits
+  in `src/thread_waits.cpp` spin for 0.1 ms and then sleep, so they do not seem to explain it.
+
+Not done: off/on/off for the trace's own cost, the same song at both resolutions, a built-in stage.
 
 ## Frames in step with the TV (build 37)
 
