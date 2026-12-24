@@ -260,7 +260,9 @@ lobby's own menu does. A stage chosen in the lobby is kept until the game closes
 pick a number of the game's random draws that the host picks is thrown away. Imported venues are not in the draw, as in
 the original game. Not tested in the game.
 
-**Build 39 (not tested in the game):**
+**Build 39 (installed 2026-12-24; its start is checked, the song list on the TV is not):** at the start the log has "3 games' downloads
+under their own game's name" and "1043 songs read in 1 ms: 92 have a better version".
+
 - Downloadable songs stand under the game they were sold for (`ghwor.dlc_with_its_game`). The disc has three download
   sources (`gh6_dlc`, `gh5_dlc`, `gh4_dlc`), all with the text "Downloadable Content", and the list makes a heading only
   where that text changes. `song_sources::NameDownloads` gives each its game's text.
