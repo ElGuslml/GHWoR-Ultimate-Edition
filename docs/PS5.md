@@ -105,7 +105,7 @@ To turn a part off, add its line to `/app0/ps5-env.txt` and restart the game:
 | `REX_GPU_XENOS_PRESENT_SHARPNESS=0` | No sharpening |
 | `REX_GPU_VULKAN_ASYNC_NO_WAIT=false` | Waits for each new shader |
 
-## Easier levels made for charts that lack them (build 43)
+## Easier levels made for charts that lack them (build 43, installed 2026-12-24)
 
 Many Clone Hero charts have only Expert, and the converter copied it to the other levels. `easier_levels.h` (in the
 launcher's patch) now makes a missing level from the next harder one, for guitar, bass and drums. An author's own level
