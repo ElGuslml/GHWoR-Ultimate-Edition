@@ -63,3 +63,13 @@ of 4.66 ms in the frames in time. Copying the bytes takes 0.52 and 0.20 ms, the 
   session on build 53.
 - `upload-watch` over all windows with a stage: 2.04 of 9.12 ms in the slow frames, 1.02 of 5.27 ms in the others. It is
   the largest step of the slow frames, but a fifth of them, not half as the first minute said.
+
+### Where the heavy stages' time goes (read on 25 December 2026, no new measurement)
+
+- Song at 21:27 on 7C888DC2 (Guitarhenge, encore): 106 frames timed, 16.60 ms: **texture load 10.45**, draw 2.69, target
+  transfer 2.30, resolve 0.85, upload 0.31. The two songs before it gave 5.96 and 6.90 ms with 2.07 and 2.32 of texture load.
+- Without `trace_swap` one frame in 60 is timed, always the same half of the scene (`docs/PS5.md`). That can explain the low
+  numbers of the two other songs, and the "gaps" above.
+- The label also holds the barriers after a load and the swap's gamma and FXAA passes.
+- So drawing the stage smaller would save little of the draws themselves. Next: which textures are loaded, why again in
+  each frame, and whether the resolved image can be used without the load.
