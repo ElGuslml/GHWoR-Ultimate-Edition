@@ -13,7 +13,7 @@ States: *host-tested* (on the Mac), *linked* (in a build), *console* (seen runni
 | 4 Native saves | **Does not apply.** The title never imports `XamContentFlush`. It calls `NtFlushBuffersFile` (3 places), which syncs and returns the real result | Nothing | read |
 | 5 Controllers | **Right**, both orders | `event_inbox.h` in the SDK: revision after the event, events taken under the state's lock. No heartbeat: a poller stuck in SDL holds SDL's own lock, a fallback would wait for it too | host-tested |
 | 6 Refused protection | Possible in the code, **never happened**: the warning is in none of 64 logs | Nothing now | read |
-| 7 Build inputs | Partly answered: see below | Driver archive reproducible, its checksum in the link's output | linked |
+| 7 Build inputs | **Right, and it happened**: build 55's first try left out files edited during build 54 (older than its objects). The build now marks changed files as new and looks for their texts in the eboot | Driver archive reproducible, its checksum in the link's output | linked |
 | 12, 13 Traces | The zero song in `[stage]`: right | The line no longer names a song. `[translate]` tells an upload's copy, marking and protecting apart | host-tested |
 | Speed 1: skip repeated vertex checks | **Already there**: a hot page's lines are compared once per round (`hot_check_epoch_`, `verified`) | Nothing | read |
 
@@ -29,3 +29,9 @@ the wrong compiler and is not used. `link-title.sh` takes the archive from `RADV
 
 `sh ps5/tests/<name>-test.sh`: `driver-completion` (the original driver must fail), `submit-queue`, `safe-file`,
 `event-inbox` (the old order must fail), and the five trace tests.
+
+## Builds
+
+| Build | Change | On the console |
+|---|---|---|
+| 54 (eboot CRC32 1136095958, param.json 1857398072) | Driver patch, submit error told at once. Nothing else | 25 December 2026, 19:29. Clean start, "our patched driver", 163 songs, no new kinds of warnings, 3 display windows of 3,600 frames without a held one. Log `ghwor_066.log`. **No song yet** |
