@@ -134,7 +134,12 @@ levels overwrite the base's lower half. That is a lead for the wrong crowd, not 
 
 ### Build 60 (eboot CRC32 2884003098, param.json 767086362): one image for the versions of a picture
 
-Installed on 26 December 2026 at 00:37 on the user's yes (checksums equal, log `ghwor_074.log`). No song measured yet. Rollback: `b058`.
+Installed on 26 December 2026 at 00:37 on the user's yes (checksums equal, log `ghwor_074.log`). Rollback: `b058`.
+
+**Passed.** The same song on Guitarhenge, 1440p at 120 Hz, build 59 against build 60: late frames 36.1 % (3,966 of 10,986, 1,312 of them three
+blanks or more) against 3.3 % (421 of 12,797, none of three or more). The crowd's picture 4.37 ms a sampled frame against 0.80. The
+graphics chip 14.2 and 20.8 ms (in time, late) against 9.2 and 10.3. 10.4 % of the picture's tiles loaded. Not locked: the average is still
+above 8.34 ms, and one song on one stage is measured.
 
 One image serves the versions with 0 to n mips (a view shows only the version's levels), and each level loads its changed tiles only.
 Off with the same setting as before, `REX_GPU_XENOS_RELOAD_CHANGED_TILES=false`. `ps5/tests/changed-tiles-test.sh` replays the measured
