@@ -134,7 +134,7 @@ levels overwrite the base's lower half. That is a lead for the wrong crowd, not 
 
 ### Build 60 (eboot CRC32 2884003098, param.json 767086362): one image for the versions of a picture
 
-Staged on the NAS (`b060`), not installed yet. Rollback: `b058`.
+Installed on 26 December 2026 at 00:37 on the user's yes (checksums equal, log `ghwor_074.log`). No song measured yet. Rollback: `b058`.
 
 One image serves the versions with 0 to n mips (a view shows only the version's levels), and each level loads its changed tiles only.
 Off with the same setting as before, `REX_GPU_XENOS_RELOAD_CHANGED_TILES=false`. `ps5/tests/changed-tiles-test.sh` replays the measured
