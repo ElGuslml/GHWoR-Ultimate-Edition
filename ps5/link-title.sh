@@ -116,6 +116,8 @@ radv_link_flags+=(--wrap=exit --wrap=_exit --wrap=_Exit)
 radv_link_flags+=(--wrap=sceAudioOutOpen --wrap=sceAudioOutOutput)
 # The display's handle, for the vertical blank that follows the TV (src/ps5/ps5_video_out.cpp).
 radv_link_flags+=(--wrap=sceVideoOutOpen)
+# The command buffers handed over on a thread of their own (src/ps5/ps5_submit.cpp).
+radv_link_flags+=(--wrap=sceAgcDriverSubmitDcb --wrap=sceAgcSuspendPoint)
 if ((${#extra_local[@]})); then
     {
         printf '{\n    local:\n'
