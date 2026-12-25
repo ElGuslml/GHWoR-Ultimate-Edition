@@ -249,11 +249,11 @@ void LogStage() {
   rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
   const uint8_t* base = runtime ? runtime->GetMembase().GetBase() : nullptr;
   if (!base) return;
-  const uint32_t song = GlobalNode(base, QbKey("current_song")), level = GlobalNode(base, QbKey("current_level"));
+  // Not the song: $current_song is not set yet here. "[song start]" and "[phone page]" name it.
+  const uint32_t level = GlobalNode(base, QbKey("current_level"));
   const uint32_t venue = level ? L32(base, level + 12) : 0;
   const std::string name = wor_venues::NameOf(venue);
-  REXLOG_INFO("[stage] song {:08X} on stage {:08X} {}", song ? L32(base, song + 12) : 0, venue,
-              name.empty() ? "(an imported one)" : name);
+  REXLOG_INFO("[stage] stage {:08X} {}", venue, name.empty() ? "(an imported one)" : name);
 }
 
 }  // namespace ghwor::phone_page

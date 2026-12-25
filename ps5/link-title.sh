@@ -210,5 +210,5 @@ cp "$icon" "$app/sce_sys/icon0.png"
 cp "$vulkan/runtime/libc.prx" "$app/sce_module/libc.prx"
 mv "$work/eboot.elf.new" "$output"
 printf '==> %s: %s (eboot.bin %s bytes; RADV %s, sha256 %s)\n' "$title_id" "$app" \
-    "$(stat -c %s "$app/eboot.bin")" "${RADV_ARCHIVE:+patched}${RADV_ARCHIVE:-as published}" \
+    "$(stat -c %s "$app/eboot.bin")" "${RADV_ARCHIVE:-as published}" \
     "$(sha256sum "$archive" | cut -c1-16)"
