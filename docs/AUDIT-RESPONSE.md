@@ -92,7 +92,9 @@ the resolve-to-image shortcut.
 Only the web page's settings (`docs/PS5.md`): note colors, stages, artists, guitars and more. Page tested on the Mac with a
 stand-in server. On the console the page is served and asks for the PIN; its new settings were not tried there yet.
 
-### Build 58: the crowd's picture is loaded in parts
+### Build 58 (eboot CRC32 938093490, param.json 36951976): the crowd's picture is loaded in parts
+
+Built and staged on the NAS (`b058`), not installed yet. Rollback: `b057`.
 
 The same 1536x1536 texture was measured on three stages, all slow: Metalfest encore (035E8000, 4.1 ms), Guitarhenge (0630B000,
 5.1-5.5 ms) and Angel's Crypt encore (0630B000, 4.2 ms of 11.4 ms a sampled frame; 36 % of the frames late, 347 frames timed). A
