@@ -35,3 +35,4 @@ the wrong compiler and is not used. `link-title.sh` takes the archive from `RADV
 | Build | Change | On the console |
 |---|---|---|
 | 54 (eboot CRC32 1136095958, param.json 1857398072) | Driver patch, submit error told at once. Nothing else | 25 December 2026, 19:29. Clean start, "our patched driver", 163 songs, no new kinds of warnings, 3 display windows of 3,600 frames without a held one. Log `ghwor_066.log`. **No song yet** |
+| 55 (3634580382, 3514444955) | Player files, controllers, finer `[translate]`, `[stage]` line, phone job list. Driver as in 54 | **Not installed.** Compiled, staged as `b055`, its new texts found in the eboot |
