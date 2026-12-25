@@ -35,4 +35,10 @@ the wrong compiler and is not used. `link-title.sh` takes the archive from `RADV
 | Build | Change | On the console |
 |---|---|---|
 | 54 (eboot CRC32 1136095958, param.json 1857398072) | Driver patch, submit error told at once. Nothing else | 25 December 2026, 19:29. Clean start, "our patched driver", 163 songs, no new kinds of warnings, 3 display windows of 3,600 frames without a held one. Log `ghwor_066.log`. **No song yet** |
-| 55 (3634580382, 3514444955) | Player files, controllers, finer `[translate]`, `[stage]` line, phone job list. Driver as in 54 | **Not installed.** Compiled, staged as `b055`, its new texts found in the eboot |
+| 55 (3634580382, 3514444955) | Player files, controllers, finer `[translate]`, `[stage]` line, phone job list. Driver as in 54 | 25 December 2026, 20:08, log `ghwor_067.log`. Checksums equal, clean start, "our patched driver", 163 songs, 10 score records read. The warning "pool 416BE688 ran out" is not new (builds 45 to 48 have it) |
+
+## First reading of an upload's parts (build 55, first minute of a song, 1440p)
+
+Protecting the pages again (`upload-watch`) is the largest step of the slow frames: 4.17 ms of 8.89 ms in one window, 1.16 ms
+of 4.66 ms in the frames in time. Copying the bytes takes 0.52 and 0.20 ms, the vertex checks 0.10 and 0.20 ms. About 70 to
+100 runs of pages are protected in a frame. Only 7 slow frames so far: to be confirmed with the whole song.
