@@ -45,7 +45,14 @@ of 4.66 ms in the frames in time. Copying the bytes takes 0.52 and 0.20 ms, the 
 
 ### The whole session (build 55, `ghwor_067.log`, 20:08 to 21:27)
 
-- **Open fault: late frames from 20:26:2x to the end.** The first song had 0 of 15,391 frames late. The two later songs that were
+- **Corrected at 21:35: most likely the stages, not a fault of build 55.** Stage 7787338E (New York City) took 14.5 ms (longest
+  17.3) of the graphics chip already on build 44 at 60 FPS, 13.6 (18.4) now. DE9F55F8 (Fjord of Swords) took 14.5 (22.3) on
+  build 47. The three late songs were on 7787338E and 7C888DC2. The menus from 20:26 were on a stage picked at random
+  (not named in the log). After a restart, The Stage of Kings: 923 of 14,741 late (6.3 %), graphics chip 8.1 ms (longest
+  9.5), renderer 9.0 ms (longest 13.6). `[steps]` leaves out frames with more steps than it has queries for, so its
+  6 ms may miss the heavy frames: the "gaps" below are not proven. Still to do: a light stage on build 55 after a long
+  session.
+- First reading, before that: late frames from 20:26:2x to the end. The first song had 0 of 15,391 frames late. The two later songs that were
   counted had 2,135 of 6,341 (33.7 %) and 3,881 of 10,089 (38.5 %). The menus are late too.
 - It began within seconds of a new song and stage pick (20:26:20) and never went away, on any stage.
 - The chip's work is unchanged (5.96 and 6.90 ms a frame in `[steps]`, 6.18 in the clean song), but its time from a
