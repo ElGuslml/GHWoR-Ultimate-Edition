@@ -225,6 +225,8 @@ warning). The log confirms the room of 1536x768, and that the 1536x1536 picture 
   no memory, it goes to the entry as before. It takes 14.3 MiB, the same as New York City's. WoR's own crowd fits the entry and is not changed.
 - **Off:** `REX_GHWOR_CROWD_OWN_PICTURE=false` in `/app0/ps5-env.txt`.
 - **Not proven:** that this overlap is all of what the user saw. Only the console shows it.
+- **Measured** in the first play (Guitarhenge, 50 s, 1440p, 120 Hz): 0 of 5,958 frames late, 3,600 of 3,600 pictures on the TV in 30 s, 6.01 ms a
+  sampled frame. The base is at 035E8000-03EE8000 and the levels at 03098000-035E3000: no overlap. The user has not said yet how the crowd looks.
 - **Passes when**, on Guitarhenge: the log has `[crowd] a picture of 1536x1536 ... it has its own memory`, the crowd picture's base and levels
   do not overlap in `[steps]`, the crowd looks right to the user, and the song still has 0 late frames.
 
