@@ -210,6 +210,23 @@ With Guitarhenge: 0 late of 30,395. **Not tested on build 61:** the encore stage
 - **Passes when**, on Guitarhenge at 1440p and 120 Hz: the steps `texture load copy` are gone or nearly, the graphics time falls from
   7.62 ms a sampled frame, and the `[display]` line shows clearly more than 3,169 pictures in 30 s.
 
+### Build 62 (eboot CRC32 3534587743, param.json 2304170525): the wrong 2D crowd
+
+Staged on the NAS (`b062`), not installed yet. Rollback: `b061`.
+
+- **Cause, from the game's code and the logs:** a viewport of the kind "crowd" does not allocate its picture. `sub_8255AA50` puts it at the
+  addresses of the render target table's entry 32, `FrameBuffer_Crowd`. That entry has room for 1536x768: 0x480000 bytes for the base and
+  0x2AB000 for the smaller levels (0630B000, 0678B000, and the next buffer at 06A36000). Guitar Hero 5's layout is 1536x1536: 0x900000 and
+  0x54B000. The game draws a strip of the base, then its levels, so the levels overwrite the base's lower half.
+- **Seen on** Guitarhenge (6F81349B) and Angel's Crypt (6D354508). New York City (7787338E) and Ozzfest (EF35E460) are not hit: there the
+  game allocates the picture itself (`sub_8255AB08`, base 035E8000, levels 03094000).
+- **Change:** `src/crowd_picture.cpp`. A crowd picture larger than the entry goes through `sub_8255AB08` too, with the same arguments. If it gets
+  no memory, it goes to the entry as before. It takes 14.3 MiB, the same as New York City's. WoR's own crowd fits the entry and is not changed.
+- **Off:** `REX_GHWOR_CROWD_OWN_PICTURE=false` in `/app0/ps5-env.txt`.
+- **Not proven:** that this overlap is all of what the user saw. Only the console shows it.
+- **Passes when**, on Guitarhenge: the log has `[crowd] a picture of 1536x1536 ... it has its own memory`, the crowd picture's base and levels
+  do not overlap in `[steps]`, the crowd looks right to the user, and the song still has 0 late frames.
+
 ### Which stages are slow (26 December 2026)
 
 Read from the 56 installed stage packs (`<zone>_2D_crowd_models`) and from the songs measured at 1440p and 120 Hz (builds 51 to 59).
