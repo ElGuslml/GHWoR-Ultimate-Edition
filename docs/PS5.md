@@ -402,8 +402,16 @@ menus `vkQueueSubmit` takes longer still (longest frames 20 ms). Where in it: RA
 under 0.01 ms for ring space, copy and flush together, and 0.87 ms in `sceAgcSuspendPoint` on the driver's own thread. So
 the time is likely in the console's submit call. Not known: why it blocks (the suspend point on the other thread, or the graphics
 chip still busy), and the figures for build 52 (the kernel log was not reachable).
-Idea to test: the submit call on a thread of its own, so that the renderer thread goes on. Without its submit, the mean slow
-frame would be 7.7 ms, under the limit. It must keep the order of submissions, fences and presents.
+**The submit thread** (`src/ps5/ps5_submit.cpp`, `src/ps5/submit_queue.h`), written on 25 December 2026, **not built or tried
+yet**. The linker sends the driver's `sceAgcDriverSubmitDcb` and `sceAgcSuspendPoint` to the title (`--wrap`), so the driver
+stays as it is. The submissions go through a queue of 64 in their order. A suspend point waits for all submissions before it. An
+error reaches the next submission, and the driver loses the device as before. Fences and pictures do not depend on it: the driver
+waits for the marker the graphics chip writes, and flips a picture after its fence. Off: `GHWOR_SUBMIT_THREAD=false` in
+`ps5-env.txt`. Both ways it writes a `[submit]` line about every 30 s: the call's mean and longest time, how many took over
+1 ms, and how many of those began in a suspend point, which tells whether the two calls block each other.
+Without its submit, the mean slow frame would be 7.7 ms, under the limit. If the call only waits for a busy graphics chip, the
+renderer will wait for the fence instead and the gain is small.
+Test: `ps5/tests/submit-queue-test.sh` (also with the check for data races).
 
 Since 25 December 2026, 16:00, the console's `ps5-env.txt` holds `REX_GHWOR_FRAME_RATE=120` only: 120 FPS, 2560x1440, traces
 off. The player: "pretty happy with this build".

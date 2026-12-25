@@ -28,7 +28,7 @@ All paths are below `~/Agents/projects/ghwor-ps5/`.
 
 | What | Where | Commit |
 |---|---|---|
-| Title, the code to audit | `a1-trace-swap/game`, branch `claude/a1-trace-swap` | code of build 52: `32b4fb5` (later commits are documents) |
+| Title, the code to audit | `a1-trace-swap/game`, branch `claude/a1-trace-swap` | `5e8e442` (later commits are documents). Build 52 on the console is `32b4fb5`: without the submit thread |
 | ReXGlue SDK, the code to audit | `a1-trace-swap/rexglue-sdk`, same branch name | `58fb0d1a` |
 | The title's original | in the same repository, `upstream/main` | the port began to differ at `79ed2c2` |
 | The SDK's original | in the same repository, `elg/main` | the port began to differ at `483a8b5d` |
@@ -38,7 +38,7 @@ All paths are below `~/Agents/projects/ghwor-ps5/`.
 The port's own changes:
 
 ```sh
-git -C a1-trace-swap/game diff 79ed2c2..32b4fb5
+git -C a1-trace-swap/game diff 79ed2c2..5e8e442
 git -C a1-trace-swap/rexglue-sdk diff 483a8b5d..58fb0d1a
 ```
 
@@ -103,8 +103,9 @@ with it (`7DAF2431`, same stage, `b052-1440p-game.log`) had 788 of 17,652 frames
 | Draws | 573 | 772 |
 
 The driver's older kernel log lines (`b013-klog*.txt`, `b018-klog.txt`, "radv/ps5 submissions") put nearly all of a submit in
-`sceAgcDriverSubmitDcb`. **Check this chain first.** Is it the console's call that blocks, and why? Would a submit thread be safe
-for the order of submissions, fences and presents? The driver's source is only on the NAS, in
+`sceAgcDriverSubmitDcb`. **Check this chain first.** Is it the console's call that blocks, and why?
+The proposed fix is in `5e8e442`, **not built or tried yet**: `src/ps5/ps5_submit.cpp` and `submit_queue.h` make the call on a thread
+of its own. Is it safe for the order of submissions, fences, presents and suspend points, for errors and at the title's end? The driver's source is only on the NAS, in
 `/share/SSD_Downloads/ghwor-ps5/src/PS5_Mesa/src/amd/vulkan/winsys/ps5/` (`radv_ps5_cs.c`, `radv_ps5_platform.c`): ask the owner
 for a copy. Leave the menus out of any mean: submits take up to 20 ms there.
 
@@ -116,8 +117,8 @@ Check these, and do not stop at them.
    timing and controllers as unconfirmed or unsupported.
 2. **The build is not reproducible from git.** The NAS scripts (`/share/SSD_Downloads/ghwor-ps5/*.sh`) are not in the
    repositories, and the Mac's build, staging and syntax-check scripts are in a temporary folder. New sources are unpacked
-   over the old ones, so a file deleted in git stays on the NAS. I have not checked whether local changes to the driver
-   (`PS5_Mesa`, `PS5_Vulkan`) are recorded anywhere.
+   over the old ones, so a file deleted in git stays on the NAS. The driver archive says it was built from
+   PS5_Mesa `47e9eb61ee7` (public). I have not checked whether that checkout, or `PS5_Vulkan`, has local changes.
 3. **`State::Pump()`**: is it still right for events, hot-plugging, text input and a stopped poll thread? `poll_running` is
    read with relaxed order.
 4. **`[stage]` prints song 00000000**: the song's id is wrong there.
@@ -143,8 +144,8 @@ Check these, and do not stop at them.
 | Upstream | How hard the next merge of the original will be, and what would make it easier |
 | Licences | `LICENSE`, `ADDITIONAL-TERMS.md`, `THIRD_PARTY_NOTICES.md`, `ps5/licenses`: is each linked part covered? |
 
-You may run these five tests in `a1-trace-swap/game` on the Mac. They need only clang and write to a temporary folder, and all
-passed on 25 December: `frame-parts`, `frame-steps`, `frame-trace`, `thread-places`, `translate-trace` (`ps5/tests/<name>-test.sh`).
+You may run these six tests in `a1-trace-swap/game` on the Mac. They need only clang and write to a temporary folder, and all
+passed on 25 December: `frame-parts`, `frame-steps`, `frame-trace`, `thread-places`, `translate-trace`, `submit-queue` (`ps5/tests/<name>-test.sh`).
 `easier-levels-test.sh` passes in the first `game/`, and fails in a worktree because the submodules are empty there.
 `bank-reader`, `preview-time` and `package-reader` need song folders or the NAS build. Do not run `package-reader-test.sh` on the
 Mac: it uses fixed paths at the root (`/w`, `/i`) and removes files there. You cannot compile the title on the Mac.
