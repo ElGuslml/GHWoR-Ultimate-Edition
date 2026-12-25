@@ -53,11 +53,15 @@ class SubmitQueue {
   using Submit = std::function<int32_t(Work&)>;
   using Suspend = std::function<int32_t()>;
   using Report = std::function<void(const std::string&)>;
+  using Lost = std::function<void()>;
 
-  /** Not threaded: each call is made at once by the caller, and only timed. */
-  SubmitQueue(bool threaded, Submit submit, Suspend suspend, Report report, uint64_t report_ns = 30'000'000'000)
-      : submit_(std::move(submit)), suspend_(std::move(suspend)), report_(std::move(report)), threaded_(threaded),
-        report_ns_(report_ns), window_(Now()) {
+  /** Not threaded: each call is made at once by the caller, and only timed.
+   *  `lost`, threaded only: the first error, told at once from the queue's thread. No later submission may come to get it,
+   *  and those waiting for the graphics chip would wait until the driver's 10 s are over. */
+  SubmitQueue(bool threaded, Submit submit, Suspend suspend, Report report, Lost lost = {},
+              uint64_t report_ns = 30'000'000'000)
+      : submit_(std::move(submit)), suspend_(std::move(suspend)), report_(std::move(report)), lost_(std::move(lost)),
+        threaded_(threaded), report_ns_(report_ns), window_(Now()) {
     if (threaded_) {
       thread_ = std::thread([this] { Run(); });
     }
@@ -170,8 +174,11 @@ class SubmitQueue {
       lock.unlock();
       // After an error nothing more goes to the console: the driver loses the device.
       const int32_t result = lost ? 0 : Call(item.work, item.pushed_at);
+      if (result != 0 && lost_) {
+        lost_();
+      }
       lock.lock();
-      if (result != 0 && error_ == 0) {
+      if (result != 0) {
         error_ = result;
       }
       ++done_;
@@ -182,6 +189,7 @@ class SubmitQueue {
   const Submit submit_;
   const Suspend suspend_;
   const Report report_;
+  const Lost lost_;
   const bool threaded_;
   const uint64_t report_ns_;
   std::mutex mutex_;

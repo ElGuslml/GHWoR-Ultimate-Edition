@@ -27,6 +27,9 @@ struct ps5_agc_submit_description {
 int32_t __real_sceAgcDriverSubmitDcb(ps5_agc_submit_description* description);
 int32_t __real_sceAgcSuspendPoint(void);
 
+// Ours (ps5/driver/0001-completion-and-loss.patch): ends every wait for the graphics chip. Not in the driver as published.
+[[gnu::weak]] void radv_ps5_device_lost(void);
+
 }  // extern "C"
 
 namespace {
@@ -50,9 +53,15 @@ int32_t Submit(ps5_agc_submit_description& description) {
 Queue& TheQueue() {
   static Queue* const queue = [] {
     const bool threaded = Threaded();
-    REXLOG_INFO("[submit] command buffers go to the console on {}", threaded ? "a thread of their own" : "the caller's thread");
+    REXLOG_INFO("[submit] command buffers go to the console on {}, {} driver", threaded ? "a thread of their own" : "the caller's thread",
+                radv_ps5_device_lost ? "our patched" : "the published");
     return new Queue(threaded, Submit, [] { return __real_sceAgcSuspendPoint(); },
-                     [](const std::string& line) { REXLOG_INFO("[submit] {}", line); });
+                     [](const std::string& line) { REXLOG_INFO("[submit] {}", line); },
+                     [] {
+                       if (radv_ps5_device_lost) {
+                         radv_ps5_device_lost();
+                       }
+                     });
   }();
   return *queue;
 }

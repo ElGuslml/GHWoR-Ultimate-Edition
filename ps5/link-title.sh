@@ -54,7 +54,8 @@ if ((${#whole_archives[@]})); then
     whole_archives=(--whole-archive "${whole_archives[@]}" --no-whole-archive)
 fi
 
-archive=$vulkan/.deps/native/radv-release/lib/libvulkan_radeon.ps5.a
+# RADV_ARCHIVE: the driver with ps5/driver's patches (ps5/driver/build.sh). Without it, the driver as published.
+archive=${RADV_ARCHIVE:-$vulkan/.deps/native/radv-release/lib/libvulkan_radeon.ps5.a}
 tool=$vulkan/build/host/ps5-native-tool
 native=$vulkan/tooling/native
 for file in "$archive" "$tool" "$param_template" "$sdk/bin/prospero-lld" "$vulkan/tools/radv-link.sh" \
@@ -208,6 +209,6 @@ cp "$icon" "$app/sce_sys/icon0.png"
 (cd "$vulkan/runtime" && sha256sum --check --strict --quiet libc.prx.sha256)
 cp "$vulkan/runtime/libc.prx" "$app/sce_module/libc.prx"
 mv "$work/eboot.elf.new" "$output"
-radv_revision=$(sed -n 's/^revision: //p' "$(dirname "$(dirname "$archive")")/PROVENANCE.txt" 2>/dev/null || true)
-printf '==> %s: %s (eboot.bin %s bytes; RADV %s)\n' "$title_id" "$app" \
-    "$(stat -c %s "$app/eboot.bin")" "${radv_revision:0:11}"
+printf '==> %s: %s (eboot.bin %s bytes; RADV %s, sha256 %s)\n' "$title_id" "$app" \
+    "$(stat -c %s "$app/eboot.bin")" "${RADV_ARCHIVE:+patched}${RADV_ARCHIVE:-as published}" \
+    "$(sha256sum "$archive" | cut -c1-16)"
