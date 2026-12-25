@@ -376,7 +376,7 @@ the main thread (4.4) and the render thread (3.2). A smaller picture would not h
 shots of the audience are these groups is the player's word: the log does not hold the camera.
 
 **The renderer thread's steps** (`rex/translate_trace.h`, `gpu.xenos.trace_translate`, off by default, in `ps5-env.txt`
-`REX_GPU_XENOS_TRACE_TRANSLATE=true`): written on 25 December 2026, not built or tried on the console yet. Each moment of the
+`REX_GPU_XENOS_TRACE_TRANSLATE=true`): in build 52 (eboot CRC32 2536014520), on the console since 25 December 2026, 16:15. It starts cleanly and writes its lines. No song is measured with it yet. Each moment of the
 thread counts for one step: packets, draw, primitives, textures, targets, pipeline, state, bindings, vertices, upload,
 resolve, swap, record, submit, present. Every 3,600 frames (30 s at 120) it writes four `[translate]` lines: the frames
 counted, the means of the frames in time, those of the frames over one vertical blank, and the longest frame, with draws,
