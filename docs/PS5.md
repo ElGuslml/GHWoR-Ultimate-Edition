@@ -404,7 +404,7 @@ the time is likely in the console's submit call. Not known: why it blocks (the s
 chip still busy), and the figures for build 52 (the kernel log was not reachable).
 **The submit thread** (`src/ps5/ps5_submit.cpp`, `src/ps5/submit_queue.h`), written on 25 December 2026, in build 53
 (eboot CRC32 1955293910, on the console since 25 December 2026,
-16:48). It starts cleanly. No song is measured with it yet. The linker sends the driver's `sceAgcDriverSubmitDcb` and `sceAgcSuspendPoint` to the title (`--wrap`), so the driver
+16:48). It starts cleanly. First song: 0.030 % late, see below. The linker sends the driver's `sceAgcDriverSubmitDcb` and `sceAgcSuspendPoint` to the title (`--wrap`), so the driver
 stays as it is. The submissions go through a queue of 64 in their order. A suspend point waits for all submissions before it. An
 error reaches the next submission, and the driver loses the device as before. Fences and pictures do not depend on it: the driver
 waits for the marker the graphics chip writes, and flips a picture after its fence. Off: `GHWOR_SUBMIT_THREAD=false` in
@@ -413,9 +413,25 @@ waits for the marker the graphics chip writes, and flips a picture after its fen
 In the first minute (start and menus, log `ghwor_065.log`)
 1,410 of 18,417 submissions took over 1 ms (longest 2.48), and **all 1,410 began while a suspend point ran**. So the two calls
 very likely block each other. The queue was never full, and the renderer's own submit step was 0.04 ms a frame.
-Without its submit, the mean slow frame would be 7.7 ms, under the limit. If the call only waits for a busy graphics chip, the
-renderer will wait for the fence instead and the gain is small.
 Test: `ps5/tests/submit-queue-test.sh` (also with the check for data races).
+
+**First song with build 53** (25 December 2026, 18:28 to 18:32, log `ghwor_065.log`, 120 FPS, 2560x1440, Razorback Forest `CA07E598`,
+song `3E44B0BD`, another song than build 52's `7DAF2431`): **10 of 33,791 frames late (0.030 %)**, against 788 of 17,652 (4.464 %)
+with build 52. No frame took three refreshes. Whole half minutes inside the song only:
+
+| | Build 52, in time | Build 52, over 8.34 ms | Build 53, in time | Build 53, over 8.34 ms |
+|---|---:|---:|---:|---:|
+| Frames | 11,718 | 2,682 (18.6 %) | 26,907 | 1,893 (6.6 %) |
+| Work | 5.69 ms | 9.94 ms | 5.48 ms | 8.78 ms |
+| Submit | 0.50 ms | 2.26 ms | 0.08 ms | 0.09 ms |
+| Upload | 1.28 ms | 1.97 ms | 1.29 ms | 1.95 ms |
+| Record | 0.89 ms | 1.36 ms | 0.95 ms | 1.36 ms |
+| Vertices | 0.43 ms | 0.75 ms | 0.52 ms | 1.47 ms |
+
+The renderer did not begin to wait elsewhere: its waits in the slow frames are 0.01 ms. In the song
+21,404 of 105,010 submissions took over 1 ms (longest 7.16 ms), all of them begun while a suspend point ran; the queue was full 0 times.
+All 10 late frames had the translate thread over the limit (mean 9.3 ms). What is left there is upload, vertices and record.
+The songs differ, so the late frames are not a strict like-for-like comparison. The submit step is.
 
 Since 25 December 2026, 16:00, the console's `ps5-env.txt` holds `REX_GHWOR_FRAME_RATE=120` only: 120 FPS, 2560x1440, traces
 off. The player: "pretty happy with this build".

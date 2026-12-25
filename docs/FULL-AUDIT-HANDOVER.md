@@ -104,11 +104,14 @@ with it (`7DAF2431`, same stage, `b052-1440p-game.log`) had 788 of 17,652 frames
 
 The driver's older kernel log lines (`b013-klog*.txt`, `b018-klog.txt`, "radv/ps5 submissions") put nearly all of a submit in
 `sceAgcDriverSubmitDcb`. **Check this chain first.** Is it the console's call that blocks, and why?
-The proposed fix is in `5e8e442`, **build 53, on the console, starts cleanly, no song measured yet**: `src/ps5/ps5_submit.cpp` and `submit_queue.h` make the call on a thread
+The proposed fix is in `5e8e442`, **build 53, on the console, measured with one song**: `src/ps5/ps5_submit.cpp` and `submit_queue.h` make the call on a thread
 of its own. Is it safe for the order of submissions, fences, presents and suspend points, for errors and at the title's end?
 In the first minute (start and menus, log `ghwor_065.log`)
 1,410 of 18,417 submissions took over 1 ms (longest 2.48), and **all 1,410 began while a suspend point ran**. So the two calls
-very likely block each other. The queue was never full, and the renderer's own submit step was 0.04 ms a frame. The driver's source is only on the NAS, in
+very likely block each other. The queue was never full, and the renderer's own submit step was 0.04 ms a frame.
+First song (`3E44B0BD`, same stage, another song): 10 of 33,791 frames late (0.030 %, build 52: 4.464 %), submit 0.09 ms in the
+slow frames (build 52: 2.26). 6.6 % of the renderer's frames are still over 8.34 ms (mean 8.78: upload 1.95, vertices 1.47,
+record 1.36). Table: `docs/PS5.md`, "First song with build 53". The driver's source is only on the NAS, in
 `/share/SSD_Downloads/ghwor-ps5/src/PS5_Mesa/src/amd/vulkan/winsys/ps5/` (`radv_ps5_cs.c`, `radv_ps5_platform.c`): ask the owner
 for a copy. Leave the menus out of any mean: submits take up to 20 ms there.
 
