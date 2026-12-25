@@ -112,3 +112,14 @@ the same as before. Off: `REX_GPU_XENOS_RELOAD_CHANGED_TILES=false` in `/app0/ps
 - After a song `[steps]` has a line "the big pictures the game draws: ... loads whole, ... in part, ... left out, ... % of their tiles loaded".
 - Not proven: the gain on the console, and what the wrong crowd on Guitarhenge comes from. This change does not repair that picture.
 - Known limit: when the game writes all of the picture before each load, nothing is saved.
+
+**Measured on Guitarhenge (22:52 and 22:53, about 1,850 frames each): too little gain.** 45 % and 43 % of the frames late, 12.5 ms a sampled
+frame, texture loads 7.4 ms, the 1536x1536 texture 5.5 ms of it: as in build 56. The loads in parts were 1.7 a frame, half of
+them whole, 95 % of the tiles. The report counts 7.4 copies a frame of that size at 0630B000, so most of the loads are of a texture that
+is not loaded in parts. It is most likely the same picture with mips, which the change leaves out (the conversions are counted more often than the
+copies, as one load of several mips would do). The 1536x1536 picture itself is resolved in strips (384x1536 at 0632F000).
+
+### Build 59: the order of the resolves and the loads
+
+Measures only. For two sampled frames of a song, one of each half of the scene, `[steps] order ...` lists each resolve and each load of 512x512
+texels or more, with its memory, its mips and the draws before it.
