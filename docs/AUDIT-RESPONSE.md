@@ -119,7 +119,9 @@ them whole, 95 % of the tiles. The report counts 7.4 copies a frame of that size
 is not loaded in parts. It is most likely the same picture with mips, which the change leaves out (the conversions are counted more often than the
 copies, as one load of several mips would do). The 1536x1536 picture itself is resolved in strips (384x1536 at 0632F000).
 
-### Build 59: the order of the resolves and the loads
+### Build 59 (eboot CRC32 2241844795, param.json 3187432971): the order of the resolves and the loads
+
+Staged on the NAS (`b059`), not installed yet. Rollback: `b058`.
 
 Measures only. For two sampled frames of a song, one of each half of the scene, `[steps] order ...` lists each resolve and each load of 512x512
 texels or more, with its memory, its mips and the draws before it.
