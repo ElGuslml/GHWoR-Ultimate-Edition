@@ -111,9 +111,9 @@ In the first minute (start and menus, log `ghwor_065.log`)
 very likely block each other. The queue was never full, and the renderer's own submit step was 0.04 ms a frame.
 First song (`3E44B0BD`, same stage, another song): 10 of 33,791 frames late (0.030 %, build 52: 4.464 %), submit 0.09 ms in the
 slow frames (build 52: 2.26). 6.6 % of the renderer's frames are still over 8.34 ms (mean 8.78: upload 1.95, vertices 1.47,
-record 1.36). Table: `docs/PS5.md`, "First song with build 53". The driver's source is only on the NAS, in
-`/share/SSD_Downloads/ghwor-ps5/src/PS5_Mesa/src/amd/vulkan/winsys/ps5/` (`radv_ps5_cs.c`, `radv_ps5_platform.c`): ask the owner
-for a copy. Leave the menus out of any mean: submits take up to 20 ms there.
+record 1.36). Table: `docs/PS5.md`, "First song with build 53". The driver's PS5 files (public PS5_Mesa,
+commit `47e9eb61ee7`) are on the Mac in `~/Agents/projects/ghwor-ps5/driver-source-47e9eb61ee7/`: `radv_ps5_cs.c`,
+`radv_ps5_platform.c` and the rest of that folder of the driver. They equal the NAS files. Read only. Leave the menus out of any mean: submits take up to 20 ms there.
 
 ## 6. Weak points I know of
 
