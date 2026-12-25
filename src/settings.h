@@ -384,6 +384,11 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, crowd, true,
               "The crowd in the venues; false hides it during songs (the game's soundcheck cheat). true = as on "
               "the console");
+  // src/crowd_picture.cpp
+  REX_SETTING(bool, crowd_own_picture, true,
+              "The 2D crowd of an imported stage in a picture of its own when it is larger than the room the game "
+              "reserves (Guitar Hero 5's 1536x1536 against 1536x768: half of it was overwritten). false = in that "
+              "room, as before");
   REX_SETTING(bool, dolby_timing, true,
               "The notes', the input's and the drums' timing with the game's Dolby Digital offsets (-30 ms each) "
               "whatever speakers it is told (audio_speaker_config_from_output): the timing every player had "

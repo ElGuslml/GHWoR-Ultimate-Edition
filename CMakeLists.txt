@@ -68,6 +68,7 @@ set(GHWOR_HOST_SOURCES
     src/ingame_menu.cpp
     src/matchmaking.cpp
     src/missing_textures.cpp
+    src/crowd_picture.cpp
     src/mods.cpp
     src/native_x_renderer_ghwor.cpp
     src/note_effects.cpp
