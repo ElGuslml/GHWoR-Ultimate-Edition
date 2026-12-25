@@ -18,6 +18,7 @@
 #include "guest_qb.h"
 #include "imported_venues.h"
 #include "settings.h"
+#include "web_settings.h"
 
 #include <rex/logging/log_category.h>
 
@@ -84,6 +85,9 @@ uint32_t GlobalsBytes() { return 20 + 8 + 16 * uint32_t(std::size(kVenues)); }
 
 bool SetGlobals(uint8_t* base, Arena& arena) {
   const std::vector<std::string> off = Off();
+  std::vector<ghwor::web_settings::Item> all;
+  for (const Venue& v : kVenues) all.push_back({v.key, v.title, ""});
+  ghwor::web_settings::SetItems("ghwor.venues_off", std::move(all));
   std::vector<const Venue*> left_out;
   for (const Venue& v : kVenues) {
     if (std::find(off.begin(), off.end(), v.key) != off.end()) left_out.push_back(&v);

@@ -90,6 +90,7 @@ dialog::backdrop{background:#000000b3}
 progress{width:100%;height:6px;margin-top:6px;accent-color:var(--fire)}
 .opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:14px 0;border-bottom:1px solid #ffffff14}
 .opt p{margin:2px 0 0;color:var(--soft);font-size:14px;max-width:62ch}.opt select{max-width:46vw}.opt .wide{grid-column:1/-1}
+.opt summary{padding:12px 0;cursor:pointer;min-height:44px}.opt details .opt{padding:8px 0 8px 16px}.opt details .set{margin:4px 0 8px}
 .opt input[type=range]{width:100%;height:44px;padding:0;border:0;background:none;accent-color:var(--fire)}
 .sw{position:relative;width:56px;height:32px;margin:6px 0;padding:0;border:1px solid var(--line);border-radius:99px;background:var(--raised)}.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--soft);transition:transform .15s}
 .sw[aria-checked=true]{background:var(--fire);border-color:transparent}.sw[aria-checked=true]::after{transform:translateX(24px);background:var(--on)}.sw::before{content:"";position:absolute;inset:-8px 0}
@@ -486,23 +487,26 @@ order=['title',false];
 const ONOFF={on:'On',off:'Off',true:'On',false:'Off'};
 const SECTIONS={
 custom:['Customize',[
- ['Note highway',[['highway_image','Picture','The picture on the note highway.'],['highway_style','Style',''],['highway_dim','Darken pictures','For bright pictures.'],['highway_scale','Size','','%'],['highway_width','Width','','%'],['highway_length','Length','A longer highway shows the notes earlier.','%'],['highway_perspective','Perspective','Lower is flatter, higher is steeper.','%'],['highway_opacity','Opacity','Below 100 % the stage shows through.','%'],['highway_keep_speed','Keep the note speed','The notes keep their speed with another perspective.'],['hit_window_band','Show the hit window','A gray band shows where you can hit a note.']]],
+ ['Note highway',[['highway_image','Picture','The picture on the note highway.'],['gem_colors','Note colors','The colors of the gems. A player\u2019s own choice in the pause menu comes first.'],['highway_style','Style',''],['highway_dim','Darken pictures','For bright pictures.'],['highway_scale','Size','','%'],['highway_width','Width','','%'],['highway_length','Length','A longer highway shows the notes earlier.','%'],['highway_perspective','Perspective','Lower is flatter, higher is steeper.','%'],['highway_opacity','Opacity','Below 100 % the stage shows through.','%'],['highway_keep_speed','Keep the note speed','The notes keep their speed with another perspective.'],['hit_window_band','Show the hit window','A gray band shows where you can hit a note.']]],
  ['Note effects',[['fx_hit_burst','Flames on a hit',''],['fx_sustain','Sparks on long notes',''],['fx_open_note','Wave on open notes',''],['fx_star_power_burst','Blue burst in Star Power','']]],
  ['Bands and guests',[['auto_assign_characters','Artists play their own songs','For imported artists.',{all:'All parts',bots:'Only parts that nobody plays',off:'Off'}],['imported_band_look_ghm','Metallica','',{off:'Off',normal:'Normal',alternate:'80s look',zombie:'Zombies'}],['imported_band_look_ghvh','Van Halen','',{off:'Off',normal:'Normal',alternate:'Retro look'}],['imported_kit_ghvh','Alex Van Halen\u2019s drum kit',''],['imported_guests_gh3','Guests of Guitar Hero III',''],['imported_guests_gha','Guests of GH: Aerosmith',''],['imported_guests_ghwt','Guests of World Tour',''],['imported_guests_ghm','Guests of GH: Metallica',''],['imported_guests_gh5','Guests of Guitar Hero 5',''],['imported_guests_bh','Guests of Band Hero','']]],
- ['Venues',[['stage_each_song','New stage for every song','A stage that you choose in the band lobby is kept.'],['all_stages','All stages open in Quickplay','Your progress in the Quest does not change.'],['imported_venues','Venues of the other games',''],['imported_encore_intro','Encore intro in those venues',''],['crowd','Crowd','']]]]],
+ ['Venues',[['stage_each_song','New stage for every song','A stage that you choose in the band lobby is kept.'],['all_stages','All stages open in Quickplay','Your progress in the Quest does not change.'],['imported_venues','Venues of the other games',''],['imported_encore_intro','Encore intro in those venues',''],['crowd','Crowd','']]],
+ ['Stages',[['venues_off','Warriors of Rock',''],['imported_venues_off','Stages of the other games',''],['imported_venue_encores_off','Encore versions','The same stages with their encore show.'],['imported_venue_brightness_ghwt','Brightness: World Tour','','%'],['imported_venue_brightness_ghm','Brightness: GH: Metallica','','%'],['imported_venue_brightness_ghsh','Brightness: Smash Hits','','%'],['imported_venue_brightness_gh5','Brightness: Guitar Hero 5','','%'],['imported_venue_brightness_ghvh','Brightness: GH: Van Halen','','%'],['imported_venue_brightness_bh','Brightness: Band Hero','','%']]],
+ ['Artists and guitars',[['imported_characters_off','Artists of the other games',''],['imported_instruments_off','Guitars and basses of the other games','']]]]],
 controls:['Controls',[
  ['Frets',[['hid.keybind_a','Green',''],['hid.keybind_b','Red',''],['hid.keybind_y','Yellow',''],['hid.keybind_x','Blue',''],['hid.keybind_left_shoulder','Orange','']]],
  ['Strum and menus',[['hid.keybind_dpad_up','Strum up, menu up',''],['hid.keybind_dpad_down','Strum down, menu down',''],['hid.keybind_dpad_left','Menu left',''],['hid.keybind_dpad_right','Menu right','']]],
  ['In a song',[['hid.keybind_song_star','Star Power',''],['hid.keybind_song_whammy','Whammy','']]],
  ['Buttons',[['hid.keybind_start','Start, pause','A press of the knob always works too.'],['hid.keybind_back','Back, Select','']]]]],
 settings:['Settings',[
- ['Gameplay',[['hit_preset','How notes are judged','',{wor:'Warriors of Rock',casual:'Casual (easier)',precise:'Precise (stricter)',custom:'Custom'}],['hit_window_ms','Hit window','Only with Custom.',' ms'],['strum_leniency_ms','Strum leniency','Only with Custom.',' ms'],['infinite_front_end','Early hammer-ons','Only with Custom.'],['anti_ghosting','Anti-ghosting','Only with Custom.'],['strum_miss_overstrum','A missed strum breaks the streak','Only with Custom.'],['sustain_leniency_ms','Long note leniency','How long you can let go of a long note.',' ms'],['clonehero_notes','Clone Hero note types','Chords in tap sections and extended long notes.'],['show_lyrics','Show the lyrics','When nobody sings.'],['lyrics_size','Lyrics size','','%']]],
+ ['Gameplay',[['hit_preset','How notes are judged','',{wor:'Warriors of Rock',casual:'Casual (easier)',precise:'Precise (stricter)',custom:'Custom'}],['hit_window_centered','Center the hit window','Only with Warriors of Rock. Off is the game\u2019s own timing.'],['hit_window','Kind of hit window','Only with Custom.',{wor:'Warriors of Rock',fixed:'Fixed size',yarg:'YARG',dynamic:'Precise'}],['hit_window_ms','Hit window','Only with Custom, fixed size or YARG.',' ms'],['hit_window_min_ms','Smallest hit window','Only with Custom, YARG.',' ms'],['strum_leniency_ms','Strum leniency','Only with Custom.',' ms'],['infinite_front_end','Early hammer-ons','Only with Custom.'],['anti_ghosting','Anti-ghosting','Only with Custom.'],['strum_miss_overstrum','A missed strum breaks the streak','Only with Custom.'],['sustain_leniency_ms','Long note leniency','How long you can let go of a long note.',' ms'],['clonehero_notes','Clone Hero note types','Chords in tap sections and extended long notes.'],['show_lyrics','Show the lyrics','When nobody sings.'],['lyrics_size','Lyrics size','','%']]],
  ['Sound',[['miss_lower','Lower your part on a miss',''],['miss_volume','Volume of your part on a miss','','%'],['whammy_sound','Whammy bends the sound',''],['speed_keep_pitch','Keep the pitch at other speeds',''],['star_power_reverb','World Tour\u2019s Star Power echo','']]],
  ['Menus',[['skip_intro','Skip the intro video',''],['songlist_ignore_the','Sort without \u201cThe\u201d',''],['hide_duplicate_songs','Show each song once','The games\u2019 version is kept before a Clone Hero one. Nothing is deleted.'],['dlc_with_its_game','Downloadable songs with their game','Off: one group, Downloadable Content.']]],
- ['Picture effects',[['fx_bloom','Bloom',''],['fx_color','Color correction',''],['fx_grain','Film grain',''],['fx_vignette','Dark corners',''],['fx_depth_of_field','Depth of field',''],['fx_motion_blur','Motion blur',''],['fx_ambient_occlusion','Ambient occlusion','']]]]]};
+ ['Picture effects',[['fx_bloom','Bloom',''],['fx_color','Color correction',''],['fx_grain','Film grain',''],['fx_vignette','Dark corners',''],['fx_depth_of_field','Depth of field',''],['fx_depth_of_field_strength','Depth of field strength','','%'],['fx_motion_blur','Motion blur',''],['fx_motion_blur_strength','Motion blur strength','','%'],['fx_ambient_occlusion','Ambient occlusion','']]]]]};
 // The CRKD guitar's keys on dial 9 as the game gets them (src/ps5/ps5_keyboard.cpp).
 const KEYS={D:'Green fret',F:'Red fret',J:'Yellow fret',K:'Blue fret',L:'Orange fret',Up:'Strum up',Down:'Strum down',Left:'Knob left',Right:'Knob right',PageDown:'Tilt, CTRL or D-pad up',Space:'D-pad left or right',B:'D-pad down',Slash:'Whammy bar',Return:'Enter',Escape:'Escape',Backspace:'Backspace',X:'X'};
-let options=null,pictures=[],changed=false;
+const GEMS={pink:'Pink',pastel:'Pastel',dark:'Dark',outline:'Outline',black:'Black',stealth:'Stealth',gold:'Solid gold',platinum:'Platinum',diabolic:'Diabolic',toxic:'Toxic waste',glory:'Old glory',eggs:'Eggs and bacon'};
+let options=null,pictures=[],colors=[],lists={},opened=new Set(),changed=false;
 // Timing: how early or late the strummed notes were (src/timing_report.cpp).
 let timing=null,timed=null;
 const GRADES=[['Perfect','within 35 ms'],['Great','within 50 ms'],['Good','within 65 ms'],['Okay','more than 65 ms']];
@@ -542,7 +546,7 @@ function drawTiming(){
     ul.append(row(name(x),x.score.toLocaleString('en')+' \u00b7 '+side(x.middle)+(many?' \u00b7 player '+x.player:'')+' \u00b7 '+new Date(x.at*1000).toLocaleString([],{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}),b))}
   out.push(ul);box.replaceChildren(...out)}
 async function readSettings(){
-  try{const r=await call('settings');if(refused(r))return;if(r.status!==200)throw 0;options=new Map(r.body.settings.map(s=>[s.name,s]));pictures=r.body.pictures}
+  try{const r=await call('settings');if(refused(r))return;if(r.status!==200)throw 0;options=new Map(r.body.settings.map(s=>[s.name,s]));pictures=r.body.pictures;colors=r.body.colors||[];lists=r.body.lists||{}}
   catch(e){toast('No answer from the game.')}
   drawSettings()}
 function drawSettings(){
@@ -556,13 +560,31 @@ function option([id,title,help,words]){
   const s=options.get(id.includes('.')?id:'ghwor.'+id);if(!s)return null;
   const box=el('div','opt'),d=el('div');d.append(el('b','',title+(s.live||page==='controls'?'':' \u21bb')));if(help)d.append(el('p','',help));box.append(d);
   if(s.values==='@keys'){keys(box,s,title);return box}
+  if(s.values==='@list')return switches(box,s,title);
   const range=/^(\d+):(\d+):(\d+)$/.exec(s.values),unit=typeof words==='string'?words:'';
   if(!s.values||s.values==='on|off'){const yes=s.values?'on':'true',no=s.values?'off':'false',b=el('button','sw');b.type='button';b.setAttribute('role','switch');b.setAttribute('aria-label',title);b.setAttribute('aria-checked',s.value===yes);
     b.onclick=()=>{const v=s.value===yes?no:yes;b.setAttribute('aria-checked',v===yes);store(s,v)};box.append(b)}
   else if(range){const v=el('b','',s.value+unit),i=el('input','wide');i.type='range';[i.min,i.max,i.step]=range.slice(1);i.value=s.value;i.setAttribute('aria-label',title);i.oninput=()=>{v.textContent=i.value+unit};i.onchange=()=>store(s,i.value);box.append(v,i)}
-  else{const e=el('select');e.setAttribute('aria-label',title);const list=s.values==='@pictures'?[['','Of the game'],['<random>','Random'],...pictures.map(p=>[p,p.replace(/\.\w+$/,'')])]:s.values.split('|').map(v=>[v,words&&words[v]||ONOFF[v]||v.charAt(0).toUpperCase()+v.slice(1)+(unit||(id==='highway_dim'&&+v?'%':''))]);
+  else{const e=el('select');e.setAttribute('aria-label',title);const list=s.values==='@pictures'?[['','Of the game'],['<random>','Random'],...pictures.map(p=>[p,p.replace(/\.\w+$/,'')])]:s.values==='@colors'?[['','Of the game'],...colors.map(([v,n])=>[v,n||GEMS[v.slice(1,-1)]||v])]:s.values.split('|').map(v=>[v,words&&words[v]||ONOFF[v]||v.charAt(0).toUpperCase()+v.slice(1)+(unit||(id==='highway_dim'&&+v?'%':''))]);
     if(!list.some(x=>x[0]===s.value))list.push([s.value,s.value]);e.append(...list.map(([v,t])=>new Option(t,v,false,v===s.value)));e.onchange=()=>store(s,e.value);box.append(e)}
   return box}
+// A list of switches: the setting holds the ids that are off. Ids that this page does not know stay in it.
+function switches(box,s,title){
+  const items=lists[s.name]||[];if(!items.length)return null;
+  const groups=new Map(),off=()=>new Set(s.value.split('|').filter(Boolean)),count=el('b','');
+  const say=()=>{const o=off(),n=items.filter(x=>!o.has(x[0])).length;count.textContent=n+' of '+items.length+' on'};
+  const set=(ids,on)=>{const o=off();for(const id of ids)on?o.delete(id):o.add(id);store(s,[...o].join('|')).then(()=>{say();for(const f of paint)f()})},paint=[];
+  for(const x of items){if(!groups.has(x[2]))groups.set(x[2],[]);groups.get(x[2]).push(x)}
+  box.append(count);
+  for(const [name,list] of groups){
+    const d=el('details','wide'),key=s.name+'/'+name,head=el('summary',''),ids=list.map(x=>x[0]),all=el('div','set');
+    d.open=opened.has(key);d.ontoggle=()=>{d.open?opened.add(key):opened.delete(key)};
+    paint.push(()=>{const o=off();head.textContent=(name||title)+' \u00b7 '+ids.filter(i=>!o.has(i)).length+' of '+ids.length+' on'});
+    all.append(pill('All on',null,null,()=>set(ids,true)),pill('All off',null,null,()=>set(ids,false)));d.append(head,all);
+    for(const [id,text] of list){const r=el('div','opt'),b=el('button','sw');b.type='button';b.setAttribute('role','switch');b.setAttribute('aria-label',text);
+      paint.push(()=>b.setAttribute('aria-checked',!off().has(id)));b.onclick=()=>set([id],off().has(id));r.append(el('b','',text),b);d.append(r)}
+    box.append(d)}
+  say();for(const f of paint)f();return box}
 function keys(box,s,title){
   const have=s.value.split(',').map(k=>k.trim()).filter(Boolean),set=el('div','set wide');
   set.append(...have.map(k=>{const b=pill((KEYS[k]||k)+' \u2715',null,null,()=>store(s,have.filter(x=>x!==k).join(','),true));b.setAttribute('aria-label','Remove '+(KEYS[k]||k)+' from '+title);return b}));

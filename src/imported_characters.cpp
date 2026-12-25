@@ -63,6 +63,7 @@
 #include "song_sources.h"
 #include "custom_settings.h"
 #include "venues.h"
+#include "web_settings.h"
 
 
 
@@ -2409,6 +2410,26 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
     if (c.section == "global") instrument_globals.push_back(c);
     if (c.section == "song") songs.push_back(c);
     if (c.section == "song_prop") song_props.push_back(c);
+  }
+  // For the web page's switches, before the switched-off ones leave. A look that only its songs play goes with its look.
+  {
+    const auto items = [](const std::vector<Character>& from) {
+      std::vector<ghwor::web_settings::Item> out;
+      for (const Character& c : from) {
+        if (c.Get("id").empty() || !c.Get("look_of").empty()) continue;
+        std::string game = c.Get("game");
+        for (const auto& [id, text] : kGames) {
+          if (game == id) { game = text; break; }
+        }
+        out.push_back({c.Get("id"), c.Get("name").empty() ? c.Get("id") : c.Get("name"), std::move(game)});
+      }
+      return out;
+    };
+    std::vector<Character> looks;
+    std::copy_if(characters.begin(), characters.end(), std::back_inserter(looks),
+                 [](const Character& c) { return c.section == "character"; });
+    ghwor::web_settings::SetItems("ghwor.imported_characters_off", items(looks));
+    ghwor::web_settings::SetItems("ghwor.imported_instruments_off", items(instrument_presets));
   }
   // The presets the player switched off in the launcher (imported_instruments_off): not added (their parts stay,
   // unseen: no preset names them).

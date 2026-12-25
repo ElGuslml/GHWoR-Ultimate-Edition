@@ -580,6 +580,13 @@ with `qb::CompileFile` (`src/qb_script.cpp`).
 
 Build 27: the launcher's pages (DLC, Customize, Controls, Settings) and a search for charts.
 
+Build 57: the settings that only the game's menus or the options file had. Note colors (`@colors`, at once), the stages, their
+encore versions, the imported artists and guitars (`@list`: a switch each, the names told by `web_settings::SetItems` as the
+game reads its definitions, changed at the next start), the imported stages' brightness, Custom's kind of hit window and its
+smallest size, the centered window, and the strength of the depth of field and the motion blur. Not on the page:
+`frame_rate` (`ps5-env.txt` sets it, and it wins over the options file), `dolby_timing` (it moves the notes' timing), the
+streamer's text file, favorite pictures, imported songs one by one, and the settings for tests.
+
 **Build 30 (installed 2026-12-23):** Find new songs shows a Difficulty column (the chart's own level, and the most notes in one second)
 and hides overcharts: "overchart" in the title, album, genre or charter, or level 8 and above, or 30 notes a second and above in the part
 shown. Build 29 deleted charts: a conversion on the console removed the 77 older files of `userdata/clonehero/charts/`, because `library.txt`
