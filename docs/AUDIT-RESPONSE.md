@@ -78,3 +78,16 @@ Build 56 (eboot CRC32 3451004289, param.json 3395006527), installed on 25 Decemb
 names each texture load (address, format, size, conversion and copy apart, drawn by the game or not) and each resolve, and
 times one frame in 61, so both halves of the scene. `TryLoadTextureDataFromResolveCache` is a hook without an
 implementation: every resolve that is read goes through the scaled buffer, a conversion and a copy.
+
+### Build 56 on Guitarhenge (`load_z_carhenge`, 25 December 2026, 21:45-21:50)
+
+38 % of the song's first 9,000 frames were late, almost all by the graphics chip (20.7 ms on the late frames). Of 11.9-12.5 ms a sampled
+frame, the texture loads are 7.0-7.4 ms, and one texture is 5.1-5.5 ms of that: 1536x1536, format 6, drawn by the game (0630B000). It is most likely
+the 2D crowd's base (`src/imported_scripts.cpp`, `kCrowdConfig`: 8 people in a 1536 base in Guitar Hero 5's layout). The
+user saw the crowd drawn wrongly on this stage; the cause is not known. The log has no new kind of warning. First target of
+the resolve-to-image shortcut.
+
+### Build 57 (eboot CRC32 1414734097, param.json 1972648348), staged as `b057`, not installed
+
+Only the web page's settings (`docs/PS5.md`): note colors, stages, artists, guitars and more. Page tested on the Mac with a
+stand-in server, not on the console.
