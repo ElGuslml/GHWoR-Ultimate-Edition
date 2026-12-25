@@ -649,7 +649,11 @@ void Received(const fs::path& file, const std::string& name) {
   }
   Log("[songs] a file from the phone: " + (job.error.empty() ? "in the songs folder" : job.error));
   std::lock_guard lock(g_mutex);
-  if (g_jobs.size() >= kMaxJobs) g_jobs.pop_front();
+  // Room: the oldest that is over. One still at work would be forgotten, so the list grows by this one instead.
+  if (g_jobs.size() >= kMaxJobs) {
+    const auto over = std::find_if(g_jobs.begin(), g_jobs.end(), [](const Job& j) { return j.state == Job::kDone || j.state == Job::kFailed; });
+    if (over != g_jobs.end()) g_jobs.erase(over);
+  }
   g_jobs.push_back(std::move(job));
   g_changed.notify_all();
 }
