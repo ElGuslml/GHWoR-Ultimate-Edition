@@ -402,8 +402,8 @@ menus `vkQueueSubmit` takes longer still (longest frames 20 ms). Where in it: RA
 under 0.01 ms for ring space, copy and flush together, and 0.87 ms in `sceAgcSuspendPoint` on the driver's own thread. So
 the time is likely in the console's submit call. Not known: why it blocks (the suspend point on the other thread, or the graphics
 chip still busy), and the figures for build 52 (the kernel log was not reachable).
-**The submit thread** (`src/ps5/ps5_submit.cpp`, `src/ps5/submit_queue.h`), written on 25 December 2026, **not built or tried
-yet**. The linker sends the driver's `sceAgcDriverSubmitDcb` and `sceAgcSuspendPoint` to the title (`--wrap`), so the driver
+**The submit thread** (`src/ps5/ps5_submit.cpp`, `src/ps5/submit_queue.h`), written on 25 December 2026, in build 53
+(eboot CRC32 1955293910, on the NAS, **not installed, not tried**). The linker sends the driver's `sceAgcDriverSubmitDcb` and `sceAgcSuspendPoint` to the title (`--wrap`), so the driver
 stays as it is. The submissions go through a queue of 64 in their order. A suspend point waits for all submissions before it. An
 error reaches the next submission, and the driver loses the device as before. Fences and pictures do not depend on it: the driver
 waits for the marker the graphics chip writes, and flips a picture after its fence. Off: `GHWOR_SUBMIT_THREAD=false` in
