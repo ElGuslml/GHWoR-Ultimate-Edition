@@ -212,7 +212,8 @@ With Guitarhenge: 0 late of 30,395. **Not tested on build 61:** the encore stage
 
 ### Build 62 (eboot CRC32 3534587743, param.json 2304170525): the wrong 2D crowd
 
-Staged on the NAS (`b062`), not installed yet. Rollback: `b061`.
+Installed on the console at 01:17 on 26 December 2026 (checksums equal, log `ghwor_076.log`, 163 songs, 56 of 56 venues, no new kind of
+warning). The log confirms the room of 1536x768, and that the 1536x1536 picture got its own memory. Rollback: `b061`.
 
 - **Cause, from the game's code and the logs:** a viewport of the kind "crowd" does not allocate its picture. `sub_8255AA50` puts it at the
   addresses of the render target table's entry 32, `FrameBuffer_Crowd`. That entry has room for 1536x768: 0x480000 bytes for the base and
