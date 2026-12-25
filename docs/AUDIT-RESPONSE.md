@@ -169,7 +169,8 @@ free display picture. A pass must use the `[display]` line from now on, not only
 
 ### Build 61 (eboot CRC32 591378899, param.json 2457290425): drawn textures without the copy
 
-Staged on the NAS (`b061`), not installed yet. Rollback: `b060`.
+Installed on the console at 00:53 on 26 December 2026 (checksums equal, log `ghwor_075.log`, 163 songs, no new kind of warning).
+Rollback: `b060`.
 
 - **Change:** three load shaders (32 bits a texel, depth as unorm and as float) write into the image as a storage image. Before, they wrote
   into a buffer that was then copied. `rexglue-sdk/tools/texture-load-to-image.py` makes them from the console's own shaders and changes
@@ -180,6 +181,20 @@ Staged on the NAS (`b061`), not installed yet. Rollback: `b060`.
   texels, 0 differ. It does not run Vulkan: barriers, image layouts and the driver are only tested on the console.
 - **In the log:** at the start `load_textures_direct: 3 of 3 load shaders write into images themselves`. In a song's `[steps]` the count of
   loads without a copy and with one.
+**Passed on its first play.** Same song (7DAF2431), Guitarhenge, 1440p, 120 Hz. The user: "that was alot better". The play was 60 s, against 107 s
+on build 60 (Mac copy `console-logs/b061-1440p-game.log`):
+
+| | Build 60 | Build 61 |
+|---|---|---|
+| Late frames in the song | 421 of 12,797 (3.3 %) | 0 of 7,164 |
+| Pictures on the TV in 30 s | 3,028-3,250 | 3,597, 3,600 and 3,599 (the first and last also hold time outside the song) |
+| Graphics, a sampled frame | 7.62 ms (210 frames) | 6.15 ms (117 frames) |
+| Texture loads in it | 2.71 ms | 1.19 ms |
+
+238,532 loads went without a copy and 6,226 with one. The gain (1.5 ms) is more than the 1.06 ms the copy steps showed: the barrier
+between unpacking and copying went too, probably. One song of 60 s does not prove the other stages.
+The hits' middle was -70 ms (90 notes) against -45 ms (187 notes) on build 60. The cause is not known: watch it in the next songs.
+
 - **Passes when**, on Guitarhenge at 1440p and 120 Hz: the steps `texture load copy` are gone or nearly, the graphics time falls from
   7.62 ms a sampled frame, and the `[display]` line shows clearly more than 3,169 pictures in 30 s.
 
