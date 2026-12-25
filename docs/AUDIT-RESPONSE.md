@@ -146,6 +146,27 @@ Off with the same setting as before, `REX_GPU_XENOS_RELOAD_CHANGED_TILES=false`.
 order: 5,205 tiles instead of 48,141, and each version holds what the memory holds. Passes if the picture's cost falls from 4.4 ms a
 frame to about 1 ms on Guitarhenge. It does not touch the overlap.
 
+**Correction, 26 December 2026 (the user still saw uneven pacing in this run).** The 3.3 % above counts the frames the *game* made late. It
+does not count what reached the TV. The `[display]` lines of the same song say more:
+
+| 30 s of the song | Pictures shown | Shown twice |
+|---|---|---|
+| Guitarhenge, build 60 (mean of 4) | 3,169 of 3,600 | 431 |
+| The game's own stage before it (`ghwor_073.log`) | 3,583-3,593 | 7-17 |
+
+About 280 finished frames in 30 s (9 a second) are never shown. The presenter keeps only the newest finished frame while it waits for a
+free display picture. A pass must use the `[display]` line from now on, not only `[frames]`.
+
+- **More display pictures do not help.** `ps5/tests/display-queue-sim.py`: 4 or 5 instead of 3 leave the losses and add delay when the
+  graphics chip has too much work.
+- **Less graphics work does.** The simulation fits the shown and lost counts at about 7.5 ms a frame in total (it gives fewer repeats
+  than the TV: 176 against 431). At 6.5 ms it loses about 32 frames in 30 s instead of 279, with 1.7 ms less delay. This is a model.
+- **Next candidate:** `texture load copy`, at least 1.06 ms a frame (14 %). A picture the game draws is unpacked into a buffer by a
+  compute shader and then copied into the image. A shader that writes into the image would drop the copy. The gain is at most that
+  1.06 ms, because writing an image can cost more than writing a buffer. Not written yet.
+- **Not measured:** the presenter's own pass (1440p to 4K, sharpening). It is in none of the graphics times. The driver can also show
+  2560x1440 directly, but the SDL patch always asks for the largest mode.
+
 ### Which stages are slow (26 December 2026)
 
 Read from the 56 installed stage packs (`<zone>_2D_crowd_models`) and from the songs measured at 1440p and 120 Hz (builds 51 to 59).
