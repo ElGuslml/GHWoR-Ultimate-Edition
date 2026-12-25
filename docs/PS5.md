@@ -369,6 +369,12 @@ The game updates 119.8 and 119.9 times a second. All 9 late frames waited for th
 chip. (These two columns are the longest of four frames in a row, as all of `[parts]`.) The stage of build 47's slow run at
 this size ("Children Of The Grave", DE9F55F8: graphics chip 14.5 to 17.5 ms) was not among them: it may still be too slow.
 The player on 1280x720: "that felt really smooth".
+**Stutters on Razorback Forest** (CA07E598, song `638FF1F6`, 2560x1440, log `ghwor_063.log`): the player saw them when the
+camera moved back and showed the audience at a distance. 455 of 40,056 frames late (1.1 %), in groups. In all 455 the
+renderer thread was over 8.3 ms (mean 10.8, longest 13.1). The graphics chip stayed under (mean 7.4, longest 8.1), as did
+the main thread (4.4) and the render thread (3.2). A smaller picture would not help the renderer thread much. That the wide
+shots of the audience are these groups is the player's word: the log does not hold the camera.
+
 Since 25 December 2026, 16:00, the console's `ps5-env.txt` holds `REX_GHWOR_FRAME_RATE=120` only: 120 FPS, 2560x1440, traces
 off. The player: "pretty happy with this build".
 Still to check: the player's word on whammy, star power and timing, a controller connected and removed, the on-screen
