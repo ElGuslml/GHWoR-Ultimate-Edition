@@ -43,8 +43,8 @@ git -C a1-trace-swap/rexglue-sdk diff 483a8b5d..58fb0d1a
 ```
 
 The submodules are empty in every worktree. Read the launcher's code (the song converter and audio reader come from it) in
-`game/recomp_launcher`: it is commit `c16d2d1` with local changes, which should equal `ps5/import/recomp_launcher.patch`. Check
-that they do.
+`game/recomp_launcher`: it is commit `c16d2d1` with local changes in 2 tracked files, while `ps5/import/recomp_launcher.patch`
+names 6 files. I have not explained the difference: find out which of them each build uses.
 
 About 195 files and 16,100 added lines in the title, about 141 files and 14,800 in the SDK. Forgejo (private) has both
 branches up to build 51. Build 52 is in local commits only.
