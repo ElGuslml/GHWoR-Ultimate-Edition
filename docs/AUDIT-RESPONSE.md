@@ -140,3 +140,21 @@ One image serves the versions with 0 to n mips (a view shows only the version's 
 Off with the same setting as before, `REX_GPU_XENOS_RELOAD_CHANGED_TILES=false`. `ps5/tests/changed-tiles-test.sh` replays the measured
 order: 5,205 tiles instead of 48,141, and each version holds what the memory holds. Passes if the picture's cost falls from 4.4 ms a
 frame to about 1 ms on Guitarhenge. It does not touch the overlap.
+
+### Which stages are slow (26 December 2026)
+
+Read from the 56 installed stage packs (`<zone>_2D_crowd_models`) and from the songs measured at 1440p and 120 Hz (builds 51 to 59).
+51 of the 56 imported stages have the 2D crowd in a 1536 base (13 of Guitar Hero 5 with 8 people, 38 with 6). 5 have none: Tool and
+Sunna's Chariot (World Tour), The Ice Cave, Recording Studio and Backstage (Metallica).
+
+| Stage | 2D crowd | Late frames |
+|---|---|---|
+| Guitarhenge, normal and encore | 8 | 35-45 % |
+| Angel's Crypt encore | 8 | 37-39 % |
+| Ozzfest encore | 6 | 42 % |
+| New York City | 6 | 34 % |
+| Sunna's Chariot | none | 0 % |
+| The game's own: CBGB's, Wormhole, Paramourn Manor, Razorback Forest, The Stage of Kings | its own | 0-6 % |
+
+Every measured stage with the 1536 crowd is slow, and the one without is not. The other 47 are not measured: that they are slow too is
+an inference. Build 60 aims at this cost, so its result on Guitarhenge decides which stages stay on.
