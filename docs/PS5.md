@@ -369,6 +369,8 @@ The game updates 119.8 and 119.9 times a second. All 9 late frames waited for th
 chip. (These two columns are the longest of four frames in a row, as all of `[parts]`.) The stage of build 47's slow run at
 this size ("Children Of The Grave", DE9F55F8: graphics chip 14.5 to 17.5 ms) was not among them: it may still be too slow.
 The player on 1280x720: "that felt really smooth".
+Since 25 December 2026, 16:00, the console's `ps5-env.txt` holds `REX_GHWOR_FRAME_RATE=120` only: 120 FPS, 2560x1440, traces
+off. The player: "pretty happy with this build".
 Still to check: the player's word on whammy, star power and timing, a controller connected and removed, the on-screen
 keyboard, and heavy stages.
 
