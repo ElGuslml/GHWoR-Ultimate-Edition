@@ -74,7 +74,7 @@ of 4.66 ms in the frames in time. Copying the bytes takes 0.52 and 0.20 ms, the 
 - So drawing the stage smaller would save little of the draws themselves. Next: which textures are loaded, why again in
   each frame, and whether the resolved image can be used without the load.
 
-Build 56 (eboot CRC32 3451004289, param.json 3395006527), staged as `b056`, **not installed**: only a measurement. `[steps]`
+Build 56 (eboot CRC32 3451004289, param.json 3395006527), installed on 25 December 2026 at 21:41 on the user's yes (checksums equal, log `ghwor_069.log`): only a measurement. `[steps]`
 names each texture load (address, format, size, conversion and copy apart, drawn by the game or not) and each resolve, and
 times one frame in 61, so both halves of the scene. `TryLoadTextureDataFromResolveCache` is a hook without an
 implementation: every resolve that is read goes through the scaled buffer, a conversion and a copy.
