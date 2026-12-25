@@ -125,3 +125,16 @@ Installed on 26 December 2026 at 00:17 on the user's yes (checksums equal, log `
 
 Measures only. For two sampled frames of a song, one of each half of the scene, `[steps] order ...` lists each resolve and each load of 512x512
 texels or more, with its memory, its mips and the draws before it.
+
+Measured on 26 December 2026 (Guitarhenge, 132.7 s): 3,965 of 10,983 frames late (36 %), against 33 of 10,841 (0.3 %) on Paramourn
+Manor. The crowd's picture is drawn in one frame of two: four strips of 384x1536, and after each strip the levels 1 to 4 are drawn
+one from another. The renderer had an image of its own for each version (0, 1, 2, 3 and 4 mips) and loaded each whole: 17 loads.
+The mips' memory (0678B000) lies inside of the base's (0630B000-06C0B000): they are 0x480000 apart, and 1536x1536 needs 0x900000. The
+levels overwrite the base's lower half. That is a lead for the wrong crowd, not proven.
+
+### Build 60: one image for the versions of a picture
+
+One image serves the versions with 0 to n mips (a view shows only the version's levels), and each level loads its changed tiles only.
+Off with the same setting as before, `REX_GPU_XENOS_RELOAD_CHANGED_TILES=false`. `ps5/tests/changed-tiles-test.sh` replays the measured
+order: 5,205 tiles instead of 48,141, and each version holds what the memory holds. Passes if the picture's cost falls from 4.4 ms a
+frame to about 1 ms on Guitarhenge. It does not touch the overlap.

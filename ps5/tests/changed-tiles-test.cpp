@@ -105,7 +105,7 @@ int main() {
       if (rects.size() > 1) exact = exact && got == want;
       good = good && tiles.Take(rects) && rects.empty();
     }
-    Check(good, "every changed tile is taken once, in 16 rectangles at most, and then forgotten");
+    Check(good, "every changed tile is taken once, in 64 rectangles at most, and then forgotten");
     Check(exact, "several rectangles hold no other tile");
   }
   {  // A person of the crowd, 384x768 of 1536x1536, asks for an eighth of it.
@@ -125,6 +125,79 @@ int main() {
     Check(!tiles.Take(rects), "a write of all memory asks for the whole");
     tiles.MarkAll();
     Check(!tiles.Take(rects), "so does a load that failed");
+  }
+  {  // Guitarhenge's crowd as build 59 listed it: 4 strips of a 1536x1536 picture, the 4 smaller levels drawn one from
+    // another, and their memory begins inside of the base's. One image serves the versions of 0 to 4 levels.
+    struct Event {
+      int levels;  // -1: a resolve
+      uint32_t page, pitch, x0, y0, x1, y1;
+    };
+    const Event frame[] = {
+        {-1, 0x03DE8, 16, 0, 0, 16, 16}, {-1, 0x03CE8, 16, 0, 0, 16, 16}, {-1, 0x0630B, 8, 0, 0, 8, 8},
+        {-1, 0x06473, 4, 0, 0, 4, 4}, {-1, 0x06563, 2, 0, 0, 2, 2}, {-1, 0x06563, 2, 0, 0, 2, 2},
+        {-1, 0x06473, 4, 0, 0, 4, 4}, {-1, 0x06527, 4, 0, 0, 4, 4}, {-1, 0x03DE8, 16, 0, 0, 16, 16},
+        {-1, 0x0632F, 48, 0, 0, 12, 48}, {0, 0, 0, 0, 0, 0, 0}, {-1, 0x0679D, 32, 0, 0, 6, 24},
+        {1, 0, 0, 0, 0, 0, 0}, {-1, 0x06B94, 16, 0, 0, 3, 12}, {2, 0, 0, 0, 0, 0, 0},
+        {-1, 0x06C8F, 8, 0, 0, 2, 6}, {3, 0, 0, 0, 0, 0, 0}, {-1, 0x06CCD, 4, 0, 0, 1, 3},
+        {-1, 0x06323, 48, 0, 0, 12, 48}, {0, 0, 0, 0, 0, 0, 0}, {-1, 0x06797, 32, 0, 0, 6, 24},
+        {1, 0, 0, 0, 0, 0, 0}, {-1, 0x06B91, 16, 0, 0, 3, 12}, {2, 0, 0, 0, 0, 0, 0},
+        {-1, 0x06C8E, 8, 0, 0, 2, 6}, {3, 0, 0, 0, 0, 0, 0}, {-1, 0x06CCC, 4, 0, 0, 2, 3},
+        {-1, 0x06317, 48, 0, 0, 12, 48}, {0, 0, 0, 0, 0, 0, 0}, {-1, 0x06791, 32, 0, 0, 6, 24},
+        {1, 0, 0, 0, 0, 0, 0}, {-1, 0x06B8E, 16, 0, 0, 3, 12}, {2, 0, 0, 0, 0, 0, 0},
+        {-1, 0x06C8C, 8, 0, 0, 2, 6}, {3, 0, 0, 0, 0, 0, 0}, {-1, 0x06CCB, 4, 0, 0, 2, 3},
+        {-1, 0x0630B, 48, 0, 0, 12, 48}, {0, 0, 0, 0, 0, 0, 0}, {-1, 0x0678B, 32, 0, 0, 6, 24},
+        {1, 0, 0, 0, 0, 0, 0}, {-1, 0x06B8B, 16, 0, 0, 3, 12}, {2, 0, 0, 0, 0, 0, 0},
+        {-1, 0x06C8B, 8, 0, 0, 2, 6}, {3, 0, 0, 0, 0, 0, 0}, {-1, 0x06CCB, 4, 0, 0, 1, 3},
+        {4, 0, 0, 0, 0, 0, 0}, {-1, 0x06DCE, 40, 0, 0, 40, 23}, {-1, 0x07166, 20, 0, 0, 20, 12},
+        {-1, 0x07256, 10, 0, 0, 10, 6}, {-1, 0x0630B, 20, 0, 0, 20, 12}, {-1, 0x0630B, 20, 0, 0, 20, 12},
+        {-1, 0x00000, 0, 0, 0, 0, 0}, {-1, 0x06A36, 40, 0, 0, 40, 23}, {-1, 0x0583B, 40, 0, 0, 40, 23},
+    };
+    struct Level {
+      uint32_t page, pitch, size;
+    };
+    const Level levels[] = {{0x630B, 48, 48}, {0x678B, 32, 24}, {0x6B8B, 16, 12}, {0x6C8B, 8, 6}, {0x6CCB, 4, 3}};
+    std::vector<ChangedTiles> marks;
+    std::vector<std::vector<uint32_t>> image;
+    for (const Level& l : levels) marks.emplace_back(l.page, l.pitch, l.size, l.size), image.emplace_back(l.size * l.size);
+    std::vector<uint32_t> memory(0x20000);
+    uint32_t version = 0, loads = 0, loaded = 0, loaded_whole = 0;
+    bool same = true, base_outdated = true, mips_outdated = true;
+    std::vector<TileRect> rects;
+    for (int turn = 0; turn < 3; ++turn) {
+      loads = loaded = loaded_whole = 0;
+      for (const Event& e : frame) {
+        if (e.levels < 0) {
+          const ResolvedTiles r{true, e.page, e.pitch, e.x0, e.y0, e.x1, e.y1};
+          for (ChangedTiles& m : marks) m.MarkTiles(r);
+          ++version;
+          for (uint32_t y = e.y0; y < e.y1; ++y)
+            for (uint32_t x = e.x0; x < e.x1; ++x) memory[e.page + y * e.pitch + x] = version;
+          // the watches see the whole range of pages
+          const uint32_t first = e.page + e.y0 * e.pitch + e.x0, last = e.page + (e.y1 - 1) * e.pitch + e.x1 - 1;
+          base_outdated |= first < 0x630B + 0x900 && last >= 0x630B;
+          mips_outdated |= first < 0x6CCB + 12 && last >= 0x678B;
+          continue;
+        }
+        for (int l = 0; l < 5; ++l) {
+          const Level& at = levels[l];
+          if (l <= e.levels) loaded_whole += at.size * at.size;
+          if (!(l ? mips_outdated : base_outdated)) continue;
+          if (!marks[l].Take(rects)) rects.assign(1, marks[l].whole());
+          for (const TileRect& r : rects)
+            for (uint32_t y = r.y; y < r.y + r.height; ++y)
+              for (uint32_t x = r.x; x < r.x + r.width; ++x, ++loaded) image[l][y * at.size + x] = memory[at.page + y * at.pitch + x];
+        }
+        base_outdated = mips_outdated = false;
+        ++loads;
+        for (int l = 0; l <= e.levels; ++l)
+          for (uint32_t y = 0; y < levels[l].size; ++y)
+            for (uint32_t x = 0; x < levels[l].size; ++x)
+              same = same && image[l][y * levels[l].size + x] == memory[levels[l].page + y * levels[l].pitch + x];
+      }
+    }
+    std::printf("      the crowd's picture: %u loads, %u tiles instead of %u\n", loads, loaded, loaded_whole);
+    Check(same, "the crowd's picture: each version of the shared image holds what the memory holds");
+    Check(loads == 17 && loaded * 4 < loaded_whole, "and its loads are less than a quarter of the whole ones");
   }
   // Images: after any row of writes the image loaded in parts is the one loaded whole.
   for (const auto& [width, height, pitch] : {std::array<uint32_t, 3>{256, 192, 256}, {192, 256, 320}, {1536, 1536, 1536}}) {
