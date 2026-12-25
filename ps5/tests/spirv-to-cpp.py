@@ -3,7 +3,10 @@ run the very code the console runs. It knows only the instructions that shader h
 import re
 import sys
 
-w = [int(x, 16) for x in re.findall(r'0x[0-9a-fA-F]+', open(sys.argv[1]).read())]
+# The second argument is the function's name, for a test with several shaders.
+name_of = sys.argv[2] if len(sys.argv) > 2 else 'LoadShader'
+header = open(sys.argv[1]).read()
+w = [int(x, 16) for x in re.findall(r'0x[0-9a-fA-F]{8}\b', header[header.index('{'):])]
 ops, i = [], 5
 while i < len(w):
     n = w[i] >> 16
@@ -21,7 +24,7 @@ for o, a in ops:
     elif o == 44: const[a[1]] = [const[x][0] for x in a[2:]]
     elif o == 59: storage[a[1]], var_type[a[1]] = a[2], a[0]
     # The results of the instructions below: a scalar or a vector.
-    if o in (43, 44, 61, 79, 80, 81, 124, 128, 130, 132, 134, 154, 166, 170, 171, 172, 174, 194, 195, 196, 197, 199, 245):
+    if o in (43, 44, 61, 79, 80, 81, 124, 128, 130, 132, 134, 154, 166, 170, 171, 172, 174, 194, 195, 196, 197, 199, 245, 12, 112, 133, 142, 169):
         t = types[a[0]]
         width[a[1]] = t[1][1] if t[0] == 23 else 1
 
@@ -70,6 +73,9 @@ for o, a in ops:
     elif o == 62:
         name, at = pointer[a[0]]
         body.append(f'{name}.Store({at}, {{{", ".join(v(a[1], k) for k in range(4))}}});')
+    elif o == 99:  # a texel of a 2D r32ui image
+        body.append(f'dest.Write({v(a[1], 0)}, {v(a[1], 1)}, {v(a[2], 0)});')
+    elif o == 61 and types[a[0]][0] == 25: pass  # the image itself
     elif o == 245: declared.append(a[1])
     else:
         r = a[1]
@@ -81,6 +87,11 @@ for o, a in ops:
             else: values = [f'{pointer[a[2]][0]}[{pointer[a[2]][1]} + {k}]' for k in range(n)]
         elif o in BINARY: values = [f'uint32_t({v(a[2], k)} {BINARY[o]} {v(a[3], k)})' for k in range(n)]
         elif o == 195: values = [f'uint32_t(int32_t({v(a[2], k)}) >> {v(a[3], k)})' for k in range(n)]
+        elif o == 12 and a[3] == 75: values = [f'uint32_t({v(a[4], k)} ? 31 - __builtin_clz({v(a[4], k)}) : -1)' for k in range(n)]
+        elif o == 112: values = [f'Bits(float({v(a[2], k)}))' for k in range(n)]
+        elif o == 133: values = [f'Bits(Float({v(a[2], k)}) * Float({v(a[3], k)}))' for k in range(n)]
+        elif o == 142: values = [f'Bits(Float({v(a[2], k)}) * Float({v(a[3])}))' for k in range(n)]
+        elif o == 169: values = [f'({v(a[2], k if width[a[2]] > 1 else 0)} ? {v(a[3], k)} : {v(a[4], k)})' for k in range(n)]
         elif o == 124: values = [v(a[2], k) for k in range(n)]
         elif o == 154: values = ['uint32_t(' + ' || '.join(v(a[2], k) for k in range(width[a[2]])) + ')']
         elif o == 79: values = [v(a[2], x) if x < width[a[2]] else v(a[3], x - width[a[2]]) for x in a[4:]]
@@ -90,10 +101,12 @@ for o, a in ops:
         assert len(values) == n
         body.append('{ const uint32_t t[] = {' + ', '.join(values) + '}; ' + ''.join(f'v{r}[{k}] = t[{k}]; ' for k in range(n)) + '}')
 print('// Made by spirv-to-cpp.py.')
-print(f'inline constexpr uint32_t kGroupX = {local[0]}, kGroupY = {local[1]};')
+if name_of == 'LoadShader': print(f'inline constexpr uint32_t kGroupX = {local[0]}, kGroupY = {local[1]};')
+assert local[:2] == [4, 32]
 used = sorted({n for n in builtin.values() if n in (24, 26, 27, 28)})
 print('// Built-in inputs used:', used)
-print('inline void LoadShader(const uint32_t* push, const uint32_t (&in28)[3], const Buffer& source, Buffer& dest) {')
+image = any(o == 99 for o, a in ops)
+print(f"inline void {name_of}(const uint32_t* push, const uint32_t (&in28)[3], const Buffer& source, {'Image' if image else 'Buffer'}& dest) {{")
 for r in declared: print(f'  uint32_t v{r}[{width[r]}] = {{}};')
 print('  ' + '\n  '.join(body))
 print('}')
