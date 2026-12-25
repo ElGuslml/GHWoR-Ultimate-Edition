@@ -87,7 +87,7 @@ the 2D crowd's base (`src/imported_scripts.cpp`, `kCrowdConfig`: 8 people in a 1
 user saw the crowd drawn wrongly on this stage; the cause is not known. The log has no new kind of warning. First target of
 the resolve-to-image shortcut.
 
-### Build 57 (eboot CRC32 1414734097, param.json 1972648348), staged as `b057`, not installed
+### Build 57 (eboot CRC32 1414734097, param.json 1972648348), installed on 25 December 2026 at 22:30 on the user's yes (checksums equal, log `ghwor_070.log`)
 
 Only the web page's settings (`docs/PS5.md`): note colors, stages, artists, guitars and more. Page tested on the Mac with a
-stand-in server, not on the console.
+stand-in server. On the console the page is served and asks for the PIN; its new settings were not tried there yet.
