@@ -121,7 +121,7 @@ copies, as one load of several mips would do). The 1536x1536 picture itself is r
 
 ### Build 59 (eboot CRC32 2241844795, param.json 3187432971): the order of the resolves and the loads
 
-Staged on the NAS (`b059`), not installed yet. Rollback: `b058`.
+Installed on 26 December 2026 at 00:17 on the user's yes (checksums equal, log `ghwor_073.log`, 163 songs, patched driver, no crash). No song measured yet. Rollback: `b058`.
 
 Measures only. For two sampled frames of a song, one of each half of the scene, `[steps] order ...` lists each resolve and each load of 512x512
 texels or more, with its memory, its mips and the draws before it.
