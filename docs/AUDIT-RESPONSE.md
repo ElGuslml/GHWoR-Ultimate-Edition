@@ -91,3 +91,22 @@ the resolve-to-image shortcut.
 
 Only the web page's settings (`docs/PS5.md`): note colors, stages, artists, guitars and more. Page tested on the Mac with a
 stand-in server. On the console the page is served and asks for the PIN; its new settings were not tried there yet.
+
+### Build 58: the crowd's picture is loaded in parts
+
+The same 1536x1536 texture was measured on three stages, all slow: Metalfest encore (035E8000, 4.1 ms), Guitarhenge (0630B000,
+5.1-5.5 ms) and Angel's Crypt encore (0630B000, 4.2 ms of 11.4 ms a sampled frame; 36 % of the frames late, 347 frames timed). A
+1280x720 copy takes 0.13 ms, so one copy of 1536x1536 should take about 0.33 ms and not 2.0-2.6 ms: it is probably loaded about six to eight
+times a frame. That number was not counted (the report said "0.0 a frame" for each load; since build 58 it counts).
+
+Any write to a texture's memory made the renderer load the whole of it again. Since build 58 a big texture (1024x1024 texels or more,
+2D, tiled, 4 bytes a texel, no mips, drawn by the game at the host's scale) remembers which of its 32x32 tiles were written
+(`src/gpu/xenos/pipeline/texture/changed_tiles.h`): such a tile is one 4 KB page. Every write already passes
+`ScaledResolveGlobalWatchCallback` with its range, and a resolve now names its exact tiles. Only those are converted and copied. The image is
+the same as before. Off: `REX_GPU_XENOS_RELOAD_CHANGED_TILES=false` in `/app0/ps5-env.txt`.
+
+- Test: `ps5/tests/changed-tiles-test.sh` runs the console's own load shader (its SPIR-V turned into C++) for the whole and for the
+  parts and compares every texel, at 256x192, 192x256 with a wider pitch, and 1536x1536.
+- After a song `[steps]` has a line "the big pictures the game draws: ... loads whole, ... in part, ... left out, ... % of their tiles loaded".
+- Not proven: the gain on the console, and what the wrong crowd on Guitarhenge comes from. This change does not repair that picture.
+- Known limit: when the game writes all of the picture before each load, nothing is saved.
