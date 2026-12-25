@@ -195,6 +195,18 @@ on build 60 (Mac copy `console-logs/b061-1440p-game.log`):
 between unpacking and copying went too, probably. One song of 60 s does not prove the other stages.
 The hits' middle was -70 ms (90 notes) against -45 ms (187 notes) on build 60. The cause is not known: watch it in the next songs.
 
+**Three more stages on 26 December 2026** (00:59-01:04, same session, log `ghwor_075.log`, 1440p, 120 Hz):
+
+| Stage | Late frames | Pictures on the TV in 30 s | Graphics, a sampled frame | Hits' middle |
+|---|---|---|---|---|
+| New York City (7787338E) | 0 of 6,575 | 3,600 | 5.78 ms | -54 ms (80 notes) |
+| Ozzfest, normal (EF35E460) | 0 of 6,614 | 3,599-3,600 | 5.81 ms | -63 ms (79 notes) |
+| Angel's Crypt, normal (6D354508) | 0 of 10,042 | 3,600 | 5.80 ms | -54 ms (142 notes) |
+
+With Guitarhenge: 0 late of 30,395. **Not tested on build 61:** the encore stages (Ozzfest 00D1E721, Angel's Crypt 2D985958, Guitarhenge
+7C888DC2), a whole long song, two players. The translation still takes over 8.3 ms in 18 % of the frames on Angel's Crypt (1,808 of
+10,039, longest 10.6): the queue between the threads hides it, but it is the smallest reserve.
+
 - **Passes when**, on Guitarhenge at 1440p and 120 Hz: the steps `texture load copy` are gone or nearly, the graphics time falls from
   7.62 ms a sampled frame, and the `[display]` line shows clearly more than 3,169 pictures in 30 s.
 
