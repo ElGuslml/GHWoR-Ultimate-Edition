@@ -335,7 +335,21 @@ and before can hold pauses.
 later, so "300 not ready, 2876 ready in time" says nothing. The label of the scene's half does not alternate as expected
 either. Do not use these two lines.
 
-Open: where the main thread waits those 11 ms. That decides whether 120 new pictures a second are possible.
+**The main thread's wait, found with build 50 (25 December 2026):** the controller. Each read of a pad by the game
+(XamInputGetState, XamInputGetKeystrokeEx) ended in `SDL3InputDriver::State::Pump`, which gave `SDL_PumpEvents` to the UI
+thread and waited until it had run, several times a frame. At the title screen (log `ghwor_060.log`) 56 % of the main
+thread's samples stood in those calls (return addresses 826C3564, 823D0320, 823CF99C), 4.7 of 8.3 ms, near the 5.7 ms
+without a name in `[trace]`. In a song it is not measured with `[places]` yet: that the 11 ms are the same is likely, not
+proven.
+
+Build 51 (eboot CRC32 3441448326, on the NAS, **not installed, not tested**): `Pump` returns at once while the poll thread
+runs (`hid.sdl.poll_rate_hz`, 1000 by default). That thread reads the controllers itself and the UI thread's own loop pumps
+the other events. To check on the console: "other" of the main thread at the title (5.7 ms before), guitar and DualSense in
+a song, connecting and removing a controller, the on-screen keyboard, the timing of hits, updates a second in a song.
+
+Build 50's caller chains hold one address only: the stack's top was read 1,344 bytes (the hooks' red zone) too low.
+Corrected in build 51. "Without a new one" also counts frames whose update came a moment late (1,015 of 7,200 at the title at
+119.7 updates a second): use the updates a second.
 
 **Addition in build 49 (eboot CRC32 1770429910, starts cleanly, no song measured yet), same setting:**
 
