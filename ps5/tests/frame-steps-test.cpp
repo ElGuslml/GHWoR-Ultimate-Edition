@@ -17,14 +17,26 @@ static double Of(const TracedFrame& frame, Kind kind) { return frame.kinds[stati
 
 // gpu.xenos.trace_swap. One tick is 10 ns: 100,000 are 1 ms.
 static void TraceTests() {
-  Check("off: one frame in 60, on: one in 61", SampleEvery(false) == 60 && SampleEvery(true) == 61);
-  int even = 0, odd = 0, old_odd = 0;
+  Check("one frame in 61", SampleEvery(false) == 61 && SampleEvery(true) == 61);
+  int even = 0, odd = 0;
   for (std::uint64_t frame = 1; frame <= 61 * 40; ++frame) {
     if (frame % SampleEvery(true) == 0) ++((frame + 1) & 1 ? odd : even);  // armed at the end of the frame before
-    if (frame % SampleEvery(false) == 0) old_odd += (frame + 1) & 1;
   }
-  Check("on: both parities in turn", even == 20 && odd == 20);
-  Check("off: always the same parity", old_odd == 61 * 40 / 60);
+  Check("both parities in turn", even == 20 && odd == 20);
+  {
+    Steps steps;
+    steps.Start();
+    const Key convert = MemoryKey(Kind::kTextureLoad, 0x1F2A0000, 6, 1280, 720, false, true);
+    const Key copy = MemoryKey(Kind::kTextureLoad, 0x1F2A0000, 6, 1280, 720, true, true);
+    steps.Add({{convert, 1, 0}, {copy, 1, 0}}, {0, 200000, 300000}, 10.0);
+    steps.EndFrame();
+    const auto lines = steps.Lines(4);
+    Check("a load by its memory, conversion and copy apart",
+          lines.size() == 3 &&
+              lines[1] == "1. 2.00 ms (67 %) texture load 1F2A0000, format 6, 1280x720, drawn by the game, 1.0 a frame" &&
+              lines[2] ==
+                  "2. 1.00 ms (33 %) texture load copy 1F2A0000, format 6, 1280x720, drawn by the game, 1.0 a frame");
+  }
 
   const Key draw{Kind::kDraw, 0xABCD, 2560, 1440, 2, 3, true, false};
   const Key load{.kind = Kind::kTextureLoad}, transition{.kind = Kind::kSwapTransition}, gamma{.kind = Kind::kGamma},

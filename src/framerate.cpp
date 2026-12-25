@@ -411,7 +411,7 @@ void FrameBlanksSongEnded() {
     LogPlaces(places, 12, "");
     // The steps of a frame that cost the graphics chip most (rex/frame_steps.h).
     if (rex::frame_steps::g_active.exchange(false, std::memory_order_relaxed)) {
-      for (const std::string& line : rex::frame_steps::g_steps.Lines(24)) {
+      for (const std::string& line : rex::frame_steps::g_steps.Lines(48)) {
         REXLOG_INFO("[steps] {}", line);
       }
     }
