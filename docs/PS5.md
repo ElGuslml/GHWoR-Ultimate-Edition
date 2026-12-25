@@ -376,13 +376,34 @@ the main thread (4.4) and the render thread (3.2). A smaller picture would not h
 shots of the audience are these groups is the player's word: the log does not hold the camera.
 
 **The renderer thread's steps** (`rex/translate_trace.h`, `gpu.xenos.trace_translate`, off by default, in `ps5-env.txt`
-`REX_GPU_XENOS_TRACE_TRANSLATE=true`): in build 52 (eboot CRC32 2536014520), on the console since 25 December 2026, 16:15. It starts cleanly and writes its lines. No song is measured with it yet. Each moment of the
+`REX_GPU_XENOS_TRACE_TRANSLATE=true`): in build 52 (eboot CRC32 2536014520), on the console since 25 December 2026, 16:15. It starts cleanly and writes its lines. Each moment of the
 thread counts for one step: packets, draw, primitives, textures, targets, pipeline, state, bindings, vertices, upload,
 resolve, swap, record, submit, present. Every 3,600 frames (30 s at 120) it writes four `[translate]` lines: the frames
 counted, the means of the frames in time, those of the frames over one vertical blank, and the longest frame, with draws,
 indices, pipeline changes, resolves, submits and uploaded bytes. It reads the clock about ten times a draw, so its own cost
 has to be measured (compare `[parts]` with it on and off). It works without the other traces.
 Test: `ps5/tests/translate-trace-test.sh`.
+
+**First song with it** (`7DAF2431`, Razorback Forest, 120 FPS, 2560x1440, log `ghwor_064.log`): 788 of 17,652 frames late
+(4.5 %), in 786 of them the renderer thread was over 8.3 ms. The song before on this stage, without the measurement, had 1.1 %:
+another song, so the measurement's own cost is still not known.
+
+| Mean a frame, 10,800 frames in the song | In time (8,857) | Over 8.34 ms (1,943) |
+|---|---|---|
+| Work | 5.5 ms | 10.0 ms |
+| `vkQueueSubmit` | 0.4 ms | 2.3 ms (5.8 to 7.5 in each half minute's longest frame) |
+| Upload | 1.3 ms | 2.0 ms |
+| Command buffers recorded | 0.9 ms | 1.4 ms |
+| Draws | 573 | 772 |
+
+Two causes add up: about a third more draws, which make every step longer, and a submit that sometimes blocks. In the
+menus `vkQueueSubmit` takes longer still (longest frames 20 ms). Where in it: RADV's own line in the kernel log
+(`radv/ps5 submissions`, every 10 s) gave for builds 13 to 18, for each submission, 0.32 ms in `sceAgcDriverSubmitDcb`,
+under 0.01 ms for ring space, copy and flush together, and 0.87 ms in `sceAgcSuspendPoint` on the driver's own thread. So
+the time is likely in the console's submit call. Not known: why it blocks (the suspend point on the other thread, or the graphics
+chip still busy), and the figures for build 52 (the kernel log was not reachable).
+Idea to test: the submit call on a thread of its own, so that the renderer thread goes on. Without its submit, the mean slow
+frame would be 7.7 ms, under the limit. It must keep the order of submissions, fences and presents.
 
 Since 25 December 2026, 16:00, the console's `ps5-env.txt` holds `REX_GHWOR_FRAME_RATE=120` only: 120 FPS, 2560x1440, traces
 off. The player: "pretty happy with this build".

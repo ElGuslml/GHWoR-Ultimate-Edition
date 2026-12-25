@@ -91,9 +91,22 @@ felt good". Not tested: a controller connected or removed while the game runs, t
 **The open problem:** on Razorback Forest the player sees stutters when the camera moves back and shows the audience at a
 distance. In all 455 late frames the renderer thread was over 8.34 ms (mean 10.8, longest 13.1), the graphics chip was not
 (mean 7.4, longest 8.1). That the camera causes it is the player's word: the log does not hold the camera. Build 52 measures
-the renderer thread's steps (`rex/translate_trace.h`). **No song has been measured with it yet.** Its first lines, from the
-game's start, are in `b052-1440p-game.log`. There, frames over 8.34 ms spent 15.7 ms of 22.1 ms in `vkQueueSubmit`. That is
-the start, not a song: do not carry it over.
+the renderer thread's steps (`rex/translate_trace.h`). The first song
+with it (`7DAF2431`, same stage, `b052-1440p-game.log`) had 788 of 17,652 frames late:
+
+| Mean a frame, 10,800 frames in the song | In time (8,857) | Over 8.34 ms (1,943) |
+|---|---|---|
+| Work | 5.5 ms | 10.0 ms |
+| `vkQueueSubmit` | 0.4 ms | 2.3 ms (5.8 to 7.5 in each half minute's longest frame) |
+| Upload | 1.3 ms | 2.0 ms |
+| Command buffers recorded | 0.9 ms | 1.4 ms |
+| Draws | 573 | 772 |
+
+The driver's older kernel log lines (`b013-klog*.txt`, `b018-klog.txt`, "radv/ps5 submissions") put nearly all of a submit in
+`sceAgcDriverSubmitDcb`. **Check this chain first.** Is it the console's call that blocks, and why? Would a submit thread be safe
+for the order of submissions, fences and presents? The driver's source is only on the NAS, in
+`/share/SSD_Downloads/ghwor-ps5/src/PS5_Mesa/src/amd/vulkan/winsys/ps5/` (`radv_ps5_cs.c`, `radv_ps5_platform.c`): ask the owner
+for a copy. Leave the menus out of any mean: submits take up to 20 ms there.
 
 ## 6. Weak points I know of
 
