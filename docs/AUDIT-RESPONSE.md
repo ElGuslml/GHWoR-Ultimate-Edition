@@ -167,6 +167,22 @@ free display picture. A pass must use the `[display]` line from now on, not only
 - **Not measured:** the presenter's own pass (1440p to 4K, sharpening). It is in none of the graphics times. The driver can also show
   2560x1440 directly, but the SDL patch always asks for the largest mode.
 
+### Build 61 (eboot CRC32 591378899, param.json 2457290425): drawn textures without the copy
+
+Staged on the NAS (`b061`), not installed yet. Rollback: `b060`.
+
+- **Change:** three load shaders (32 bits a texel, depth as unorm and as float) write into the image as a storage image. Before, they wrote
+  into a buffer that was then copied. `rexglue-sdk/tools/texture-load-to-image.py` makes them from the console's own shaders and changes
+  only the two stores. Used for scaled 2D textures without a packed mip tail and without rounded mip sizes. All others go over the buffer, as
+  does a texture whose storage view or descriptor could not be made.
+- **Off:** `REX_GPU_XENOS_LOAD_TEXTURES_DIRECT=false` in `/app0/ps5-env.txt`.
+- **Test:** `ps5/tests/load-to-image-test.sh` runs old and new shaders on random data, whole and in parts, at scales 1 to 3: 29.5 million
+  texels, 0 differ. It does not run Vulkan: barriers, image layouts and the driver are only tested on the console.
+- **In the log:** at the start `load_textures_direct: 3 of 3 load shaders write into images themselves`. In a song's `[steps]` the count of
+  loads without a copy and with one.
+- **Passes when**, on Guitarhenge at 1440p and 120 Hz: the steps `texture load copy` are gone or nearly, the graphics time falls from
+  7.62 ms a sampled frame, and the `[display]` line shows clearly more than 3,169 pictures in 30 s.
+
 ### Which stages are slow (26 December 2026)
 
 Read from the 56 installed stage packs (`<zone>_2D_crowd_models`) and from the songs measured at 1440p and 120 Hz (builds 51 to 59).
