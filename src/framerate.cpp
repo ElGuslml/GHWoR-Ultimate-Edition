@@ -32,6 +32,7 @@
 #include <rex/frame_trace.h>
 #include <rex/frame_steps.h>
 #include <rex/logging/log_category.h>
+#include <rex/ppc/call.h>
 #include <rex/ppc/context.h>
 #include <rex/kernel/thread_state.h>
 #include <rex/kernel/title_runtime.h>
@@ -231,8 +232,9 @@ void WatchThisThread(size_t thread) {
   if (!context || !base || !context->r1.u32) {
     return;
   }
+  // In a hook the context's r1 stands the red zone below the function's own (src/hit_engine.cpp's LiveContext).
   g_watched[thread].top.store(
-      ghwor::thread_places::Top(context->r1.u32, [&](uint32_t address) { return StackWord(base, address); }),
+      ghwor::thread_places::Top(context->r1.u32 + uint32_t(rex::ppc::kRedZone), [&](uint32_t address) { return StackWord(base, address); }),
       std::memory_order_relaxed);
   g_watched[thread].context.store(context, std::memory_order_release);
   static std::once_flag once;
