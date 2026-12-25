@@ -42,3 +42,17 @@ the wrong compiler and is not used. `link-title.sh` takes the archive from `RADV
 Protecting the pages again (`upload-watch`) is the largest step of the slow frames: 4.17 ms of 8.89 ms in one window, 1.16 ms
 of 4.66 ms in the frames in time. Copying the bytes takes 0.52 and 0.20 ms, the vertex checks 0.10 and 0.20 ms. About 70 to
 100 runs of pages are protected in a frame. Only 7 slow frames so far: to be confirmed with the whole song.
+
+### The whole session (build 55, `ghwor_067.log`, 20:08 to 21:27)
+
+- **Open fault: late frames from 20:26:2x to the end.** The first song had 0 of 15,391 frames late. The two later songs that were
+  counted had 2,135 of 6,341 (33.7 %) and 3,881 of 10,089 (38.5 %). The menus are late too.
+- It began within seconds of a new song and stage pick (20:26:20) and never went away, on any stage.
+- The chip's work is unchanged (5.96 and 6.90 ms a frame in `[steps]`, 6.18 in the clean song), but its time from a
+  submission's begin to its end went from 6.4 to 13.6 to 21.5 ms: gaps inside the submissions. Suspend points went from
+  about 1.5 to 5 to 10 ms. The renderer's thread is not the cause (4.9 ms before, 5.5 ms after).
+- Not seen in build 53's session (1 h 50 min, 1440p, 120). Build 54 had only menus. So the driver patch, build 55's changes and
+  the console itself are all still possible. No streaming, no Remote Play. Next: restart the same build, then the same
+  session on build 53.
+- `upload-watch` over all windows with a stage: 2.04 of 9.12 ms in the slow frames, 1.02 of 5.27 ms in the others. It is
+  the largest step of the slow frames, but a fifth of them, not half as the first minute said.
