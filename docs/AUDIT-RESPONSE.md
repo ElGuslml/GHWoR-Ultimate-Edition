@@ -132,7 +132,9 @@ one from another. The renderer had an image of its own for each version (0, 1, 2
 The mips' memory (0678B000) lies inside of the base's (0630B000-06C0B000): they are 0x480000 apart, and 1536x1536 needs 0x900000. The
 levels overwrite the base's lower half. That is a lead for the wrong crowd, not proven.
 
-### Build 60: one image for the versions of a picture
+### Build 60 (eboot CRC32 2884003098, param.json 767086362): one image for the versions of a picture
+
+Staged on the NAS (`b060`), not installed yet. Rollback: `b058`.
 
 One image serves the versions with 0 to n mips (a view shows only the version's levels), and each level loads its changed tiles only.
 Off with the same setting as before, `REX_GPU_XENOS_RELOAD_CHANGED_TILES=false`. `ps5/tests/changed-tiles-test.sh` replays the measured
