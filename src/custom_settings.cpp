@@ -167,6 +167,12 @@ bool LocalGame() {
 
 namespace custom_settings {
 
+std::map<std::string, std::string> MenuTexts() {
+  std::map<std::string, std::string> texts;
+  for (const auto& [name, text] : Texts()) texts.emplace(name, text);
+  return texts;
+}
+
 uint32_t GlobalsBytes() {
   // 8 globals, the texts' struct (32 components and their texts), the All Strums array (8 values).
   // And the calibration screen's step text and the main menu's quit pill (two globals with their texts, a flag).

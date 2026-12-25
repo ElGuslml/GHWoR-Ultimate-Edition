@@ -4,6 +4,7 @@
 
 #include "settings.h"
 
+#include <rex/platform.h>
 #include <rex/logging/log_category.h>
 #include <rex/platform/file.h>
 #include <rex/settings_registry.h>
@@ -126,6 +127,10 @@ constexpr Default kDefaults[] = {
     // three frames). "immediate" and false = V-Sync off (tearing, or a G-Sync / FreeSync display following the game).
     {"native_x_renderer.present_mode", "vsync"},
     {"gpu.vblank_follows_display", "true"},
+#if REX_PLATFORM_PS5
+    // [parts] in the log: how long each part of a frame works (src/framerate.cpp).
+    {"gpu.xenos.time_frame_parts", "true"},
+#endif
     // V-Sync in a window that does not cover its display (NativeXRenderer D182; local_docs/74, 2.1b): MAILBOX there, the
     // compositor or a display plane showing one whole picture a refresh. Measured at 160 FPS in a 1280x720 window on a
     // display plane: every frame shown, the shown frames' 1 % low 158.3-158.7 FPS (FIFO 151.6-158.6) and 2.6-3.1 ms from
@@ -168,6 +173,19 @@ constexpr Default kDefaults[] = {
     // 120 is not steady yet (90 to 105 FPS in busy scenes with build 11). The output stays at 119.88 Hz where the
     // display takes it, so each frame is shown for two refreshes, and a late one is only one refresh late.
     {"ghwor.frame_rate", "60"},
+    // The picture (build 13): drawn at 2560x1440 instead of 1280x720, its edges smoothed (FXAA), then enlarged to 4K with
+    // contrast adaptive sharpening. Each can be changed in /app0/ps5-env.txt, without a new build:
+    // REX_GPU_RESOLUTION_SCALE_X=1 and REX_GPU_RESOLUTION_SCALE_Y=1, REX_GPU_XENOS_SWAP_POST_EFFECT=none,
+    // REX_GPU_XENOS_PRESENT_SHARPNESS=0, REX_GPU_ANISOTROPIC_OVERRIDE=-1.
+    {"gpu.resolution_scale_x", "2"},
+    {"gpu.resolution_scale_y", "2"},
+    {"gpu.xenos.swap_post_effect", "fxaa"},
+    {"gpu.xenos.present_sharpness", "60"},
+    // A pipeline seen for the first time is compiled in the background, its object shown a few frames later, instead of
+    // a held frame. The stored ones are compiled before the game draws. REX_GPU_VULKAN_ASYNC_NO_WAIT=false: as before.
+    {"gpu.vulkan.async_no_wait", "true"},
+    // The imported highways (ps5/import): BACK in a song's pause opens the menu that picks one.
+    {"ghwor.highway_folder", "/app0/userdata/Highways"},
 #endif
     // (critical_section_spin_us = 20, the old SDK's: SDK 0.13 watches a held guest lock for a bounded spin before its
     // waiter sleeps by itself, the fork's change 75 upstream.)
@@ -249,6 +267,8 @@ constexpr Default kDefaults[] = {
     {"hid.keybind_left_shoulder", "L"},
     {"hid.keybind_dpad_up", "Up"},
     {"hid.keybind_dpad_down", "Down"},
+    // On the PS5, Space is the CRKD Les Paul's D-pad left and right. Its CTRL button, D-pad up and tilt are one key,
+    // Page Down, left out here: a tilt in a song's pause opened the highway's menu (build 16).
     {"hid.keybind_back", "Space,Backspace"},
 #ifdef __PROSPERO__
     // Escape: the CRKD Les Paul's knob pressed in, on dial 9. B: its D-pad down.
@@ -331,7 +351,18 @@ constexpr Default kDefaults[] = {
     // The videos at the start shortened (src/intro.cpp): the logos, played while the game loads, end as soon as the game has
     // loaded, and the intro movie after them is not played: the autosave notice and the main menu right after the loading.
     // false = as on the console.
+#ifdef __PROSPERO__
+    {"ghwor.skip_intro", "true"},
+    // The page for a phone (src/phone_page.cpp), asked for by the user of this port.
+    {"ghwor.phone_page", "true"},
+#else
     {"ghwor.skip_intro", "false"},
+#endif
+    // The launcher's settings inside the game (src/settings_menu.cpp, docs/technical/settings-menu.md).
+    {"ghwor.settings_menu", "true"},
+    // The other players join at the bottom of the main menu (src/player_slots.cpp, docs/technical/player-slots.md).
+    // false = as on the console, on the game's own screens.
+    {"ghwor.player_slots", "true"},
     // The online menus as on the PlayStation 3, as online play here is through Steam (src/online_text.cpp): "FIND ONLINE
     // PLAYERS" and the band lobby's other texts that name Xbox LIVE in the game's PS3 words (in the game's language), and
     // no Xbox LIVE Party item in Options (the console's party chat); with online play, no question about Facebook and
@@ -418,12 +449,17 @@ constexpr Default kDefaults[] = {
     // the folder, the picture (a file of it, "<random>" for a random one at each song, empty for the game's own), where a
     // random one comes from ("all" or "favorites"), the favorites (names separated by |), and how bright pictures are
     // darkened toward black for all ("off", "auto" or a percent) and for some (name:value separated by |).
+#ifndef __PROSPERO__
     {"ghwor.highway_folder", ""},
+#endif
     {"ghwor.highway_image", ""},
     {"ghwor.highway_random_from", "all"},
     {"ghwor.highway_favorites", ""},
     {"ghwor.highway_dim", "off"},
     {"ghwor.highway_image_dims", ""},
+    // The notes' colours (src/gem_colors.cpp; the launcher's Customize > Highway): a profile's file in the user data's
+    // GemColors folder, one of the disc's own sets ("<pink>", ...), or empty for the game's.
+    {"ghwor.gem_colors", ""},
     // The mouse cursor hidden over the game after 2 seconds without moving it (SDK 0.13's cursor timeout; before it the
     // fork's cursor_auto_hide and cursor_auto_hide_ms). 0 = always shown.
     {"ui.cursor_timeout", "2"},

@@ -8,6 +8,14 @@
 //   <DLC folder>\gxnova-dlc-index\songlist_sources.txt   lines "<crc> frontend_desc=<qs key> icon=<name key>" (hex)
 // Apply sets those values on the disc's gh_songlist in memory, at the start (the localized text's line is in the
 // index's text pak, loaded with the downloadable content before the song list is shown).
+//
+// The same file names the sources the player makes of their downloaded songs (the launcher's Setlist Manager, by
+// Jazzverso), one of the disc's games or any other instead of all of them under the downloaded songs' heading:
+//   source <crc> list=<key> props=<key> icon=<name key, 0: the downloaded songs'> name=<text, UTF-8, to the line's end>
+// The index itself defines each one's list and props, and leaves those songs out of gh6_dlc_songlist and its props, so
+// the game loads, unloads and loads them again as its own. Apply adds the sources to gh_songlist, each with an empty
+// list and empty props until the index is loaded (the game reads a source's list without looking whether it is there),
+// and the rest as the downloaded songs' source has it (its encryption_type, without which their audio does not play).
 #pragma once
 
 #include <cstdint>
@@ -18,7 +26,12 @@ class ISystemHeap;
 
 namespace song_sources {
 
-// The number of sources changed; 0 without the file, -1 when gh_songlist or guest memory was not there.
+// The downloadable content under its own game's name: the song list makes a heading where the source's text changes, and
+// the disc calls Warriors of Rock's, Guitar Hero 5's and World Tour's downloads all "Downloadable Content", so they were
+// one heading of three games' songs (ghwor.dlc_with_its_game). The number of sources renamed.
+int NameDownloads(uint8_t* base);
+
+// The number of sources changed and added; 0 without the file, -1 when gh_songlist or guest memory was not there.
 int Apply(uint8_t* base, rex::kernel::ISystemHeap* memory);
 
 }  // namespace song_sources

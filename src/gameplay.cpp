@@ -50,7 +50,7 @@ constexpr uint32_t kSustaining = 0x181E0;  // the player's frets sustaining
 constexpr uint32_t kFrets[5] = {0x1, 0x10, 0x100, 0x1000, 0x10000};
 
 int32_t LeniencyMs() {
-  static const int32_t ms = std::clamp(ghwor::GetSettings().sustain_leniency_ms.Get(), 0, 500);
+  const int32_t ms = std::clamp(ghwor::GetSettings().sustain_leniency_ms.Get(), 0, 500);
   // Casual, Precise and Custom with the setting off: 5 ms.
   if (ms == 0 && ghwor::hit_engine::StrictRules()) return 5;
   return ms;
@@ -193,6 +193,7 @@ void GHWoRFrontEndHitHook(PPCRegister& r17, PPCRegister& r27, PPCRegister& f29, 
 // [[midasm_hook]] 0x82180ED8 (sub_82180BA0, a note missed: the last hit set to 0), r27 = the player.
 void GHWoRFrontEndMissHook(PPCRegister& r27) {
   Disarm(r27.u32);
+  ghwor::hit_engine::OnNoteMissed(r27.u32);
   ghwor::hit_engine::OnMiss(r27.u32);
 }
 

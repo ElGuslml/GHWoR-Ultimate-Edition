@@ -51,6 +51,7 @@ set(GHWOR_HOST_SOURCES
     src/framerate.cpp
     src/game_memory.cpp
     src/gameplay.cpp
+    src/gem_colors.cpp
     src/guest_qb.cpp
     src/highway_effects.cpp
     src/hit_engine.cpp
@@ -67,26 +68,38 @@ set(GHWOR_HOST_SOURCES
     src/ingame_menu.cpp
     src/matchmaking.cpp
     src/missing_textures.cpp
+    src/crowd_picture.cpp
     src/mods.cpp
     src/native_x_renderer_ghwor.cpp
     src/note_effects.cpp
     src/online_text.cpp
     src/options.cpp
+    src/player_choices.cpp
+    src/player_gem_colors.cpp
+    src/player_slots.cpp
     src/players.cpp
     src/qb_script.cpp
     src/quit_prompt.cpp
     src/screen_fx.cpp
+    src/settings_menu.cpp
     src/script_globals.cpp
     src/script_pools.cpp
     src/settings.cpp
     src/song_clock.cpp
     src/song_lists.cpp
+    src/phone_page.cpp
+    src/song_manager.cpp
+    src/timing_report.cpp
+    src/web_settings.cpp
+    src/phone_server.cpp
     src/song_search.cpp
     src/custom_settings.cpp
     src/venues.cpp
     src/streamer.cpp
     src/song_sort.cpp
     src/song_sources.cpp
+    src/song_duplicates.cpp
+    src/song_start_trace.cpp
     src/song_sync.cpp
     src/split_render.cpp
     src/star_power_reverb.cpp
@@ -125,19 +138,51 @@ if(PS5)
     rexglue_setup_host_library(native_x_renderer)
     target_sources(ghwor PRIVATE src/ps5/ps5_title.cpp src/ps5/ps5_libc.cpp
         src/ps5/ps5_audio_log.cpp src/ps5/ps5_keyboard.cpp
-        src/ps5/ps5_profile_log.cpp)
+        src/ps5/ps5_profile_log.cpp src/ps5/ps5_submit.cpp src/ps5/ps5_video_out.cpp)
     target_include_directories(ghwor PRIVATE "${REXSDK_DIR}/thirdparty/sdl3/include")
     # The player's own songs: the launcher's audio reader, with a few C runtime names mapped. The launcher itself is
     # Windows only.
     include("${CMAKE_CURRENT_SOURCE_DIR}/recomp_launcher/RecompLauncher.cmake")
     recomp_launcher_audio()
-    set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/recomp_launcher/guitar_hero/audio_file.cpp" PROPERTIES
+    set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/recomp_launcher/modules/guitar_hero/audio_file.cpp" PROPERTIES
         COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/ps5/msvc_stdio.h")
     target_link_libraries(ghwor_common PRIVATE recomp_launcher_audio)
+    # The launcher's importer of Clone Hero songs, for songs added while the game runs (src/song_import.h). Its files need
+    # the import tool's replacements for the Windows functions, so they are a library of their own.
+    set(import_dir "${CMAKE_CURRENT_SOURCE_DIR}/recomp_launcher")
+    file(GLOB import_sources "${import_dir}/modules/guitar_hero/*.cpp")
+    list(FILTER import_sources EXCLUDE REGEX
+        "/page_|character_preview|drum_ai|gh_options|guitar_hero/guitar_hero\\.cpp|guitar_hero/highway\\.cpp|highway_render|highway_scene|gem_profiles|audio_file\\.cpp")
+    add_library(ghwor_song_import STATIC ${import_sources} "${import_dir}/src/services/iso.cpp" "${import_dir}/src/services/dlc.cpp"
+        "${import_dir}/thirdparty/meshoptimizer/simplifier.cpp" "${import_dir}/thirdparty/meshoptimizer/allocator.cpp"
+        ps5/import/compat/windows.cpp src/ps5/song_import.cpp)
+    target_include_directories(ghwor_song_import PRIVATE ps5/import/compat "${import_dir}" "${import_dir}/include" "${import_dir}/src"
+        "${import_dir}/src/core" "${import_dir}/src/services" "${import_dir}/modules/guitar_hero"
+        launcher src res "${import_dir}/thirdparty/stb" "${REXSDK_DIR}/thirdparty/stb"
+        "${import_dir}/thirdparty/meshoptimizer" "${import_dir}/thirdparty/dr_libs" "${import_dir}/thirdparty/opus/include")
+    target_compile_features(ghwor_song_import PRIVATE cxx_std_23)
+    target_compile_options(ghwor_song_import PRIVATE -w "SHELL:-include optional" "SHELL:-include cstring" "SHELL:-include windows.h"
+        "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/src/ps5/import_shim.h")
+    target_compile_definitions(ghwor_song_import PRIVATE qb=import_qb)  # the game has a namespace qb of its own
+    target_link_libraries(ghwor_song_import PRIVATE recomp_launcher_audio)
+    target_link_libraries(ghwor_common PRIVATE ghwor_song_import)
+    # The launcher's settings inside the game (src/settings_menu.cpp): its tables of options and its texts.
+    add_library(ghwor_launcher_texts STATIC launcher/game.cpp "${import_dir}/src/core/texts.cpp")
+    target_include_directories(ghwor_launcher_texts PRIVATE ps5/import/compat launcher "${import_dir}/include"
+        "${import_dir}/src/core" src res)
+    target_compile_features(ghwor_launcher_texts PRIVATE cxx_std_23)
+    target_compile_options(ghwor_launcher_texts PRIVATE -w)
+    set_source_files_properties(launcher/game.cpp src/settings_menu.cpp PROPERTIES
+        COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/src/ps5/launcher_env.h")
+    set_source_files_properties(src/settings_menu.cpp PROPERTIES INCLUDE_DIRECTORIES
+        "${CMAKE_CURRENT_SOURCE_DIR}/launcher;${import_dir}/include;${import_dir}/src/core;${CMAKE_CURRENT_SOURCE_DIR}/res")
+    target_link_libraries(ghwor_common PRIVATE ghwor_launcher_texts)
 else()
     add_subdirectory(native_x_renderer)
 endif()
 target_link_libraries(ghwor_common PRIVATE native_x_renderer)
+# The hash NativeXRenderer knows a texture by (src/highway_images.cpp).
+target_link_libraries(ghwor_common PRIVATE xxHash::xxhash)
 target_link_libraries(ghwor PRIVATE native_x_renderer)
 # NVIDIA's DLSS runtime next to the executable.
 if(NOT PS5)
@@ -167,6 +212,8 @@ endif()
 # The launcher inside GHWoRRecomp.exe too: the program opens it, and Play starts the game (--gxnova_play starts the game
 # at once; src/main.cpp, the launcher's gxnova.h). OFF: GHWoRRecomp.exe is the game alone.
 option(GHWOR_LAUNCHER_IN_GAME "GHWoRRecomp.exe opens the launcher" ON)
+# The notes' colour profiles are the launcher's too (src/gem_colors.cpp; gem_color_profile.h).
+target_include_directories(ghwor_common PRIVATE "${RECOMP_LAUNCHER_DIR}/include")
 if(WIN32)
     include("${RECOMP_LAUNCHER_DIR}/RecompLauncher.cmake")
     set(GHWOR_IN_GAME "")
@@ -185,6 +232,15 @@ if(WIN32)
     # The game reads which of the launchers' profiles it runs with (src/startup.cpp, ConfigureProfile).
     recomp_launcher_add_profiles(ghwor_common SDK_DIR "${REXSDK_DIR}")
     target_compile_definitions(ghwor_common PRIVATE GHWOR_WITH_PROFILES=1)
+    # The launcher's settings inside the game (src/settings_menu.cpp): its tables of options (launcher/game.h) and its
+    # texts, the same files compiled into the game too.
+    add_library(ghwor_launcher_texts STATIC launcher/game.cpp "${RECOMP_LAUNCHER_DIR}/src/core/texts.cpp")
+    target_include_directories(ghwor_launcher_texts PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/launcher"
+        ${RECOMP_LAUNCHER_INCLUDE_DIRS} "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/res")
+    target_compile_features(ghwor_launcher_texts PRIVATE cxx_std_23)
+    set_source_files_properties(src/settings_menu.cpp PROPERTIES INCLUDE_DIRECTORIES
+        "${CMAKE_CURRENT_SOURCE_DIR}/launcher;${RECOMP_LAUNCHER_INCLUDE_DIRS};${CMAKE_CURRENT_SOURCE_DIR}/res")
+    target_link_libraries(ghwor_common PRIVATE ghwor_launcher_texts)
     # The audio files of the player's own songs (src/clonehero_audio.cpp; the launcher's audio_file.h).
     recomp_launcher_audio()
     target_link_libraries(ghwor_common PRIVATE recomp_launcher_audio)

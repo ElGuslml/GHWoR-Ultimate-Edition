@@ -17,6 +17,7 @@
 
 #include <native_x_renderer/native_x_renderer.h>
 
+#include "phone_page.h"
 #include "streamer.h"
 #include "generated/default/ghwor_init.h"
 
@@ -31,8 +32,10 @@
 #include "native_x_renderer_ghwor.h"
 #include "ingame_menu.h"
 #include "options.h"
+#include "player_slots.h"
 #include "project.h"
 #include "quit_prompt.h"
+#include "settings_menu.h"
 #include "settings.h"
 #include "startup.h"
 #include "widescreen.h"
@@ -110,6 +113,10 @@ class GhworApp : public rex::app::TitleApp {
     // (src/ingame_menu.cpp). The SDK's dialogs in this game's accent (the launcher's palette).
     GetUI().GetStyle().dialog.accent = rex::ui::Color::FromRGB8(0xF26B3A);
     ghwor::ingame_menu::Register(GetUI(), ghwor::OptionsPath());
+    // The launcher's settings in the game: START + BACK held, F1, Options (src/settings_menu.cpp).
+    ghwor::settings_menu::Register(GetUI());
+    // The other players join at the bottom of the main menu (src/player_slots.cpp).
+    ghwor::player_slots::Register(GetUI());
     // The keyboard as a guitar and the controllers' layouts, before the guest starts: the hooks ask the input system
     // (src/keyboard.cpp, src/controller_layout.cpp, src/players.cpp).
     ghwor::InitializeKeyboard(GetInput());
@@ -136,6 +143,7 @@ class GhworApp : public rex::app::TitleApp {
   // is title.game_root, as without it.
   rex::Result<std::shared_ptr<rex::filesystem::IFileSystemProvider>> CreateGameSource() override {
     std::vector<rex::filesystem::MountSource> overlays;
+    ghwor::phone_page::BeforeLibrary();
     if (std::shared_ptr<rex::filesystem::IFileSystemProvider> library = clonehero_songs::CreateProvider()) {
       overlays.push_back({{}, std::move(library)});
     }
@@ -150,6 +158,7 @@ class GhworApp : public rex::app::TitleApp {
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
     REX_TRY_VOID(rex::app::TitleApp::OnTitleLaunch(title));
     ghwor::achievements_mirror::Watch(title);
+    ghwor::phone_page::Start();  // the page for a phone (src/phone_page.cpp)
     ghwor::streamer::Start();  // the streamer mode's file emptied (src/streamer.cpp)
     return rex::Ok();
   }

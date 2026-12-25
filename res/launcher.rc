@@ -46,7 +46,7 @@ BEGIN
       VALUE "ProductName", "GHWoR: Ultimate Edition"
       VALUE "ProductVersion", RECOMP_VERSION_STR
       VALUE "OriginalFilename", "GH Warriors of Rock Launcher.exe"
-      VALUE "LegalCopyright", "GHWoR: Ultimate Edition code: MIT License."
+      VALUE "LegalCopyright", "GHWoR: Ultimate Edition code: GPL 3.0."
     END
   END
   BLOCK "VarFileInfo"

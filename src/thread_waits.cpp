@@ -42,6 +42,7 @@
 
 #include "settings.h"
 #include <rex/ppc/context.h>
+#include <rex/frame_trace.h>
 #include <rex/kernel/object/event_object.h>
 #include <rex/kernel/object/kernel_thread.h>
 #include <rex/kernel/object/object_table.h>
@@ -300,6 +301,7 @@ void VblankWait(Vblank& state, int index, uint64_t counter, uint64_t target) {
   if (counter >= target) {
     return;
   }
+  const rex::frame_trace::WaitScope trace_wait(index == 0 ? rex::frame_trace::kSwap : rex::frame_trace::kBlank);
   // Once the callback's hook has signaled the counter: until its next advance (a few milliseconds at most; the timeout
   // only in case an advance came some other way).
   if (Smart() && CounterEvent(index) && g_counter_signaled[index].load(std::memory_order_relaxed)) {
@@ -368,6 +370,7 @@ void GHWoRJobGroupWaitHook(PPCRegister& r31, PPCRegister& r30) {
     return;
   }
   StopIfPending();
+  const rex::frame_trace::WaitScope trace_wait(rex::frame_trace::kJobs);
   const Clock::time_point start = Clock::now();
   while (LoadWord(base, first_address) == first && LoadWord(base, second_address) == second &&
          Clock::now() - start < 20us) {
@@ -379,6 +382,7 @@ void GHWoRJobGroupWaitHook(PPCRegister& r31, PPCRegister& r30) {
 // field the loop waits on (0 = go on).
 void GHWoRFrameWaitHook(PPCRegister& r3) {
   if (r3.u32 != 0) {
+    const rex::frame_trace::WaitScope trace_wait(rex::frame_trace::kFrame);
     SpinOrSleep(t_frame_wait);
   }
 }
@@ -387,6 +391,7 @@ void GHWoRFrameWaitHook(PPCRegister& r3) {
 // "cmplw cr6,r11,r10", r11 and r10 = the frame counters (go on once they differ).
 void GHWoRRenderWaitHook(PPCRegister& r11, PPCRegister& r10) {
   if (r11.u32 == r10.u32) {
+    const rex::frame_trace::WaitScope trace_wait(rex::frame_trace::kFrame);
     SpinOrSleep(t_render_wait);
   }
 }
@@ -408,4 +413,7 @@ void GHWoRSwapSignalHook() { SignalCounter(0); }
 void GHWoRVblankSignalHook() { SignalCounter(1); }
 
 // [[midasm_hook]] at the entry of sub_822D5D60: a check of a D3D wait for the GPU whose condition is still false.
-void GHWoRGpuWaitHook() { SpinOrSleep(t_gpu_wait); }
+void GHWoRGpuWaitHook() {
+  const rex::frame_trace::WaitScope trace_wait(rex::frame_trace::kGpu);
+  SpinOrSleep(t_gpu_wait);
+}

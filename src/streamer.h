@@ -2,7 +2,13 @@
 // (docs/technical/streamer-mode.md, local_docs/180).
 #pragma once
 
+#include <cstdint>
+#include <string>
+
 namespace ghwor::streamer {
+
+// A struct component's text as UTF-8: a string, a localized text or a number (0: none). The game's thread.
+std::string TextOf(const uint8_t* base, uint32_t component);
 
 // The game started: the file emptied (a song of the last session is not shown). OnTitleLaunch.
 void Start();

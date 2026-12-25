@@ -27,6 +27,15 @@ extern "C" {
 extern const char __ehdr_start[] __attribute__((weak, visibility("hidden")));
 // The read only data after the code: the title's linker layout has no etext.
 extern const char __eh_frame_hdr_start[] __attribute__((weak));
+// The Vulkan driver's (radv_ps5_winsys_public.h).
+void radv_ps5_winsys_heap_usage(uint64_t* pool, uint64_t* available, uint64_t* driver) __attribute__((weak));
+// The payload SDK's platform layer (ps5platform/memory.h and libc.h).
+struct ps5_memory_stats {
+  uint64_t total_bytes, free_bytes, largest_bytes, flexible_bytes;
+  unsigned free_ranges;
+};
+bool ps5_memory_query(ps5_memory_stats* stats);
+void ps5_thread_stacks(unsigned* live, unsigned* cached);
 }
 
 namespace {
@@ -220,6 +229,27 @@ void Run() {
                             double(ns) * 100.0 / elapsed, static_cast<unsigned long long>(count));
     }
     std::fprintf(stderr, "%s\n", line);
+
+    // Compiled during play, after the stored ones. "waited" is the renderer's own thread: only those hold a frame up.
+    std::fprintf(stderr, "[profile] new pipelines %u, longest %.1f ms; waited for %u, longest %.1f ms\n",
+                 profile::g_new_pipelines.exchange(0), double(profile::g_longest_new_pipeline_ns.exchange(0)) / 1e6,
+                 profile::g_new_pipelines_waited.exchange(0),
+                 double(profile::g_longest_waited_pipeline_ns.exchange(0)) / 1e6);
+    if (radv_ps5_winsys_heap_usage) {
+      uint64_t pool = 0, available = 0, driver = 0;
+      radv_ps5_winsys_heap_usage(&pool, &available, &driver);
+      std::fprintf(stderr, "[profile] memory: the graphics driver holds %llu MiB, %llu of %llu MiB are free\n",
+                   static_cast<unsigned long long>(driver >> 20), static_cast<unsigned long long>(available >> 20),
+                   static_cast<unsigned long long>(pool >> 20));
+    }
+    if (ps5_memory_stats stats{}; ps5_memory_query(&stats)) {
+      unsigned live = 0, cached = 0;
+      ps5_thread_stacks(&live, &cached);
+      std::fprintf(stderr, "[profile] pools: direct %llu MiB free, largest %llu; flexible %llu MiB free; stacks %u live, %u kept\n",
+                   static_cast<unsigned long long>(stats.free_bytes >> 20),
+                   static_cast<unsigned long long>(stats.largest_bytes >> 20),
+                   static_cast<unsigned long long>(stats.flexible_bytes >> 20), live, cached);
+    }
 
     std::vector<std::pair<double, std::string>> busy;
     if (sampling) {

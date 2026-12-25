@@ -17,6 +17,7 @@
 // ghwor_imported_characters = false: our archives are not registered (the game as it ships).
 
 #include "settings.h"
+#include "phone_page.h"
 #include <rex/filesystem/file_system.h>
 #include <rex/ppc/hook.h>
 #include <rex/logging/log_category.h>
@@ -50,14 +51,19 @@
 #include <vector>
 
 #include "clonehero_songs.h"
+#include "gem_colors.h"
 #include "guest_qb.h"
 #include "imported_edits.h"
 #include "imported_scripts.h"
+#include "player_gem_colors.h"
 #include "imported_venues.h"
+#include "player_slots.h"
+#include "settings_menu.h"
 #include "qb_script.h"
 #include "song_sources.h"
 #include "custom_settings.h"
 #include "venues.h"
+#include "web_settings.h"
 
 
 
@@ -2069,10 +2075,15 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
   for (const qb::Script& s : scripts) need += 12 + ((uint32_t(s.body.size()) + 3) & ~3u) + 20;
   need += 6 * 20 + 16;  // ghwor_jump_source, _page, _from, _to, _depth, _stack
-  need += 7 * 20;       // ghwor_menu_hide, _action, _paused, _lyrics_x, _y, _scale, ghwor_lyrics_highway_id
+  need += 8 * 20;  // ghwor_menu_hide, _action, _paused, _lyrics_x, _y, _scale, ghwor_lyrics_highway_id, ghwor_music_started
+  need += 20 + 16;  // ghwor_venue_bag, an empty struct
   need += 4 * 20 + 8 + 12 * 16 + 2048;  // the search's globals and texts (SongSearchTexts)
   need += custom_settings::GlobalsBytes();  // Custom Settings (src/custom_settings.cpp)
   need += wor_venues::GlobalsBytes();       // the game's venues switched off (src/venues.cpp)
+  need += 6 * 20;                           // ghwor_start_1 to _6 (src/phone_page.cpp)
+  need += 5 * 20;                           // ghwor_phone_fresh, _random_draws, _stage_each_song, _stage_auto, _all_stages
+  need += ghwor::player_slots::GlobalsBytes();  // the main menu's players (src/player_slots.cpp)
+  need += ghwor::settings_menu::GlobalsBytes();  // the item of Options (src/settings_menu.cpp)
   const uint32_t block = memory->SystemHeapAlloc(need);
   if (!block) return 0;
   Arena arena(base, block, need);
@@ -2096,6 +2107,16 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
       !SetGlobal(base, arena, QbKey("ghwor_lyrics_highway_id"), kTypeName, QbKey("none"))) {
     REXLOG_WARN("[ingame menu] ghwor_menu_hide not made: the pause stays shown under the panel");
   }
+  // The song's music started (start_gem_scroller makes it 0, begin_song_after_intro 1 at SongAudioPlay): the lyrics'
+  // display is made hidden before it (src/imported_scripts.cpp, PatchLyricsSize). 1 until a song starts.
+  if (!SetGlobal(base, arena, QbKey("ghwor_music_started"), kTypeInteger, 1)) {
+    REXLOG_WARN("[lyrics] ghwor_music_started not made: the lyrics show from the song's intro");
+  }
+  // The random venue's round (our ghwor_venue_draw_*, local_docs/191): the venues drawn since every one last had its
+  // turn, {<LevelZones key> = 1}.
+  if (!SetGlobal(base, arena, QbKey("ghwor_venue_bag"), kTypeStruct, StructBuilder(base, arena).address())) {
+    REXLOG_WARN("[venues] ghwor_venue_bag not made: the random venue draws as the game does");
+  }
   // The song list's search (src/song_search.cpp; our ghwor_song_search_*): its state and its texts in the game's
   // language.
   {
@@ -2111,10 +2132,39 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
       REXLOG_WARN("[song search] the search's globals not made");
     }
   }
+  // The phone page (src/phone_page.cpp; our ghwor_phone_watch): whether it is open, its line on the TV, the song asked for.
+  {
+    const std::string address = ghwor::phone_page::Address();
+    const std::string line = address.empty() ? "" : "Phone: http://" + address + "   PIN " + ghwor::phone_page::Pin();
+    if (!SetGlobal(base, arena, QbKey("ghwor_phone_on"), kTypeInteger, address.empty() ? 0 : 1) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_text"), kTypeWideString, GuestWideString(base, arena, line)) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_song"), kTypeName, QbKey("none")) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_next"), kTypeName, QbKey("none")) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_current"), kTypeName, QbKey("none")) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_queue"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_fresh"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_random_draws"), kTypeInteger, 1) ||
+        !SetGlobal(base, arena, QbKey("ghwor_stage_each_song"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_start_1"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_start_2"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_start_3"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_start_4"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_start_5"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_start_6"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_all_stages"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("ghwor_stage_auto"), kTypeName, QbKey("none")) ||
+        !SetGlobal(base, arena, QbKey("ghwor_phone_started"), kTypeInteger, 0)) {
+      REXLOG_WARN("[phone page] its globals not made: the phone cannot start a song");
+    }
+  }
   // "Custom Settings" in the song's options (src/custom_settings.cpp; our ghwor_cs_*).
   custom_settings::SetGlobals(base, arena);
   // The game's own venues switched off in the launcher (src/venues.cpp; our is_venue_unlocked).
   wor_venues::SetGlobals(base, arena);
+  // The players who joined on the main menu (src/player_slots.cpp; our ghwor_slots_*).
+  ghwor::player_slots::SetGlobals(base, arena);
+  // The launcher's settings in the game's Options (src/settings_menu.cpp; our ghwor_open_settings).
+  ghwor::settings_menu::SetGlobals(base, arena);
   {
     std::vector<uint32_t> strings;
     for (const std::string& m : manifests) strings.push_back(GuestString(base, arena, m));
@@ -2275,6 +2325,10 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   }
   // The names and icons the downloadable content gives the disc's sources (src/song_sources.cpp).
   song_sources::Apply(base, SystemHeap());
+  song_sources::NameDownloads(base);
+  // The notes' colours (src/gem_colors.cpp): the game makes its materials from the scripts' sets after this.
+  ghwor::gem_colors::Apply(base);
+  ghwor::player_gem_colors::Prepare(base);
   std::vector<std::string> present;
   if (ghwor::GetSettings().imported_characters.Get()) {
     for (const char* name : kOurArchives) {
@@ -2356,6 +2410,26 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
     if (c.section == "global") instrument_globals.push_back(c);
     if (c.section == "song") songs.push_back(c);
     if (c.section == "song_prop") song_props.push_back(c);
+  }
+  // For the web page's switches, before the switched-off ones leave. A look that only its songs play goes with its look.
+  {
+    const auto items = [](const std::vector<Character>& from) {
+      std::vector<ghwor::web_settings::Item> out;
+      for (const Character& c : from) {
+        if (c.Get("id").empty() || !c.Get("look_of").empty()) continue;
+        std::string game = c.Get("game");
+        for (const auto& [id, text] : kGames) {
+          if (game == id) { game = text; break; }
+        }
+        out.push_back({c.Get("id"), c.Get("name").empty() ? c.Get("id") : c.Get("name"), std::move(game)});
+      }
+      return out;
+    };
+    std::vector<Character> looks;
+    std::copy_if(characters.begin(), characters.end(), std::back_inserter(looks),
+                 [](const Character& c) { return c.section == "character"; });
+    ghwor::web_settings::SetItems("ghwor.imported_characters_off", items(looks));
+    ghwor::web_settings::SetItems("ghwor.imported_instruments_off", items(instrument_presets));
   }
   // The presets the player switched off in the launcher (imported_instruments_off): not added (their parts stay,
   // unseen: no preset names them).

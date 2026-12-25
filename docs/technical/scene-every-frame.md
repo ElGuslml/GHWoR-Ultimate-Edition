@@ -31,3 +31,19 @@ most, ~5 us a draw) of the 6.25 ms a frame at 160 FPS: 11 of 31 ten-second stret
 more than the heaviest stretch took (not measured at 120). The launcher's help and the players' README say so.
 
 **Off:** the launcher's switch, or `ghwor_scene_every_frame = false` in `ghwor.toml` (the default).
+
+## The band moved in steps
+
+**Status: built, not yet judged in the game; its cost on the processor is not measured.**
+
+**Symptom.** With the option on, the band's members moved in steps while the camera and the venue moved evenly, most
+visible on a member close to the camera.
+
+**Cause.** The game poses two of the four members in the even frames and two in the odd ones (`create_band_member`:
+`only_animate_on_frames`, read each frame by `sub_8245E828`). With the scene drawn once in two frames, every image has a new
+pose. Drawn in every frame, each member moved every second image: 80 times a second at 160 FPS, 30 at 60.
+
+**Fix.** `GHWoRBandPoseHook` (`src/split_render.cpp`, `0x8245E934`): with the option on, even and odd count as every frame. The
+animations keep their speed: their clock already ran in every frame. The band's poses and cloth are worked out twice as often.
+
+**Turn it off.** `ghwor_band_every_frame = false` in `ghwor.toml`. With the venue's option off it does nothing.

@@ -36,13 +36,13 @@ class Settings final : public rex::SettingOwner {
               "game, which never slows one down)");
   // src/clonehero_songs.cpp
   REX_SETTING(bool, clonehero_songs, true,
-              "Clone Hero songs from the player's folders (the launcher's library, <user data>\\clonehero\\"
-              "library.txt): a \"Clone Hero\" source in the song list, the songs' files read where they are. "
-              "false = not loaded");
+              "The player's own songs, Clone Hero's, Rock Band's and World Tour: Definitive Edition's (the launcher's "
+              "library, <user data>\\clonehero\\library.txt): a source each in the song list, the songs' files read "
+              "where they are. false = not loaded");
   // src/clonehero_online.cpp
   REX_SETTING(bool, own_songs_online, true,
-              "With others online, the player's own songs (Clone Hero's, Rock Band's) that every one of them has too "
-              "are offered, matched by their notes; false = none of them, as before");
+              "With others online, the player's own songs (Clone Hero's, Rock Band's, WT:DE's) that every one of them "
+              "has too are offered, matched by their notes; false = none of them, as before");
   // src/debug_menu.cpp
   REX_SETTING(bool, debug_menu, false,
               "The game's own debug menu (Neversoft's): an item in the main menu and the pause menu that opens "
@@ -157,6 +157,11 @@ class Settings final : public rex::SettingOwner {
               "three players (the game's own lyrics-only highway, never switched on in its release)");
   REX_SETTING(i32, lyrics_size, 100,
               "The lyrics' size on screen (ghwor_show_lyrics) in percent of the game's own: 50, 75, 100 or 125");
+  // src/gem_colors.cpp
+  REX_SETTING(std::string, gem_colors, "",
+              "The colours of the notes, the strike line's buttons and their effects: a profile of the GemColors folder "
+              "in the game's user data (\"<name>.toml\", made in the launcher's Customize > Highway), one of the disc's "
+              "own sets (\"<pink>\", \"<pastel>\", ...), or \"\" for the game's. Read at startup");
   // src/highway_images.cpp
   REX_SETTING(std::string, highway_dim, "off",
               "Bright highway pictures darkened toward black, for every picture: \"off\", \"auto\" (only as much "
@@ -298,6 +303,18 @@ class Settings final : public rex::SettingOwner {
               "(load_z_punkstage, ...), separated by |. Gone from the band lobby's venue list, Party Play's pause "
               "menu and every venue the game picks by itself (the start's, the lobby's default, the random ones). "
               "The Quest and a venue another player picks online are not changed");
+  REX_SETTING(bool, all_stages, true,
+              "Every stage of the game open in Quickplay and Party Play, those too that the save has not unlocked "
+              "yet (the save and the Quest are not changed). false = only the unlocked ones, as the game does");
+  REX_SETTING(bool, hide_duplicate_songs, true,
+              "A song that several games, the downloadable content or the player's own songs have is listed once: the "
+              "games' first, then a Guitar Hero III disc's, then Clone Hero's. Nothing is deleted. false = all of them");
+  REX_SETTING(bool, dlc_with_its_game, true,
+              "The downloadable songs in the song list under the game they were sold for (Warriors of Rock, Guitar "
+              "Hero 5, World Tour). false = one heading, \"Downloadable Content\", as the game does");
+  REX_SETTING(bool, stage_each_song, true,
+              "Another stage of the game's own, picked at random, each time that songs are started from the Quickplay "
+              "song list; a stage chosen in the band lobby is kept. false = one stage from start to end, as the game does");
   REX_SETTING(std::string, imported_venues_off, "",
               "The imported venues left out of the game (the launcher's switches): their ids in the "
               "definitions (load_z_vegas, ...), separated by |");
@@ -325,11 +342,29 @@ class Settings final : public rex::SettingOwner {
               "Fixed-size pools built bigger, \"item size:count=new count\" separated by commas (the 204-byte "
               "items hold the songs' metadata: more than about 700 songs in one song index). Empty = as on "
               "the console");
+  // src/phone_page.cpp
+  REX_SETTING(bool, phone_page, false,
+              "A web page for a phone on the home network: search the songs, see the one playing and start one while "
+              "the song list is open. Its address and its PIN show in the song list. Not on Windows");
+  REX_SETTING(int32_t, phone_page_port, 8085, "The phone page's port, 1024 to 65535");
   // src/intro.cpp
   REX_SETTING(bool, skip_intro, false,
               "Shorten the videos at the game's start: the logos (played while the game loads) end as soon as the "
               "game has loaded, and the intro movie after them is not played: the autosave notice and the main "
               "menu right after the loading; false = as on the console");
+  // src/settings_menu.cpp
+  REX_SETTING(bool, settings_menu, true,
+              "The launcher's settings inside the game: START + BACK held for a second (F1 on the keyboard, an item in "
+              "the game's Options) opens a menu over the whole window; a song is paused first. START then reaches the game "
+              "0.12 s later, as it waits for BACK. false = none of it");
+  // src/player_slots.cpp
+  REX_SETTING(bool, player_slots, true,
+              "The players join on the main menu: four places at its bottom, the first the profile's, the next free "
+              "one taken with START on another controller; they come into the band lobby and Party Play with the "
+              "first, who alone drives the main menu; BACK held for a second opens a player's own panel (their hit "
+              "window and highway picture, a guest's name among the launcher's profiles; to leave, the first too, "
+              "whose place and profile the next START takes; the keyboard as another player). false = as on the "
+              "console, on the game's own screens");
   // src/lighting_job.cpp
   REX_SETTING(bool, lighting_job_wait, true,
               "The render thread does not move on to the next scene while the lighting job it queued for this "
@@ -349,6 +384,11 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, crowd, true,
               "The crowd in the venues; false hides it during songs (the game's soundcheck cheat). true = as on "
               "the console");
+  // src/crowd_picture.cpp
+  REX_SETTING(bool, crowd_own_picture, true,
+              "The 2D crowd of an imported stage in a picture of its own when it is larger than the room the game "
+              "reserves (Guitar Hero 5's 1536x1536 against 1536x768: half of it was overwritten). false = in that "
+              "room, as before");
   REX_SETTING(bool, dolby_timing, true,
               "The notes', the input's and the drums' timing with the game's Dolby Digital offsets (-30 ms each) "
               "whatever speakers it is told (audio_speaker_config_from_output): the timing every player had "
@@ -459,8 +499,9 @@ class Settings final : public rex::SettingOwner {
               "at a hitch longer than 10 blanks. false = the game's own sums of the last blanks' intervals");
   // src/song_lists.cpp
   REX_SETTING(bool, song_lists, true,
-              "The song list sorted by source: the player's own songs (Clone Hero, Rock Band) under a row for each "
-              "list, the folder that holds them, and the jump menu's Clone Hero / Rock Band open their lists. "
+              "The song list sorted by source: the player's own songs (Clone Hero, Rock Band, WT:DE) under a row for "
+              "each list, the folder that holds them, and the jump menu's Clone Hero / Rock Band / WT:DE open their "
+              "lists. "
               "false = one row a source, as the game has it");
   // src/song_sort.cpp
   REX_SETTING(bool, songlist_ignore_the, false,
@@ -477,6 +518,10 @@ class Settings final : public rex::SettingOwner {
               "The 3D scene (the venue, the crowd and the band) drawn in every frame: the engine's split render "
               "mode off. false = as on the console: half of the scene in one frame, the other half in the next, "
               "so the scene is drawn at half the frame rate (the note highway and the HUD at the full rate)");
+  REX_SETTING(bool, band_every_frame, true,
+              "With ghwor_scene_every_frame: the band's members take a new pose in every frame, as the venue and the "
+              "camera do. false = the game's own way: two of them in the even frames and two in the odd ones, which "
+              "shows as a stutter when the scene is drawn in every frame");
   // src/star_power_reverb.cpp
   REX_SETTING(bool, star_power_reverb, false,
               "Guitar Hero World Tour's Star Power sound: while a player's Star Power is on, his instrument goes "

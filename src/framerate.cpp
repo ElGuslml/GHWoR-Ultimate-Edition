@@ -21,11 +21,20 @@
 #include "ingame_menu.h"
 #include "framerate.h"
 #include "keyboard.h"
+#include "phone_page.h"
+#include "player_gem_colors.h"
 
 #include <native_x_renderer/native_x_renderer.h>
 #include "settings.h"
+#include "settings_menu.h"
+#include "thread_places.h"
+#include <rex/frame_parts.h>
+#include <rex/frame_trace.h>
+#include <rex/frame_steps.h>
 #include <rex/logging/log_category.h>
+#include <rex/ppc/call.h>
 #include <rex/ppc/context.h>
+#include <rex/kernel/thread_state.h>
 #include <rex/kernel/title_runtime.h>
 
 #include <algorithm>
@@ -33,8 +42,10 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <ctime>
 #include <iterator>
 #include <mutex>
+#include <thread>
 #include <unordered_map>
 
 // src/song_sync.cpp's: begin_song_after_intro (below) runs every frame with it.
@@ -108,6 +119,27 @@ double LastFrameSeconds() {
   return last > 0.0 ? last : FrameSeconds();
 }
 
+// The calling thread's processor time, in nanoseconds.
+uint64_t ThreadProcessorTime() {
+#ifdef _WIN32
+  return 0;
+#else
+  timespec time{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time);
+  return uint64_t(time.tv_sec) * 1000000000ull + uint64_t(time.tv_nsec);
+#endif
+}
+
+// A part's processor time since its last frame, for the log's [parts]. `last` is the calling thread's own.
+void PublishProcessorTime(rex::frame_parts::Part part, uint64_t& last) {
+  if (!rex::frame_parts::Enabled()) {
+    return;
+  }
+  const uint64_t time = ThreadProcessorTime();
+  rex::frame_parts::Publish(part, last && time > last ? time - last : 0);
+  last = time;
+}
+
 // The game's vertical blanks per second scaled to the emulated rate (unchanged at 60 Hz).
 void ScaleVblankRate(PPCRegister& rate) {
   if (!ghwor::GetSettings().frame_rate_fix.Get()) {
@@ -119,12 +151,107 @@ void ScaleVblankRate(PPCRegister& rate) {
   }
 }
 
+// Where the two threads are (src/thread_places.h). Each gives its context and the top of its stack at its own hook; the
+// thread that looks starts with the first frame. What it sees while no player's song is played (the menus, the game's own
+// songs) is kept apart: LogOutside.
+struct Watched {
+  std::atomic<const PPCContext*> context{nullptr};
+  std::atomic<uint32_t> top{0};
+};
+Watched g_watched[2];  // main, render
+std::mutex g_places_mutex;
+ghwor::thread_places::Places g_places[2];          // under g_places_mutex
+ghwor::thread_places::Places g_outside_places[2];  // the same
+rex::frame_trace::Song g_outside_trace;            // only the render thread
+
+uint32_t StackWord(const uint8_t* base, uint32_t address) {
+  return __builtin_bswap32(__atomic_load_n(reinterpret_cast<const uint32_t*>(base + address), __ATOMIC_RELAXED));
+}
+
+const uint8_t* StackBase() {
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  return runtime ? runtime->GetMembase().GetBase() : nullptr;
+}
+
+void LookForPlaces() {
+  while (true) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    const uint8_t* base = StackBase();
+    for (size_t thread = 0; base && thread < 2; ++thread) {
+      const PPCContext* context = g_watched[thread].context.load(std::memory_order_acquire);
+      if (!context) {
+        continue;
+      }
+      const uint32_t lr = uint32_t(__atomic_load_n(&context->lr, __ATOMIC_RELAXED));
+      const uint32_t sp = __atomic_load_n(&context->r1.u32, __ATOMIC_RELAXED);
+      const auto chain = ghwor::thread_places::Walk(lr, sp, g_watched[thread].top.load(std::memory_order_relaxed),
+                                                    [&](uint32_t address) { return StackWord(base, address); });
+      std::lock_guard lock(g_places_mutex);
+      (ghwor::PlayingSong() ? g_places : g_outside_places)[thread].Add(chain);
+    }
+  }
+}
+
+void LogPlaces(const ghwor::thread_places::Places (&places)[2], size_t most, const char* where) {
+  for (size_t thread = 0; thread < 2; ++thread) {
+    for (const std::string& line : places[thread].Lines(thread ? "render" : "main", most)) {
+      REXLOG_INFO("[places] {}{}", where, line);
+    }
+  }
+}
+
+// A frame while no player's song is played: a summary each 7,200 of them. By the render thread.
+void TraceOutside(uint64_t took) {
+  static uint64_t frames = 0;
+  g_outside_trace.Add(rex::frame_trace::Last(), took, uint64_t(1e9 / VblankRate()));
+  if (++frames % 7200) {
+    return;
+  }
+  for (const std::string& line : g_outside_trace.Lines(uint64_t(1e9 / VblankRate()))) {
+    if (!line.starts_with("around")) {
+      REXLOG_INFO("[trace] outside a song, {}", line);
+    }
+  }
+  g_outside_trace = {};
+  ghwor::thread_places::Places places[2];
+  {
+    std::lock_guard lock(g_places_mutex);
+    std::swap(places, g_outside_places);
+  }
+  LogPlaces(places, 12, "outside a song, ");
+}
+
+// By the thread itself, at its frame's end.
+void WatchThisThread(size_t thread) {
+  if (!rex::frame_trace::Enabled() || g_watched[thread].context.load(std::memory_order_relaxed)) {
+    return;
+  }
+  rex::kernel::ThreadState* state = rex::kernel::ThreadState::Get();
+  const PPCContext* context = state ? state->GetContext() : nullptr;
+  const uint8_t* base = StackBase();
+  if (!context || !base || !context->r1.u32) {
+    return;
+  }
+  // In a hook the context's r1 stands the red zone below the function's own (src/hit_engine.cpp's LiveContext).
+  g_watched[thread].top.store(
+      ghwor::thread_places::Top(context->r1.u32 + uint32_t(rex::ppc::kRedZone), [&](uint32_t address) { return StackWord(base, address); }),
+      std::memory_order_relaxed);
+  g_watched[thread].context.store(context, std::memory_order_release);
+  static std::once_flag once;
+  std::call_once(once, [] { std::thread(LookForPlaces).detach(); });
+}
+
 }  // namespace
 
 // [[midasm_hook]] 0x8242C57C (sub_8242C450, the main thread's frame, at its end: "addi r1,r1,128"; GH5's 0x82413BCC
 // in sub_82413AA0). A sample is kept between a 4000th and a 20th of a second: a load that stops the main thread is not
 // a frame.
 void GHWoRMainFrameHook() {
+  static uint64_t last_processor_time = 0;  // only the main thread
+  PublishProcessorTime(rex::frame_parts::kMain, last_processor_time);
+  rex::frame_trace::EndFrame(rex::frame_trace::kMain);
+  WatchThisThread(0);
+  rex::frame_steps::g_paused.store(!ghwor::PlayingSong(), std::memory_order_relaxed);
   static std::chrono::steady_clock::time_point last;  // only the main thread
   const auto now = std::chrono::steady_clock::now();
   if (last != std::chrono::steady_clock::time_point{}) {
@@ -136,8 +263,22 @@ void GHWoRMainFrameHook() {
   last = now;
   // NativeXRenderer's summary line counts a song's frames apart (its D181): a player's log then measures the play.
   native_x_renderer::SetMainActivity(ghwor::PlayingSong());
+  static bool playing = false;  // only the main thread
+  if (ghwor::PlayingSong() != playing) {
+    playing = !playing;
+    if (playing) {
+      ghwor::phone_page::LogStage();
+      // A pause ends in the same song: its sums go on.
+      if (rex::frame_parts::Enabled() && !rex::frame_steps::g_active.load(std::memory_order_relaxed)) {
+        rex::frame_steps::g_steps.Start();
+        rex::frame_steps::g_active.store(true, std::memory_order_relaxed);
+      }
+    }
+  }
   ghwor::ingame_menu::OnMainFrame();
+  ghwor::player_gem_colors::OnMainFrame();
   custom_settings::OnMainFrame();
+  ghwor::settings_menu::OnMainFrame();
 }
 
 // The frames of a song by the vertical blanks each took, for the log: at a fixed rate a frame that misses its blank waits
@@ -157,6 +298,21 @@ struct FrameBlanks {
 };
 std::mutex g_blanks_mutex;
 FrameBlanks g_blanks;
+// The same frames by the work of each part (rex/frame_parts.h): which one made the late frames late. The main thread's
+// and the render thread's are their processor time (the main thread waits in places no hook here sees, and the jobs that
+// other threads do for it are not in it), the renderer's its time less its waits, and the graphics chip's comes from timestamps (the presenter's own pass,
+// the sharpening, is not in it).
+rex::frame_parts::Song g_parts;  // under g_blanks_mutex
+rex::frame_trace::Song g_trace;  // under g_blanks_mutex
+
+void LogParts(const rex::frame_parts::Song& parts, const char* when) {
+  if (!rex::frame_parts::Enabled()) {
+    return;
+  }
+  REXLOG_INFO("[parts] {}, too long is over {:.1f} ms, in time: {}", when, 1000.0 / VblankRate(), parts.Text(false));
+  REXLOG_INFO("[parts] {}, late: {}", when, parts.Text(true));
+}
+
 uint64_t g_last_blank = 0;  // the last frame's count (only the render thread, the hook's caller)
 
 void LogFrameBlanks(const FrameBlanks& blanks, const char* when) {
@@ -175,15 +331,36 @@ void GHWoRFrameBlanksHook(PPCRegister& r3) {
   const uint64_t blank = r3.u64;
   const uint64_t last = g_last_blank;
   g_last_blank = blank;
-  if (last == 0 || blank <= last || VblankRate() >= 1000.0 || !ghwor::PlayingSong()) {
+  static uint64_t last_processor_time = 0;  // only the render thread
+  PublishProcessorTime(rex::frame_parts::kRender, last_processor_time);
+  rex::frame_trace::EndFrame(rex::frame_trace::kRender);
+  WatchThisThread(1);
+  if (last == 0 || blank <= last || VblankRate() >= 1000.0) {
     return;
   }
   const uint64_t took = blank - last;
+  if (!ghwor::PlayingSong()) {
+    if (rex::frame_trace::Enabled()) {
+      TraceOutside(took);
+    }
+    return;
+  }
   FrameBlanks line;
+  rex::frame_parts::Song parts;
   bool log = false;
   {
     std::lock_guard lock(g_blanks_mutex);
     ++g_blanks.frames;
+    if (rex::frame_parts::Enabled()) {
+      rex::frame_parts::Song::Times times;
+      for (size_t part = 0; part < times.size(); ++part) {
+        times[part] = rex::frame_parts::g_last[part].load(std::memory_order_relaxed);
+      }
+      g_parts.Add(times, took >= 2, uint64_t(1e9 / VblankRate()));
+    }
+    if (rex::frame_trace::Enabled()) {
+      g_trace.Add(rex::frame_trace::Last(), took, uint64_t(1e9 / VblankRate()));
+    }
     if (took == 2) {
       ++g_blanks.two;
     } else if (took > 2) {
@@ -192,11 +369,13 @@ void GHWoRFrameBlanksHook(PPCRegister& r3) {
     if (g_blanks.frames >= g_blanks.next_line) {
       g_blanks.next_line += 3000;
       line = g_blanks;
+      parts = g_parts;
       log = true;
     }
   }
   if (log) {
     LogFrameBlanks(line, "the song so far");
+    LogParts(parts, "the song so far");
   }
 }
 
@@ -204,16 +383,38 @@ namespace ghwor {
 
 void FrameBlanksSongEnded() {
   FrameBlanks song;
+  rex::frame_parts::Song parts;
+  rex::frame_trace::Song trace;
   {
     std::lock_guard lock(g_blanks_mutex);
     song = g_blanks;
     g_blanks = {};
+    parts = g_parts;
+    g_parts = {};
+    trace = std::move(g_trace);
+    g_trace = {};
   }
   // The frames after the music's stop still have the players' updates until the results screen: the next of the three
   // hooks (SAP_Unload when the results are left) found about a fifth of a second of them and logged them as another
   // "song". A count under a second's frames is no song (local_docs/71, step 1.0).
   if (song.frames >= uint64_t(VblankRate())) {
     LogFrameBlanks(song, "the song");
+    LogParts(parts, "the song");
+    for (const std::string& line : trace.Lines(uint64_t(1e9 / VblankRate()))) {
+      REXLOG_INFO("[trace] {}", line);
+    }
+    ghwor::thread_places::Places places[2];
+    if (rex::frame_trace::Enabled()) {
+      std::lock_guard places_lock(g_places_mutex);
+      std::swap(places, g_places);
+    }
+    LogPlaces(places, 12, "");
+    // The steps of a frame that cost the graphics chip most (rex/frame_steps.h).
+    if (rex::frame_steps::g_active.exchange(false, std::memory_order_relaxed)) {
+      for (const std::string& line : rex::frame_steps::g_steps.Lines(48)) {
+        REXLOG_INFO("[steps] {}", line);
+      }
+    }
   }
 }
 

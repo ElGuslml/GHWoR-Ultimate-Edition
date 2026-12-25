@@ -7,6 +7,7 @@
 #include <toml++/toml.hpp>
 
 #include <rex/logging/log_category.h>
+#include <rex/translate_trace.h>
 
 #include <algorithm>
 #include <cmath>
@@ -196,6 +197,7 @@ void ApplyDerivedOptions(rex::SettingsRegistry& registry) {
     // Its half, for the same reason. The game's clock is real time, so its speed stays right.
     rate = 59.94;
     Lock(registry, "gpu.vblank_rate", std::to_string(rate));
+    rex::translate_trace::g_budget_ns.store(uint64_t(1e9 / rate), std::memory_order_relaxed);
     REXLOG_INFO("[options] " GAME_FRAME_RATE_CVAR " 60: the emulated vertical blank at {:.2f} Hz", rate);
   }
 #endif
@@ -225,6 +227,7 @@ void ApplyDerivedOptions(rex::SettingsRegistry& registry) {
 #endif
   if (frame_rate > 60) {
     Lock(registry, "gpu.vblank_rate", std::to_string(rate));
+    rex::translate_trace::g_budget_ns.store(uint64_t(1e9 / rate), std::memory_order_relaxed);
     REXLOG_INFO("[options] " GAME_FRAME_RATE_CVAR " {}: the emulated vertical blank at {:.2f} Hz", frame_rate, rate);
     // NativeXRenderer's ambient occlusion (the launcher's row): without a temporal upscaler its noise is the same in
     // every frame; changed every frame (its D187) the eye averages the grain away at a high frame rate (Gustavo at

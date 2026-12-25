@@ -11,7 +11,7 @@ own songs.
 **Fix** (`local_docs/155`):
 - The launcher measures each song's integrated loudness by ITU-R BS.1770-4 (LUFS, the K-weighted and gated measure
   used for broadcast and streaming), over the whole song with every stem summed as the game plays them
-  (`recomp_launcher/guitar_hero/loudness.cpp`).
+  (`recomp_launcher/modules/guitar_hero/loudness.cpp`).
 - The gain brings it to the loudness of WoR's disc songs as the game mixes them (`kTargetLufs`, measured in the game),
   from -30 to +12 dB.
 - When the gain would take the song's true peak over -1 dBTP, a peak limiter keeps it under: its gain envelope is

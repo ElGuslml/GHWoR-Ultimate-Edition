@@ -31,4 +31,5 @@ configure
 cmake --build "$build" --target ghwor_codegen -j "$jobs"
 configure
 cmake --build "$build" --target ghwor -j "$jobs" -- -k 0
+for app in "$build"/dist/*/; do mkdir -p "$app/phone"; cp "$root"/ps5/phone/* "$app/phone/"; done  # the phone page
 echo "title folder: $build/dist"

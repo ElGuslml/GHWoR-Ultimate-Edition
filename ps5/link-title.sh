@@ -54,7 +54,8 @@ if ((${#whole_archives[@]})); then
     whole_archives=(--whole-archive "${whole_archives[@]}" --no-whole-archive)
 fi
 
-archive=$vulkan/.deps/native/radv-release/lib/libvulkan_radeon.ps5.a
+# RADV_ARCHIVE: the driver with ps5/driver's patches (ps5/driver/build.sh). Without it, the driver as published.
+archive=${RADV_ARCHIVE:-$vulkan/.deps/native/radv-release/lib/libvulkan_radeon.ps5.a}
 tool=$vulkan/build/host/ps5-native-tool
 native=$vulkan/tooling/native
 for file in "$archive" "$tool" "$param_template" "$sdk/bin/prospero-lld" "$vulkan/tools/radv-link.sh" \
@@ -70,12 +71,14 @@ cc -std=c++20 -O2 -fno-exceptions -fno-rtti -c "$native/app_crt.cpp" -o "$work/l
 # RADV calls AGC, which the SDK has no stubs for: these name its imports.
 stub() {
     local library=$1 source=$2
-    cc -std=c11 -O2 -fPIC -c "$vulkan/$source" -o "$work/link/obj/${library}_stub.o"
+    cc -std=c11 -O2 -fPIC -c "$source" -o "$work/link/obj/${library}_stub.o"
     "$sdk/bin/prospero-lld" --shared -soname "${library}.prx" \
         -o "$work/link/stubs/${library}.so" "$work/link/obj/${library}_stub.o"
 }
-stub libSceAgc vendor/ps5/sdk/stubs/agc_canary_link_stub.c
-stub libSceAgcDriver vendor/ps5/sdk/stubs/agc_driver_canary_link_stub.c
+stub libSceAgc "$vulkan"/vendor/ps5/sdk/stubs/agc_canary_link_stub.c
+stub libSceAgcDriver "$vulkan"/vendor/ps5/sdk/stubs/agc_driver_canary_link_stub.c
+# Nor of the mouse (a CRKD guitar on dial 9 is a keyboard and a mouse).
+stub libSceMouse "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/stubs/mouse_link_stub.c"
 
 # shellcheck source=/dev/null
 source "$vulkan/tools/radv-link.sh"
@@ -112,6 +115,10 @@ done
 radv_link_flags+=(--wrap=exit --wrap=_exit --wrap=_Exit)
 # The sound output's answers, for klog (src/ps5/ps5_audio_log.cpp).
 radv_link_flags+=(--wrap=sceAudioOutOpen --wrap=sceAudioOutOutput)
+# The display's handle, for the vertical blank that follows the TV (src/ps5/ps5_video_out.cpp).
+radv_link_flags+=(--wrap=sceVideoOutOpen)
+# The command buffers handed over on a thread of their own (src/ps5/ps5_submit.cpp).
+radv_link_flags+=(--wrap=sceAgcDriverSubmitDcb --wrap=sceAgcSuspendPoint)
 if ((${#extra_local[@]})); then
     {
         printf '{\n    local:\n'
@@ -131,7 +138,7 @@ LLVM_CONFIG=${PS5_LINK_LLVM_CONFIG:-/usr/bin/llvm-config-18} "$sdk/bin/prospero-
     -e _start -o "$work/link/llvm-pie.elf" \
     "$work/link/obj/app_crt.o" "${objects[@]}" \
     --start-group "${whole_archives[@]}" "${archives[@]}" --end-group \
-    "$work/link/stubs/libSceAgc.so" "$work/link/stubs/libSceAgcDriver.so" \
+    "$work/link/stubs/libSceAgc.so" "$work/link/stubs/libSceAgcDriver.so" "$work/link/stubs/libSceMouse.so" \
     "${radv_link_inputs[@]}" \
     --as-needed "$sdk"/target/lib/*.so
 
@@ -140,7 +147,7 @@ LLVM_CONFIG=${PS5_LINK_LLVM_CONFIG:-/usr/bin/llvm-config-18} "$sdk/bin/prospero-
 null_imports=$(comm -23 \
     <("$sdk/bin/llvm-nm" -D --undefined-only "$work/link/llvm-pie.elf" |
         awk '$1 == "U" { sub(/@.*/, "", $2); print $2 }' | sort -u) \
-    <(for library in "$sdk"/target/lib/*.so "$work/link/stubs/libSceAgc.so" "$work/link/stubs/libSceAgcDriver.so"; do
+    <(for library in "$sdk"/target/lib/*.so "$work/link/stubs/libSceAgc.so" "$work/link/stubs/libSceAgcDriver.so" "$work/link/stubs/libSceMouse.so"; do
         case ${library##*/} in libkernel_sys.so | libScePosixForWebKit.so) continue ;; esac
         "$sdk/bin/llvm-nm" -D --defined-only "$library" 2>/dev/null | awk '{ print $NF }'
     done | sort -u))
@@ -154,7 +161,7 @@ fi
 
 "$tool" link --in "$work/link/llvm-pie.elf" --out "$work/eboot.elf.new" \
     --stub-dir "$sdk/target/lib" --stub "$work/link/stubs/libSceAgc.so" \
-    --stub "$work/link/stubs/libSceAgcDriver.so" --module-sdk 0x02000009 \
+    --stub "$work/link/stubs/libSceAgcDriver.so" --stub "$work/link/stubs/libSceMouse.so" --module-sdk 0x02000009 \
     --companion-sdk 0x08050001 --file-name eboot.elf
 
 # The title folder.
@@ -202,6 +209,6 @@ cp "$icon" "$app/sce_sys/icon0.png"
 (cd "$vulkan/runtime" && sha256sum --check --strict --quiet libc.prx.sha256)
 cp "$vulkan/runtime/libc.prx" "$app/sce_module/libc.prx"
 mv "$work/eboot.elf.new" "$output"
-radv_revision=$(sed -n 's/^revision: //p' "$(dirname "$(dirname "$archive")")/PROVENANCE.txt" 2>/dev/null || true)
-printf '==> %s: %s (eboot.bin %s bytes; RADV %s)\n' "$title_id" "$app" \
-    "$(stat -c %s "$app/eboot.bin")" "${radv_revision:0:11}"
+printf '==> %s: %s (eboot.bin %s bytes; RADV %s, sha256 %s)\n' "$title_id" "$app" \
+    "$(stat -c %s "$app/eboot.bin")" "${RADV_ARCHIVE:-as published}" \
+    "$(sha256sum "$archive" | cut -c1-16)"
