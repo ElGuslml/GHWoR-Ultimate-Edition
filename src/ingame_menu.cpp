@@ -24,6 +24,7 @@
 #include "mods.h"
 #include "player_choices.h"
 #include "player_gem_colors.h"
+#include "safe_file.h"
 #include "settings.h"
 #include <native_x_renderer/native_x_renderer.h>
 #include <rex/kernel/title_runtime.h>
@@ -262,22 +263,9 @@ void WriteOptions(std::map<std::string, std::string> changed) {
   }
   std::string out;
   for (const std::string& line : lines) out += line + newline;
-  std::filesystem::path temporary = path;
-  temporary += ".tmp";
-  {
-    std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-    file << out;
-    if (!file.flush()) {
-      REXLOG_WARN("[ingame menu] {} not written: the values stay for this session ({})", temporary.string(), summary);
-      return;
-    }
-  }
-  std::error_code error;
-  std::filesystem::rename(temporary, path, error);
-  if (error) {
-    REXLOG_WARN("[ingame menu] {} not replaced ({}): the values stay for this session ({})", path.string(),
-                error.message(), summary);
-    std::filesystem::remove(temporary, error);
+  // Without a previous one: the SDK reads this file, and would not look for it.
+  if (const std::string error = ghwor::safe_file::Replace(path, out, false); !error.empty()) {
+    REXLOG_WARN("[ingame menu] {} not written ({}): the values stay for this session ({})", path.string(), error, summary);
     return;
   }
   REXLOG_INFO("[ingame menu] {}: {}", path.filename().string(), summary);

@@ -25,6 +25,7 @@
 #include "clonehero_scores.h"
 
 #include "guest_qb.h"
+#include "safe_file.h"
 #include "settings.h"
 
 #include <rex/kernel/heap.h>
@@ -40,6 +41,7 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -129,7 +131,7 @@ std::filesystem::path ScoresPath() {
 }
 
 void Read() {
-  std::ifstream in(ScoresPath(), std::ios::binary);
+  std::istringstream in(ghwor::safe_file::Read(ScoresPath()).value_or(std::string()));
   std::map<std::string, uint32_t> by_id;
   for (const auto* ids : {&g_ids, &g_late_ids}) {
     for (const auto& [key, id] : *ids) by_id[id] = key;
@@ -160,13 +162,11 @@ void Read() {
   }
 }
 
-void Write() {
+// False when the drive did not take it: the file is then as it was, and the next result tries again with all of them.
+bool Write() {
   const std::filesystem::path path = ScoresPath();
-  std::error_code ec;
-  std::filesystem::create_directories(path.parent_path(), ec);
-  const std::filesystem::path temp = path.string() + ".new";
+  std::ostringstream out;
   {
-    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
     out << "# The Clone Hero songs' scores (GHWoRRecomp, local_docs/132): their tags as the game sets them.\n";
     std::map<uint32_t, std::string> ids = g_ids;
     ids.insert(g_late_ids.begin(), g_late_ids.end());
@@ -186,8 +186,9 @@ void Write() {
     }
     out << g_others;
   }
-  std::filesystem::rename(temp, path, ec);
-  if (ec) REXLOG_WARN("[clone hero] {} not written: {}", path.string(), ec.message());
+  const std::string error = ghwor::safe_file::Replace(path, out.view(), true);
+  if (!error.empty()) REXLOG_WARN("[clone hero] {} not written: {}", path.string(), error);
+  return error.empty();
 }
 
 // A params struct's int, float and name fields (a struct: +4 its first component; a component: +2 its type, +4 its
@@ -344,7 +345,7 @@ bool GHWoRCloneHeroTagHook(PPCRegister& r3, PPCRegister& r4, PPCRegister& r5, PP
   if (first) return false;
   Record& record = g_records[r4.u32];
   Capture(base, r5.u32, record);
-  Write();
+  if (!Write()) return false;
   const auto id = g_ids.find(r4.u32);
   REXLOG_INFO("[clone hero] {}: its scores kept ({} fields)", id != g_ids.end() ? id->second : g_late_ids[r4.u32],
               record.size());

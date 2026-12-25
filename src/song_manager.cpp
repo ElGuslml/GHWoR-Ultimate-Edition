@@ -28,6 +28,7 @@
 #include <thread>
 #include <vector>
 
+#include "safe_file.h"
 #include "song_import.h"
 
 namespace ghwor::song_manager {
@@ -148,10 +149,9 @@ std::string PlaylistsJson() {
 }
 
 bool WriteMarks(const fs::path& library, const std::set<std::string>& ids) {
-  std::ofstream out(MarksFile(library), std::ios::trunc);
-  for (const std::string& id : ids) out << id << '\n';
-  out.close();
-  return bool(out);
+  std::string text;
+  for (const std::string& id : ids) text += id + '\n';
+  return safe_file::Replace(MarksFile(library), text, false).empty();
 }
 
 // Whether `p` is a file or folder inside `folder`, not the folder itself.
@@ -541,9 +541,8 @@ void Start(const fs::path& songs, const fs::path& library, void (*log)(const std
     g_have = std::move(have);
     for (const song_import::Song& s : g_have.songs) g_at_start.insert(s.id);
     g_removed = ReadMarks(library);
-    if (std::ifstream in(PlaylistsFile(library), std::ios::binary); in) {
-      std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-      if (GoodPlaylists(text)) g_playlists = std::move(text);
+    if (std::optional<std::string> text = safe_file::Read(PlaylistsFile(library)); text && GoodPlaylists(*text)) {
+      g_playlists = std::move(*text);
     }
     // Downloads that the game was closed on before it converted them.
     const auto known = [](const auto& list, const fs::path& p) {
@@ -615,12 +614,10 @@ Reply Handle(std::string_view method, std::string_view path, const std::string& 
     if (!GoodPlaylists(body)) return Bad(400, "playlists");
     std::lock_guard lock(g_mutex);
     if (edit != std::to_string(g_playlists_edit)) return Bad(409, "changed");
-    std::error_code ec;
-    fs::copy_file(PlaylistsFile(g_library), PlaylistsFile(g_library).string() + ".bak", fs::copy_options::overwrite_existing, ec);
-    std::ofstream out(PlaylistsFile(g_library), std::ios::binary | std::ios::trunc);
-    out << body;
-    out.close();
-    if (!out) return Bad(500, "file");
+    if (const std::string error = safe_file::Replace(PlaylistsFile(g_library), body, true); !error.empty()) {
+      Log("[songs] the playlists are not saved: " + error);
+      return Bad(500, "file");
+    }
     g_playlists = body;
     return {200, "{\"edit\":" + std::to_string(++g_playlists_edit) + "}"};
   }
