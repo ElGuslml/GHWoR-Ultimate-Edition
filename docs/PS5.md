@@ -375,10 +375,19 @@ renderer thread was over 8.3 ms (mean 10.8, longest 13.1). The graphics chip sta
 the main thread (4.4) and the render thread (3.2). A smaller picture would not help the renderer thread much. That the wide
 shots of the audience are these groups is the player's word: the log does not hold the camera.
 
+**The renderer thread's steps** (`rex/translate_trace.h`, `gpu.xenos.trace_translate`, off by default, in `ps5-env.txt`
+`REX_GPU_XENOS_TRACE_TRANSLATE=true`): written on 25 December 2026, not built or tried on the console yet. Each moment of the
+thread counts for one step: packets, draw, primitives, textures, targets, pipeline, state, bindings, vertices, upload,
+resolve, swap, record, submit, present. Every 3,600 frames (30 s at 120) it writes four `[translate]` lines: the frames
+counted, the means of the frames in time, those of the frames over one vertical blank, and the longest frame, with draws,
+indices, pipeline changes, resolves, submits and uploaded bytes. It reads the clock about ten times a draw, so its own cost
+has to be measured (compare `[parts]` with it on and off). It works without the other traces.
+Test: `ps5/tests/translate-trace-test.sh`.
+
 Since 25 December 2026, 16:00, the console's `ps5-env.txt` holds `REX_GHWOR_FRAME_RATE=120` only: 120 FPS, 2560x1440, traces
 off. The player: "pretty happy with this build".
-Still to check: the player's word on whammy, star power and timing, a controller connected and removed, the on-screen
-keyboard, and heavy stages.
+The player on the guitar with build 51: whammy, star power and note timing "all felt good".
+Still to check: a controller connected and removed while the game runs, and the on-screen keyboard.
 
 Build 50's caller chains hold one address only: the stack's top was read 1,344 bytes (the hooks' red zone) too low.
 Corrected in build 51. "Without a new one" also counts frames whose update came a moment late (1,015 of 7,200 at the title at
