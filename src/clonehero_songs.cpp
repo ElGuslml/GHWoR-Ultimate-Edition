@@ -107,6 +107,20 @@
 namespace clonehero_songs {
 namespace {
 
+#ifndef _WIN32
+#define _fseeki64 fseeko
+#define _ftelli64 ftello
+#endif
+
+std::FILE* OpenForReading(const std::filesystem::path& path) {
+#ifdef _WIN32
+  return _wfopen(path.c_str(), L"rb");
+#else
+  return std::fopen(path.c_str(), "rb");
+#endif
+}
+
+
 using namespace guest_qb;
 namespace fs = rex::filesystem;
 
@@ -310,7 +324,7 @@ class LibraryProvider final : public fs::IFileSystemProvider {
       if (last) {
         entry.size = size;
         entry.open = [host, size]() -> std::unique_ptr<fs::IFileReader> {
-          std::FILE* file = _wfopen(host.c_str(), L"rb");
+          std::FILE* file = OpenForReading(host);
           if (!file) return nullptr;
           return std::make_unique<HostReader>(file, size);
         };
@@ -338,7 +352,7 @@ class LibraryProvider final : public fs::IFileSystemProvider {
   // key the file is encrypted with). Not opened here, as AddPacked's.
   void AddBank(const std::string& name, const std::filesystem::path& host, uint64_t size, const std::string& encrypted) {
     AddMade("data\\music\\" + name + ".fsb.xen", size, [=]() -> std::unique_ptr<fs::IFileReader> {
-      std::FILE* file = _wfopen(host.c_str(), L"rb");
+      std::FILE* file = OpenForReading(host);
       if (!file) return nullptr;
       _fseeki64(file, 0, SEEK_END);
       if (uint64_t(_ftelli64(file)) != size) {

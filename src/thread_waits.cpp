@@ -49,17 +49,21 @@
 #include <rex/platform/sync.h>
 #include <rex/platform/thread.h>
 
+#if defined(__x86_64__) || defined(_M_X64)
 #include <immintrin.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstring>
 
+#ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <windows.h>
+#endif
 
 
 namespace {
@@ -98,6 +102,15 @@ uint32_t LoadWord(const uint8_t* base, uint32_t address) {
   return __builtin_bswap32(value);
 }
 
+// The processor's spin-wait hint.
+void CpuPause() {
+#if defined(__x86_64__) || defined(_M_X64)
+  _mm_pause();
+#elif defined(__aarch64__) || defined(_M_ARM64)
+  __asm__ __volatile__("yield");
+#endif
+}
+
 // One check of a wait whose condition is still false.
 void SpinOrSleep(WaitState& state) {
   StopIfPending();
@@ -112,7 +125,7 @@ void SpinOrSleep(WaitState& state) {
   state.last = now;
   const int32_t spin_us = std::max(0, ghwor::GetSettings().wait_spin_us.Get());
   if (now - state.start < std::chrono::microseconds(spin_us)) {
-    _mm_pause();
+    CpuPause();
     return;
   }
   // On the timer alone (the old SDK's PreciseSleep): SleepFor would spin its last 250 us.
@@ -125,6 +138,10 @@ thread_local WaitState t_frame_wait;
 thread_local WaitState t_render_wait;
 thread_local WaitState t_vblank_wait;
 thread_local WaitState t_gpu_wait;
+
+// Blocking on host events is Win32 only so far: elsewhere the waits poll (SpinOrSleep and the vertical blank's
+// prediction) and the game's own job pulse runs.
+#ifdef _WIN32
 
 // The job queue's event: sub_825FF208 loads its handle with lwz r3,-7012(r29), r29 = 0x82A80000.
 constexpr uint32_t kJobEventHandle = 0x82A7E49C;
@@ -194,6 +211,8 @@ bool WaitForJob(JobWait& state) {
   return result >= WAIT_OBJECT_0 && result < WAIT_OBJECT_0 + count;
 }
 
+#endif  // _WIN32
+
 // A vertical blank counter's last advance seen while the render thread was checking it closely, the anchor of
 // when the next ones come: the SDK's vblank thread advances it once a period (VblankPeriod), within a millisecond
 // (it checks the time every millisecond). The first version took 1/60 s for any rate: at 120 Hz it slept through
@@ -210,6 +229,7 @@ thread_local Vblank t_vblank[2];
 // Set by the game's callbacks right after they advance the counters: 0 the swap counter (0x8298C1F0, sub_8239FB98),
 // 1 the vertical blank counter (0x8298C1E0, sub_8239FB20). Auto-reset: a waiter that finds one set from an earlier
 // advance checks its counter again and blocks again.
+#ifdef _WIN32
 HANDLE g_counter_event[2] = {CreateEventW(nullptr, FALSE, FALSE, nullptr), CreateEventW(nullptr, FALSE, FALSE, nullptr)};
 std::atomic<bool> g_counter_signaled[2];
 
@@ -217,6 +237,9 @@ void SignalCounter(int index) {
   g_counter_signaled[index].store(true, std::memory_order_relaxed);
   SetEvent(g_counter_event[index]);
 }
+#else
+void SignalCounter(int) {}
+#endif
 
 // How long before the expected advance the long sleep ends, for the vblank thread's millisecond and the sleep's
 // own lateness; checked in slices from there.
@@ -255,6 +278,7 @@ void VblankWait(Vblank& state, int index, uint64_t counter, uint64_t target) {
   if (counter >= target) {
     return;
   }
+#ifdef _WIN32
   // Once the callback's hook has signaled the counter: until its next advance (a few milliseconds at most; the timeout
   // only in case an advance came some other way).
   if (Smart() && g_counter_event[index] && g_counter_signaled[index].load(std::memory_order_relaxed)) {
@@ -262,6 +286,7 @@ void VblankWait(Vblank& state, int index, uint64_t counter, uint64_t target) {
     state.checked = state.wait.last = Clock::now();
     return;
   }
+#endif
   // Predicted only from a recent anchor a few vblanks before the target: one found long ago, or with the counter far
   // ahead of it, says nothing about the next advance. And never more than a period in one sleep.
   const std::chrono::nanoseconds period = Smart() ? VblankPeriod() : std::chrono::nanoseconds(0);
@@ -287,9 +312,11 @@ void VblankWait(Vblank& state, int index, uint64_t counter, uint64_t target) {
 // WaitForSingleObject(event, 0) that follows, once per check of the queue.
 void GHWoRJobWaitHook() {
   StopIfPending();
+#ifdef _WIN32
   if (Smart() && WaitForJob(t_job_event)) {
     return;
   }
+#endif
   SpinOrSleep(t_job_wait);
 }
 
@@ -298,11 +325,15 @@ void GHWoRJobWaitHook() {
 // waiting worker woke for each job, saw the queue not empty (it reads it without the lock) and ran for the lock, and
 // all but one found the job taken and slept again. Here one waiting worker is woken.
 bool GHWoRJobPulseHook() {
+#ifdef _WIN32
   if (!Smart() || !ghwor::GetSettings().job_wake_one.Get() || !JobWakeEvent()) {
     return false;
   }
   SetEvent(JobWakeEvent());
   return true;
+#else
+  return false;
+#endif
 }
 
 // [[midasm_hook]] 0x825510C4 (sub_82551028, the main thread waiting for a job group: while the sum of the group's
@@ -326,7 +357,7 @@ void GHWoRJobGroupWaitHook(PPCRegister& r31, PPCRegister& r30) {
   const Clock::time_point start = Clock::now();
   while (LoadWord(base, first_address) == first && LoadWord(base, second_address) == second &&
          Clock::now() - start < 20us) {
-    _mm_pause();
+    CpuPause();
   }
 }
 
