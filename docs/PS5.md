@@ -357,8 +357,20 @@ the other events.
 
 The stage was another one (Metallic Lab 033F4D5B, before 5BB2A563), so the render thread's and the graphics chip's times do
 not compare directly. The updates a second and the wait that is gone do not depend on it.
-Still to check: the player's word on guitar, whammy, star power and timing, a controller connected and removed, the
-on-screen keyboard, a heavier (imported) stage, and 2560x1440 at 120.
+
+**120 FPS at 2560x1440, build 51** (log `ghwor_062.log`, traces on, two whole songs):
+
+| Song, stage | Frames | Late | Graphics chip | Renderer thread |
+|---|---|---|---|---|
+| "Until The End", CBGB's F78350B7 | 30,886 | 9 | 6.5 ms (longest 7.6) | 6.5 ms (longest 13.6) |
+| `B35727BD`, imported 35FC3023 | 23,406 | 0 | 4.8 ms (longest 5.6) | 5.1 ms (longest 12.7) |
+
+The game updates 119.8 and 119.9 times a second. All 9 late frames waited for the renderer thread, not for the graphics
+chip. (These two columns are the longest of four frames in a row, as all of `[parts]`.) The stage of build 47's slow run at
+this size ("Children Of The Grave", DE9F55F8: graphics chip 14.5 to 17.5 ms) was not among them: it may still be too slow.
+The player on 1280x720: "that felt really smooth".
+Still to check: the player's word on whammy, star power and timing, a controller connected and removed, the on-screen
+keyboard, and heavy stages.
 
 Build 50's caller chains hold one address only: the stack's top was read 1,344 bytes (the hooks' red zone) too low.
 Corrected in build 51. "Without a new one" also counts frames whose update came a moment late (1,015 of 7,200 at the title at
