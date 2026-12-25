@@ -1,0 +1,31 @@
+# Answer to the full audit
+
+The audit: `docs/FULL-AUDIT.md` on branch `codex/full-audit` (`09b1557`). Started on 25 December 2026, branch
+`claude/audit-fixes` in this repository and in `rexglue-sdk`. Rollback point: build 53 (`d49da20`, SDK `58fb0d1a`).
+States: *host-tested* (on the Mac), *linked* (in a build), *console* (seen running there).
+
+| Finding | Verdict | What was done | State |
+|---|---|---|---|
+| 1 Completion poll | **Right.** The driver's own code, stopped between its reads, reports a future submission as finished. Never seen on the console: no log can show it | Marker read first, then the submitted count, which is stored before a submission and only grows. No retry needed. A lag above 4,096 (the most records in flight) is refused | host-tested |
+| 2 Hidden submit error | **Right, milder than said.** Every wait ends with an error after 10 s without progress | The submit thread tells the driver at once (`radv_ps5_device_lost`), waits end with `VK_ERROR_DEVICE_LOST` | host-tested |
+| 3 Flip after a failed wait | **Right.** The part about refused flips already did what is asked: not counted as flipped, its buffer free | An unfinished frame is not shown. No lasting stop: a wait can also fail once after rest mode | host-tested |
+| 4 Scores, playlists | **Right** | `src/safe_file.h`: next to the file, synced, size checked, then renamed. Scores and playlists keep a `.bak` that is read when the file is gone. Also for removed songs, imported edits, settings | host-tested |
+| 4 Native saves | **Does not apply.** The title never imports `XamContentFlush`. It calls `NtFlushBuffersFile` (3 places), which syncs and returns the real result | Nothing | read |
+| 5 Controllers | **Right**, both orders | `event_inbox.h` in the SDK: revision after the event, events taken under the state's lock. No heartbeat: a poller stuck in SDL holds SDL's own lock, a fallback would wait for it too | host-tested |
+| 6 Refused protection | Possible in the code, **never happened**: the warning is in none of 64 logs | Nothing now | read |
+| 7 Build inputs | Partly answered: see below | Driver archive reproducible, its checksum in the link's output | linked |
+| 12, 13 Traces | The zero song in `[stage]`: right | The line no longer names a song. `[translate]` tells an upload's copy, marking and protecting apart | host-tested |
+| Speed 1: skip repeated vertex checks | **Already there**: a hot page's lines are compared once per round (`hot_check_epoch_`, `verified`) | Nothing | read |
+
+## The driver archive is known now
+
+`ps5/driver/` holds the patch and the build script. The archive that the title links was built on the NAS from
+`47e9eb61ee7` with clang 18.1.3 (image `ghwor-ps5-build:1`). An unpatched build there is the same byte for byte (sha256
+`62946eb5…`), so the audited source is the shipped driver. The patched archive differs in 5 of 703 objects (sha256
+`c7be74ba…`, NAS `/share/SSD_Downloads/ghwor-ps5/driver/archive-b054-clang18/`). `archive-b054/` beside it was made with
+the wrong compiler and is not used. `link-title.sh` takes the archive from `RADV_ARCHIVE` and prints its checksum.
+
+## Tests
+
+`sh ps5/tests/<name>-test.sh`: `driver-completion` (the original driver must fail), `submit-queue`, `safe-file`,
+`event-inbox` (the old order must fail), and the five trace tests.
