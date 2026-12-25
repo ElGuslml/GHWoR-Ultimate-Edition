@@ -342,10 +342,23 @@ thread's samples stood in those calls (return addresses 826C3564, 823D0320, 823C
 without a name in `[trace]`. In a song it is not measured with `[places]` yet: that the 11 ms are the same is likely, not
 proven.
 
-Build 51 (eboot CRC32 3441448326, on the NAS, **not installed, not tested**): `Pump` returns at once while the poll thread
+Build 51 (eboot CRC32 3441448326, on the console since 25 December 2026, 15:43): `Pump` returns at once while the poll thread
 runs (`hid.sdl.poll_rate_hz`, 1000 by default). That thread reads the controllers itself and the UI thread's own loop pumps
-the other events. To check on the console: "other" of the main thread at the title (5.7 ms before), guitar and DualSense in
-a song, connecting and removing a controller, the on-screen keyboard, the timing of hits, updates a second in a song.
+the other events.
+
+**Result of build 51** ("Until The End" `0817D9FD`, 120 FPS, 1280x720, the whole song, log `ghwor_061.log`):
+
+| | build 47, same song | build 51 |
+|---|---|---|
+| Frames | 24,510, 22.856 % late | 30,894, **0 late** |
+| Song clock's updates a second | 60.9 | 119.9 |
+| Main thread, time without a name | not measured (11 ms in another song, build 48) | 0.02 ms |
+| Render thread, processor time | 8.3 ms | 2.5 ms |
+
+The stage was another one (Metallic Lab 033F4D5B, before 5BB2A563), so the render thread's and the graphics chip's times do
+not compare directly. The updates a second and the wait that is gone do not depend on it.
+Still to check: the player's word on guitar, whammy, star power and timing, a controller connected and removed, the
+on-screen keyboard, a heavier (imported) stage, and 2560x1440 at 120.
 
 Build 50's caller chains hold one address only: the stack's top was read 1,344 bytes (the hooks' red zone) too low.
 Corrected in build 51. "Without a new one" also counts frames whose update came a moment late (1,015 of 7,200 at the title at
