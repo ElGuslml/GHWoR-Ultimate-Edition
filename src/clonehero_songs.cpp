@@ -213,8 +213,13 @@ std::vector<Song> ReadLibrary(const std::filesystem::path& path) {
       const size_t bar = value.find('|');
       if (bar == std::string::npos) continue;
       const size_t size_bar = value.find('|', bar + 1);
-      const std::u8string host(value.begin() + bar + 1, size_bar == std::string::npos ? value.end() : value.begin() + size_bar);
-      // A path without a drive is beside the library (the launcher's charts\<id>_song.pak.z or .xen).
+      std::u8string host(value.begin() + bar + 1, size_bar == std::string::npos ? value.end() : value.begin() + size_bar);
+      // A path without a drive is beside the library (the launcher's charts\<id>_song.pak.z or .xen). The launcher
+      // writes it with a backslash on every system; elsewhere than on Windows that is no separator. A path from the
+      // root is left as it is: a folder's name may hold a backslash there.
+      if constexpr (std::filesystem::path::preferred_separator == '/') {
+        if (!host.starts_with(u8'/')) std::replace(host.begin(), host.end(), u8'\\', u8'/');
+      }
       Song::File file{value.substr(0, bar), path.parent_path() / std::filesystem::path(host)};
       if (size_bar != std::string::npos) file.packed_size = std::strtoull(value.c_str() + size_bar + 1, nullptr, 10);
       songs.back().files.push_back(std::move(file));
