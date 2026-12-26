@@ -63,6 +63,7 @@
 #include "clonehero_scores.h"
 
 #include "guest_qb.h"
+#include "host_file.h"
 #include "settings.h"
 #include "song_lists.h"
 #include "song_search.h"
@@ -310,7 +311,7 @@ class LibraryProvider final : public fs::IFileSystemProvider {
       if (last) {
         entry.size = size;
         entry.open = [host, size]() -> std::unique_ptr<fs::IFileReader> {
-          std::FILE* file = _wfopen(host.c_str(), L"rb");
+          std::FILE* file = ghwor::OpenHostFile(host);
           if (!file) return nullptr;
           return std::make_unique<HostReader>(file, size);
         };
@@ -338,10 +339,10 @@ class LibraryProvider final : public fs::IFileSystemProvider {
   // key the file is encrypted with). Not opened here, as AddPacked's.
   void AddBank(const std::string& name, const std::filesystem::path& host, uint64_t size, const std::string& encrypted) {
     AddMade("data\\music\\" + name + ".fsb.xen", size, [=]() -> std::unique_ptr<fs::IFileReader> {
-      std::FILE* file = _wfopen(host.c_str(), L"rb");
+      std::FILE* file = ghwor::OpenHostFile(host);
       if (!file) return nullptr;
-      _fseeki64(file, 0, SEEK_END);
-      if (uint64_t(_ftelli64(file)) != size) {
+      ghwor::SeekHostFile(file, 0, SEEK_END);
+      if (uint64_t(ghwor::TellHostFile(file)) != size) {
         const std::u8string path = host.u8string();
         REXLOG_WARN("[clone hero] {}: {} has changed: the launcher must scan the songs again", name,
                     std::string(path.begin(), path.end()));
@@ -445,7 +446,7 @@ class LibraryProvider final : public fs::IFileSystemProvider {
     rex::Result<size_t> Read(std::span<uint8_t> buffer, uint64_t offset) override {
       std::lock_guard lock(mutex_);
       if (offset >= size_) return size_t(0);
-      if (_fseeki64(file_, int64_t(offset), SEEK_SET) != 0) {
+      if (ghwor::SeekHostFile(file_, int64_t(offset), SEEK_SET) != 0) {
         return rex::Err<size_t>(fs::BuildError(fs::FileSystemError::kIO, "seek failed"));
       }
       return std::fread(buffer.data(), 1, buffer.size(), file_);
