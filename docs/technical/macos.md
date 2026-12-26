@@ -5,7 +5,8 @@ Status: experimental. A development build that boots and plays songs on an M1 wi
 ## Differences from Windows
 
 - No launcher and no settings menu inside the game (`src/settings_menu_stub.cpp`).
-- No NativeXRenderer (`src/native_x_renderer_stub.cpp`): the SDK's Vulkan driver draws, through MoltenVK.
+- NativeXRenderer is optional (below). Without it, `src/native_x_renderer_stub.cpp` and the SDK's Vulkan driver
+  draw, through MoltenVK.
 - Thread waits poll instead of blocking on host events (`src/thread_waits.cpp`).
 
 ## Building
@@ -20,9 +21,23 @@ Status: experimental. A development build that boots and plays songs on an M1 wi
 
 `./run-mac.sh` turns the keyboard on, uses light graphics settings and caps the game at 30 FPS.
 
+- `LITE=0`: the crowd, ambient occlusion and vignette back (off by default).
+- `SCALE=1`: NativeXRenderer draws at 720p (by default 0.75, 540p).
 - `REX_FPS_CAP=0`: no cap.
 - `HUD=1`: Apple's Metal performance overlay.
 - `REX_HOIST_UPLOADS=0`: the SDK's earlier upload order, to compare if geometry looks wrong.
+
+## NativeXRenderer
+
+Faster than the SDK's renderer on the M1. Songs, FPS on average (1 % low), without antialiasing: 42 (29) at
+720p, 51 (29) without the crowd, 56 (30) without the crowd at 540p. The SDK's renderer averaged about 33.
+Built apart, and `run-mac.sh` uses it when it is there (`NXR=0` goes back):
+
+    VULKAN_SDK=/opt/homebrew cmake --preset mac-arm64-release -B out/build/mac-arm64-nxr -DGHWOR_MAC_NXR=ON
+    VULKAN_SDK=/opt/homebrew cmake --build out/build/mac-arm64-nxr --target ghwor -j 3
+
+Left to do: a segmentation fault seen once at startup, resizing the window, DLSS, FSR and frame generation
+(Windows only). `REX_FPS_CAP` does not apply to it.
 
 ## Performance
 
