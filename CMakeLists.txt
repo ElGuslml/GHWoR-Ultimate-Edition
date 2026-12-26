@@ -6,6 +6,10 @@
 
 cmake_minimum_required(VERSION 3.25)
 project(ghwor LANGUAGES C CXX)
+# The SDK's and DiligentCore's macOS code is Objective-C(++): enabled here, or their targets cannot be generated.
+if(APPLE)
+    enable_language(OBJC OBJCXX)
+endif()
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -75,7 +79,6 @@ set(GHWOR_HOST_SOURCES
     src/qb_script.cpp
     src/quit_prompt.cpp
     src/screen_fx.cpp
-    src/settings_menu.cpp
     src/script_globals.cpp
     src/script_pools.cpp
     src/settings.cpp
@@ -96,6 +99,12 @@ set(GHWOR_HOST_SOURCES
     src/timer.cpp
     src/widescreen.cpp
 )
+# The settings menu inside the game shows the launcher's options and texts, which are Windows only so far.
+if(WIN32)
+    list(APPEND GHWOR_HOST_SOURCES src/settings_menu.cpp)
+else()
+    list(APPEND GHWOR_HOST_SOURCES src/settings_menu_stub.cpp)
+endif()
 add_library(ghwor_common OBJECT ${GHWOR_HOST_SOURCES})
 rexglue_setup_host_library(ghwor_common)
 # toml++ (the SDK's copy): src/options.cpp reads the launcher's options file key by key.
@@ -116,13 +125,32 @@ target_link_libraries(ghwor PRIVATE ghwor_common)
 # NativeXRenderer: the native renderer, a Xenos graphics driver of its own on SDK 0.13 (native_x_renderer/README.md, its
 # D195), served by a module of this executable and chosen with native_x_renderer.enabled (gpu.driver = native). The
 # game's side: src/native_x_renderer_ghwor.cpp (hooks and profile).
-add_subdirectory(native_x_renderer)
-target_link_libraries(ghwor_common PRIVATE native_x_renderer)
+# macOS: it needs Windows APIs, so only its headers are used, with src/native_x_renderer_stub.cpp, and the SDK's
+# Vulkan driver draws.
+# GHWOR_MAC_NXR builds it anyway (the port in progress).
+option(GHWOR_MAC_NXR "macOS: build NativeXRenderer (experimental, incomplete)" OFF)
+if(APPLE AND NOT GHWOR_MAC_NXR)
+    target_sources(ghwor_common PRIVATE src/native_x_renderer_stub.cpp)
+    target_include_directories(ghwor_common PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/native_x_renderer/include")
+else()
+    add_subdirectory(native_x_renderer)
+    target_link_libraries(ghwor_common PRIVATE native_x_renderer)
+endif()
 # The hash NativeXRenderer knows a texture by (src/highway_images.cpp).
 target_link_libraries(ghwor_common PRIVATE xxHash::xxhash)
-target_link_libraries(ghwor PRIVATE native_x_renderer)
-# NVIDIA's DLSS runtime next to the executable.
-native_x_renderer_copy_runtime(ghwor)
+# The renderer's glslang and SPIR-V libraries, linked into the executable, and the SDK's own copies in its Vulkan
+# driver: macOS binds the two together at run time (weak C++ symbols) and one allocates from the other's pool, so
+# the executable keeps its copies to itself.
+if(APPLE AND GHWOR_MAC_NXR)
+    target_link_options(ghwor PRIVATE "LINKER:-unexported_symbol,*glslang*" "LINKER:-unexported_symbol,*spv*"
+        "LINKER:-unexported_symbol,*spirv_cross*")
+endif()
+
+if(NOT APPLE OR GHWOR_MAC_NXR)
+    target_link_libraries(ghwor PRIVATE native_x_renderer)
+    # NVIDIA's DLSS runtime next to the executable.
+    native_x_renderer_copy_runtime(ghwor)
+endif()
 # The controller mappings the game and its launcher read (res/gamecontrollerdb.txt, GHWoRRecomp issue #19), next to the
 # executable when there is none there yet: a player's or a developer's own edits stay.
 add_custom_command(TARGET ghwor POST_BUILD
@@ -177,6 +205,11 @@ if(WIN32)
         "${CMAKE_CURRENT_SOURCE_DIR}/launcher;${RECOMP_LAUNCHER_INCLUDE_DIRS};${CMAKE_CURRENT_SOURCE_DIR}/res")
     target_link_libraries(ghwor_common PRIVATE ghwor_launcher_texts)
     # The audio files of the player's own songs (src/clonehero_audio.cpp; the launcher's audio_file.h).
+    recomp_launcher_audio()
+    target_link_libraries(ghwor_common PRIVATE recomp_launcher_audio)
+else()
+    # Without the launcher, the game still needs its audio files' reader (src/clonehero_audio.cpp).
+    include("${RECOMP_LAUNCHER_DIR}/RecompLauncher.cmake")
     recomp_launcher_audio()
     target_link_libraries(ghwor_common PRIVATE recomp_launcher_audio)
 endif()
