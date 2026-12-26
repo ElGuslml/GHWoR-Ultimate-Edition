@@ -57,6 +57,7 @@
 #include <vector>
 
 #include "guest_qb.h"
+#include "safe_file.h"
 
 
 namespace imported_edits {
@@ -614,20 +615,7 @@ bool WriteFile() {
     text += "\n[" + e.id + "]\n";
     for (const auto& [part, value] : e.lines) text += part + ' ' + value + '\n';
   }
-  std::error_code ec;
-  std::filesystem::create_directories(g_file.parent_path(), ec);
-  std::filesystem::path temp = g_file;
-  temp += ".tmp";
-  {
-    std::ofstream f(temp, std::ios::binary | std::ios::trunc);
-    if (!f || !f.write(text.data(), std::streamsize(text.size()))) return false;
-  }
-  std::filesystem::rename(temp, g_file, ec);
-  if (ec) {
-    std::filesystem::remove(temp, ec);
-    return false;
-  }
-  return true;
+  return ghwor::safe_file::Replace(g_file, text, false).empty();
 }
 
 // The appearance `built` with an entry's instruments: each line's part taken out, set when it has a value. 0 with

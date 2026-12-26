@@ -62,6 +62,7 @@
 #include "guest_qb.h"
 #include "player_choices.h"
 #include "settings.h"
+#include "timing_report.h"
 
 #include <rex/kernel/thread_state.h>
 #include <rex/kernel/title_runtime.h>
@@ -578,8 +579,49 @@ void OnInputFrame(uint32_t player, uint32_t held, uint32_t last, bool strum) {
   }
 }
 
+namespace {
+
+double GlobalNumber(const uint8_t* base, uint32_t key) {
+  const uint32_t node = guest_qb::GlobalNode(base, key);
+  if (!node) return 0;
+  if (base[node + 2] == guest_qb::kTypeFloat) return LoadF(base, node + 12);
+  return base[node + 2] == guest_qb::kTypeInteger ? double(int32_t(Load32(base, node + 12))) : 0.0;
+}
+
+// Whether the note counts for the Timing page: a person plays, at the song's own speed, and not on the calibration screen
+// (its highway runs through here too).
+bool Timed(const uint8_t* base, uint32_t player) {
+  static const uint32_t kCalibrating = guest_qb::QbKey("calibrate_lag_enabled");
+  return base && !IsBot(base, player) && std::abs(g_frame->speed - 1.0) < 0.01 && GlobalNumber(base, kCalibrating) != 1;
+}
+
+void ReportHit(uint32_t player, bool fretted, double late_ms) {
+  const uint8_t* base = Base();
+  if (!Timed(base, player)) return;
+  const int number = int(Load32(base, player + 4));
+  if (const ShownWindow* window = WindowOf(uint32_t(number))) {
+    // gem_scroller: input_offset = time_input_offset - audio, time_gem_offset_with_lag = time_gem_offset - audio - video.
+    // The game keeps the video lag negative and shows it positive.
+    static const uint32_t kInput = guest_qb::QbKey("time_input_offset"), kGem = guest_qb::QbKey("time_gem_offset"),
+                          kWithLag = guest_qb::QbKey("time_gem_offset_with_lag");
+    const double audio = GlobalNumber(base, kInput) + g_frame->centre_ms - window->input_offset;
+    const double video = GlobalNumber(base, kWithLag) - GlobalNumber(base, kGem) + audio;
+    timing_report::Lags(int(std::lround(audio)), int(std::lround(video)));
+  }
+  timing_report::Hit(number, !fretted, late_ms, int(Load32(base, player + kHeadNote)));
+}
+
+}  // namespace
+
+void OnNoteMissed(uint32_t player) {
+  const uint8_t* base = Base();
+  if (!player || !Timed(base, player)) return;
+  timing_report::Miss(int(Load32(base, player + 4)), int(Load32(base, player + kHeadNote)));
+}
+
 void OnHit(uint32_t player, bool fretted, double note_ms, double reference_ms) {
   if (!player) return;
+  ReportHit(player, fretted, reference_ms - g_frame->lead_ms - note_ms);
   PlayerState& p = StateFor(player);
   p.ghosted = false;
   p.ghosts = 0;

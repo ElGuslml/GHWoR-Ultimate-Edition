@@ -206,8 +206,19 @@ std::optional<uint32_t> ParseFloat(std::string_view s) {
     return v;
   }
   float f = 0;
+#ifdef __PROSPERO__
+  // The console's libc++ has no floating point from_chars. strtof also takes spaces, a plus sign and hexadecimal.
+  const std::string text(s);
+  if (text.empty() || text.find_first_of(" \t\r\n+xX") == 0 || text.find_first_of("xX") != std::string::npos) {
+    return std::nullopt;
+  }
+  char* end = nullptr;
+  f = std::strtof(text.c_str(), &end);
+  if (end != text.c_str() + text.size()) return std::nullopt;
+#else
   auto [p, ec] = std::from_chars(s.data(), s.data() + s.size(), f);
   if (ec != std::errc() || p != s.data() + s.size()) return std::nullopt;
+#endif
   return FloatBits(f);
 }
 

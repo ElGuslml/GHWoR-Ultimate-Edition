@@ -449,14 +449,21 @@ void PatchVenueUnlocked(Text& t) {
            "if StructureContains structure = $ghwor_venues_off <venue>\n"
            "    return struct{false}\n"
            "endif");
-  if (!g_with_imports) return;
-  t.Insert(Need(t.Find(kDebug), kDebug),
+  if (g_with_imports) t.Insert(Need(t.Find(kDebug), kDebug),
            "// Imported venues (src/imported_venues.cpp): unlocked, with no tag in the save; never online with others.\n"
            "if StructureContains structure = $imported_venue_ids <venue>\n"
            "    if imported_online_with_others\n"
            "        return struct{false}\n"
            "    endif\n"
            "    return struct{true}\n"
+           "endif");
+  // Last: the text holds kDebug's own line. A save that has opened two stages gave only those two in Quickplay.
+  t.Insert(Need(t.Find(kDebug), kDebug),
+           "// Every stage of the game open in Quickplay and Party Play (ghwor.all_stages); the save is not changed.\n"
+           "if ( $ghwor_all_stages = 1 )\n"
+           "    if NOT StructureContains structure = ( $LevelZones . <venue> ) debug_only\n"
+           "        return struct{true}\n"
+           "    endif\n"
            "endif");
 }
 
@@ -522,6 +529,7 @@ void PatchVenueMenu(Text& t) {
 // (kVenueDrawScripts, always): the imported venues switched on join them (not online with someone else), a venue with
 // an encore entry once (then its encore stage half the time), and no venue comes twice until every one has had its turn
 // (ghwor_venue_bag; Gustavo, 2026-12-21: "Sí, con la bolsa justa"; local_docs/179 decision 9, local_docs/191).
+void PatchRandomVenue(Text& t);  // the port's: more numbers drawn first
 void PatchVenueDraw(Text& t) {
   constexpr std::string_view kCount = "GetArraySize <unlocked_levels>";
   constexpr std::string_view kChange = "Change current_level = ( <unlocked_levels> [ <random_int> ] )";
@@ -532,6 +540,7 @@ void PatchVenueDraw(Text& t) {
            "// The imported venues too, and the venues not drawn yet this round (local_docs/191).\n"
            "ghwor_venue_draw_candidates levels = <unlocked_levels> allow_current_venue = <allow_current_venue>\n"
            "<unlocked_levels> = <levels>");
+  PatchRandomVenue(t);  // one entry a script: both changes in this one
 }
 
 // --- debug_menu_build_change_venue_menu, its name builder (the debug menu's In Game > Change Venue) ------------------
@@ -858,7 +867,24 @@ void PatchZoneCompare(Text& t) {
 }
 
 // start_gem_scroller: the music not started yet (the lyrics' display waits for it, below), and the zone's compare.
+// How far a song's start comes (src/phone_page.cpp writes each step to the log): a song added while the game runs
+// stopped between its chart and its music (24 December 2026), with nothing in the log.
+std::string StartStep(int step) {
+  return "if ( $ghwor_start_" + std::to_string(step) + " = 1 )\nendif";
+}
+
+void PatchLoadSong(Text& t) {
+  int step = 1;
+  for (const std::string_view line : {"load_songqpak song_name = <song>", "LoadDrumKitAll percussion = 0", "SongAudioInit",
+                                      "cache_song_end_time"}) {
+    t.Insert(Need(t.Find(line, 0, true), line) + 1, StartStep(step++));
+  }
+}
+
 void PatchGemScrollerStart(Text& t) {
+  constexpr std::string_view kLoad = "guitar_support_load_song", kStream = "Change struct{g_start_streamload=1}";
+  t.Insert(Need(t.Find(kLoad, 0, true), kLoad), StartStep(5));
+  t.Insert(Need(t.Find(kStream, 0, true), kStream) + 1, StartStep(6));
   t.Insert(1, "// The music not started yet: the lyrics' display stays hidden until it does (local_docs/191).\n"
               "Change ghwor_music_started = 0");
   if (g_with_imports) PatchZoneCompare(t);
@@ -1696,7 +1722,30 @@ void PatchSearchPanel(Text& t) {
 // exists by then).
 void PatchSongListCreate(Text& t) {
   constexpr std::string_view kMoreInfo = "Change g_songlist_show_more_info = <show_more_info>";
-  t.Insert(Need(t.Find(kMoreInfo), kMoreInfo), "ghwor_song_search_reset");
+  t.Insert(Need(t.Find(kMoreInfo), kMoreInfo),
+           "ghwor_song_search_reset\nif ( $ghwor_phone_on = 1 )\nSpawnScriptNow ghwor_phone_watch\nendif");
+}
+
+// The phone's live queue: our ghwor_phone_song_started and ghwor_phone_queue_sync.
+void PatchPhoneStarted(Text& t) { t.Insert(1, "ghwor_phone_song_started"); }
+void PatchPhoneNext(Text& t) {
+  t.Insert(Need(t.Find("Playlist_SwitchToNextSong"), "Playlist_SwitchToNextSong") + 1, "ghwor_phone_song_started");
+}
+void PatchPhoneQueue(Text& t) { t.Insert(1, "ghwor_phone_queue_sync"); }
+
+void PatchStageShuffle(Text& t) {
+  constexpr std::string_view kAfter = "songlist_deinit_music_store";
+  t.Insert(Need(t.Find(kAfter), kAfter) + 1, "ghwor_stage_shuffle");
+}
+
+// The stage picked at the start stays for the whole session. On the PS5 the same one came at start after start, so a
+// number of draws that the host picks (src/phone_page.cpp) is thrown away first.
+void PatchRandomVenue(Text& t) {
+  constexpr std::string_view kDraw = "Randomize";
+  t.Insert(Need(t.Find(kDraw), kDraw) + 1, R"qb(<ghwor_draws> = ( $ghwor_random_draws )
+begin
+    GetRandomValue a = 0 b = 1000 integer name = ghwor_draw
+repeat <ghwor_draws>)qb");
 }
 
 // --- Custom Settings (src/custom_settings.cpp, local_docs/174; our scripts ghwor_cs_* in kCustomSettingsScripts) ----
@@ -2089,6 +2138,7 @@ constexpr Patcher kPatchers[] = {
     {"Default_Kit_anims", PatchDefaultKitAnims, true},
     {"Downloads_EnumContent", PatchDownloadsEnum, true},
     {"is_song_downloaded", PatchSongDownloaded, true},
+    {"guitar_support_load_song", PatchLoadSong, true},
     {"guitar_support_init_players", PatchInitPlayers, true},
     {"create_main_menu_elements", PatchMainMenu, true},
     {"create_visualizer", PatchCreateVisualizer},
@@ -2112,6 +2162,13 @@ constexpr Patcher kPatchers[] = {
     {"songlist_create_default_user_control_helpers", PatchSongListHelpers, true},
     {"songlist_options_setup_menu", PatchOptionsSetup, true},
     {"songlist_create", PatchSongListCreate, true},
+    // The phone's live queue (src/phone_page.cpp).
+    {"quickplay_song_started", PatchPhoneStarted, true},          // the first song only
+    {"quickplay_set_new_song_in_gig_list", PatchPhoneNext, true},  // each one after it
+    {"GuitarEvent_SongWon_Spawned", PatchPhoneQueue, true},
+    {"GuitarEvent_SongFailed_Spawned", PatchPhoneQueue, true},
+    {"quickplay_skip_song", PatchPhoneQueue, true},
+    {"songlist_continue", PatchStageShuffle, true},
     // Custom Settings (local_docs/174).
     {"ui_create_songlist_options", PatchCustomSettingsFlags, true},
     {"invalidate_globaltags", PatchCustomSettingsLocked, true},
@@ -4661,6 +4718,198 @@ if ScreenElementExists struct{id=songlist_component}
     endif
 endif
 return kept = <kept> found = <found>
+endscript
+
+// The phone page (src/phone_page.cpp), while the song list exists: its address and PIN on the TV, and the song asked for on
+// the phone started as songlist_play_song_shortcut does. $ghwor_phone_song is read only when the list can start a song:
+// each read tells the phone that it can.
+script ghwor_phone_watch
+SetSpawnInstanceLimits struct{max=1,management=ignore_spawn_request}
+<missing> = 0
+wait struct{30,gameframe}
+begin
+    if ScreenElementExists struct{id=songlist}
+        <missing> = 0
+        <ready> = 1
+        gamemode_gettype
+        if NOT ( <type> = quickplay )
+            <ready> = 0
+        endif
+        if ( $is_network_game = 1 )
+            <ready> = 0
+        endif
+        if ScreenElementExists struct{id=songlist_options}
+            <ready> = 0
+        endif
+        if ScriptIsRunning struct{songlist_item_focus}
+            <ready> = 0
+        endif
+        if NOT ScreenElementExists struct{id=current_menu}
+            <ready> = 0
+        endif
+        if ( <ready> = 1 )
+            songlist_component : MembFunc_Songlist_UIStack_GetMode
+            if NOT ( ( <mode> = play_song ) OR ( <mode> = playlist ) )
+                <ready> = 0
+            endif
+        endif
+        if ( <ready> = 1 )
+            if NOT ScreenElementExists struct{id=ghwor_phone_line}
+                CreateScreenElement {
+                    type = TextElement
+                    id = ghwor_phone_line
+                    parent = root_window
+                    text = ( $ghwor_phone_text )
+                    font = fontgrid_title_a1
+                    scale = 0.45
+                    pos = (640.0,12.0)
+                    just = [ center top ]
+                    rgba = [ 255 255 255 255 ]
+                    z_priority = 100000
+                }
+            endif
+            <song> = ( $ghwor_phone_song )
+            if NOT ( <song> = none )
+                songlist_component : GetSingleTag struct{savegame_device}
+                get_savegame_from_controller controller = <savegame_device>
+                // One song or a playlist: the songs that cannot be played are left out, and the list on the TV stays as
+                // it was when none can.
+                <chosen> = 0
+                begin
+                    // A song downloaded while the game runs has no tags yet; without them its end would crash the game.
+                    <playable> = 1
+                    if ( $ghwor_phone_fresh = 1 )
+                        SetGlobalTags savegame = <savegame> <song> params = ( $ghwor_song_tags )
+                        if ( $ghwor_phone_fresh = 1 )
+                            <playable> = 0
+                        endif
+                    endif
+                    if ( <playable> = 1 )
+                    if IsSongSelectable song = <song> savegame = <savegame>
+                        if ( <chosen> = 0 )
+                            songlist_clear
+                        endif
+                        <chosen> = ( <chosen> + 1 )
+                        AddArrayElement array = ( $current_playlist ) element = <song>
+                        Change current_playlist = <array>
+                    endif
+                    endif
+                    <song> = ( $ghwor_phone_next )
+                    if ( <song> = none )
+                        break
+                    endif
+                repeat
+                if ( <chosen> > 0 )
+                    play_band_lobby_complete_sfx
+                    SpawnScriptNow songlist_continue
+                    wait struct{60,gameframe}
+                else
+                    UI_SFX struct{menustate=setlist,uitype=negativeselect}
+                endif
+            endif
+        endif
+    else
+        <missing> = ( <missing> + 1 )
+        if ScreenElementExists struct{id=ghwor_phone_line}
+            DestroyScreenElement struct{id=ghwor_phone_line}
+        endif
+        if ( <missing> > 60 )
+            break
+        endif
+    endif
+    wait struct{1,gameframe}
+repeat
+endscript
+
+// A new stage for each start from the song list (songlist_continue, after songlist_deinit_music_store): the game picks one
+// at its start and keeps it for the whole session. A stage chosen in the band lobby is kept: it is not the last one that
+// was picked here ($ghwor_stage_auto) or at the start. Only the lobby's venue changes, as its own menu does it:
+// quickplay_start_song sets $current_level from it.
+script ghwor_stage_shuffle
+if NOT ( $ghwor_stage_each_song = 1 )
+    return
+endif
+gamemode_gettype
+if NOT ( <type> = quickplay )
+    return
+endif
+if ( $is_network_game = 1 )
+    return
+endif
+<now> = ( $g_band_lobby_current_level )
+<before> = ( $current_level )
+<picked> = ( $ghwor_stage_auto )
+if ( <picked> = none )
+    <picked> = <before>
+endif
+if NOT ( <now> = <picked> )
+    return
+endif
+quickplay_choose_random_venue struct{allow_current_venue=false}
+<picked> = ( $current_level )
+Change current_level = <before>
+Change g_band_lobby_current_level = <picked>
+Change ghwor_stage_auto = <picked>
+endscript
+
+// The live queue: a song of Quickplay started: the first line of quickplay_song_started (only the first song of a
+// playlist gets there), and quickplay_set_new_song_in_gig_list after the switch to the next song.
+script ghwor_phone_song_started
+if ( $ghwor_phone_on = 1 )
+    if ( $is_network_game = 0 )
+        Playlist_GetCurrentSong
+        Change ghwor_phone_current = <current_song>
+        <told> = ( $ghwor_phone_started )
+    endif
+endif
+endscript
+
+// The songs after the one playing as the phone has them now, before the game asks for the next: the first line of
+// GuitarEvent_SongWon_Spawned, GuitarEvent_SongFailed_Spawned and quickplay_skip_song. As the game itself makes a playlist:
+// the song playing is its first and its current one. $current_playlist is the song list's copy.
+script ghwor_phone_queue_sync
+if NOT ( $ghwor_phone_on = 1 )
+    return
+endif
+if ( $is_network_game = 1 )
+    return
+endif
+if ( $g_songlist_infinite_playlist = 1 )
+    return
+endif
+gamemode_gettype
+if NOT ( <type> = quickplay )
+    return
+endif
+if ( $ghwor_phone_queue = 1 )
+    get_savegame_from_controller controller = ( $primary_controller )
+    Playlist_GetCurrentSong
+    <array> = [ ]
+    AddArrayElement array = <array> element = <current_song>
+    Playlist_Clear
+    Playlist_AddSong song = <current_song>
+    begin
+        <song> = ( $ghwor_phone_next )
+        if ( <song> = none )
+            break
+        endif
+        // A song downloaded while the game runs has no tags yet; without them its end would crash the game.
+        <playable> = 1
+        if ( $ghwor_phone_fresh = 1 )
+            SetGlobalTags savegame = <savegame> <song> params = ( $ghwor_song_tags )
+            if ( $ghwor_phone_fresh = 1 )
+                <playable> = 0
+            endif
+        endif
+        if ( <playable> = 1 )
+        if IsSongSelectable song = <song> savegame = <savegame>
+            Playlist_AddSong song = <song>
+            AddArrayElement array = <array> element = <song>
+        endif
+        endif
+    repeat
+    Change current_playlist = <array>
+endif
 endscript
 
 // A new song list (its first opening, and after a song): no search. The list's component keeps its filterspec

@@ -17,12 +17,17 @@
 
 #include <native_x_renderer/native_x_renderer.h>
 
+#include "phone_page.h"
 #include "streamer.h"
 #include "generated/default/ghwor_init.h"
 
 #include "achievements_mirror.h"
 #include "clonehero_online.h"
 #include "clonehero_songs.h"
+#ifdef __PROSPERO__
+#include "ps5/ps5_keyboard.h"
+#include "ps5/ps5_profile_log.h"
+#endif
 #include "keyboard.h"
 #include "native_x_renderer_ghwor.h"
 #include "ingame_menu.h"
@@ -115,6 +120,10 @@ class GhworApp : public rex::app::TitleApp {
     // The keyboard as a guitar and the controllers' layouts, before the guest starts: the hooks ask the input system
     // (src/keyboard.cpp, src/controller_layout.cpp, src/players.cpp).
     ghwor::InitializeKeyboard(GetInput());
+#ifdef __PROSPERO__
+    ghwor::ps5::StartKeyboard();
+    ghwor::ps5::StartProfileLog();
+#endif
     // Ultrawide's black bars outside a song (src/widescreen.cpp), a dialog of the SDK's ImGui layer for the whole
     // session; it also gives the cameras the output's size as it draws.
     menu_bars_ = ghwor::CreateMenuBars();
@@ -134,6 +143,7 @@ class GhworApp : public rex::app::TitleApp {
   // is title.game_root, as without it.
   rex::Result<std::shared_ptr<rex::filesystem::IFileSystemProvider>> CreateGameSource() override {
     std::vector<rex::filesystem::MountSource> overlays;
+    ghwor::phone_page::BeforeLibrary();
     if (std::shared_ptr<rex::filesystem::IFileSystemProvider> library = clonehero_songs::CreateProvider()) {
       overlays.push_back({{}, std::move(library)});
     }
@@ -148,6 +158,7 @@ class GhworApp : public rex::app::TitleApp {
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& title) override {
     REX_TRY_VOID(rex::app::TitleApp::OnTitleLaunch(title));
     ghwor::achievements_mirror::Watch(title);
+    ghwor::phone_page::Start();  // the page for a phone (src/phone_page.cpp)
     ghwor::streamer::Start();  // the streamer mode's file emptied (src/streamer.cpp)
     return rex::Ok();
   }

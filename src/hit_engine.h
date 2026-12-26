@@ -38,5 +38,7 @@ struct ShownWindow {
 const ShownWindow* WindowOf(uint32_t player);
 // A note missed, or a strum with nothing to hit (an overstrum): the ghosting and the strum state end.
 void OnMiss(uint32_t player);
+// A note that left the window without a hit, for the phone page's Timing page (src/timing_report.h).
+void OnNoteMissed(uint32_t player);
 
 }  // namespace ghwor::hit_engine

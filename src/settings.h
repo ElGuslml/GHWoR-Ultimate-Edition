@@ -303,6 +303,18 @@ class Settings final : public rex::SettingOwner {
               "(load_z_punkstage, ...), separated by |. Gone from the band lobby's venue list, Party Play's pause "
               "menu and every venue the game picks by itself (the start's, the lobby's default, the random ones). "
               "The Quest and a venue another player picks online are not changed");
+  REX_SETTING(bool, all_stages, true,
+              "Every stage of the game open in Quickplay and Party Play, those too that the save has not unlocked "
+              "yet (the save and the Quest are not changed). false = only the unlocked ones, as the game does");
+  REX_SETTING(bool, hide_duplicate_songs, true,
+              "A song that several games, the downloadable content or the player's own songs have is listed once: the "
+              "games' first, then a Guitar Hero III disc's, then Clone Hero's. Nothing is deleted. false = all of them");
+  REX_SETTING(bool, dlc_with_its_game, true,
+              "The downloadable songs in the song list under the game they were sold for (Warriors of Rock, Guitar "
+              "Hero 5, World Tour). false = one heading, \"Downloadable Content\", as the game does");
+  REX_SETTING(bool, stage_each_song, true,
+              "Another stage of the game's own, picked at random, each time that songs are started from the Quickplay "
+              "song list; a stage chosen in the band lobby is kept. false = one stage from start to end, as the game does");
   REX_SETTING(std::string, imported_venues_off, "",
               "The imported venues left out of the game (the launcher's switches): their ids in the "
               "definitions (load_z_vegas, ...), separated by |");
@@ -330,6 +342,11 @@ class Settings final : public rex::SettingOwner {
               "Fixed-size pools built bigger, \"item size:count=new count\" separated by commas (the 204-byte "
               "items hold the songs' metadata: more than about 700 songs in one song index). Empty = as on "
               "the console");
+  // src/phone_page.cpp
+  REX_SETTING(bool, phone_page, false,
+              "A web page for a phone on the home network: search the songs, see the one playing and start one while "
+              "the song list is open. Its address and its PIN show in the song list. Not on Windows");
+  REX_SETTING(int32_t, phone_page_port, 8085, "The phone page's port, 1024 to 65535");
   // src/intro.cpp
   REX_SETTING(bool, skip_intro, false,
               "Shorten the videos at the game's start: the logos (played while the game loads) end as soon as the "
@@ -367,6 +384,11 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, crowd, true,
               "The crowd in the venues; false hides it during songs (the game's soundcheck cheat). true = as on "
               "the console");
+  // src/crowd_picture.cpp
+  REX_SETTING(bool, crowd_own_picture, true,
+              "The 2D crowd of an imported stage in a picture of its own when it is larger than the room the game "
+              "reserves (Guitar Hero 5's 1536x1536 against 1536x768: half of it was overwritten). false = in that "
+              "room, as before");
   REX_SETTING(bool, dolby_timing, true,
               "The notes', the input's and the drums' timing with the game's Dolby Digital offsets (-30 ms each) "
               "whatever speakers it is told (audio_speaker_config_from_output): the timing every player had "
