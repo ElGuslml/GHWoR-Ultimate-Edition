@@ -29,6 +29,16 @@ past ~50,000 songs the list would not fit. These pools now grow with the player'
 the guest's unused virtual memory, outside the game's block (`GHWoRScriptPoolSizeHook`, `GHWoRSmallPoolCountsHook`,
 `GHWoRSmallPoolRegionHook`): with 100,000 songs about 85 MB there, and the main heap is not touched.
 
+**The deferred deletions, dropped.** The game retires materials while playing (about four a second with notes being
+hit) through a queue that deletes them some frames later (`sub_824335C0`). Before each entry it asks whether the
+entry's address is the memory manager's (`sub_823914D8`), which only knew the game's block. With the small pools outside
+it the answer was no, and every entry was dropped without being run or freed: with any song of the player's own, the
+materials and their blocks leaked until the small pools ran out (17 of them in one session), and the render thread's
+small blocks came from `heap_engine`, which has ~64 KB free. A session froze that way, its music still playing, on such
+an allocation (48 bytes, aligned to 32) 13 minutes in. `sub_823914D8` now answers yes for the pools' region too
+(`src/clonehero_songs.cpp`). Measured with the debug menu's bot on Expert, 80 s: 975 entries stuck and four pools empty
+before, 3 waiting their turn and none empty after.
+
 **A random song past ~65,000 songs.** At each start a script asks for a song picked at random; with more than ~65,000
 songs the index it computes can be negative, and the game read a missing list (a crash at the start about one time in
 two). An index past every song is taken modulo their count (`GHWoRSongIndexHook`).

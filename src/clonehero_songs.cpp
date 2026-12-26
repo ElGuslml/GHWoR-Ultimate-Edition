@@ -73,6 +73,7 @@
 #include <rex/kernel/thread_state.h>
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
+#include <rex/ppc/hook.h>
 
 #include <algorithm>
 #include <array>
@@ -941,4 +942,19 @@ bool GHWoRSmallPoolRegionHook(PPCRegister& r3, PPCRegister& r4) {
   REXLOG_INFO("[clone hero] the small pools: {:.1f} MB of virtual memory at {:08X}", rounded / 1e6, address);
   r3.u64 = address;
   return true;
+}
+
+// sub_823914D8(memory manager, address): whether an address is the memory manager's, which it answers from the bounds of
+// the game's block alone. The queue of deferred deletions (sub_824335C0) asks it before each entry and drops the entries
+// that are not: neither run nor freed. Their 16 to 32 bytes come from the small pools, so with the pools' region moved
+// out of the block (GHWoRSmallPoolRegionHook) every deletion was dropped and each material the game retired while
+// playing leaked, with its blocks, until the pools ran out. The region (+1632 to +1636, as sub_82391338 reads it) is the
+// memory manager's too.
+REX_EXTERN(__imp__sub_823914D8);
+REX_HOOK_RAW(sub_823914D8) {
+  const uint32_t manager = ctx.r3.u32, address = ctx.r4.u32;
+  __imp__sub_823914D8(ctx, base);
+  if (ctx.r3.u32 || !manager) return;
+  const uint32_t begin = L32(base, manager + 1632), end = L32(base, manager + 1636);
+  if (begin && address >= begin && address < end) ctx.r3.u64 = 1;
 }
