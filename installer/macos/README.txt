@@ -48,12 +48,16 @@ The keyboard is a guitar, played as in Guitar Hero III: pressing a fret strums i
 - Quit: Cmd+Q.
 
 
-KNOWN LIMITS OF THIS FIRST MAC BUILD
+THIS IS A BETA: KNOWN LIMITS ON THE MAC
 
 - The launcher does not update the game yet: new versions are downloaded by hand.
 - No online play, DLSS or FSR 3.1 on the Mac. Charts for drums made by AI are not included.
+- Electronic (MIDI) drum kits work on Windows only.
 - Drum kits and microphones have not been tested on the Mac yet (a DualSense and a wired Xbox 360 guitar work).
 - The picture is 16:9 with black bars on 16:10 Mac displays.
+
+Something wrong? Report it at https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues and attach the latest files
+from ~/Library/Application Support/ghwor/logs.
 
 GHWoRRecomp.app/Contents/MacOS/libusb-1.0.dylib is libusb (https://libusb.info, LGPL 2.1), unchanged, used to read
 wired Xbox 360 controllers and guitars. You may replace it with your own build of libusb.

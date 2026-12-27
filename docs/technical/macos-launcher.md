@@ -25,4 +25,4 @@ pixels, 16:9 with bars, the keyboard playing; the launcher in a window (F11 or C
 Its settings inside the game open with Return and Space held for a second, or Fn+F1.
 
 **Not on macOS:** the launcher updating the game, online play (no Steam helper), DLSS and FSR 3.1, GameInput (Xbox One
-guitars as SDL gives them). Drums heard by the AI need `libonnxruntime.dylib` and the model, not shipped.
+guitars as SDL gives them), electronic (MIDI) drum kits (read with WinMM: the Controls page lists none). Drums heard by the AI need `libonnxruntime.dylib` and the model, not shipped.
