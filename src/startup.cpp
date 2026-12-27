@@ -4,6 +4,7 @@
 
 #include "settings.h"
 
+#include <rex/platform.h>
 #include <rex/logging/log_category.h>
 #include <rex/platform/file.h>
 #include <rex/settings_registry.h>
@@ -126,6 +127,10 @@ constexpr Default kDefaults[] = {
     // three frames). "immediate" and false = V-Sync off (tearing, or a G-Sync / FreeSync display following the game).
     {"native_x_renderer.present_mode", "vsync"},
     {"gpu.vblank_follows_display", "true"},
+#if REX_PLATFORM_PS5
+    // [parts] in the log: how long each part of a frame works (src/framerate.cpp).
+    {"gpu.xenos.time_frame_parts", "true"},
+#endif
     // V-Sync in a window that does not cover its display (NativeXRenderer D182; local_docs/74, 2.1b): MAILBOX there, the
     // compositor or a display plane showing one whole picture a refresh. Measured at 160 FPS in a 1280x720 window on a
     // display plane: every frame shown, the shown frames' 1 % low 158.3-158.7 FPS (FIFO 151.6-158.6) and 2.6-3.1 ms from
@@ -164,6 +169,24 @@ constexpr Default kDefaults[] = {
     // microseconds of their time (700 us of spinning each; without, up to half a millisecond late), as the display shows
     // each frame when it comes.
     {"gpu.vblank_timer_spin_us", "700"},
+#ifdef __PROSPERO__
+    // 120 is not steady yet (90 to 105 FPS in busy scenes with build 11). The output stays at 119.88 Hz where the
+    // display takes it, so each frame is shown for two refreshes, and a late one is only one refresh late.
+    {"ghwor.frame_rate", "60"},
+    // The picture (build 13): drawn at 2560x1440 instead of 1280x720, its edges smoothed (FXAA), then enlarged to 4K with
+    // contrast adaptive sharpening. Each can be changed in /app0/ps5-env.txt, without a new build:
+    // REX_GPU_RESOLUTION_SCALE_X=1 and REX_GPU_RESOLUTION_SCALE_Y=1, REX_GPU_XENOS_SWAP_POST_EFFECT=none,
+    // REX_GPU_XENOS_PRESENT_SHARPNESS=0, REX_GPU_ANISOTROPIC_OVERRIDE=-1.
+    {"gpu.resolution_scale_x", "2"},
+    {"gpu.resolution_scale_y", "2"},
+    {"gpu.xenos.swap_post_effect", "fxaa"},
+    {"gpu.xenos.present_sharpness", "60"},
+    // A pipeline seen for the first time is compiled in the background, its object shown a few frames later, instead of
+    // a held frame. The stored ones are compiled before the game draws. REX_GPU_VULKAN_ASYNC_NO_WAIT=false: as before.
+    {"gpu.vulkan.async_no_wait", "true"},
+    // The imported highways (ps5/import): BACK in a song's pause opens the menu that picks one.
+    {"ghwor.highway_folder", "/app0/userdata/Highways"},
+#endif
     // (critical_section_spin_us = 20, the old SDK's: SDK 0.13 watches a held guest lock for a bounded spin before its
     // waiter sleeps by itself, the fork's change 75 upstream.)
     // Report a controller (and the keyboard's emulated one) as a guitar: the game gives a plain gamepad
@@ -182,7 +205,17 @@ constexpr Default kDefaults[] = {
     // the arrows (the D-pad) do nothing and the strum switch (mnk_tap_target) does not act. Star Power on Back's keys, the
     // whammy bar on the right stick's key. The menus keep the keys as they are. "guitar": an Xbox 360 guitar's, as before
     // (the arrows strum).
+#ifdef __PROSPERO__
+    // On the PS5 the keyboard is a guitar with a strum bar (src/ps5/ps5_keyboard.cpp).
+    {"hid.mnk_mode", "true"},
+    // "strum": as an Xbox 360 guitar, and the whammy bar swings while its key is held.
+    {"hid.keyboard_guitar_layout", "strum"},
+    // The CRKD Les Paul's own keys on dial 9: the whammy bar is /, the CTRL button and the tilt are Page Down.
+    {"hid.keybind_song_whammy", "Slash"},
+    {"hid.keybind_song_star", "PageDown,Space,Backspace"},
+#else
     {"hid.keyboard_guitar_layout", "gh3"},
+#endif
     // Buttons and keys for songs apart from the menus' for every controller and the keyboard playing guitar or drums
     // (GXNova's Controls, Gustavo 2026-12-11): a song plays on them, the menus on the menus' own. "strum" in the two
     // layouts above (the launcher's Auto strum off) plays a guitar strummed from them as an Xbox 360 guitar, without
@@ -234,9 +267,23 @@ constexpr Default kDefaults[] = {
     {"hid.keybind_left_shoulder", "L"},
     {"hid.keybind_dpad_up", "Up"},
     {"hid.keybind_dpad_down", "Down"},
+    // On the PS5, Space is the CRKD Les Paul's D-pad left and right. Its CTRL button, D-pad up and tilt are one key,
+    // Page Down, left out here: a tilt in a song's pause opened the highway's menu (build 16).
     {"hid.keybind_back", "Space,Backspace"},
+#ifdef __PROSPERO__
+    // Escape: the CRKD Les Paul's knob pressed in, on dial 9. B: its D-pad down.
+    {"hid.keybind_start", "Return,X,Escape,B"},
+#else
     {"hid.keybind_start", "Return,X"},
+#endif
+#ifdef __PROSPERO__
+    // The CRKD Les Paul's knob moves in the menus with the arrows (and pressed in is Escape, Start).
+    {"hid.keybind_dpad_left", "Left"},
+    {"hid.keybind_dpad_right", "Right"},
+    {"hid.keybind_rstick_right", ""},
+#else
     {"hid.keybind_rstick_right", "Right"},
+#endif
     {"hid.keybind_rstick_up", ""},
     {"hid.keybind_rstick_down", ""},
     {"hid.keybind_rstick_left", ""},
@@ -304,7 +351,13 @@ constexpr Default kDefaults[] = {
     // The videos at the start shortened (src/intro.cpp): the logos, played while the game loads, end as soon as the game has
     // loaded, and the intro movie after them is not played: the autosave notice and the main menu right after the loading.
     // false = as on the console.
+#ifdef __PROSPERO__
+    {"ghwor.skip_intro", "true"},
+    // The page for a phone (src/phone_page.cpp), asked for by the user of this port.
+    {"ghwor.phone_page", "true"},
+#else
     {"ghwor.skip_intro", "false"},
+#endif
     // The launcher's settings inside the game (src/settings_menu.cpp, docs/technical/settings-menu.md).
     {"ghwor.settings_menu", "true"},
     // The other players join at the bottom of the main menu (src/player_slots.cpp, docs/technical/player-slots.md).
@@ -396,7 +449,9 @@ constexpr Default kDefaults[] = {
     // the folder, the picture (a file of it, "<random>" for a random one at each song, empty for the game's own), where a
     // random one comes from ("all" or "favorites"), the favorites (names separated by |), and how bright pictures are
     // darkened toward black for all ("off", "auto" or a percent) and for some (name:value separated by |).
+#ifndef __PROSPERO__
     {"ghwor.highway_folder", ""},
+#endif
     {"ghwor.highway_image", ""},
     {"ghwor.highway_random_from", "all"},
     {"ghwor.highway_favorites", ""},

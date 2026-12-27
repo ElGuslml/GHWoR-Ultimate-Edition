@@ -3,6 +3,7 @@
 // game: (the SDK's IFileSystemProvider), nothing copied into the game's data.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -57,5 +58,18 @@ std::vector<uint8_t> ReadChart(const Chart& chart);
 // referenced from gh_songlist_props (as the disc's songs, so the game loads them from the disc's paths). From the
 // imported characters' hook at LoadArchive (src/imported_characters.cpp), once. The songs added, or -1.
 int Register(uint8_t* base, rex::kernel::ISystemHeap* memory);
+
+// Songs converted while the game runs, playable without a restart (from the phone's page: the game's own song list is
+// made at its start). Prepare, on any thread, reads the library again and lays the new songs' files over game:; it
+// returns how many, or -1 when none can be added (no song at the start). AddPrepared, on the game's thread with the song
+// list open, puts them into the game's memory and returns them.
+struct Added {
+  std::string id;
+  uint32_t key = 0;
+  std::string title, artist, album, genre, source;
+  std::array<int32_t, 8> numbers{};  // as ghwor::phone::Song's
+};
+int Prepare();
+std::vector<Added> AddPrepared(uint8_t* base);
 
 }  // namespace clonehero_songs

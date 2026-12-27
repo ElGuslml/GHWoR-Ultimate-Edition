@@ -22,10 +22,13 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <memory>
 #include <mutex>
 #include <span>
 #include <vector>
@@ -117,6 +120,7 @@ class Source {
  public:
   explicit Source(const FileSpan& span) : file_(launcher::AudioFile::Open(span)) {}
   int channels() const { return file_ ? file_->channels() : 0; }
+  uint32_t rate() const { return file_ ? file_->rate() : 0; }
   // Frames [first, first + count) in two channels, or in all of them; zeros past the file's end or without a file.
   void ReadStereo(uint64_t first, uint32_t count, float* out) { Read(first, count, out, 2, true); }
   void ReadAll(uint64_t first, uint32_t count, float* out) { Read(first, count, out, size_t(channels()), false); }
@@ -182,7 +186,8 @@ class BankReader final : public fs::IFileReader {
         gain_(std::pow(10.0f, (audio.gain_db + (bank == Bank::kPreview ? kPreviewTrimDb : 0.0f)) / 20.0f)),
         offset_(bank == Bank::kPreview ? PreviewStart(audio) : 0),
         rate_(audio.rate),
-        limit_(launcher::loudness::EnvelopeGains(audio.limit)) {
+        limit_(launcher::loudness::EnvelopeGains(audio.limit)),
+        name_(name) {
     if (!audio.package.path.empty()) {
       std::vector<std::vector<MixChannel>> pairs;
       for (const auto& names : Pairs(bank)) {
@@ -195,6 +200,19 @@ class BankReader final : public fs::IFileReader {
         }
       }
       mix_ = std::make_unique<MixSource>(audio.package, std::move(pairs));
+      return;
+    }
+    if (bank == Bank::kPreview && !audio.stems.contains("preview")) {
+      // The preview file beside the song's, from its start; none: every stem but the crowd, at the preview's place.
+      if (auto file = PreviewFile(audio)) {
+        offset_ = 0;
+        limit_.clear();  // the limiter's gains are by the song's frames
+        pairs_.push_back(std::move(file));
+        return;
+      }
+      for (const auto& [stem, span] : audio.stems) {
+        if (stem != "crowd") mixed_.push_back(std::make_unique<Source>(span));
+      }
       return;
     }
     for (const auto& names : Pairs(bank)) {
@@ -210,10 +228,16 @@ class BankReader final : public fs::IFileReader {
     }
   }
 
+  ~BankReader() override {
+    REXLOG_INFO("[clone hero] {}: {} KB in {} reads, {:.0f} ms, the longest {:.0f} ms", name_, bytes_ / 1024, reads_, ms_,
+                longest_ms_);
+  }
+
   uint64_t GetSize() const override { return kDataStart + frames_ * channels_ * 2; }
 
   rex::Result<size_t> Read(std::span<uint8_t> buffer, uint64_t offset) override {
     std::lock_guard lock(mutex_);
+    const auto started = std::chrono::steady_clock::now();
     const uint64_t size = GetSize();
     if (offset >= size) return size_t(0);
     const size_t n = size_t(std::min<uint64_t>(buffer.size(), size - offset));
@@ -233,25 +257,55 @@ class BankReader final : public fs::IFileReader {
                                                                           frame_bytes));
       const uint32_t count = uint32_t(std::min<uint64_t>(want, frames_ - frame));
       if (!count) break;
-      Decode(frame, count);
-      const size_t bytes = std::min<size_t>(size_t(count) * frame_bytes - skip, n - done);
-      std::memcpy(&buffer[done], &frames_bytes_[skip], bytes);
+      // A read can end inside a frame: the next one starts in the frames decoded last, without a seek back.
+      if (frame < decoded_first_ || frame >= decoded_first_ + decoded_count_) {
+        Decode(frame, count);
+        decoded_first_ = frame;
+        decoded_count_ = count;
+      }
+      const size_t at = size_t(frame - decoded_first_) * frame_bytes + skip;
+      const size_t bytes = std::min<size_t>(size_t(decoded_count_) * frame_bytes - at, n - done);
+      std::memcpy(&buffer[done], &frames_bytes_[at], bytes);
       done += bytes;
     }
     for (size_t i = 0; i < done; ++i) {
       buffer[i] = Reverse(uint8_t(buffer[i] ^ uint8_t(key_[size_t((offset + i) % key_.size())])));
     }
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+    ms_ += ms;
+    longest_ms_ = std::max(longest_ms_, ms);
+    bytes_ += done;
+    ++reads_;
     return done;
   }
 
  private:
   static constexpr uint32_t kChunkFrames = 8192;
 
+  // preview.* in the folder of the song's files, at the song's rate; null when there is none.
+  static std::unique_ptr<Source> PreviewFile(const SongAudio& audio) {
+    if (audio.stems.empty() || !audio.stems.begin()->second.parts.empty()) return nullptr;  // none, or inside a .sng
+    const std::filesystem::path folder = audio.stems.begin()->second.path.parent_path();
+    for (const char* n : {"preview.opus", "preview.ogg", "preview.mp3", "preview.wav"}) {
+      std::error_code ec;
+      if (!std::filesystem::exists(folder / n, ec)) continue;
+      auto file = std::make_unique<Source>(FileSpan{folder / n, {}, {}});
+      if (file->channels() && file->rate() == audio.rate) return file;
+    }
+    return nullptr;
+  }
+
   // Frames [frame, frame + count) of every pair into frames_bytes_, interleaved, little-endian.
   void Decode(uint64_t frame, uint32_t count) {
     samples_.assign(size_t(count) * channels_, 0.0f);
     if (mix_) {
       mix_->Read(offset_ + frame, count, samples_.data());
+    } else if (!mixed_.empty()) {
+      pair_.resize(size_t(count) * 2);
+      for (const std::unique_ptr<Source>& stem : mixed_) {
+        stem->ReadStereo(offset_ + frame, count, pair_.data());
+        for (size_t i = 0; i < pair_.size(); ++i) samples_[i] += pair_[i];
+      }
     } else {
       pair_.resize(size_t(count) * 2);
       for (size_t p = 0; p < pairs_.size(); ++p) {
@@ -289,7 +343,13 @@ class BankReader final : public fs::IFileReader {
   std::vector<std::unique_ptr<Source>> pairs_;
   std::unique_ptr<MixSource> mix_;  // a package's audio, instead of pairs_
   std::vector<uint8_t> frames_bytes_;
+  std::vector<std::unique_ptr<Source>> mixed_;  // a preview of the stems together, instead of pairs_
   std::vector<float> samples_, pair_;
+  uint64_t decoded_first_ = 0;  // the frames in frames_bytes_
+  uint32_t decoded_count_ = 0;
+  std::string name_;
+  uint64_t bytes_ = 0, reads_ = 0;  // for the log
+  double ms_ = 0, longest_ms_ = 0;
   std::mutex mutex_;
 };
 

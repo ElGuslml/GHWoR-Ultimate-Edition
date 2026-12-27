@@ -27,6 +27,12 @@ static_assert(kMaxLooks < kProfileArrays * kProfilesPerArray);
 // are patched.
 void SetSongMocap(bool on);
 
+// The closed online services' menu entries (ghwor_online_menus): off, the patches take them out. Set before the scripts
+// are patched.
+void SetOnlineMenus(bool on);
+// The boot's logo video is not played (ghwor.skip_intro): the still loading picture is shown instead. Before Patch.
+void SetSkipIntro(bool on);
+
 // The names of the game's scripts we change: all of them with something imported (`with_imports`), else only online
 // play's (a remote rocker or venue this machine lacks), which need none of our data.
 std::vector<std::string_view> PatchedScripts(bool with_imports = true);

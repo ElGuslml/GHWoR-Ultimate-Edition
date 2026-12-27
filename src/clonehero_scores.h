@@ -16,4 +16,10 @@ namespace clonehero_scores {
 // (the songs' tags are then left out altogether, as without scores).
 bool Init(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::map<uint32_t, std::string>& songs);
 
+// A song added while the game runs, on the game's thread. False when there is no room. It has no tag yet: the script
+// ghwor_phone_watch sets one from $ghwor_song_tags (the values that the game gives every song at its start) before the
+// song plays; NeedsTag tells whether it still has to.
+bool AddSong(uint32_t key, const std::string& id);
+bool NeedsTag(const uint8_t* base, uint32_t key);
+
 }  // namespace clonehero_scores

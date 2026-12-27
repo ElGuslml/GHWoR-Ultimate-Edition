@@ -1,0 +1,150 @@
+diff -ru a/src/amd/vulkan/winsys/ps5/radv_ps5_cs.c b/src/amd/vulkan/winsys/ps5/radv_ps5_cs.c
+--- a/src/amd/vulkan/winsys/ps5/radv_ps5_cs.c	2026-12-25 19:00:12
++++ b/src/amd/vulkan/winsys/ps5/radv_ps5_cs.c	2026-12-25 19:04:13
+@@ -555,7 +555,10 @@
+     * it, after the GPU has finished with the one it held. */
+    if (ctx->tess_factor_ring_va && (ctx->tess_factor_ring_va != queue->tess_factor_ring_va ||
+                                     ctx->tess_factor_ring_size != queue->tess_factor_ring_size)) {
+-      radv_ps5_queue_wait_seq(queue, queue->submitted_seq, OS_TIMEOUT_INFINITE);
++      if (!radv_ps5_queue_wait_seq(queue, queue->submitted_seq, OS_TIMEOUT_INFINITE)) {
++         simple_mtx_unlock(&queue->submit_lock);
++         return VK_ERROR_DEVICE_LOST;
++      }
+       const int set = radv_ps5_set_tess_factor_ring(ctx->tess_factor_ring_va, ctx->tess_factor_ring_size);
+       if (set != 0)
+          fprintf(stderr, "radv/ps5: sceAgcDriverSetTFRing(0x%llx, %u) failed: 0x%08x\n",
+@@ -673,6 +676,7 @@
+    radv_ps5_note_submission(count, copy_start - claim_start, copy_end - copy_start);
+    simple_mtx_unlock(&queue->submit_lock);
+    if (submitted != 0) {
++      radv_ps5_device_lost();
+       fprintf(stderr, "radv/ps5: sceAgcDriverSubmitDcb failed: 0x%08x\n", (unsigned)submitted);
+       return VK_ERROR_DEVICE_LOST;
+    }
+diff -ru a/src/amd/vulkan/winsys/ps5/radv_ps5_sync.c b/src/amd/vulkan/winsys/ps5/radv_ps5_sync.c
+--- a/src/amd/vulkan/winsys/ps5/radv_ps5_sync.c	2026-12-25 19:00:12
++++ b/src/amd/vulkan/winsys/ps5/radv_ps5_sync.c	2026-12-25 19:04:13
+@@ -140,6 +140,10 @@
+          mtx_unlock(&queue->sync_lock);
+          return VK_SUCCESS;
+       }
++      if (p_atomic_read(&queue->lost)) {
++         mtx_unlock(&queue->sync_lock);
++         return VK_ERROR_DEVICE_LOST;
++      }
+       const uint64_t now = os_time_get_nano();
+       if (now >= abs_timeout_ns) {
+          mtx_unlock(&queue->sync_lock);
+diff -ru a/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c b/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c
+--- a/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c	2026-12-25 19:00:12
++++ b/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.c	2026-12-25 19:04:13
+@@ -59,16 +59,24 @@
+ uint64_t
+ radv_ps5_queue_poll(struct radv_ps5_queue *queue)
+ {
+-   const uint64_t submitted = p_atomic_read(&queue->submitted_seq);
+    /* The marker holds the low 32 bits of the newest sequence the GPU has run.
+     * Its CPU cache line may hold an older value, so it is evicted before the
+     * read, as ps5vk's marker poll does. */
+    radv_ps5_cpu_flush((const void *)queue->marker, sizeof(*queue->marker));
+-   const uint32_t marker = *queue->marker;
+-   /* The GPU never lags the CPU by 2^32 submissions, so the newest sequence
+-    * with these low bits that is not past the submitted one is the one. */
+-   const uint64_t completed = submitted - (uint32_t)((uint32_t)submitted - marker);
++   const uint32_t marker = __atomic_load_n(queue->marker, __ATOMIC_ACQUIRE);
++   /* Read after the marker: submitted_seq is stored before a submission goes to
++    * the GPU and only grows, so it is never behind the marker here. Read before
++    * it, another thread's submission could finish between the two reads, and
++    * the difference below would wrap to a sequence far in the future. */
++   const uint64_t submitted = __atomic_load_n(&queue->submitted_seq, __ATOMIC_ACQUIRE);
+    uint64_t known = p_atomic_read(&queue->completed_seq);
++   /* The newest sequence with the marker's low bits that is not past the
++    * submitted one. The GPU lags by no more than the records in flight: a
++    * larger lag is no marker of ours, and tells nothing. */
++   const uint32_t lag = (uint32_t)submitted - marker;
++   if (lag > RADV_PS5_MAX_IN_FLIGHT)
++      return known;
++   const uint64_t completed = submitted - lag;
+    while (completed > known) {
+       const uint64_t seen = p_atomic_cmpxchg(&queue->completed_seq, known, completed);
+       if (seen == known) {
+@@ -80,6 +88,18 @@
+    return known;
+ }
+ 
++void
++radv_ps5_device_lost(void)
++{
++   struct radv_ps5_queue *const queue = radv_ps5_queue_get();
++   if (!queue)
++      return;
++   p_atomic_set(&queue->lost, 1);
++   mtx_lock(&queue->sync_lock);
++   cnd_broadcast(&queue->sync_cond);
++   mtx_unlock(&queue->sync_lock);
++}
++
+ /* A marker that makes no progress for this long while work is outstanding
+  * means the GPU is not running it: the device is lost (ps5vk gives up after 2 s;
+  * a conformance run's heaviest cases need more). */
+@@ -103,7 +123,7 @@
+       if (completed >= seq)
+          return true;
+       now = os_time_get_nano();
+-      if (now >= abs_timeout_ns)
++      if (now >= abs_timeout_ns || p_atomic_read(&queue->lost))
+          return false;
+       if (completed != last) {
+          last = completed;
+diff -ru a/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.h b/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.h
+--- a/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.h	2026-12-25 19:00:12
++++ b/src/amd/vulkan/winsys/ps5/radv_ps5_winsys.h	2026-12-25 19:04:13
+@@ -56,6 +56,9 @@
+    /* Written under submit_lock (submitted) or atomically (completed). */
+    uint64_t submitted_seq;
+    uint64_t completed_seq;
++   /* A submission did not reach the GPU: the marker will not get past it.
++    * Set once, atomically (radv_ps5_device_lost), never cleared. */
++   uint32_t lost;
+ 
+    /* The tessellation factor ring AGC holds, and whether it holds RADV's
+     * off-chip parameter (submit_lock). */
+@@ -70,6 +73,10 @@
+ 
+ /* The process's queue, created by the first winsys; NULL if it cannot be. */
+ struct radv_ps5_queue *radv_ps5_queue_get(void);
++
++/* Ends every wait for the GPU with an error. For a submission that failed after
++ * radv_ps5_submit returned: the title may make AGC's call on another thread. */
++void radv_ps5_device_lost(void);
+ 
+ /* The GPU's timestamp clock, read through the queue; 0 if it cannot be. */
+ uint64_t radv_ps5_read_gpu_clock(void);
+diff -ru a/src/vulkan/wsi/wsi_common_videoout.c b/src/vulkan/wsi/wsi_common_videoout.c
+--- a/src/vulkan/wsi/wsi_common_videoout.c	2026-12-25 19:00:12
++++ b/src/vulkan/wsi/wsi_common_videoout.c	2026-12-25 19:04:13
+@@ -534,13 +534,20 @@
+ 
+       struct wsi_videoout_swapchain *chain = present.chain;
+       const struct wsi_device *wsi = chain->base.wsi;
+-      wsi->WaitForFences(chain->base.device, 1, &present.fence, VK_TRUE, UINT64_MAX);
++      const VkResult drawn = wsi->WaitForFences(chain->base.device, 1, &present.fence, VK_TRUE, UINT64_MAX);
+ 
+       mtx_lock(&out->lock);
+       const int64_t argument = out->flip_argument + 1;
+-      const int result = sceVideoOutSubmitFlip(out->handle, (int32_t)present.buffer, PS5_VIDEO_OUT_FLIP_VSYNC,
+-                                               argument);
+-      if (result == 0) {
++      /* A frame the GPU did not finish is not shown: the last good one stays.
++       * If the device is lost, the application's own submissions and waits tell
++       * it. The present still leaves the queue, so a swapchain can go. */
++      const int result = drawn != VK_SUCCESS ? 0
++                                             : sceVideoOutSubmitFlip(out->handle, (int32_t)present.buffer,
++                                                                     PS5_VIDEO_OUT_FLIP_VSYNC, argument);
++      if (drawn != VK_SUCCESS) {
++         fprintf(stderr, "wsi/videoout: buffer %u is not shown: its frame did not finish (%d)\n", present.buffer,
++                 (int)drawn);
++      } else if (result == 0) {
+          out->flip_argument = argument;
+          out->buffer[present.buffer].argument = argument;
+       } else {

@@ -1,0 +1,2 @@
+# Copy this file to ps5-env.txt to use it. One NAME=value per line. Lines with # are ignored.
+# A PS5 title gets no environment variables, so src/ps5/ps5_title.cpp reads them from here.

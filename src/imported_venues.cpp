@@ -116,6 +116,7 @@
 #include <vector>
 
 #include "guest_qb.h"
+#include "web_settings.h"
 
 
 
@@ -259,6 +260,19 @@ int Register(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::ISyst
     venues.clear();
   }
   const std::vector<std::string> off = SwitchedOff();
+  {
+    std::vector<ghwor::web_settings::Item> stages, encores;
+    for (const Venue& v : venues) {
+      std::string name = v.Get("name").empty() ? v.Get("zone") : v.Get("name"), game = v.Get("game");
+      for (const auto& [id, text] : kGames) {
+        if (game == id) { game = text; break; }
+      }
+      if (v.Get("encore") != "0") encores.push_back({v.Get("id"), name, game});
+      stages.push_back({v.Get("id"), std::move(name), std::move(game)});
+    }
+    ghwor::web_settings::SetItems("ghwor.imported_venues_off", std::move(stages));
+    ghwor::web_settings::SetItems("ghwor.imported_venue_encores_off", std::move(encores));
+  }
   // The venues whose encore stage the launcher switched off (DLC > Import, a game's venues): listed once, played on
   // their normal stage.
   const std::vector<std::string> encores_off = IdList(ghwor::GetSettings().imported_venue_encores_off.Get());

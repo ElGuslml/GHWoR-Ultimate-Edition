@@ -193,6 +193,7 @@ void GHWoRFrontEndHitHook(PPCRegister& r17, PPCRegister& r27, PPCRegister& f29, 
 // [[midasm_hook]] 0x82180ED8 (sub_82180BA0, a note missed: the last hit set to 0), r27 = the player.
 void GHWoRFrontEndMissHook(PPCRegister& r27) {
   Disarm(r27.u32);
+  ghwor::hit_engine::OnNoteMissed(r27.u32);
   ghwor::hit_engine::OnMiss(r27.u32);
 }
 

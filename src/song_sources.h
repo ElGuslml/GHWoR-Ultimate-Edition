@@ -26,6 +26,11 @@ class ISystemHeap;
 
 namespace song_sources {
 
+// The downloadable content under its own game's name: the song list makes a heading where the source's text changes, and
+// the disc calls Warriors of Rock's, Guitar Hero 5's and World Tour's downloads all "Downloadable Content", so they were
+// one heading of three games' songs (ghwor.dlc_with_its_game). The number of sources renamed.
+int NameDownloads(uint8_t* base);
+
 // The number of sources changed and added; 0 without the file, -1 when gh_songlist or guest memory was not there.
 int Apply(uint8_t* base, rex::kernel::ISystemHeap* memory);
 

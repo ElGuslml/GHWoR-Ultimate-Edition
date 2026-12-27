@@ -55,5 +55,7 @@ std::string NoteColors(uint32_t user);
 void SetNoteColors(uint32_t user, const std::string& choice);
 // Changes with each new choice.
 uint32_t Generation();
+// A setting that the players' choices stand on was changed elsewhere (the web page): what is made from them is made again.
+void LauncherChanged();
 
 }  // namespace ghwor::player_choices

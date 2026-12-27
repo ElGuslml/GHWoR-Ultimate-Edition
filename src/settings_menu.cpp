@@ -46,6 +46,15 @@
 #include <utility>
 #include <vector>
 
+// A PS5's names of the buttons, as in the game menu.
+#ifdef __PROSPERO__
+#define PAD_START "OPTIONS"
+#define PAD_BACK "TOUCH PAD"
+#else
+#define PAD_START "START"
+#define PAD_BACK "BACK"
+#endif
+
 namespace ghwor::settings_menu {
 
 namespace {
@@ -130,52 +139,52 @@ struct Texts {
 const Texts& TextsFor(uint32_t language) {
   static const Texts kEnglish = {
       "Settings", "Highway", "Gameplay", "Songs' bands", "Graphics",
-      "In a song's pause, BACK opens these with the highway in view.",
-      "For everyone. Each player can choose their own hit window and picture in their panel: BACK held on the main menu.",
+      "In a song's pause, " PAD_BACK " opens these with the highway in view.",
+      "For everyone. Each player can choose their own hit window and picture in their panel: " PAD_BACK " held on the main menu.",
       "The bands and guests of the songs of other Guitar Hero games, from the characters you imported.",
       "Nothing here yet: import another Guitar Hero game's characters in the launcher.",
       "BACKGROUND", "SHAPE", "LOOK", "NOTE EFFECTS", "HIT WINDOW", "NOTES", "LYRICS", "SCREEN EFFECTS", "IMAGE",
       "Applies at once", "From the next song", "The next time you open the game",
-      "THE LAUNCHER'S SETTINGS. ANYWHERE: HOLD START + BACK"};
+      "THE LAUNCHER'S SETTINGS. ANYWHERE: HOLD " PAD_START " + " PAD_BACK ""};
   static const Texts kGerman = {
       "Einstellungen", "Highway", "Spielweise", "Bands der Songs", "Grafik",
-      "In der Pause eines Songs öffnet BACK diese Werte mit Blick auf den Highway.",
-      "Für alle. Jeder Spieler kann sein eigenes Trefferfenster und Bild in seinem Feld wählen: BACK im Hauptmenü halten.",
+      "In der Pause eines Songs öffnet " PAD_BACK " diese Werte mit Blick auf den Highway.",
+      "Für alle. Jeder Spieler kann sein eigenes Trefferfenster und Bild in seinem Feld wählen: " PAD_BACK " im Hauptmenü halten.",
       "Die Bands und Gäste der Songs anderer Guitar-Hero-Spiele, aus den importierten Charakteren.",
       "Noch nichts: Importiere im Launcher die Charaktere eines anderen Guitar Hero.",
       "HINTERGRUND", "FORM", "AUSSEHEN", "NOTENEFFEKTE", "TREFFERFENSTER", "NOTEN", "SONGTEXT", "BILDEFFEKTE", "BILD",
       "Gilt sofort", "Ab dem nächsten Song", "Beim nächsten Start des Spiels",
-      "DIE EINSTELLUNGEN DES LAUNCHERS. ÜBERALL: START + BACK HALTEN"};
+      "DIE EINSTELLUNGEN DES LAUNCHERS. ÜBERALL: " PAD_START " + " PAD_BACK " HALTEN"};
   static const Texts kFrench = {
       "Réglages", "Highway", "Jeu", "Groupes des chansons", "Graphismes",
-      "Dans la pause d'une chanson, BACK les ouvre avec le highway en vue.",
-      "Pour tout le monde. Chaque joueur peut choisir sa fenêtre de frappe et son image dans son panneau : BACK maintenu "
+      "Dans la pause d'une chanson, " PAD_BACK " les ouvre avec le highway en vue.",
+      "Pour tout le monde. Chaque joueur peut choisir sa fenêtre de frappe et son image dans son panneau : " PAD_BACK " maintenu "
       "dans le menu principal.",
       "Les groupes et les invités des chansons des autres Guitar Hero, parmi les personnages importés.",
       "Rien pour l'instant : importez dans le launcher les personnages d'un autre Guitar Hero.",
       "FOND", "FORME", "ASPECT", "EFFETS DES NOTES", "FENÊTRE DE FRAPPE", "NOTES", "PAROLES", "EFFETS D'ÉCRAN", "IMAGE",
       "S'applique aussitôt", "Dès la prochaine chanson", "Au prochain lancement du jeu",
-      "LES RÉGLAGES DU LAUNCHER. PARTOUT : MAINTENIR START + BACK"};
+      "LES RÉGLAGES DU LAUNCHER. PARTOUT : MAINTENIR " PAD_START " + " PAD_BACK ""};
   static const Texts kSpanish = {
       "Ajustes", "Highway", "Jugabilidad", "Bandas de las canciones", "Gráficos",
-      "En la pausa de una canción, BACK los abre con el highway a la vista.",
-      "Para todos. Cada jugador puede elegir su ventana de golpeo y su fondo en su panel: BACK mantenido en el menú "
+      "En la pausa de una canción, " PAD_BACK " los abre con el highway a la vista.",
+      "Para todos. Cada jugador puede elegir su ventana de golpeo y su fondo en su panel: " PAD_BACK " mantenido en el menú "
       "principal.",
       "Las bandas y los invitados de las canciones de otros Guitar Hero, con los personajes que importaste.",
       "Todavía no hay nada: importa en el launcher los personajes de otro Guitar Hero.",
       "FONDO", "FORMA", "ASPECTO", "EFECTOS DE LAS NOTAS", "VENTANA DE GOLPEO", "NOTAS", "LETRA", "EFECTOS DE PANTALLA",
       "IMAGEN", "Se aplica al momento", "Desde la próxima canción", "La próxima vez que abras el juego",
-      "LOS AJUSTES DEL LAUNCHER. EN CUALQUIER SITIO: MANTÉN START + BACK"};
+      "LOS AJUSTES DEL LAUNCHER. EN CUALQUIER SITIO: MANTÉN " PAD_START " + " PAD_BACK ""};
   static const Texts kItalian = {
       "Impostazioni", "Highway", "Gioco", "Band dei brani", "Grafica",
-      "Nella pausa di un brano, BACK le apre con l'highway in vista.",
-      "Per tutti. Ogni giocatore può scegliere la sua finestra di colpo e il suo sfondo nel suo pannello: BACK tenuto "
+      "Nella pausa di un brano, " PAD_BACK " le apre con l'highway in vista.",
+      "Per tutti. Ogni giocatore può scegliere la sua finestra di colpo e il suo sfondo nel suo pannello: " PAD_BACK " tenuto "
       "premuto nel menu principale.",
       "Le band e gli ospiti dei brani degli altri Guitar Hero, dai personaggi importati.",
       "Ancora niente: importa nel launcher i personaggi di un altro Guitar Hero.",
       "SFONDO", "FORMA", "ASPETTO", "EFFETTI DELLE NOTE", "FINESTRA DI COLPO", "NOTE", "TESTO", "EFFETTI SCHERMO",
       "IMMAGINE", "Si applica subito", "Dal prossimo brano", "Alla prossima apertura del gioco",
-      "LE IMPOSTAZIONI DEL LAUNCHER. OVUNQUE: TIENI PREMUTI START + BACK"};
+      "LE IMPOSTAZIONI DEL LAUNCHER. OVUNQUE: TIENI PREMUTI " PAD_START " + " PAD_BACK ""};
   switch (language) {
     case 3:
       return kGerman;

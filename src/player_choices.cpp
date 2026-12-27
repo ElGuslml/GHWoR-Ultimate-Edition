@@ -578,6 +578,8 @@ void SetNoteColors(uint32_t user, const std::string& choice) {
   Changed();
 }
 
+void LauncherChanged() { Changed(); }
+
 uint32_t Generation() { return g_generation.load(std::memory_order_acquire); }
 
 }  // namespace ghwor::player_choices

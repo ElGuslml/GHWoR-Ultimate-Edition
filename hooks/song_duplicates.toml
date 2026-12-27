@@ -1,0 +1,7 @@
+# One entry a song in the song list (src/song_duplicates.cpp): issongavailable, compiled (sub_82295D60), about to answer
+# yes. Its two ways to a yes meet here.
+
+[[midasm_hook]]
+address = 0x82296548   # bl sub_823A10D0 (r4 = the answer: r30 + 80 true, r30 false; the song's key at r29 + 60)
+name = "GHWoRSongDuplicateHook"
+registers = ["r4", "r29", "r30"]

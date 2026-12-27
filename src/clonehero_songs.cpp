@@ -56,6 +56,9 @@
 // named struct components.
 
 #include "clonehero_songs.h"
+#ifdef __PROSPERO__
+#include "ps5/msvc_stdio.h"
+#endif
 
 #include "clonehero_audio.h"
 #include "clonehero_online.h"
@@ -87,6 +90,8 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <shared_mutex>
+#include <optional>
 #include <string>
 #include <tuple>
 #include <unordered_map>
@@ -102,7 +107,7 @@
 #define STBI_NO_LINEAR
 #define STBI_NO_HDR
 #define STBI_NO_FAILURE_STRINGS
-#include "../thirdparty/rexglue-sdk/thirdparty/stb/stb_image.h"
+#include <stb/stb_image.h>  // the SDK's
 
 namespace clonehero_songs {
 namespace {
@@ -152,7 +157,9 @@ struct Source {
 };
 constexpr Source kSources[] = {{"", "Clone Hero", "clonehero_songlist", "clonehero_songlist_props"},
                                {"rockband", "Rock Band", "rockband_songlist", "rockband_songlist_props"},
-                               {"wtde", "WT:DE", "wtde_songlist", "wtde_songlist_props"}};
+                               {"wtde", "WT:DE", "wtde_songlist", "wtde_songlist_props"},
+                               // A Guitar Hero III disc's (ps5/import/gh3_songs.py; song.ini's ghwor_game).
+                               {"gh3", "Guitar Hero III", "gh3disc_songlist", "gh3disc_songlist_props"}};
 
 // A song's place in kSources; a source this version does not know is not listed (-1).
 int SourceOf(const Song& song) {
@@ -169,6 +176,20 @@ constexpr int kPropsStructs = int(std::size(kSources));
 std::array<std::atomic<uint32_t>, kPropsStructs> g_props{};
 std::array<std::unordered_map<uint32_t, uint32_t>, kPropsStructs> g_props_index;  // the last component of a key
 std::array<std::unordered_map<uint32_t, uint32_t>, kPropsStructs> g_props_first;  // the first
+
+// The songs converted while the game runs (Prepare, AddPrepared): their components beside the maps above, which other
+// threads read without a lock. An entry is whole before the count tells of it.
+constexpr uint32_t kLateSongs = 64;
+struct Late {
+  int props = 0;
+  uint32_t key = 0, component = 0;
+};
+std::array<Late, kLateSongs> g_late;
+std::atomic<uint32_t> g_late_count{0};
+std::optional<guest_qb::Arena> g_late_arena;  // made by Register
+uint32_t g_challenges = 0;
+std::vector<Song> g_prepared;  // read, their files laid over game:, not in the game's memory yet
+std::atomic<bool> g_any_prepared{false};
 
 std::filesystem::path LibraryPath() {
   return ghwor::SettingValue<std::filesystem::path>("app.user_root", {}) / "clonehero" / "library.txt";
@@ -212,7 +233,11 @@ std::vector<Song> ReadLibrary(const std::filesystem::path& path) {
       const size_t bar = value.find('|');
       if (bar == std::string::npos) continue;
       const size_t size_bar = value.find('|', bar + 1);
-      const std::u8string host(value.begin() + bar + 1, size_bar == std::string::npos ? value.end() : value.begin() + size_bar);
+      std::u8string host(value.begin() + bar + 1, size_bar == std::string::npos ? value.end() : value.begin() + size_bar);
+#if !defined(_WIN32)
+      // The converter writes Windows separators; elsewhere a backslash is a plain character of the file's name.
+      std::replace(host.begin(), host.end(), u8'\\', u8'/');
+#endif
       // A path without a drive is beside the library (the launcher's charts\<id>_song.pak.z or .xen).
       Song::File file{value.substr(0, bar), path.parent_path() / std::filesystem::path(host)};
       if (size_bar != std::string::npos) file.packed_size = std::strtoull(value.c_str() + size_bar + 1, nullptr, 10);
@@ -294,6 +319,7 @@ std::vector<uint8_t> Inflated(const std::filesystem::path& host, uint64_t size) 
 class LibraryProvider final : public fs::IFileSystemProvider {
  public:
   void AddFile(const std::string& game_path, const std::filesystem::path& host) {
+    std::unique_lock lock(mutex_);
     std::error_code ec;
     const uint64_t size = std::filesystem::file_size(host, ec);
     if (ec) {
@@ -331,7 +357,7 @@ class LibraryProvider final : public fs::IFileSystemProvider {
         REXLOG_WARN("[clone hero] {} could not be read from {}", game_path, host.string());
         return nullptr;
       }
-      return std::make_unique<MemoryReader>(std::move(raw));
+      return std::make_unique<MemoryReader>(std::move(raw), game_path);
     });
   }
   // A song's bank as another game's file has it: encrypted with `name`'s key as it is read (`encrypted`: the name whose
@@ -354,6 +380,7 @@ class LibraryProvider final : public fs::IFileSystemProvider {
   }
   // A file made by `open` at each opening, `size` bytes.
   void AddMade(const std::string& game_path, uint64_t size, std::function<std::unique_ptr<fs::IFileReader>()> open) {
+    std::unique_lock lock(mutex_);
     for (size_t start = 0; start < game_path.size();) {
       size_t end = game_path.find('\\', start);
       const bool last = end == std::string::npos;
@@ -379,6 +406,7 @@ class LibraryProvider final : public fs::IFileSystemProvider {
       root.attributes = fs::FileAttributes::kDirectory;
       return root;
     }
+    std::shared_lock lock(mutex_);
     const auto it = entries_.find(Lower(std::string(path)));
     if (it == entries_.end()) {
       return rex::Err<fs::FileStat>(fs::BuildError(fs::FileSystemError::kNotFound, "not in the Clone Hero library"));
@@ -389,6 +417,7 @@ class LibraryProvider final : public fs::IFileSystemProvider {
   rex::Result<std::vector<fs::FileStat>> List(std::string_view path) override {
     std::vector<fs::FileStat> result;
     const std::string prefix = path.empty() ? std::string() : Lower(std::string(path)) + "\\";
+    std::shared_lock lock(mutex_);
     for (const auto& [key, entry] : entries_) {
       if (key.size() > prefix.size() && key.starts_with(prefix) && key.find('\\', prefix.size()) == std::string::npos) {
         result.push_back(Describe(entry));
@@ -398,6 +427,7 @@ class LibraryProvider final : public fs::IFileSystemProvider {
   }
 
   rex::Result<std::unique_ptr<fs::IFileReader>> Open(std::string_view path) override {
+    std::shared_lock lock(mutex_);
     const auto it = entries_.find(Lower(std::string(path)));
     if (it == entries_.end() || it->second.directory) {
       return rex::Err<std::unique_ptr<fs::IFileReader>>(
@@ -423,17 +453,26 @@ class LibraryProvider final : public fs::IFileSystemProvider {
   // Bytes in memory read at offsets.
   class MemoryReader final : public fs::IFileReader {
    public:
-    explicit MemoryReader(std::vector<uint8_t> data) : data_(std::move(data)) {}
+    MemoryReader(std::vector<uint8_t> data, std::string name) : data_(std::move(data)), name_(std::move(name)) {}
+    ~MemoryReader() override {
+      REXLOG_INFO("[song start] {} closed: {} of its {} bytes read in {} reads", name_, bytes_.load(), data_.size(),
+                  reads_.load());
+    }
     uint64_t GetSize() const override { return data_.size(); }
     rex::Result<size_t> Read(std::span<uint8_t> buffer, uint64_t offset) override {
       if (offset >= data_.size()) return size_t(0);
       const size_t n = std::min<size_t>(buffer.size(), data_.size() - size_t(offset));
       std::memcpy(buffer.data(), data_.data() + offset, n);
+      bytes_ += n;
+      ++reads_;
       return n;
     }
 
    private:
     std::vector<uint8_t> data_;
+    std::string name_;
+    std::atomic<uint64_t> bytes_{0};
+    std::atomic<uint32_t> reads_{0};
   };
 
   // A host file read at offsets, from any thread.
@@ -501,6 +540,7 @@ class LibraryProvider final : public fs::IFileSystemProvider {
     return info;
   }
 
+  std::shared_mutex mutex_;                // songs converted while the game runs are added to it
   std::map<std::string, Entry> entries_;  // by the lower-case path
   int files_ = 0;
 };
@@ -552,6 +592,39 @@ uint32_t SongProps(uint8_t* base, Arena& arena, const Song& song, uint32_t chall
   return s.address();
 }
 
+// A song's files laid over game: its chart and the banks made of its audio.
+void AddSongFiles(LibraryProvider& provider, Song& song) {
+  for (const Song::File& file : song.files) {
+    if (file.packed_size) provider.AddPacked(file.game_path, file.host, file.packed_size);
+    else provider.AddFile(file.game_path, file.host);
+  }
+  for (const Song::SongBank& bank : song.banks) {
+    provider.AddBank(song.id + "_" + bank.suffix, bank.host, bank.size, bank.encrypted);
+  }
+  if (song.audio.empty()) return;
+  // The launcher's index gives the rate, the length and the gain: the files are not opened at the start.
+  const bool known = song.audio.rate && song.audio.frames && song.audio.gain_given;
+  if (!known && !clonehero_audio::Measure(song.audio)) {
+    REXLOG_WARN("[clone hero] {}: no audio file read, its banks not made", song.id);
+    return;
+  }
+  using clonehero_audio::Bank;
+  for (const auto& [bank, suffix] : {std::pair{Bank::k1, "1"}, std::pair{Bank::k2, "2"}, std::pair{Bank::k3, "3"},
+                                     std::pair{Bank::kPreview, "preview"}}) {
+    const std::string name = song.id + "_" + suffix;
+    const Bank b = bank;
+    provider.AddMade("data\\music\\" + name + ".fsb.xen", clonehero_audio::BankSize(song.audio, b),
+                      [audio = song.audio, b, name]() { return clonehero_audio::OpenBank(audio, b, name); });
+  }
+  REXLOG_INFO("[clone hero] {}: {}, {} Hz, {:.1f} s, gain {:+.1f} dB{}", song.id,
+              song.audio.package.path.empty() ? std::to_string(song.audio.stems.size()) + " audio files"
+                                              : "a Rock Band package's audio",
+              song.audio.rate, double(song.audio.frames) / song.audio.rate, song.audio.gain_db,
+              song.audio.gain_given ? " (the library's)" : " (measured)");
+}
+
+std::shared_ptr<LibraryProvider> g_provider;
+
 }  // namespace
 
 std::shared_ptr<rex::filesystem::IFileSystemProvider> CreateProvider() {
@@ -577,36 +650,21 @@ std::shared_ptr<rex::filesystem::IFileSystemProvider> CreateProvider() {
                 error ? "is not there" : "has changed");
     return true;
   });
-  auto provider = std::make_shared<LibraryProvider>();
-  for (Song& song : g_songs) {
+#ifdef __PROSPERO__
+  // A song whose chart is gone would load for ever.
+  std::erase_if(g_songs, [](const Song& song) {
     for (const Song::File& file : song.files) {
-      if (file.packed_size) provider->AddPacked(file.game_path, file.host, file.packed_size);
-      else provider->AddFile(file.game_path, file.host);
+      std::error_code error;
+      if (std::filesystem::file_size(file.host, error); !error) continue;
+      REXLOG_WARN("[clone hero] {}: its chart {} is not there: left out", song.id, file.host.string());
+      return true;
     }
-    for (const Song::SongBank& bank : song.banks) {
-      provider->AddBank(song.id + "_" + bank.suffix, bank.host, bank.size, bank.encrypted);
-    }
-    if (song.audio.empty()) continue;
-    // The launcher's index gives the rate, the length and the gain: the files are not opened at the start.
-    const bool known = song.audio.rate && song.audio.frames && song.audio.gain_given;
-    if (!known && !clonehero_audio::Measure(song.audio)) {
-      REXLOG_WARN("[clone hero] {}: no audio file read, its banks not made", song.id);
-      continue;
-    }
-    using clonehero_audio::Bank;
-    for (const auto& [bank, suffix] : {std::pair{Bank::k1, "1"}, std::pair{Bank::k2, "2"}, std::pair{Bank::k3, "3"},
-                                       std::pair{Bank::kPreview, "preview"}}) {
-      const std::string name = song.id + "_" + suffix;
-      const Bank b = bank;
-      provider->AddMade("data\\music\\" + name + ".fsb.xen", clonehero_audio::BankSize(song.audio, b),
-                        [audio = song.audio, b, name]() { return clonehero_audio::OpenBank(audio, b, name); });
-    }
-    REXLOG_INFO("[clone hero] {}: {}, {} Hz, {:.1f} s, gain {:+.1f} dB{}", song.id,
-                song.audio.package.path.empty() ? std::to_string(song.audio.stems.size()) + " audio files"
-                                                : "a Rock Band package's audio",
-                song.audio.rate, double(song.audio.frames) / song.audio.rate, song.audio.gain_db,
-                song.audio.gain_given ? " (the library's)" : " (measured)");
-  }
+    return false;
+  });
+#endif
+  auto provider = std::make_shared<LibraryProvider>();
+  for (Song& song : g_songs) AddSongFiles(*provider, song);
+  g_provider = provider;
   REXLOG_INFO("[clone hero] library {}: {} songs, {} files laid over game:", path.string(), g_songs.size(),
               provider->files());
   if (g_songs.empty()) return nullptr;
@@ -724,6 +782,7 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
     std::vector<song_lists::Song> places;
     places.reserve(g_songs.size());
     for (const Song& song : g_songs) {
+      if (song.Get("source") == "gh3") continue;  // one row, as another game of the song list
       song_lists::Song place;
       place.checksum = QbKey(song.id);
       place.source = SourceOf(song);
@@ -749,7 +808,78 @@ int Register(uint8_t* base, rex::kernel::ISystemHeap* memory) {
   }
   clonehero_scores::Init(base, memory, ids);
   clonehero_online::Start();
+  g_challenges = challenges;
+  constexpr uint32_t kLateSize = 1024 * kLateSongs;
+  if (const uint32_t late = memory->SystemHeapAlloc(kLateSize)) g_late_arena.emplace(base, late, kLateSize);
   return int(g_songs.size());
+}
+
+int Prepare() {
+  std::shared_ptr<LibraryProvider> provider;
+  std::unordered_set<uint32_t> have;
+  {
+    std::lock_guard lock(g_mutex);
+    if (!g_provider || !g_late_arena) return -1;
+    provider = g_provider;
+    have = g_keys;
+    for (const Song& song : g_prepared) have.insert(QbKey(song.id));
+  }
+  std::vector<Song> songs = ReadLibrary(LibraryPath());
+  std::erase_if(songs, [&](const Song& song) {
+    if (have.contains(QbKey(song.id)) || !song.audio.package.path.empty()) return true;
+    for (const Song::File& file : song.files) {
+      std::error_code error;
+      if (std::filesystem::file_size(file.host, error); error) return true;
+    }
+    return false;
+  });
+  for (Song& song : songs) AddSongFiles(*provider, song);
+  std::lock_guard lock(g_mutex);
+  const int count = int(songs.size());
+  for (Song& song : songs) g_prepared.push_back(std::move(song));
+  g_any_prepared = !g_prepared.empty();
+  return count;
+}
+
+std::vector<Added> AddPrepared(uint8_t* base) {
+  std::vector<Added> out;
+  if (!g_any_prepared.load(std::memory_order_acquire)) return out;
+  std::lock_guard lock(g_mutex);
+  g_any_prepared = false;
+  std::vector<Song> songs = std::move(g_prepared);
+  g_prepared.clear();
+  for (Song& song : songs) {
+    const uint32_t key = QbKey(song.id), at = g_late_count.load(std::memory_order_relaxed);
+    if (g_keys.contains(key)) continue;
+    int k = 0;
+    for (int i = 0; i < kPropsStructs; ++i) {
+      if (song.Get("source") == kSources[i].key) k = i;
+    }
+    for (int i = 0; i < kPropsStructs && !g_props[k].load(); ++i) k = i;  // a source without songs has no props struct
+    const uint32_t props = g_props[k].load();
+    const uint32_t made = props && at < kLateSongs ? SongProps(base, *g_late_arena, song, g_challenges) : 0;
+    if (!made || g_late_arena->failed() || !AppendComponent(base, *g_late_arena, props, key, kTypeStruct, made) ||
+        !clonehero_scores::AddSong(key, song.id)) {
+      REXLOG_WARN("[clone hero] {}: no room for it in the running game: it comes with the next start", song.id);
+      continue;
+    }
+    g_late[at] = {k, key, Component(base, props, key)};
+    g_late_count.store(at + 1, std::memory_order_release);
+    g_keys.insert(key);
+    REXLOG_INFO("[clone hero] {} added to the running game", song.id);
+    Added& a = out.emplace_back();
+    a.id = song.id;
+    a.key = key;
+    a.title = song.Get("title");
+    a.artist = song.Get("artist");
+    a.album = song.Get("album");
+    a.genre = song.Get("genre");
+    a.source = kSources[k].name;
+    a.numbers = {song.GetInt("year", 0), song.GetInt("duration", 0), 0, 0, song.GetInt("guitar", 0),
+                 song.GetInt("bass", 0), song.GetInt("drums", 0), song.GetInt("vocals", 0)};
+    g_songs.push_back(std::move(song));
+  }
+  return out;
 }
 
 bool SongTextOf(uint32_t key, SongText& out) {
@@ -787,9 +917,13 @@ int OurProps(uint32_t s) {
   return -1;
 }
 
-uint32_t Find(const std::unordered_map<uint32_t, uint32_t>& map, uint32_t key) {
-  const auto it = map.find(key);
-  return it == map.end() ? 0 : it->second;
+uint32_t Find(const std::unordered_map<uint32_t, uint32_t>& map, int k, uint32_t key) {
+  if (const auto it = map.find(key); it != map.end()) return it->second;
+  const uint32_t count = g_late_count.load(std::memory_order_acquire);
+  for (uint32_t i = 0; i < count; ++i) {
+    if (g_late[i].key == key && g_late[i].props == k) return g_late[i].component;
+  }
+  return 0;
 }
 }  // namespace
 
@@ -798,11 +932,10 @@ bool GHWoRCloneHeroPropsLookupHook(PPCRegister& r3, PPCRegister& r4, PPCRegister
   if (k < 0) return false;
   uint8_t* base = GuestBase();
   if (!base) return false;
-  const auto& index = g_props_index[size_t(k)];
-  const auto it = index.find(r4.u32);
+  const uint32_t component = Find(g_props_index[size_t(k)], k, r4.u32);
   uint32_t found = 0;
-  if (it != index.end() && r5.u32 == kTypeStruct && base[it->second + 2] == kTypeStruct) {
-    S32(base, r6.u32, L32(base, it->second + 8));
+  if (component && r5.u32 == kTypeStruct && base[component + 2] == kTypeStruct) {
+    S32(base, r6.u32, L32(base, component + 8));
     found = 1;
   }
   r3.u64 = found;
@@ -814,7 +947,7 @@ bool GHWoRCloneHeroPropsLookupHook(PPCRegister& r3, PPCRegister& r4, PPCRegister
 bool GHWoRCloneHeroPropsFindHook(PPCRegister& r3, PPCRegister& r4) {
   const int k = OurProps(r3.u32);
   if (k < 0) return false;
-  r3.u64 = Find(g_props_index[size_t(k)], r4.u32);
+  r3.u64 = Find(g_props_index[size_t(k)], k, r4.u32);
   return true;
 }
 
@@ -823,7 +956,7 @@ bool GHWoRCloneHeroPropsFindHook(PPCRegister& r3, PPCRegister& r4) {
 bool GHWoRCloneHeroPropsHasHook(PPCRegister& r3, PPCRegister& r4) {
   const int k = OurProps(r3.u32);
   if (k < 0) return false;
-  r3.u64 = Find(g_props_first[size_t(k)], r4.u32);
+  r3.u64 = Find(g_props_first[size_t(k)], k, r4.u32);
   return true;
 }
 
@@ -909,6 +1042,13 @@ namespace {
 // a little short spills into the next. About 20 % above what was seen.
 constexpr uint32_t kSmallPoolPer1000[32] = {0, 100, 600, 1200, 1300, 1300, 600, 200, 100, 1200, 1200, 200, 200, 200, 0, 200,
                                             0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+#ifdef __PROSPERO__
+// The game keeps about 1.2 MB of small items an hour: a session of 55 minutes ran nine pools out one after another, and
+// it crashed two minutes after the last. Up to 25 MB of the virtual memory more, for many hours.
+constexpr uint32_t kSmallPoolSpare = 12000;
+#else
+constexpr uint32_t kSmallPoolSpare = 0;
+#endif
 }  // namespace
 
 // [[midasm_hook]] 0x823927F8 (sub_823926D8, the engine's small pools of 4 to 128 bytes: r28 their 32 counts, from the
@@ -919,7 +1059,7 @@ void GHWoRSmallPoolCountsHook(PPCRegister& r28) {
   if (!songs || !base) return;
   for (uint32_t i = 0; i < 32; ++i) {
     const uint32_t count = L32(base, r28.u32 + 4 * i);
-    if (count) S32(base, r28.u32 + 4 * i, count + uint32_t(uint64_t(kSmallPoolPer1000[i]) * songs / 1000));
+    if (count) S32(base, r28.u32 + 4 * i, count + kSmallPoolSpare + uint32_t(uint64_t(kSmallPoolPer1000[i]) * songs / 1000));
   }
 }
 

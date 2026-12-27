@@ -38,11 +38,6 @@ bool InSong() {
 
 }  // namespace
 
-// [[midasm_hook]] 0x82180BA0: the entry of sub_82180BA0, a player's update in a song.
-void GHWoRSongFrameHook() {
-  g_song_frame.store(Clock::now().time_since_epoch().count(), std::memory_order_relaxed);
-}
-
 namespace ghwor {
 
 void InitializeKeyboard(rex::hid::IInputSystem& input) {
@@ -53,5 +48,8 @@ void InitializeKeyboard(rex::hid::IInputSystem& input) {
 rex::hid::IInputSystem* InputSystem() { return g_input.load(std::memory_order_acquire); }
 
 bool PlayingSong() { return InSong(); }
+
+// From the entry of sub_82180BA0, a player's update in a song (GHWoRSongFrameHook, src/chart_guard.cpp).
+void MarkSongFrame() { g_song_frame.store(Clock::now().time_since_epoch().count(), std::memory_order_relaxed); }
 
 }  // namespace ghwor

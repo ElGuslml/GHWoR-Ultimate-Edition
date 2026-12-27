@@ -18,7 +18,7 @@ longjmp_address = 0x82798C70
 includes = ["hooks/song_sync.toml", "hooks/perf_measure.toml", "hooks/lighting_job.toml", "hooks/draw_stamps.toml",
             "hooks/note_effects.toml", "hooks/gameplay.toml", "hooks/imported_characters.toml",
             "hooks/cloth_step.toml", "hooks/imported_venues.toml", "hooks/screen_fx.toml",
-            "hooks/imported_songs.toml", "hooks/game_memory.toml", "hooks/song_sort.toml", "hooks/song_lists.toml", "hooks/song_search.toml",
+            "hooks/imported_songs.toml", "hooks/game_memory.toml", "hooks/song_sort.toml", "hooks/song_lists.toml", "hooks/song_search.toml", "hooks/song_duplicates.toml", "hooks/song_start_trace.toml",
             "hooks/clonehero.toml", "hooks/clonehero_notes.toml",
             "hooks/lyrics.toml", "hooks/hit_engine.toml", "hooks/ingame_menu.toml",
             "hooks/hit_window_band.toml", "hooks/script_pools.toml", "hooks/custom_settings.toml",
@@ -278,8 +278,10 @@ jump_address_on_true = 0x822D4EEC
 # 5 frames in a row to turn a star power sustain blue or back): above 60 Hz over a 60th of a second and 5 / 60 s, in
 # frames of their measured length.
 [[midasm_hook]]
-address = 0x82180BA0   # mflr r12 (sub_82180BA0: a player's update in a song, every frame; src/keyboard.cpp)
+address = 0x82180BA0   # mflr r12 (sub_82180BA0: a player's update in a song, every frame; src/chart_guard.cpp)
 name = "GHWoRSongFrameHook"
+registers = ["r1", "r3"]
+return_on_true = true
 # A controller on Guitar Hero III's layout (gamepad_guitar_layout = "gh3"): the gameplay's functions take it for a
 # controller, not a guitar, so the game's own controller code plays it (src/controller_layout.cpp). Each right after
 # `bl sub_8217F110` (its answer in r3, the port still in r4).
