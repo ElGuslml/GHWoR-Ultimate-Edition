@@ -447,6 +447,8 @@ inline constexpr bool kDlcCharts = true;
 // is switched on. The game mounts the packs on over its files (src/startup.cpp's ConfigureModPacks, the SDK's
 // game_data_overlays).
 inline constexpr bool kHasModPacks = true;
+// A pack's textures\ too: images over the game's textures, drawn by NativeXRenderer.
+inline constexpr bool kModPackTextures = true;
 
 // The Mods tab's Characters section (RecompLauncher next, character_import.h; local_docs/87 and 89): GH III's cast
 // imported from the player's own copy (GH III Recomp installed, its disc image or a folder) as Mods\imported-gh3; the

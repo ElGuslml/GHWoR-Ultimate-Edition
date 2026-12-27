@@ -1,10 +1,17 @@
 # The in-game highway menu (src/ingame_menu.cpp, docs/technical/ingame-menu.md).
 
-# UpdateGemPositions' work on a player's highway object (r3; +4 its player, +56 its gems): the gems already on the
-# highway keep the lane they were made on (their start and end at +0x403C .. +0x703C, their sizes at +0x803C ..
-# +0xB03C, an array of each); after a reshape of the panel they are put on the new lanes and placed at once (the pause
-# runs no game frame).
+# UpdateGemPositions' work on a player's highway object (r26; +4 its player, +56 its gems), at its end: each gem's start
+# worked out again (+0xC03C, from its note and the time on the highway). The gems already on the highway keep the lane they
+# were made on (their start and end at +0x403C .. +0x703C, their sizes at +0x803C .. +0xB03C, an array of each); after a
+# reshape of the panel they are put on the new lanes and placed at once (the pause runs no game frame).
 [[midasm_hook]]
-address = 0x8219B518   # mflr r12 (the entry)
+address = 0x8219B69C   # addi r1,r1,208 (sub_8219B518's exit, a branch target: no gems)
 name = "GHWoRMenuGemLanesHook"
-registers = ["r1", "r3"]
+registers = ["r1", "r26"]
+
+# A gem or beat line outside the highway's time (sub_82184E18: r31 = the highway object, r24 -> the gem's index, r22 -> the
+# time, r30 = the frames it has been so, removed after ten): one made for a longer highway waits for its start.
+[[midasm_hook]]
+address = 0x821854A4   # lwz r10,0(r24) (a branch target: the element hidden already)
+name = "GHWoRMenuGemWaitsHook"
+registers = ["r22", "r24", "r30", "r31"]

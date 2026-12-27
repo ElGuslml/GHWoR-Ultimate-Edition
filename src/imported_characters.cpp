@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <bit>
 #include <cctype>
 #include <cstdint>
 #include <cstdio>
@@ -49,6 +50,7 @@
 #include <string_view>
 #include <vector>
 
+#include "broken_songs.h"
 #include "clonehero_songs.h"
 #include "gem_colors.h"
 #include "guest_qb.h"
@@ -89,6 +91,11 @@ constexpr const char* kOurArchives[] = {"cas_imported_gh3", "cas_imported_gha", 
                                         "cas_imported_bh", "cas_imported_ghvh", "cas_imported_ghwtde",
                                         "cas_imported"};
 constexpr char kCasPieces[] = "pak\\archive\\cas_pieces.pak";
+// The body loops of each game whose songs were imported, with names of their own (the launcher's song_import.cpp,
+// GameLoops): the archives of the songs' folders (<folder>\\loops, put over the game's files by ConfigureModPacks,
+// src/startup.cpp), registered whatever ghwor_imported_characters says.
+constexpr const char* kLoopArchives[] = {"anim_loops_ghwt", "anim_loops_ghm", "anim_loops_ghsh",
+                                         "anim_loops_gh5",  "anim_loops_bh",  "anim_loops_ghvh"};
 // The frame the call's stack starts below the live r1 at (as src/star_power_reverb.cpp's GuestCall).
 constexpr uint32_t kCallFrame = 0x80;
 
@@ -162,6 +169,7 @@ uint32_t g_pending_checksum_offset = 0;
 //   stick_left, stick_right  the drum sticks' bake offsets "x,y,z" (the converter's: the drummer skeleton's
 //                  Bone_Guitar_Body / Bone_Guitar_Fret_Pos bind positions minus GH_Drummer_Male's, z negated, the
 //                  rule of the game's own <Who>_Drumstick_Offset); without them the like body's are used
+//   scale          its size, 1.0 its model's (0.1 to 4.0; GHWT:DE's Scale=): the appearance's Model_Scale
 //   game, group, variant  where the menus list it (read later; the rocker menu by game, local_docs/87)
 //   cloth          the model whose .clt (an archive file, the path + ".clt") moves its hair and clothes
 //                  (local_docs/93); cloth_coll_skeleton the capsule list they collide with (cloth_coll_data_male),
@@ -789,7 +797,7 @@ int AddCharacters(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::ve
       }
     }
     // Large hands and the heels' difference animation as the look's own game has them (the launcher writes them for
-    // GH5's and Band Hero's looks: local_docs/95-gh5-bh-characters.md), else the like body's. create_band_member
+    // GH5's and Band Hero's looks, local_docs/95-gh5-bh-characters.md, and the heels for GHWT:DE's), else the like body's. create_band_member
     // reads large_hands (get_has_large_hands_from_appearance), modelbuilder_set_difference_anim diff_anim ("none" or
     // GH_Rocker_<diff_anim>). lefty: a left-handed look (GH5's Kurt Cobain in his own songs, local_docs/126): WoR's
     // create_band_member swaps the elbows and plays the GL strums, which WoR lacks but his songs' paks carry
@@ -798,7 +806,12 @@ int AddCharacters(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::ve
       set.push_back({QbKey("large_hands"), kTypeInteger, uint32_t(std::atoi(value.c_str()))});
     }
     if (ch.Get("lefty") == "1") set.push_back({QbKey("lefty"), kTypeInteger, 1});
-    const std::string heels = ch.Get("diff_anim");
+    // The highest ones, highplat, are WoR's plat: the same animation under a shorter name (the men's too). By the old
+    // name the game finds none (GH5's Casey Lynch in her second outfit, who floats: issue #55).
+    std::string heels = LowerText(ch.Get("diff_anim"));
+    if (constexpr std::string_view kOld = "_highplat_d"; heels.ends_with(kOld)) {
+      heels.replace(heels.size() - kOld.size(), kOld.size(), "_plat_d");
+    }
     if (heels == "none") {
       drop.push_back(QbKey("diff_anim"));
     } else if (!heels.empty()) {
@@ -854,6 +867,17 @@ int AddCharacters(uint8_t* base, rex::kernel::ISystemHeap* memory, const std::ve
       instruments += std::format(", drums {}", drums);
     }
     if (!instruments.empty()) ++instrument_count;
+    // Its size (scale=, GHWT:DE's Scale=; aleximberdata's idea, issue #53): create_band_member scales the member's
+    // object by its appearance's Model_Scale, in the menus as in a song.
+    if (const std::string value = ch.Get("scale"); !value.empty()) {
+      char* end = nullptr;
+      const float scale = std::strtof(value.c_str(), &end);
+      if (end != value.c_str() && scale >= 0.1f && scale <= 4.0f) {
+        appearance_set.push_back({QbKey("Model_Scale"), kTypeFloat, std::bit_cast<uint32_t>(scale)});
+      } else {
+        REXLOG_WARN("[imported characters] '{}': its scale '{}' is not a number from 0.1 to 4: its model's size", id, value);
+      }
+    }
     const uint32_t appearance = CloneStruct(base, arena, like_appearance, appearance_drop, appearance_set);
     // The instruments the player chose for it in the Rocker Creator (src/imported_edits.cpp; not a song's variant,
     // which no menu lists): its profile's appearance has them, `appearance` stays the one Restablecer gives back.
@@ -1742,8 +1766,11 @@ std::vector<uint32_t> ImportedSongsWithNote(std::string_view note) {
 // 19): a folder's loops.txt, written by the converter, a line a leaf, "set.component.component... = anim anim ..."
 // (a name, or #XXXXXXXX for its key). The game's own sets are globals of its qb.pak; a package's own globals would go
 // in its content index pak, which the game loads for the newest package only (get_latest_content_index_file), so
-// these are made globals at the start. Their anims are in the songs' paks. Made whatever the switches: the songs'
-// .perf names them. nodes[0] is the root, its children the sets; a node without children a leaf, an array of names.
+// these are made globals at the start. Their anims are in the songs' paks or in the game's own archive of loops
+// (kLoopArchives), whose lists are here too: a line with one key on the left, the animations the game loads for a
+// member whose .perf names that list, put next to the game's own in g_gh5_anim_sets (queue_gh5_anim_loops). Made
+// whatever the switches: the songs' .perf names them. nodes[0] is the root, its children the sets; a node without
+// children a leaf, an array of names.
 struct LoopNode {
   uint32_t key = 0;
   std::vector<size_t> children;
@@ -1755,14 +1782,17 @@ uint32_t LoopKey(const std::string& word) {
   return QbKey(word);
 }
 
-std::vector<LoopNode> ImportedLoopSets() {
+// `lists` gets the lists, each once.
+std::vector<LoopNode> ImportedLoopSets(std::vector<std::pair<uint32_t, std::vector<uint32_t>>>& lists) {
   std::vector<LoopNode> nodes(1);
+  std::set<uint32_t> listed;
   for (const auto& [path, lower] : ImportedSongFolders()) {
     std::ifstream in(path / "loops.txt");
     std::string line;
     while (std::getline(in, line)) {
       const size_t eq = line.find('=');
-      if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
+      // A comment is "# ...": a line can start with a key, "#XXXXXXXX".
+      if (line.rfind("# ", 0) == 0 || eq == std::string::npos) continue;
       std::vector<uint32_t> keys;
       std::istringstream left(Trim(line.substr(0, eq)));
       for (std::string part; std::getline(left, part, '.');) {
@@ -1772,7 +1802,11 @@ std::vector<LoopNode> ImportedLoopSets() {
       std::vector<uint32_t> anims;
       std::istringstream right(line.substr(eq + 1));
       for (std::string word; right >> word;) anims.push_back(LoopKey(word));
-      if (keys.size() < 2 || anims.empty()) continue;
+      if (keys.empty() || anims.empty()) continue;
+      if (keys.size() == 1) {
+        if (listed.insert(keys[0]).second) lists.emplace_back(keys[0], std::move(anims));
+        continue;
+      }
       size_t node = 0;
       for (uint32_t key : keys) {
         if (!nodes[node].anims.empty()) break;  // a leaf already: the line does not fit the set
@@ -1793,11 +1827,17 @@ std::vector<LoopNode> ImportedLoopSets() {
   return nodes;
 }
 
-uint32_t MakeLoopNode(uint8_t* base, Arena& arena, const std::vector<LoopNode>& nodes, size_t i) {
-  if (nodes[i].children.empty()) return MakeArray(base, arena, kTypeName, nodes[i].anims, 0x00010000);
+// `leaves`: the arrays made, one for the leaves with the same animations (most sets have nine, of three kinds).
+uint32_t MakeLoopNode(uint8_t* base, Arena& arena, const std::vector<LoopNode>& nodes, size_t i,
+                      std::map<std::vector<uint32_t>, uint32_t>& leaves) {
+  if (nodes[i].children.empty()) {
+    uint32_t& leaf = leaves[nodes[i].anims];
+    if (!leaf) leaf = MakeArray(base, arena, kTypeName, nodes[i].anims, 0x00010000);
+    return leaf;
+  }
   StructBuilder s(base, arena);
   for (size_t c : nodes[i].children) {
-    s.Add(nodes[c].key, nodes[c].children.empty() ? kTypeArray : kTypeStruct, MakeLoopNode(base, arena, nodes, c));
+    s.Add(nodes[c].key, nodes[c].children.empty() ? kTypeArray : kTypeStruct, MakeLoopNode(base, arena, nodes, c, leaves));
   }
   return s.address();
 }
@@ -1999,6 +2039,7 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   const bool kit_above_clips = MoveDrumKitAboveClips(base);
   imported_scripts::SetSongMocap(ghwor::GetSettings().imported_song_mocap.Get());
   imported_scripts::SetMenuSceneOff(ghwor::GetSettings().menu_scene_off.Get());
+  imported_scripts::SetBrokenSongs(ghwor::broken_songs::On());
   for (std::string_view name : imported_scripts::PatchedScripts(with_imports)) {
     std::vector<uint8_t> body;
     qb::Script s;
@@ -2069,8 +2110,16 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   need += 20 + (20 + 12 + 4 * 10) + (20 + 12 + 4 * 4);          // imported_capture_song, _slots, _members
   const std::vector<uint32_t> four_lanes = clonehero_songs::FourLaneSongs();
   need += 20 + 8 + 16 * uint32_t(four_lanes.size()) + 20;  // clonehero_four_lane_songs, imported_song_four_lanes
-  const std::vector<LoopNode> loop_sets = ImportedLoopSets();
-  for (const LoopNode& n : loop_sets) need += 20 + 16 + 12 + 4 * uint32_t(n.anims.size());  // a global, a component, a header
+  std::vector<std::pair<uint32_t, std::vector<uint32_t>>> loop_lists;
+  const std::vector<LoopNode> loop_sets = ImportedLoopSets(loop_lists);
+  {
+    std::set<std::vector<uint32_t>> leaves;
+    for (const LoopNode& n : loop_sets) {
+      need += 20 + 16;  // a global (a set, with its struct's header), a component
+      if (n.children.empty() && leaves.insert(n.anims).second) need += 12 + 4 * uint32_t(n.anims.size());
+    }
+    for (const auto& [key, anims] : loop_lists) need += 16 + 12 + 4 * uint32_t(anims.size());
+  }
   for (const std::string& m : manifests) need += (uint32_t(m.size()) + 1 + 3) & ~3u;
   for (const qb::Script& s : scripts) need += 12 + ((uint32_t(s.body.size()) + 3) & ~3u) + 20;
   need += 6 * 20 + 16;  // ghwor_jump_source, _page, _from, _to, _depth, _stack
@@ -2082,6 +2131,7 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   need += wor_venues::GlobalsBytes();       // the game's venues switched off (src/venues.cpp)
   need += ghwor::player_slots::GlobalsBytes();  // the main menu's players (src/player_slots.cpp)
   need += ghwor::settings_menu::GlobalsBytes();  // the item of Options (src/settings_menu.cpp)
+  need += uint32_t(ghwor::broken_songs::GlobalsBytes());  // the songs that do not load (src/broken_songs.cpp)
   const uint32_t block = memory->SystemHeapAlloc(need);
   if (!block) return 0;
   Arena arena(base, block, need);
@@ -2148,6 +2198,8 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
   ghwor::player_slots::SetGlobals(base, arena);
   // The launcher's settings in the game's Options (src/settings_menu.cpp; our ghwor_open_settings).
   ghwor::settings_menu::SetGlobals(base, arena);
+  // The songs that do not load (src/broken_songs.cpp; our ghwor_song_note).
+  ghwor::broken_songs::SetGlobals(base, arena);
   {
     std::vector<uint32_t> strings;
     for (const std::string& m : manifests) strings.push_back(GuestString(base, arena, m));
@@ -2165,6 +2217,7 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
     }
     if (!SetGlobal(base, arena, QbKey("imported_vocalist_guitar_songs"), kTypeStruct, songs.address()) ||
         !SetGlobal(base, arena, QbKey("imported_vocalist_guitar_now"), kTypeInteger, 0) ||
+        !SetGlobal(base, arena, QbKey("imported_singer_solo"), kTypeInteger, 0) ||
         !SetGlobal(base, arena, QbKey("imported_drummer_mocap"), kTypeInteger,
                    ghwor::GetSettings().imported_song_mocap.Get() && ghwor::GetSettings().imported_song_drummer_mocap.Get() ? 1 : 0)) {
       REXLOG_WARN("[imported songs] imported_vocalist_guitar_songs not made");
@@ -2243,15 +2296,32 @@ int LoadScripts(rex::filesystem::IFileSystem* fs, uint8_t* base, rex::kernel::IS
       REXLOG_INFO("[clone hero] {} songs whose drums have four lanes", four_lanes.size());
     }
     int sets = 0;
+    std::map<std::vector<uint32_t>, uint32_t> leaves;
     for (size_t c : loop_sets[0].children) {
-      const uint32_t set = MakeLoopNode(base, arena, loop_sets, c);
+      const uint32_t set = MakeLoopNode(base, arena, loop_sets, c, leaves);
       if (set && !arena.failed() && SetGlobal(base, arena, loop_sets[c].key, kTypeStruct, set)) {
         ++sets;
       } else {
         REXLOG_WARN("[imported songs] the band loop set {:08X} not made: its songs' band without a loop", loop_sets[c].key);
       }
     }
-    if (sets) REXLOG_INFO("[imported songs] {} band loop sets of the imported songs made globals (loops.txt)", sets);
+    int lists = 0;
+    if (const uint32_t all = loop_lists.empty() ? 0 : GlobalStruct(base, "g_gh5_anim_sets")) {
+      for (const auto& [key, anims] : loop_lists) {
+        const uint32_t list = MakeArray(base, arena, kTypeName, anims, 0x00010000);
+        if (list && !arena.failed() && AppendComponent(base, arena, all, key, kTypeArray, list)) ++lists;
+      }
+    }
+    if (size_t(lists) < loop_lists.size()) {
+      REXLOG_WARN("[imported songs] {} of the {} lists of the imported songs' band loops not made: their band without a "
+                  "loop",
+                  loop_lists.size() - size_t(lists), loop_lists.size());
+    }
+    if (sets) {
+      REXLOG_INFO("[imported songs] {} band loop sets of the imported songs made globals, {} lists of their animations "
+                  "(loops.txt)",
+                  sets, lists);
+    }
   }
   // A community song's event (kSongScripts, local_docs/159): with or without anything imported.
   if (!AddValidScriptEvent(base, arena, "BandManager_ShowInstrument")) {
@@ -2292,6 +2362,47 @@ void LoadOnlineScripts(rex::filesystem::IFileSystem* fs, uint8_t* base) {
   REXLOG_INFO("[imported characters] online play's scripts loaded alone ({})", put);
 }
 
+bool GameArchiveThere(rex::filesystem::IFileSystem* fs, const std::string& name) {
+  return fs && fs->Stat("game:\\data\\pak\\archive\\" + name + ".pak.xen");
+}
+
+// One of our archives (pak\archive\<name>.pak) registered with the archive manager `manager`; `check` as LoadArchive's
+// (its verify_filenames_match_descs), `registered` how many of ours are already.
+bool RegisterOurArchive(uint8_t* base, PPCContext& ctx, rex::kernel::ISystemHeap* memory, uint32_t manager,
+                        const std::string& name, uint32_t check, int registered) {
+  const std::string archive = "pak\\archive\\" + name + ".pak";
+  const uint32_t room = g_archive_room.load(std::memory_order_relaxed);
+  // The manager's archives: a vector of 44-byte records at +12 (begin, end, capacity end) whose append never grows
+  // it: past its capacity it writes over what follows (a crash in the next file lookup, 2026-11-30, with three of
+  // ours and cas_pieces after them in the game's 4). Ours go only into the records GHWoRImportedArchiveRoomHook
+  // added, so the game's own archives keep theirs.
+  const uint32_t begin = L32(base, manager + 12), end = L32(base, manager + 16), cap = L32(base, manager + 20);
+  if (uint32_t(registered) >= room || !begin || end < begin || cap < end || cap - end < 44) {
+    REXLOG_WARN("[imported characters] {} not registered: no room in the archive manager ({} of {} archives, {} "
+                "added for ours)",
+                archive, begin && end >= begin ? (end - begin) / 44 : 0,
+                begin && cap >= begin ? (cap - begin) / 44 : 0,
+                room);
+    return false;
+  }
+  const uint32_t path = memory->SystemHeapAlloc(uint32_t(archive.size() + 1));
+  if (!path) {
+    REXLOG_WARN("[imported characters] no guest memory for the path: {} not registered", archive);
+    return false;
+  }
+  std::memcpy(base + path, archive.c_str(), archive.size() + 1);
+  uint32_t ok = 0;
+  {
+    GuestCall call(ctx);
+    ok = call(RegisterArchive, base, manager, path, check);
+  }
+  if (!ok) {
+    REXLOG_WARN("[imported characters] {} refused by the archive manager (an empty or damaged archive)", archive);
+    return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 // [[midasm_hook]] 0x825084CC (hooks/imported_characters.toml; sub_82508470 = LoadArchive, at bl 0x82507B48): r3 the
@@ -2314,10 +2425,22 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
   std::vector<std::string> present;
   if (ghwor::GetSettings().imported_characters.Get()) {
     for (const char* name : kOurArchives) {
-      if (fs && fs->Stat("game:\\data\\pak\\archive\\" + std::string(name) + ".pak.xen")) {
-        present.push_back(name);
-      }
+      if (GameArchiveThere(fs, name)) present.push_back(name);
     }
+  }
+  PPCContext* ctx = LiveContext(r1);
+  rex::kernel::ISystemHeap* memory = SystemHeap();
+  int registered = 0;
+  for (const char* name : kLoopArchives) {
+    if (!GameArchiveThere(fs, name)) continue;
+    if (!ctx || !memory) {
+      REXLOG_WARN("[imported songs] no guest context at LoadArchive: {} not registered", name);
+      continue;
+    }
+    // 0: its index's names are keys, not checked against files' (as the game's own anim_loops).
+    if (!RegisterOurArchive(base, *ctx, memory, r3.u32, name, 0, registered)) continue;
+    ++registered;
+    REXLOG_INFO("[imported songs] {} registered: the body loops of its songs", name);
   }
   // The imported venues (src/imported_venues.cpp) use our scripts too: with venues and no character, the characters'
   // part below runs with nothing and our scripts are loaded for the venues' menu.
@@ -2328,57 +2451,27 @@ void GHWoRImportedArchiveHook(PPCRegister& r1, PPCRegister& r3, PPCRegister& r4,
     LoadOnlineScripts(fs, base);
     return;
   }
-  PPCContext* ctx = LiveContext(r1);
-  rex::kernel::ISystemHeap* memory = SystemHeap();
   if (!ctx || !memory) {
     REXLOG_WARN("[imported characters] no guest context at LoadArchive: our archives not registered");
     return;
   }
   std::vector<Character> characters;
-  int registered = 0;
-  const uint32_t room = g_archive_room.load(std::memory_order_relaxed);
+  int packs = 0;
   for (const std::string& name : present) {
-    const std::string archive = "pak\\archive\\" + name + ".pak";
-    // The manager's archives: a vector of 44-byte records at +12 (begin, end, capacity end) whose append never grows
-    // it: past its capacity it writes over what follows (a crash in the next file lookup, 2026-11-30, with three of
-    // ours and cas_pieces after them in the game's 4). Ours go only into the records GHWoRImportedArchiveRoomHook
-    // added, so the game's own archives keep theirs.
-    const uint32_t begin = L32(base, r3.u32 + 12), end = L32(base, r3.u32 + 16), cap = L32(base, r3.u32 + 20);
-    if (uint32_t(registered) >= room || !begin || end < begin || cap < end || cap - end < 44) {
-      REXLOG_WARN("[imported characters] {} not registered: no room in the archive manager ({} of {} archives, {} "
-                  "added for ours)",
-                  archive, begin && end >= begin ? (end - begin) / 44 : 0,
-                  begin && cap >= begin ? (cap - begin) / 44 : 0,
-                  room);
-      continue;
-    }
-    const uint32_t path = memory->SystemHeapAlloc(uint32_t(archive.size() + 1));
-    if (!path) {
-      REXLOG_WARN("[imported characters] no guest memory for the path: {} not registered", archive);
-      continue;
-    }
-    std::memcpy(base + path, archive.c_str(), archive.size() + 1);
-    uint32_t ok = 0;
-    {
-      GuestCall call(*ctx);
-      ok = call(RegisterArchive, base, r3.u32, path, r5.u32);
-    }
-    if (!ok) {
-      REXLOG_WARN("[imported characters] {} refused by the archive manager (an empty or damaged archive)", archive);
-      continue;
-    }
+    if (!RegisterOurArchive(base, *ctx, memory, r3.u32, name, r5.u32, registered)) continue;
     ++registered;
+    ++packs;
     const size_t before = characters.size();
     ReadDefinitions(fs, name, characters);
     const auto defined = [&](const char* section) {
       return std::count_if(characters.begin() + before, characters.end(),
                            [&](const Character& c) { return c.section == section; });
     };
-    REXLOG_INFO("[imported characters] {} registered before cas_pieces, {} characters defined, {} instrument parts, {} "
-                "instrument presets",
-                archive, defined("character"), defined("instrument"), defined("instrument_preset"));
+    REXLOG_INFO("[imported characters] pak\\archive\\{}.pak registered before cas_pieces, {} characters defined, {} "
+                "instrument parts, {} instrument presets",
+                name, defined("character"), defined("instrument"), defined("instrument_preset"));
   }
-  if (!registered && !venues) {
+  if (!packs && !venues) {
     LoadOnlineScripts(fs, base);
     return;
   }
@@ -2500,14 +2593,13 @@ constexpr uint32_t kSpareFiles = 512;
 // When no index can be read: room for kMaxLooks looks at ~5 files each.
 constexpr uint32_t kUnreadOurFiles = 6144;
 
-// The files our archives' indexes list (pak\archive\<name>.pak.xen: 32-byte entries keyed by the file's kind, up to
-// one of kind ".last"); false when none could be read.
-bool CountOurFiles(rex::filesystem::IFileSystem* fs, uint32_t& files, int& archives) {
-  files = 0;
-  archives = 0;
-  if (!fs) return false;
+// The files the indexes of `names` list (pak\archive\<name>.pak.xen: 32-byte entries keyed by the file's kind, up to
+// one of kind ".last"), added to `files`, and how many of them could be read, to `archives`.
+void CountOurFiles(rex::filesystem::IFileSystem* fs, std::span<const char* const> names, uint32_t& files,
+                   int& archives) {
+  if (!fs) return;
   const uint32_t last = QbKey(".last");
-  for (const char* name : kOurArchives) {
+  for (const char* name : names) {
     const std::string index =
         ReadGameFile(fs, ("game:\\data\\pak\\archive\\" + std::string(name) + ".pak.xen").c_str(), 64u << 20);
     if (index.empty()) continue;
@@ -2518,26 +2610,31 @@ bool CountOurFiles(rex::filesystem::IFileSystem* fs, uint32_t& files, int& archi
       ++files;
     }
   }
-  return archives > 0;
 }
 
 void GHWoRImportedArchiveRoomHook(PPCRegister& r4, PPCRegister& r5) {
-  if (!ghwor::GetSettings().imported_characters.Get()) {
+  rex::filesystem::IFileSystem* fs = FileSystem();
+  const bool characters = ghwor::GetSettings().imported_characters.Get();
+  const uint32_t loops = uint32_t(std::count_if(std::begin(kLoopArchives), std::end(kLoopArchives),
+                                                [&](const char* name) { return GameArchiveThere(fs, name); }));
+  if (!characters && !loops) {
     return;
   }
-  constexpr uint32_t kOurs = uint32_t(std::size(kOurArchives));
+  const uint32_t our_archives = (characters ? uint32_t(std::size(kOurArchives)) : 0) + loops;
   uint32_t listed = 0;
   int archives = 0;
-  const bool read = CountOurFiles(FileSystem(), listed, archives);
+  if (characters) CountOurFiles(fs, kOurArchives, listed, archives);
+  if (loops) CountOurFiles(fs, kLoopArchives, listed, archives);
+  const bool read = archives > 0;
   const uint32_t ours = read ? std::max(kMinOurFiles, listed + kSpareFiles) : kUnreadOurFiles;
   REXLOG_INFO("[imported characters] the archive manager made for {} archives (the game's {} and {} of ours) and {} "
               "files (the game's {} and {} for ours: {})",
-              r4.u32 + kOurs, r4.u32, kOurs, r5.u32 + ours, r5.u32, ours,
+              r4.u32 + our_archives, r4.u32, our_archives, r5.u32 + ours, r5.u32, ours,
               read ? std::format("{} listed by our {} archives' indexes", listed, archives)
                    : std::string("no index of ours read"));
-  r4.u64 = r4.u32 + kOurs;
+  r4.u64 = r4.u32 + our_archives;
   r5.u64 = r5.u32 + ours;
-  g_archive_room.store(kOurs, std::memory_order_relaxed);
+  g_archive_room.store(our_archives, std::memory_order_relaxed);
 }
 
 // [[midasm_hook]] 0x821CED80 (hooks/imported_characters.toml; sub_821CED40 = CharacterProfileGetList, at bl

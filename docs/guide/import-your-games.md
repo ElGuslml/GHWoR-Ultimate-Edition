@@ -16,9 +16,11 @@ all mixed with the game's own. Any band, on any stage, playing any song.
 | Guitar Hero 5 | ✅ | ✅ | ✅ | ✅ | |
 | Band Hero | ✅ | ✅ | ✅ | ✅ | |
 
-Songs come with their band, their motion capture and their camera shots. Guest artists (Ozzy, Kurt Cobain, Johnny Cash,
-Lemmy...) play their own songs. In Van Halen's "(Oh) Pretty Woman" your guitarist picks up Eddie's drill, as in Van
-Halen's own game (import its instruments to have it).
+Songs come with their band, its moves and motion capture, and their camera shots. Guest artists (Ozzy, Kurt Cobain,
+Johnny Cash, Lemmy...) play their own songs. In Van Halen's "(Oh) Pretty Woman" your guitarist picks up Eddie's drill, as in Van
+Halen's own game (import its instruments to have it). Guitar Hero: Metallica's stage in the round is there for its six
+songs (Battery, Creeping Death, For Whom The Bell Tolls, Master of Puppets, Seek & Destroy and The Unforgiven) at the
+Meadowlands and The Forum.
 
 ## 💿 What you need
 

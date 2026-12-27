@@ -23,6 +23,16 @@
 // base lies elsewhere works as any other. Only the region object's own base is freed through the parent
 // (sub_82567AE8): that free is skipped for ours, and the block is kept for the next heap of the same name (heap_song
 // is made again after the career's ending).
+//
+// The engine asks in one place whether a pointer is its own, by the block's bounds alone (sub_823914D8): the queue of
+// what is deleted a few frames later (sub_824335C0, once a frame), for the queue's element and for what it deletes.
+// An element outside the block was taken off the queue with nothing deleted. With songs of the player's own the small
+// pools lie outside (src/clonehero_songs.cpp), the elements with them, so no model's pieces were ever freed: the
+// 5,000 material blocks of sub_8266A648, whose list has no check, ran out after some 200 changes in the Rocker
+// Creator, and the game wrote over other memory and crashed. AddEngineMemory names every block of ours, and
+// GHWoREngineMemoryHook answers for them.
+
+#include "game_memory.h"
 
 #include "guest_qb.h"
 
@@ -39,8 +49,7 @@
 #include <mutex>
 #include <string>
 #include <string_view>
-
-
+#include <vector>
 
 namespace {
 
@@ -118,13 +127,51 @@ uint32_t TakeBlock(int index, uint32_t size) {
     return 0;
   }
   if (b.address) {
+    ghwor::RemoveEngineMemory(b.address);
     heap->Release(b.address);  // the old one was smaller
   }
+  ghwor::AddEngineMemory(address, rounded);
   b = {std::string(kVirtualHeaps[index]), address, rounded, true};
   return address;
 }
 
 }  // namespace
+
+namespace ghwor {
+namespace {
+
+struct Range {
+  uint32_t begin, end;
+};
+std::mutex g_engine_memory_lock;
+std::vector<Range> g_engine_memory;  // a handful
+
+}  // namespace
+
+void AddEngineMemory(uint32_t address, uint32_t size) {
+  std::lock_guard lock(g_engine_memory_lock);
+  g_engine_memory.push_back({address, address + size});
+}
+
+void RemoveEngineMemory(uint32_t address) {
+  std::lock_guard lock(g_engine_memory_lock);
+  std::erase_if(g_engine_memory, [address](const Range& range) { return range.begin == address; });
+}
+
+}  // namespace ghwor
+
+// [[midasm_hook]] 0x823914FC (sub_823914D8, "is this pointer the engine's", at its `li r3,0`: r4, the pointer, is outside
+// the block). One in memory of ours is the engine's too: 1, and return.
+bool GHWoREngineMemoryHook(PPCRegister& r3, PPCRegister& r4) {
+  std::lock_guard lock(ghwor::g_engine_memory_lock);
+  for (const ghwor::Range& range : ghwor::g_engine_memory) {
+    if (r4.u32 >= range.begin && r4.u32 < range.end) {
+      r3.u64 = 1;
+      return true;
+    }
+  }
+  return false;
+}
 
 // [[midasm_hook]] 0x82392AA0, after `addis r29,r3,-192` (sub_82392A08: r29 = the block's size, 372 MiB - 12 MiB,
 // before XPhysicalAlloc).

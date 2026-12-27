@@ -34,3 +34,17 @@ after_instruction = true
 address = 0x821CE230   # lwz r10,12(r11) (sub_821CE160 = CharacterProfileSetStruct, profile_struct path: r3 the profile, r4 profile_struct, before its Set)
 name = "GHWoRImportedProfileSetHook"
 registers = ["r3", "r4"]
+
+# A character of another size with the game's instruments (src/character_size.cpp).
+[[midasm_hook]]
+address = 0x826066C8   # addi r1,r1,160 (sub_82606658, the pose's job: after bl 0x82605F58; r31 = the job's data)
+name = "GHWoRMemberPoseHook"
+registers = ["r31"]
+[[midasm_hook]]
+address = 0x826066D8   # addi r1,r1,160 (the same, after bl 0x82605870)
+name = "GHWoRMemberPoseHook"
+registers = ["r31"]
+[[midasm_hook]]
+address = 0x8240A0D0   # cmplwi cr6,r10,0 (sub_8240A020, a model's draw: r10 = it has a size, r25 = its skeleton, r30 = its instance)
+name = "GHWoRModelScaleHook"
+registers = ["r10", "r25", "r30"]

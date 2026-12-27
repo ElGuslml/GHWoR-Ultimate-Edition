@@ -10,6 +10,9 @@ converts them from your own folder of mods.
 3. The launcher converts every character it can. Each one has a **3D preview** (drag to turn it) and its own switch.
    A mod that can't be converted shows **Not compatible**, with the reason.
 
+Each character has the size its author gave it. If you imported yours before that was added, the page asks you to
+**import again**.
+
 ## 📋 Your lists
 
 Sort your characters into lists of your own (**Move to a list**). Each list is a group in the game's **Choose a

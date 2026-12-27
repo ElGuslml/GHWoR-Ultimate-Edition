@@ -49,9 +49,10 @@ void PreparePipelinesIfNeeded(const std::filesystem::path& cache_root);
 // The mod packs the launcher switched on (its Mods tab's Packs section, docs/technical/mods.md): the files\ folder of each pack
 // <user_root>\Mods\enabled.txt names, in its order, as the SDK's title.game_overlays (a later one's file wins), locked by
 // the game's code; the list, even empty, wins over a game_overlays of ghwor.toml or of a REX_ environment variable.
-// Unless title.game_overlays was given on the command line; without enabled.txt nothing changes. A line that is not one
-// folder's name is left out. From GhworApp::GetRequirements (every source read, the title not mounted yet); not in the
-// tool modes.
+// Unless title.game_overlays was given on the command line; without enabled.txt it stays as it was. A line that is not
+// one folder's name is left out. Before them, always, the imported songs' own files: the loops folder of each
+// imported-songs-<game> (the archive of its body loops, src/imported_characters.cpp). From GhworApp::GetRequirements
+// (every source read, the title not mounted yet); not in the tool modes.
 void ConfigureModPacks(rex::SettingsRegistry& registry, const std::filesystem::path& user_root);
 
 }  // namespace ghwor

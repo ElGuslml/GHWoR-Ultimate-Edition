@@ -14,7 +14,8 @@
 // base level, one byte of its last block changed for each player. The mips stay the game's. A copy without a picture
 // therefore looks as the game's own, and each has a hash of its own to replace. The four base levels are made once
 // (2 MB), the first time, and only if the texture's bytes hash to the one we know; else every player has the launcher's
-// picture. The objects are copied again at each highway: the texture is in the in-game zone's dictionary.
+// picture. The renderer is told that they are copies, so the `textures` folder's image of the original is drawn on them
+// too. The objects are copied again at each highway: the texture is in the in-game zone's dictionary.
 
 #include "highway_images.h"
 
@@ -333,6 +334,7 @@ bool MakeCopiesLocked(State& state, uint32_t texture) {
     std::memcpy(copy, pixels, kBaseSize);
     copy[kBaseSize - 1] ^= uint8_t(i + 1);  // the last block's last texels' color, by one step
     player.hash = XXH3_64bits(copy, kBaseSize);
+    native_x_renderer::SetTextureCopy(player.hash, kHighwayTexture);  // the `textures` folder's image, by the known hash
     player.texture = objects + i * (kObject + 0x40);
   }
   REXLOG_INFO("[mods] a highway texture for each player ({:016X}, {:016X}, {:016X}, {:016X})", state.players[0].hash,

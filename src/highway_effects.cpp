@@ -49,6 +49,7 @@ constexpr uint32_t kId = QbKey("id");
 constexpr uint32_t kScale = QbKey("scale");
 constexpr uint32_t kPos = QbKey("pos");
 constexpr uint32_t kParticlePos = QbKey("particle_pos");
+constexpr uint32_t kNowbarScaleY = QbKey("nowbar_y_scale");
 constexpr uint32_t kParent = QbKey("parent");
 constexpr uint32_t kMaterial = QbKey("material");
 constexpr uint32_t kStartScale = QbKey("start_scale");
@@ -373,7 +374,9 @@ void ScaleHighwayParticles(uint8_t* base, uint32_t params) {
 }
 
 // NoteFX's params: scale (the flash sprite's, 3.0), pos (the sprite, 25 below the fret's button) and particle_pos (30
-// below that; the sparks start kBurstRise above it). Both x come from the buttons, already at the scale.
+// below that; the sparks start kBurstRise above it). Both x come from the buttons, already at the scale. Both places are
+// in the buttons' container, which the game shrinks when several play: the sprite with it, but not the particles, so the
+// script multiplies their place by the container's scale (nowbar_y_scale) and the strike line is at that part of its height.
 void ScaleHitBurst(uint8_t* base, uint32_t params) {
   const Factors f = HighwayFactors();
   if (f.console() || !base || !Plausible(params)) return;
@@ -384,8 +387,9 @@ void ScaleHitBurst(uint8_t* base, uint32_t params) {
     StoreOnce(base, v + 4, [&](float original) { return playline + (original - playline) * s; });
   }
   if (uint32_t v = Vector2(base, Find(base, params, kParticlePos))) {
-    StoreOnce(base, v + 4,
-              [&](float original) { return kBurstRise + playline + (original - kBurstRise - playline) * s; });
+    const uint32_t shrunk = Find(base, params, kNowbarScaleY);
+    const float line = playline * (shrunk && base[shrunk + 2] == kTypeFloat ? LoadF(base, shrunk + 8) : 1.0f);
+    StoreOnce(base, v + 4, [&](float original) { return kBurstRise + line + (original - kBurstRise - line) * s; });
   }
 }
 

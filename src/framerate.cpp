@@ -26,6 +26,7 @@
 #include <native_x_renderer/native_x_renderer.h>
 #include "settings.h"
 #include "settings_menu.h"
+#include "widescreen.h"
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
 #include <rex/kernel/title_runtime.h>
@@ -126,7 +127,7 @@ void ScaleVblankRate(PPCRegister& rate) {
 // [[midasm_hook]] 0x8242C57C (sub_8242C450, the main thread's frame, at its end: "addi r1,r1,128"; GH5's 0x82413BCC
 // in sub_82413AA0). A sample is kept between a 4000th and a 20th of a second: a load that stops the main thread is not
 // a frame.
-void GHWoRMainFrameHook() {
+void GHWoRMainFrameHook(PPCRegister& r1) {
   static std::chrono::steady_clock::time_point last;  // only the main thread
   const auto now = std::chrono::steady_clock::now();
   if (last != std::chrono::steady_clock::time_point{}) {
@@ -136,9 +137,10 @@ void GHWoRMainFrameHook() {
     g_average_frame.store(average > 0.0 ? average + 0.1 * (seconds - average) : seconds, std::memory_order_relaxed);
   }
   last = now;
+  ghwor::UpdateSong();
   // NativeXRenderer's summary line counts a song's frames apart (its D181): a player's log then measures the play.
   native_x_renderer::SetMainActivity(ghwor::PlayingSong());
-  ghwor::ingame_menu::OnMainFrame();
+  ghwor::ingame_menu::OnMainFrame(r1);
   ghwor::player_gem_colors::OnMainFrame();
   custom_settings::OnMainFrame();
   ghwor::settings_menu::OnMainFrame();

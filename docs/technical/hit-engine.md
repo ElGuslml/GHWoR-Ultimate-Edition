@@ -108,6 +108,13 @@ hook `0x8219F2E0`.
 - It is 24 flat white sprites made by our script `ghwor_hit_window_make` from the game's `setup_highway`, placed in each
   frame from the same position tables as the notes: the highway's scale, width, length, perspective and Hyperspeed are
   followed.
+- **With two to four players** the game makes each highway smaller in three ways: all of it narrower (`hw_x_scale`, set on its
+  containers), its near end narrower still (`extra_bottom_x_scale`), and lower (`hw_y_scale`, 0.77 with two), which cuts the near
+  end off without changing the sides' slope. The sprites are in the beat lines' container, which has the first, take the
+  second on the near end only, and go by the game's own table of each row's share of the way (`0x828B12B0`), as a beat line's
+  width does. Before, the band was wider than the highway (played with two).
+- **The same window is shorter on screen on an easier difficulty:** its notes take longer to cross the highway, so the same
+  milliseconds are fewer pixels.
 - **With Default it sits a little low.** The game judges a note 16 ms after it crosses the buttons (its own constants: -45 ms
   for the notes, -61 for the input), so more of the window is past them.
 - **`ghwor.hit_window_centered`** (off; "Center the window on the buttons", shown with Default only) judges every note

@@ -61,6 +61,7 @@
 #include "clonehero_online.h"
 #include "loudness.h"  // RecompLauncher's
 #include "clonehero_scores.h"
+#include "game_memory.h"
 
 #include "guest_qb.h"
 #include "settings.h"
@@ -881,6 +882,7 @@ void GHWoRScriptPoolSizeHook(PPCRegister& r4, PPCRegister& r5, PPCRegister& r6, 
     REXLOG_INFO("[clone hero] pool {}: {} instead of {} ({} songs of the player's own), {:.1f} MB of virtual memory at "
                 "{:08X}", r6.u32 == kComponentPoolName ? "Script::CComponent" : "Script::CStruct", count, r5.u32, songs,
                 rounded / 1e6, address);
+    ghwor::AddEngineMemory(address, rounded);
     r5.u64 = count;
     r8.u64 = address;
     return;
@@ -923,12 +925,13 @@ void GHWoRSongIndexHook(PPCRegister& r4) {
 }
 
 namespace {
-// The small pools' extra elements a 1,000 songs of the player's own, by item size (4, 8, ..., 128 bytes). Measured with
-// 100,000 songs and the song list open (local_docs/149): about 0.46 a song of 12 bytes, 0.98 of 16, 1.05 of 20 and of
-// 24, 0.9 of 40 and of 44, a few of the rest; an allocation goes to the next pool when its own is full, so a size
-// a little short spills into the next. About 20 % above what was seen.
-constexpr uint32_t kSmallPoolPer1000[32] = {0, 100, 600, 1200, 1300, 1300, 600, 200, 100, 1200, 1200, 200, 200, 200, 0, 200,
-                                            0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+// The small pools' extra elements a 1,000 songs of the player's own, by item size (4, 8, ..., 128 bytes). The larger of two
+// measures: 100,000 generated songs (local_docs/149), and 2,000 real ones, whose texts are longer and of every length
+// (about 9 blocks a song, a third more given here; local_docs/222). An allocation goes to the next pools when its own is
+// full and then to the main heap, whose every search and release walks its free blocks: with 8,400 songs that made the way
+// back to the list slow. About 0.5 MB a 1,000 songs.
+constexpr uint32_t kSmallPoolPer1000[32] = {0,   100, 1350, 1200, 2850, 2250, 1000, 700, 550, 1200, 1200, 350, 250, 400, 300, 250,
+                                            150, 150, 100,  100,  50,   50,   50,   50,  50,  50,   50,   50,  50,  50,  50,  50};
 }  // namespace
 
 // [[midasm_hook]] 0x823927F8 (sub_823926D8, the engine's small pools of 4 to 128 bytes: r28 their 32 counts, from the
@@ -959,6 +962,7 @@ bool GHWoRSmallPoolRegionHook(PPCRegister& r3, PPCRegister& r4) {
     return false;
   }
   REXLOG_INFO("[clone hero] the small pools: {:.1f} MB of virtual memory at {:08X}", rounded / 1e6, address);
+  ghwor::AddEngineMemory(address, rounded);
   r3.u64 = address;
   return true;
 }

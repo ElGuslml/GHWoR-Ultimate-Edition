@@ -27,6 +27,7 @@
 
 #include "settings.h"
 #include "boot_timing.h"
+#include "broken_songs.h"
 #include "song_search.h"
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
@@ -165,6 +166,10 @@ bool GHWoRGlobalResolveHook(PPCRegister& r3) {
   }
   // Each player's own notes' colours (src/player_gem_colors.cpp): $ghwor_gem_ask and $ghwor_gem_done.
   if (uint8_t* base = GuestBase(); base && r3.u32 && ghwor::player_gem_colors::OnResolve(base, r3.u32)) {
+    return true;
+  }
+  // The songs that do not load (src/broken_songs.cpp): $ghwor_song_note_done and $ghwor_song_broken.
+  if (uint8_t* base = GuestBase(); base && r3.u32 && ghwor::broken_songs::OnResolve(base, r3.u32)) {
     return true;
   }
   const bool active = Active();

@@ -20,7 +20,8 @@ playlist, `%c` the charter, `%n` a new line, `%i` the path of the song's cover p
 - The disc's songs and the downloaded content: their props in `gh_songlist_props` (title, artist, year, album and
   genre when they are texts). The disc's titles and artists are the game's localized texts: their text in the game's
   language comes from the game's own table (the one its `sub_823D7288` looks a text up in). They have no charter,
-  playlist or cover.
+  playlist or cover. The downloaded content's (the songs imported from other games too) are a level further down, in a
+  struct for each source that `download_songlist_props` refers to. 2.2.0 did not look there, and wrote nothing for them.
 
 ## How
 

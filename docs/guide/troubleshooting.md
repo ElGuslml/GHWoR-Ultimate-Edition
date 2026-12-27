@@ -32,6 +32,9 @@ If something goes wrong, restore a backup there: your current saves are backed u
 - **World Tour's DLC songs (Metallica's Death Magnetic, for one) are grey and ask for an update:** their notes for
   Warriors of Rock come in another package, the "Guitar Hero World Tour DLC Patch". The launcher tells you when it is
   missing: put it in your DLC folder, or press **Convert** and it makes them from the packages you have.
+- **A song doesn't load, or closes the game:** its name is in `broken_songs.txt`, in your user data folder, with what
+  happened. Party Play and the other random picks leave it out. Get the song again, or delete its line to let it back
+  in; a song that loads again is taken off by itself.
 - **A custom song is missing:** look in **DLC → Custom → Custom songs → Can't be used**: it gives the reason.
 - **Uneven motion:** pick a frame rate your monitor shows evenly with V-Sync (80 on 160 Hz, not 90), or use G-Sync /
   FreeSync.

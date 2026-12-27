@@ -30,3 +30,10 @@ address = 0x82567B18   # lwz r3,-3876(r30) (sub_82567AE8, before bl sub_823916A0
 name = "GHWoRHeapBaseFreeHook"
 registers = ["r31"]
 jump_address_on_true = 0x82567B24
+# "Is this pointer the engine's", by the block's bounds alone: the memory we gave it outside the block is its own too.
+# Without it nothing in the queue of deferred deletions was deleted with the player's own songs (the Rocker Creator's crash).
+[[midasm_hook]]
+address = 0x823914FC   # li r3,0 (sub_823914D8: r4 the pointer, outside the block; a branch target)
+name = "GHWoREngineMemoryHook"
+registers = ["r3", "r4"]
+return_on_true = true

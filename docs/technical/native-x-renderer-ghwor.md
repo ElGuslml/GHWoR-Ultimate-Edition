@@ -261,6 +261,17 @@ the stage; in WoR's own venues too, 147 such housings in nine zones).
 DiligentCore patch 0015 makes a render target view of a 3D texture's slice write that slice.
 **Turn it off:** not separately (the Xenos path always drew it).
 
+## The scene at the edge of a menu (NativeXRenderer D-next-11, issue #41, 2026-12-23)
+
+**Symptom:** above 1280x720, a line of the 3D scene in the first row and the first column of the screen behind a black menu (the
+Difficulty menu after a failed song); on an ultrawide output, down the left side of the menu instead.
+**Cause:** Direct3D 9's pixel centers put everything half a guest pixel to the right and down, so a full-screen background does
+not reach the host's first row and column. On an ultrawide output our left bar ended where the 16:9 layer should start, half
+a guest pixel before it does.
+**Fix:** `Profile::fill_screen_edge` shows the first drawn row and column in their place (no draw more), and the left bar
+(`src/widescreen.cpp`, with either renderer) goes one guest pixel further.
+**Turn it off:** `native_x_renderer.fill_screen_edge = false` (the bar has no switch of its own).
+
 ## Not done yet
 
 - Frame rates above 60 and larger outputs (3440x1440, 160 FPS) with NativeXRenderer, a real play test.

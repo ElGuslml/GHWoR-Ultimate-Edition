@@ -44,6 +44,7 @@
 // SAP_Play, and what the rules did), and its end with the clock's report (src/song_clock.cpp). docs/technical/song-sync.md;
 // local_docs/61, 62, 63.
 
+#include "broken_songs.h"
 #include "framerate.h"
 #include "song_clock.h"
 #include "streamer.h"
@@ -159,6 +160,7 @@ void GHWoRSongPlayHook() {
   }
   ghwor::SongClockSongStarted();
   ghwor::streamer::SongStarted();
+  ghwor::broken_songs::SongStarted();
   uint8_t* base = GuestBase();
   if (!base) {
     return;

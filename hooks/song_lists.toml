@@ -1,5 +1,5 @@
 # The song list sorted by source: the player's own songs under a row for each list (src/song_lists.cpp,
-# local_docs/150). ghwor.song_lists = false leaves every hook doing nothing.
+# local_docs/150). ghwor.song_lists = false leaves every hook doing nothing, but for the headers' array given back.
 
 # The sort's compare: two of our songs of one source, in their lists' order.
 [[midasm_hook]]
@@ -29,6 +29,12 @@ address = 0x82115F68   # lwz r11,184(r22) (the new header, before it is pushed)
 name = "GHWoRSongListHeadersMadeHook"
 registers = ["r5", "r27", "r28"]
 jump_address_on_true = 0x82115F5C   # mr r4,r27 (the game's call that adds header_text_override, then back here)
+
+# The headers' array for the script given back after its copy is made: the game lost one at every opening of the list.
+[[midasm_hook]]
+address = 0x821161AC   # lis r3,-31866 (after bl 0x82398ac0, which copies the array in r28)
+name = "GHWoRSongListHeadersFreeHook"
+registers = ["r1", "r28"]
 
 # The page's rows (sub_82115460): our song's text read as its list's, the source's row put before the list's.
 [[midasm_hook]]

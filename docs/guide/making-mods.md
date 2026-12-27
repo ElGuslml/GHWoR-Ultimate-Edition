@@ -13,11 +13,16 @@ the launcher's highway gallery. A tall picture (1:2, like 512x1024) fits the hig
 ## 🎨 Custom textures
 
 Any game texture can be replaced (with NativeXRenderer, the default renderer):
-1. Put an image (`.png`, `.jpg` or `.jpeg`) in the `textures` folder next to the game.
+1. Put an image (`.png`, `.jpg`, `.dds`, `.bmp` or `.tga`) in the `textures` folder next to the game.
 2. Name it after the texture's hash: 16 hexadecimal digits, then anything. The note highway's is `38E266C86DB5FC0C`,
    for example `38E266C86DB5FC0C my highway.png`.
 3. To find other textures, add `native_x_renderer_texture_log = true` to `ghwor.toml` (the log lists each texture's
    hash as it loads), or `native_x_renderer_texture_dump = true` (each texture saved as a DDS file in `texture_dump`).
+4. To see your changes with the game open, add `native_x_renderer_texture_reload = true`: an image you save again shows
+   up in about a second.
+
+To share them, make a mod pack with a `textures` folder (below). For many or large images, DDS files (BC1, BC3 or BC7,
+with mips) load faster and take much less video memory than PNG.
 
 ## 📦 Mod packs
 
@@ -40,7 +45,8 @@ A pack is a folder with:
 
 - `files\<path>`: whole files, at the game data's own path (for example `files\data\compressed\PAK\qb.pak.xen`);
 - and/or `patches\<path>.delta`: patches that turn the player's own file into yours, so your pack ships only what you
-  changed, never the game's files.
+  changed, never the game's files;
+- and/or `textures\`: images named after the textures they replace, as above. A pack can have only this.
 
 The full format (names in other languages, how patches are prepared, limits) is in
 [the technical note](../technical/mods.md#mod-packs-launcher-3360).

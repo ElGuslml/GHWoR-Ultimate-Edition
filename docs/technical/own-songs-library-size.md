@@ -29,6 +29,12 @@ past ~50,000 songs the list would not fit. These pools now grow with the player'
 the guest's unused virtual memory, outside the game's block (`GHWoRScriptPoolSizeHook`, `GHWoRSmallPoolCountsHook`,
 `GHWoRSmallPoolRegionHook`): with 100,000 songs about 85 MB there, and the main heap is not touched.
 
+**The list slower at each return to it** (large libraries, until the game was restarted; checked with 2,000 songs: nothing lost from one
+song to the next, no pool out). The game builds the
+headers of the sorts by source and by genre in an array it never frees: some 450 small blocks with 2,000 songs were lost at each
+opening, until its small pools were out and every block came from the main heap. The array is freed now where the game leaves
+it (`GHWoRSongListHeadersFreeHook`, `src/song_lists.cpp`), and the pools are sized for real songs' texts.
+
 **A random song past ~65,000 songs.** At each start a script asks for a song picked at random; with more than ~65,000
 songs the index it computes can be negative, and the game read a missing list (a crash at the start about one time in
 two). An index past every song is taken modulo their count (`GHWoRSongIndexHook`).

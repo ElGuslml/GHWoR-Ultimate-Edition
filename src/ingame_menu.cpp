@@ -8,7 +8,7 @@
 //   what setup_highway places only when it makes an element): nothing destroyed, so the gems, the HUD and its meters
 //   stay as they are;
 // - the look (style, opacity): the values, and each highway's color set again (action 3); the C's copy of the colors
-//   read again (src/mods.cpp's kHighwayColorsRead);
+//   read again (src/mods.cpp's kHighwayColorsRead), and the venue's cut-out under the highway (UpdateHighwayCutout);
 // - the picture and its darkening: NativeXRenderer's texture replacement chosen again (src/highway_images.cpp);
 // - the lyrics' size: the lyrics highway's position and scale (action 2).
 // What changes is written into the launcher's options file at once, each key's line in place, under the launcher's
@@ -17,8 +17,10 @@
 #include "ingame_menu.h"
 
 #include "gem_colors.h"
+#include "guest_call.h"
 #include "guest_qb.h"
 #include "highway_images.h"
+#include "hit_window_band.h"
 #include "lyrics.h"
 #include "mods.h"
 #include "player_choices.h"
@@ -27,10 +29,8 @@
 #include <native_x_renderer/native_x_renderer.h>
 #include <rex/kernel/title_runtime.h>
 #include <rex/logging/log_category.h>
-#include <rex/ppc/call.h>
 #include <rex/ppc/context.h>
 #include <rex/ppc/hook.h>
-#include <rex/kernel/thread_state.h>
 #include <rex/ui/game_menu.h>
 #include <rex/ui/ui_system.h>
 
@@ -293,6 +293,7 @@ void SaveChanges() { WriteOptions(std::exchange(g_changed, {})); }
 std::atomic<int64_t> g_apply_due{0};  // steady-clock nanoseconds of the last step, 0 none
 std::atomic<bool> g_apply_remake{false};  // a step of the shape among them: the highways made again
 std::atomic<uint32_t> g_relane{0};  // a bit a player: the gems on its highway to put on the new lanes (GHWoRMenuGemLanesHook)
+std::atomic<bool> g_gems_wait{false};  // a highway was reshaped with gems on it (GHWoRMenuGemWaitsHook)
 
 bool g_targets_old = false;  // the game's main thread
 
@@ -610,6 +611,8 @@ Lanes g_old_lanes[4];
 constexpr uint32_t kGemCount = 56;
 constexpr uint32_t kGemStartX = 0x403C, kGemStartY = 0x503C, kGemEndX = 0x603C, kGemEndY = 0x703C;
 constexpr uint32_t kGemStartScaleX = 0x803C, kGemStartScaleY = 0x903C, kGemEndScaleX = 0xA03C, kGemEndScaleY = 0xB03C;
+constexpr uint32_t kGemStart = 0xC03C;  // when it is at the highway's far end, s (its note less the time on the highway)
+constexpr uint32_t kGemMade = 0x1103C;  // when it was made, s
 constexpr uint32_t kGemsMax = 1024;
 
 float LoadF(const uint8_t* base, uint32_t a) {
@@ -716,7 +719,7 @@ std::map<std::string, std::string> ReadOptions() {
 
 void SaveOptions(std::map<std::string, std::string> values) { WriteOptions(std::move(values)); }
 
-void OnMainFrame() {
+void OnMainFrame(PPCRegister& r1) {
   // The shape changed with no highway paused (the settings menu): the next song's highways are made with it, and the
   // targets the game works out once a session (init_morph_targets) again then.
   if (g_targets_old && GetInt("playing_song") == 0) {
@@ -737,6 +740,7 @@ void OnMainFrame() {
     }
   }
   if (mods::ReapplyHighway()) {
+    mods::UpdateHighwayCutout(r1);
     if (GetInt("ghwor_menu_paused") == 1) {
       if (remake) g_relane.store(0xF, std::memory_order_release);
       RequestAction(remake ? 1 : 3);
@@ -776,83 +780,101 @@ REX_IMPORT(__imp__sub_82184E18, PlaceGem, uint32_t(uint32_t, uint32_t, uint32_t,
 
 namespace {
 
-constexpr uint32_t kCallFrame = 0x80;
 constexpr uint32_t kPlaceGemSlot = 0x40;          // slot 16 of the highway object's table
 constexpr uint32_t kPlaceGemFunction = 0x82184E18;
 constexpr uint32_t kNotesClock = 0x82993A58;      // the notes' time, a double (sub_823D1168)
-constexpr uint32_t kGemFlagFloat = 0x828B12AC;    // sub_8219F240: the flag is 0 while this is above 0
+constexpr uint32_t kGemFlagFloat = 0x828B12AC;    // $pause_grace_period's copy: sub_8219F240's flag is 0 while above 0
 
-// sub_8219F240's loop, on the hook's thread's own guest context (the hook's r1 is that context's r1 above the red
-// zone, SDK change 144): the game's code is called on it below the live frames, the context handed back as it was
-// after (as src/star_power_reverb.cpp's GuestCall); the index and the time in the free space above the callee's frame.
-bool PlaceGems(PPCRegister& r1, uint32_t highway, uint32_t count) {
-  rex::kernel::ThreadState* thread = rex::kernel::ThreadState::Get();
-  PPCContext* live = thread ? thread->GetContext() : nullptr;
-  if (!live || live->r1.u32 + rex::ppc::kRedZone != r1.u32 || r1.u32 <= 2 * kCallFrame) return false;
-  rex::kernel::GuestAddressSpace* memory = thread->GetAddressSpace();
-  uint8_t* base = guest_qb::GuestBase();
-  if (!memory || !base) return false;
+// sub_8219F240's loop, on the hook's thread's own guest context (src/guest_call.h). Placing a gem past the highway's
+// end can remove it: the last gem takes its index, which the function then hands back one lower.
+bool PlaceGems(PPCRegister& r1, uint8_t* base, uint32_t highway) {
   const uint32_t table = guest_qb::L32(base, highway);
   if (!table || guest_qb::L32(base, table + kPlaceGemSlot) != kPlaceGemFunction) return false;
+  ghwor::GuestCall call(r1);
+  if (!call) return false;
   uint64_t clock_bits = (uint64_t(guest_qb::L32(base, kNotesClock)) << 32) | guest_qb::L32(base, kNotesClock + 4);
   double clock;
   std::memcpy(&clock, &clock_bits, 8);
   const uint32_t flag = ghwor::ingame_menu::LoadF(base, kGemFlagFloat) > 0.0f ? 0u : 1u;
-  const PPCContext saved = *live;
-  const uint32_t index = saved.r1.u32 - 0x10;
-  const uint32_t time = saved.r1.u32 - 0x0C;
-  ghwor::ingame_menu::StoreF(base, time, float(clock));
-  for (uint32_t i = 0; i < count; ++i) {
-    guest_qb::S32(base, index, i);
-    live->r1.u64 = saved.r1.u32 - kCallFrame;
-    PlaceGem(*live, memory->GetVirtualMembase(), highway, index, time, flag);
+  const uint32_t index = call.Scratch(0x10);
+  const uint32_t time = call.Scratch(0x0C);
+  for (int32_t i = 0; i < int32_t(guest_qb::L32(base, highway + ghwor::ingame_menu::kGemCount));
+       i = int32_t(guest_qb::L32(base, index)) + 1) {
+    guest_qb::S32(base, index, uint32_t(i));
+    ghwor::ingame_menu::StoreF(base, time, float(clock));
+    call(PlaceGem, highway, index, time, flag);
   }
-  *live = saved;
-  live->fpscr.RestoreGuestBits(saved.fpscr.csr);
   return true;
 }
 
 }  // namespace
 
-// [[midasm_hook]] 0x8219B518 (hooks/ingame_menu.toml; the entry of UpdateGemPositions' work, r3 = a player's highway
-// object, +4 its player): the gems on it put on the lanes of the panel's new shape, once after each reshape (the
-// reshape calls updategempositions after generate_pos_table).
-void GHWoRMenuGemLanesHook(PPCRegister& r1, PPCRegister& r3) {
+// [[midasm_hook]] 0x8219B69C (hooks/ingame_menu.toml; the end of UpdateGemPositions' work, r26 = a player's highway
+// object, +4 its player): the gems on it put on the lanes of the panel's new shape, once after each reshape
+// (morph_scroll_speed calls updategempositions after generate_pos_table and set_highway_speed). At the end, since the
+// function has just worked out each gem's start again from its note and the new time on the highway: placed at the entry,
+// a gem kept the start of the time before (a note half a second away went past the strike line when the time got shorter).
+void GHWoRMenuGemLanesHook(PPCRegister& r1, PPCRegister& r26) {
   using namespace ghwor::ingame_menu;
   const uint32_t mask = g_relane.load(std::memory_order_acquire);
-  if (!mask || !r3.u32) return;
+  if (!mask || !r26.u32) return;
   uint8_t* base = guest_qb::GuestBase();
   if (!base) return;
-  const uint32_t hw = r3.u32;
+  const uint32_t hw = r26.u32;
   const uint32_t player = guest_qb::L32(base, hw + 4);
   if (player < 1 || player > 4 || !(mask & (1u << (player - 1)))) return;
   g_relane.fetch_and(~(1u << (player - 1)), std::memory_order_acq_rel);
+  g_gems_wait.store(true, std::memory_order_relaxed);
+  const uint32_t count = std::min(guest_qb::L32(base, hw + kGemCount), kGemsMax);
   const Lanes before = g_old_lanes[player - 1];
   const Lanes after = PosTableLanes(base, player);
-  if (!before.valid() || !after.valid()) return;
-  const float top = after.top / before.top;
-  // The strike line's lanes by the buttons' places (generate_pos_table's SetButtonData), where the strings end.
-  const float bottom = before.button > 0 && after.button > 0 ? after.button / before.button : after.bottom / before.bottom;
-  const float height = after.height / before.height;
-  if (top == 1.0f && bottom == 1.0f && height == 1.0f && after.playline == before.playline) return;
-  const uint32_t count = std::min(guest_qb::L32(base, hw + kGemCount), kGemsMax);
-  for (uint32_t i = 0; i < count; ++i) {
-    const uint32_t at = hw + 4 * i;
-    StoreF(base, at + kGemStartX, LoadF(base, at + kGemStartX) * top);
-    StoreF(base, at + kGemEndX, LoadF(base, at + kGemEndX) * bottom);
-    for (const uint32_t y : {kGemStartY, kGemEndY}) {
-      StoreF(base, at + y, after.playline + (LoadF(base, at + y) - before.playline) * height);
+  float top = 1, bottom = 1, height = 1;
+  if (before.valid() && after.valid()) {
+    top = after.top / before.top;
+    // The strike line's lanes by the buttons' places (generate_pos_table's SetButtonData), where the strings end.
+    bottom = before.button > 0 && after.button > 0 ? after.button / before.button : after.bottom / before.bottom;
+    height = after.height / before.height;
+    for (uint32_t i = 0; i < count; ++i) {
+      const uint32_t at = hw + 4 * i;
+      StoreF(base, at + kGemStartX, LoadF(base, at + kGemStartX) * top);
+      StoreF(base, at + kGemEndX, LoadF(base, at + kGemEndX) * bottom);
+      for (const uint32_t y : {kGemStartY, kGemEndY}) {
+        StoreF(base, at + y, after.playline + (LoadF(base, at + y) - before.playline) * height);
+      }
+      StoreF(base, at + kGemStartScaleX, LoadF(base, at + kGemStartScaleX) * top);
+      StoreF(base, at + kGemStartScaleY, LoadF(base, at + kGemStartScaleY) * top);
+      StoreF(base, at + kGemEndScaleX, LoadF(base, at + kGemEndScaleX) * bottom);
+      StoreF(base, at + kGemEndScaleY, LoadF(base, at + kGemEndScaleY) * bottom);
     }
-    StoreF(base, at + kGemStartScaleX, LoadF(base, at + kGemStartScaleX) * top);
-    StoreF(base, at + kGemStartScaleY, LoadF(base, at + kGemStartScaleY) * top);
-    StoreF(base, at + kGemEndScaleX, LoadF(base, at + kGemEndScaleX) * bottom);
-    StoreF(base, at + kGemEndScaleY, LoadF(base, at + kGemEndScaleY) * bottom);
   }
-  // Their elements placed at once: the game places them every game frame (the object's slot 16, a gem by its
-  // index), and none passes in the pause.
-  const bool placed = PlaceGems(r1, hw, count);
+  uint32_t waiting = 0;
+  uint64_t clock_bits = (uint64_t(guest_qb::L32(base, kNotesClock)) << 32) | guest_qb::L32(base, kNotesClock + 4);
+  double clock;
+  std::memcpy(&clock, &clock_bits, 8);
+  for (uint32_t i = 0; i < count; ++i) waiting += LoadF(base, hw + 4 * i + kGemStart) > float(clock);
+  // Their elements placed at once, and the hit window's band: the game places them every game frame (the object's slot
+  // 16, a gem by its index), and none passes in the pause.
+  const bool placed = PlaceGems(r1, base, hw);
+  ghwor::hit_window_band::Place(r1, hw);
   REXLOG_INFO("[ingame menu] player {}: {} gems on the highway put on the new lanes (top x {:.3f}, bottom x {:.3f}, "
-              "heights x {:.3f}, strike line {:.0f} -> {:.0f}){}",
-              player, count, top, bottom, height, before.playline, after.playline,
+              "heights x {:.3f}, strike line {:.0f} -> {:.0f}), {} of them not on it yet{}",
+              player, count, top, bottom, height, before.playline, after.playline, waiting,
               placed ? ", placed" : ", placed at the next game frame (no live context, or another highway class)");
+}
+
+// [[midasm_hook]] 0x821854A4 (hooks/ingame_menu.toml; sub_82184E18, a gem or beat line outside the highway's time,
+// hidden): r31 = the highway object, r24 -> the gem's index, r22 -> the time, r30 = the frames it has been so. After ten
+// the game removes it: a note played, or one of a song taken back. After a reshape to a shorter time on the highway
+// there is a third kind, the gems made for the longer one whose new start is still to come: nothing makes them again
+// (the song's stepper is past them), so they stay hidden until then, when the game shows them. Else no note was seen for as
+// long as the two times differ. The game makes no gem before its start, so a start after the making tells them.
+void GHWoRMenuGemWaitsHook(PPCRegister& r22, PPCRegister& r24, PPCRegister& r30, PPCRegister& r31) {
+  using namespace ghwor::ingame_menu;
+  if (!g_gems_wait.load(std::memory_order_relaxed)) return;
+  const uint8_t* base = guest_qb::GuestBase();
+  if (!base) return;
+  const uint32_t at = r31.u32 + 4 * guest_qb::L32(base, r24.u32);
+  const float now = LoadF(base, r22.u32), start = LoadF(base, at + kGemStart), made = LoadF(base, at + kGemMade);
+  constexpr float kBack = 0.25f;  // a song taken back further than this before the making: the game's own removal
+  if (now < start && start > made + 0.001f && now > made - kBack) r30.s64 = std::min<int64_t>(r30.s32, 8);
 }

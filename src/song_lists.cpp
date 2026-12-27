@@ -40,7 +40,9 @@
 #include "settings.h"
 
 #include <rex/kernel/heap.h>
+#include <rex/kernel/thread_state.h>
 #include <rex/logging/log_category.h>
+#include <rex/ppc/call.h>
 #include <rex/ppc/context.h>
 #include <rex/ppc/hook.h>
 
@@ -54,6 +56,8 @@
 #include <unordered_map>
 #include <vector>
 
+REX_IMPORT(__imp__sub_82396E08, CleanUpArray, uint32_t(uint32_t));  // an array: its elements and their block given back
+REX_IMPORT(__imp__sub_820E6650, DeleteArray, uint32_t(uint32_t));   // the array itself (12 bytes)
 
 namespace {
 
@@ -502,4 +506,27 @@ void GHWoRSongListHeaderRoomHook(PPCRegister& r10) {
   const State* s = Ready();
   if (!s) return;
   r10.u64 = r10.u32 + uint32_t(s->lists.size()) + 64;
+}
+
+// The headers lost at every opening of the list, a leak of the game's own (local_docs/222). For the sorts by source and by
+// genre sub_82115DE0 puts a copy of every header in a new array and gives it to songlist_set_header_array as a parameter:
+// AddArray (sub_82398AC0) copies it once more, the parameters' copy is given back after the call, and the first array
+// never is. A disc's list has some 20 headers; a player's library has one for each of its lists, with three or more texts,
+// so each opening (3 or 4 for a song played) kept thousands of the engine's small blocks until its pools were empty and
+// each new block came from the main heap, slower every time until the game was started again. The array is given back
+// here as the game does with a parameter's (sub_82397128, type 12). The other sorts keep theirs in the component.
+// [[midasm_hook]] at 0x821161AC (sub_82115DE0, after bl sub_82398AC0): r28 = the array.
+void GHWoRSongListHeadersFreeHook(PPCRegister& r1, PPCRegister& r28) {
+  rex::kernel::ThreadState* thread = rex::kernel::ThreadState::Get();
+  PPCContext* ctx = thread ? thread->GetContext() : nullptr;
+  uint8_t* base = GuestBase();
+  // The live context's r1 is under the red zone (src/imported_characters.cpp, LiveContext); the calls' frames below it.
+  if (!base || !r28.u32 || !ctx || ctx->r1.u32 + rex::ppc::kRedZone != r1.u32 || r1.u32 <= 0x80) return;
+  const PPCContext saved = *ctx;
+  ctx->r1.u64 = saved.r1.u32 - 0x80;
+  CleanUpArray(*ctx, base, r28.u32);
+  ctx->r1.u64 = saved.r1.u32 - 0x80;
+  DeleteArray(*ctx, base, r28.u32);
+  *ctx = saved;
+  ctx->fpscr.RestoreGuestBits(saved.fpscr.csr);
 }

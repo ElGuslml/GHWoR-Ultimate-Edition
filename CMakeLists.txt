@@ -76,6 +76,7 @@ endif()
 # REX_HOOK_RAW symbols). src/main.cpp stays on the executable.
 set(GHWOR_HOST_SOURCES
     src/camera_cuts.cpp
+    src/character_size.cpp
     src/clonehero_audio.cpp
     src/clonehero_notes.cpp
     src/clonehero_online.cpp
@@ -124,6 +125,8 @@ set(GHWOR_HOST_SOURCES
     src/script_pools.cpp
     src/settings.cpp
     src/song_clock.cpp
+    src/song_texts.cpp
+    src/broken_songs.cpp
     src/song_lists.cpp
     src/song_search.cpp
     src/custom_settings.cpp

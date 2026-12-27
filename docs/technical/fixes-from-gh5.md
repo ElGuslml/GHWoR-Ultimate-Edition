@@ -174,6 +174,16 @@ the stage failed its depth test beside the highway, leaving the clear's black, b
 `GHWoRHighwayMaskHook` narrows it with the rest (factor 1.34: NativeXRenderer and the Xenos path at 1720x720, in a
 Quickplay+ song). It follows `ghwor_ultrawide_hud`, as the board does.
 
+**A singer alone (2026-12-26; played at 3440x1440).** Two faults at 21:9 when the only player sings:
+- *Black bars over the stage's sides during the song.* The bars go away in a song, and a song was told by its note
+  highway being drawn: a singer has none. Now `$playing_song` of the game's scripts says it too (1 from the start to the
+  end, the pause included), once the loading screen is gone (`SongShown`, `src/widescreen.cpp`). The same test kept
+  online invites and a controller's change of kind out of a song, and only a guitar's song had the bloom of World Tour's
+  venues: right for a singer now. Party Play with nobody playing and the band's outro have no bars either.
+- *The singer's trail to the left of the ball.* The pitch line's wave is drawn by its own code (`sub_822C73D0`), which
+  no hook narrowed; with a band too. GH Metallica's fix: `GHWoRVocalWaveHook` (0x822C7B20) narrows its points and
+  `GHWoRVocalWaveEndHook` (0x822C7AA0) the now line's x, where it ends. It follows `ghwor_ultrawide_hud`.
+
 ## Turning off the screen effects
 
 **Options, all on by default:** `ghwor_fx_bloom`, `_depth_of_field`, `_grain`, `_color`, `_vignette` (the same bits as
@@ -201,7 +211,8 @@ result unused. Settings -> Effects: the Motion blur switch and the two strength 
 
 ## Singing with a PC microphone
 
-**Experimental, not tried in this game** (GH Metallica's): `usb_microphone_1` and the launcher's Controls tab.
+GH Metallica's: `usb_microphone_1` and the launcher's Controls tab. The voice crackled up to 2.2.0:
+[microphone.md](microphone.md).
 
 ## Quitting from the main menu
 

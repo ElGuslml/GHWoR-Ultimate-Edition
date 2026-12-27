@@ -44,6 +44,18 @@ released whatever object had taken a freed handle, sometimes a file the game had
 of it failed. Now the object is found by its guest address. Reproduced with 190 packages (copies of three): 7 runs of 7
 before, none of 5 after. Details: GHMetalRecomp's `local_docs/39-dlc-disc-read-error.md`.
 
+## The search repeated on the way to the song list (fixed, played)
+
+**Symptom.** After another player joined, or a second controller went off or came back, opening the song list showed
+"Checking for downloadable content..." again and took as long as the start's search: 4 s with 145 packages, 15 s and more with 622.
+
+**Cause.** `will_scan_dlc` keeps who is signed in on each controller and searches again when that changes, since on the
+console a profile brings its own content. Here the others are guests of the one profile, signed in while their controller is
+connected.
+
+**Fix.** A guest counts as nobody there, as in the game's own `should_scan_dlc` (`PatchWillScanDlc`,
+`src/imported_scripts.cpp`). The songs' results are already prepared for the four places at the start.
+
 ## Which packages the game reads (launcher 3.15.0)
 
 The game's DLC script (`5A4B6A0C`) resolves every content folder as Guitar Hero 5's does: it knows a package by the

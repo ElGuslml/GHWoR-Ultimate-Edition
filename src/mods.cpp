@@ -85,11 +85,13 @@
 #include "mods.h"
 
 #include "gem_colors.h"
+#include "guest_call.h"
 
 #include "settings.h"
 #include <rex/kernel/title_runtime.h>
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
+#include <rex/ppc/hook.h>
 
 #include <algorithm>
 #include <chrono>
@@ -105,6 +107,7 @@
 #include "lyrics.h"
 #include "script_globals.h"
 
+REX_IMPORT(__imp__sub_823CC0B0, FindElement, uint32_t(uint32_t, uint32_t));  // the manager, an id: the element
 
 namespace ghwor::mods {
 namespace {
@@ -388,6 +391,45 @@ bool ReapplyHighway() {
   return done;
 }
 
+// The cut-out's window and sprite (create_highway_prepass), a pair a player. The window keeps viewportrenderpre (the
+// hook GHWoRHighwayPrepassHook), and the sprite's draw object a copy of it, taken when the sprite is made (sub_824BB3E8:
+// [[sprite + 584] + 40] + 28); the draw lists are chosen by that copy at every draw (sub_824D82F0). So the opacity
+// changed in a song needs both written: with the window's alone, the venue stayed cut out (black under a see-through
+// highway) until the song was started again.
+constexpr uint32_t kElementManager = 0x829A8854;  // a pointer (sub_823CC310)
+constexpr uint32_t kWindowRenderPre = 604;
+constexpr uint32_t kSpriteDrawable = 584, kDrawableObject = 40, kObjectRenderPre = 28;
+
+static bool SeeThrough() { return std::clamp(ghwor::GetSettings().highway_opacity.Get(), 0, 100) < 100; }
+
+void UpdateHighwayCutout(PPCRegister& r1) {
+  rex::kernel::TitleRuntime* runtime = REX_RUNTIME();
+  uint8_t* base = runtime ? runtime->GetMembase().GetBase() : nullptr;
+  if (!base) return;
+  const auto load = [base](uint32_t address) {
+    uint32_t value;
+    std::memcpy(&value, base + address, 4);
+    return __builtin_bswap32(value);
+  };
+  const uint32_t manager = load(kElementManager);
+  GuestCall call(r1);
+  if (!manager || !call) return;
+  const uint8_t cut_out = SeeThrough() ? 0 : 1;
+  for (int player = 1; player <= 4; ++player) {
+    const std::string number = std::to_string(player);
+    const uint32_t window = call(FindElement, manager, script::QbKey("prepass_windowp" + number));
+    const uint32_t sprite = call(FindElement, manager, script::QbKey("prepass_spritep" + number));
+    const uint32_t drawable = sprite ? load(sprite + kSpriteDrawable) : 0;
+    const uint32_t object = drawable ? load(drawable + kDrawableObject) : 0;
+    if (!window || !object) continue;
+    base[window + kWindowRenderPre] = cut_out;
+    if (base[object + kObjectRenderPre] == cut_out) continue;
+    base[object + kObjectRenderPre] = cut_out;
+    REXLOG_INFO("[mods] player {}: the highway's cut-out of the venue {} (ghwor_highway_opacity)", player,
+                cut_out ? "back" : "left out");
+  }
+}
+
 void Configure() {
   static std::once_flag once;
   std::call_once(once, [] {
@@ -495,11 +537,10 @@ void MissVolumeStore(PPCRegister& r30, PPCRegister& f1, PPCRegister& f31) {
 // [[midasm_hook]] 0x82581C7C (sub_82581BC0, a window element made: after it read viewportrenderpre into +604): r30 =
 // the element. Only create_highway_prepass's windows set it (the one script that names it): a highway-shaped sprite
 // drawn into bg_viewport before the venue, so the venue is never drawn under the highway (black behind a see-through
-// one). With the highway's opacity below 100 the flag is cleared: the window is an ordinary one of bg_viewport.
+// one). With the highway's opacity below 100 the flag is cleared: the window is an ordinary one of bg_viewport. The
+// opacity changed while a highway is on screen (the in-game menu): UpdateHighwayCutout.
 void GHWoRHighwayPrepassHook(PPCRegister& r30) {
-  // Read at each window: the in-game menu can change the opacity during a song (the highways made again).
-  const bool see_through = std::clamp(ghwor::GetSettings().highway_opacity.Get(), 0, 100) < 100;
-  if (!see_through) {
+  if (!ghwor::mods::SeeThrough()) {
     return;
   }
   if (uint8_t* base = GuestBase(); base && base[r30.u32 + 604]) {

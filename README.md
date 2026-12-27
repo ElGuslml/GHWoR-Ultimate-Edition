@@ -94,7 +94,7 @@ stages and songs join Warriors of Rock. Mix them as you like: any band, on any s
 </table>
 
 **From Guitar Hero III, Aerosmith, World Tour, Metallica, Smash Hits, Van Halen, Guitar Hero 5 and Band Hero:**
-- 🎵 **Their songs**, with their band, their motion capture and their camera shots, in the song list by game.
+- 🎵 **Their songs**, with their band, its moves and motion capture, and their camera shots, in the song list by game.
 - 🧑‍🎤 **Their characters and guest artists**, in **Choose a rocker** and the Rocker Creator, sorted by game.
 - 🏟️ **Their stages**, with their lights, crowds and encores, in the lobby's venue menu, sorted by game.
 - 🎸 **Their instruments** for your rocker, and **their note highways** for the highway gallery.
@@ -120,7 +120,7 @@ comes with this project.
   a microphone.
 - 🔊 **Every song at the same loudness** as the game's own, so none is too quiet or too loud.
 - 🧑‍🎤 **Community characters** from Guitar Hero World Tour: Definitive Edition's mods, with a 3D preview in the
-  launcher ([what to expect](docs/guide/custom-characters.md)).
+  launcher, each at the size its author gave it ([what to expect](docs/guide/custom-characters.md)).
 
 **🎬 A full show for every song.** A Clone Hero song is only notes and audio, so the launcher builds the rest, the way
 the game's own songs have it:
@@ -204,7 +204,7 @@ the game's own songs have it:
 - 🏆 **All 50 achievements**, 👤 **profiles** shared by all the ElGus Recomps launchers, and 💾 **automatic backups**
   of your saves.
 - 🎥 **Streamer mode:** the song you are playing in a text file for OBS.
-- 📦 **Mod packs** from the community, each with its own switch.
+- 📦 **Mod packs** from the community, with new textures or files, each with its own switch.
 - 🌍 **Five languages:** English, French, German, Italian and Spanish, in the game and the launcher.
 - 🔄 **Automatic updates.**
 
@@ -324,6 +324,8 @@ More Xbox 360 classics running natively: [ElGus Recomps](https://github.com/ElGu
 - ⚡ [LuisText](https://github.com/LuisText), for contributions that made the game run faster.
 - 🧑‍🎤 [KleitonMustaine](https://github.com/KleitonMustaine/Guitar-Hero-WoR-Character-conversion), whose research into
   the character formats the GHWT:DE importer rests on.
+- 📏 **aleximberdata**, for the GHWT:DE characters' own size: they found what was missing and where the game takes it
+  ([#53](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues/53)).
 - 🎸 [PlasticBand](https://github.com/TheNathannator/PlasticBand) (TheNathannator) and Rosalie Wanders' work on the
   Linux kernel's `hid-sony`, whose descriptions of the PS4 Rock Band guitars' reports told where their whammy bar and
   tilt are ([#23](https://github.com/ElGuslml/GHWoR-Ultimate-Edition/issues/23)).

@@ -26,9 +26,16 @@ void SetOutputSize(uint32_t width, uint32_t height);
 // 16:9 with ultrawide on, NativeXRenderer's when it fills a wider output.
 double AspectFactor();
 
-// Whether the note highway was drawn in the last 250 ms: a song from its first frame (the end of its loading screen
-// included) and its pause menu.
+// Whether a song is on, whatever is played in it: from its first frame to its end, its pause menu included. The note
+// highway drawn in the last 250 ms (the end of the loading screen included), or the scripts' $playing_song with the
+// loading screen gone: a singer alone has no note highway.
 bool SongShown();
+
+// The same without the pause menu: a song that goes on now.
+bool SongRuns();
+
+// Once a frame on the game's main thread (GHWoRMainFrameHook): reads what the two above ask of the scripts.
+void UpdateSong();
 
 // Whether the loading screen is up (the game's own flag).
 bool LoadingShown();

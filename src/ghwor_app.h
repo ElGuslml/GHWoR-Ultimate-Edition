@@ -21,6 +21,7 @@
 #include "generated/default/ghwor_init.h"
 
 #include "achievements_mirror.h"
+#include "broken_songs.h"
 #include "clonehero_online.h"
 #include "clonehero_songs.h"
 #include "keyboard.h"
@@ -151,6 +152,7 @@ class GhworApp : public rex::app::TitleApp {
     REX_TRY_VOID(rex::app::TitleApp::OnTitleLaunch(title));
     ghwor::achievements_mirror::Watch(title);
     ghwor::streamer::Start();  // the streamer mode's file emptied (src/streamer.cpp)
+    ghwor::broken_songs::Start();  // the songs that did not load (src/broken_songs.cpp)
     return rex::Ok();
   }
 
@@ -158,10 +160,12 @@ class GhworApp : public rex::app::TitleApp {
   void OnTitleExit(rex::kernel::TitleExitReason reason) override {
     ghwor::achievements_mirror::Stop();
     REXLOG_INFO("[ghwor] Title exited: {}", rex::kernel::GetTitleExitReasonName(reason));
+    ghwor::broken_songs::Stop(reason == rex::kernel::TitleExitReason::kBugCheck);
     rex::app::TitleApp::OnTitleExit(reason);
   }
 
   void OnShutdown() override {
+    ghwor::broken_songs::Stop(false);
     clonehero_online::Stop();
     ghwor::achievements_mirror::Stop();
     menu_bars_guard_ = {};

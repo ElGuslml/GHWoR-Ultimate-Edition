@@ -13,6 +13,7 @@
 // (docs/technical/controller-gh3-layout.md).
 
 #include "keyboard.h"
+#include "widescreen.h"
 
 #include "guest_qb.h"
 
@@ -67,6 +68,6 @@ void InitializeKeyboard(rex::hid::IInputSystem& input) {
 
 rex::hid::IInputSystem* InputSystem() { return g_input.load(std::memory_order_acquire); }
 
-bool PlayingSong() { return InSong(); }
+bool PlayingSong() { return InSong() || SongRuns(); }
 
 }  // namespace ghwor

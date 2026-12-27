@@ -144,6 +144,9 @@ const native_x_renderer::Profile& NativeXRendererProfile() {
     // depth of field blurs showed a grid at 3440x1440 (Gustavo, the rocker creator's character screen; its blurred copy of
     // the scene is the 320x180 0x8436000). GH5, whose bloom showed nothing, was checked on its title screen only.
     p.unscaled_screen_fractions = true;
+    // The menus' full-screen backgrounds start at pixel 0, without Direct3D 9's half pixel: above 720 lines they left the
+    // picture's first row and column undrawn, and the concert showed there behind the pause's black (issue #41).
+    p.fill_screen_edge = true;
     // The ambient occlusion's reach (native_x_renderer_ao, library D178): the camera's planes are 0.1 and 400 (meters),
     // and XeGTAO's own default of 0.5 shaded the folds, the corners and the ledges of the Quest song's venue without
     // greying its walls; 20 greyed everything (2026-11-18, local_docs/57-ambient-occlusion.md).

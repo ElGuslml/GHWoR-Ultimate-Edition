@@ -18,6 +18,12 @@
 
   In the bot's songs: the bottom-up heap 77.9 MiB free (was 26.5), the song heap 38-42 MiB free with the largest
   songs. The physical memory left for the GPU in a song: about 32 MiB.
+- **What is outside the block is the engine's too:** the engine deletes a model's pieces a few frames later, and first asks whether the
+  pointer is its own, by the block's bounds alone. With songs of the player's own the small pools lie outside
+  (`src/clonehero_songs.cpp`), so from 2.0.0 to 2.2.0 nothing in that queue was deleted: each change in the Rocker Creator left some 20 pieces
+  behind, and after about 200 changes the list of 5,000 material blocks, which has no check, ran over and the game crashed. Now every
+  block of ours given to the engine is named (`ghwor::AddEngineMemory`) and `GHWoREngineMemoryHook` answers for it. A new
+  one must be named too.
 - **Not changed:** the memory the GPU or the audio decoder reads must stay in the 512 MiB physical space, which is a
   hard limit. The engine's fixed pools (object counts) are another topic.
 - **Turn off** (in `ghwor.toml`):

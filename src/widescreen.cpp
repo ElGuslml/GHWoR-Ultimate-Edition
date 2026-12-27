@@ -4,6 +4,8 @@
 
 #include <imgui.h>
 #include <native_x_renderer/native_x_renderer.h>
+#include "guest_qb.h"
+#include "ingame_menu.h"
 #include "settings.h"
 #include <rex/logging/log_category.h>
 #include <rex/ppc/context.h>
@@ -44,7 +46,13 @@ bool DrawnRecently(const std::atomic<int64_t>& mark) {
                           std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::milliseconds(250)).count();
 }
 
-bool InSong() { return DrawnRecently(g_highway_drawn) && !DrawnRecently(g_picture_drawn); }
+// What the game's scripts say of the song (UpdateSong): on, and on without its pause menu. A singer alone (and Party Play
+// with nobody playing) has no note highway: by the highway alone their songs were menus, black bars over the stage's
+// sides included.
+std::atomic<bool> g_song_on{false};
+std::atomic<bool> g_song_runs{false};
+
+bool InSong() { return ghwor::SongShown() && !DrawnRecently(g_picture_drawn); }
 
 // Black over the sides of the image, where the 2D layer is not (the 16:9 area in the middle, as wide as the image over
 // the factor), while no song is drawn. The background draw list: under any dialog (the achievements' toasts).
@@ -69,8 +77,12 @@ class MenuBarsDialog : public rex::ui::DialogBase {
     if (bar <= 0.0f) {
       return true;
     }
+    // Direct3D 9's pixel centers put the 2D layer half a guest pixel to the right of where the bar ends, and the scene
+    // behind a menu showed there as a line: the left bar goes one guest pixel further, half for that and half for the
+    // filter of an image that is scaled to the window. The right one already meets the layer.
+    const float guest_pixel = float(image_height * kGuestAspect * factor / 1280.0);
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
-    draw->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(bar, height), IM_COL32(0, 0, 0, 255));
+    draw->AddRectFilled(ImVec2(0.0f, 0.0f), ImVec2(std::ceil(bar + guest_pixel), height), IM_COL32(0, 0, 0, 255));
     draw->AddRectFilled(ImVec2(width - bar, 0.0f), ImVec2(width, height), IM_COL32(0, 0, 0, 255));
     return true;
   }
@@ -78,7 +90,21 @@ class MenuBarsDialog : public rex::ui::DialogBase {
 
 }  // namespace
 
-bool SongShown() { return DrawnRecently(g_highway_drawn); }
+// $playing_song is 1 before the loading screen goes, which has to keep its bars: it counts once the screen is gone.
+bool SongShown() {
+  return DrawnRecently(g_highway_drawn) || (g_song_on.load(std::memory_order_relaxed) && !LoadingShown());
+}
+
+bool SongRuns() { return g_song_runs.load(std::memory_order_relaxed) && !LoadingShown(); }
+
+void UpdateSong() {
+  static const uint32_t key = guest_qb::QbKey("playing_song");
+  const uint8_t* base = GuestBase();
+  const uint32_t node = base ? guest_qb::GlobalNode(base, key) : 0;
+  const bool on = node && guest_qb::L32(base, node + 12) == 1;
+  g_song_on.store(on, std::memory_order_relaxed);
+  g_song_runs.store(on && !ingame_menu::SongPaused(), std::memory_order_relaxed);
+}
 
 double AspectFactor() { return g_aspect_factor.load(std::memory_order_relaxed); }
 
@@ -323,6 +349,44 @@ void GHWoRTailHook(PPCRegister& r5, PPCRegister& r6, PPCRegister& r7) {
   uint32_t c = LoadWord(base, kDevicePointer) + kVsConstants + 16 * reg;
   StoreFloat(base, c, float(640.0 + (LoadFloat(base, c) - 640.0) / factor));
   StoreFloat(base, c + 12, float(LoadFloat(base, c + 12) / factor));
+}
+
+// The vocal highway's wave (the singer's pitch line behind the moving ball, thicker and colored where the singing hits):
+// sub_822C73D0, the highway elements' "Voca" draw. Its points ({x, y, z, w}, x in pixels of the 1280x720 canvas; at most
+// 48 a player) are copied to 0x82914270, the first once more before them and the last repeated up to 82 in all; their
+// segments' lengths place the fades; then each batch of 34 goes to the vertex shader. The now line's x, where the wave
+// ends, goes into m_splineendpoints and the batches' constants. The ball and the notes are narrowed when drawn (the
+// sprite hooks), the wave was not: at 21:9 it ended left of the ball, the farther the more. GH Metallica's fix
+// (sub_821B5EC8 there), narrowed after the lengths and the fades are measured on the canvas.
+//
+// [[midasm_hook]] at 0x822C7AA0 in sub_822C73D0 (lwz r11,-224(r18), after the 2D layer's zoom): f1 = the now line's x.
+void GHWoRVocalWaveEndHook(PPCRegister& f1) {
+  uint8_t* base = ghwor::GuestBase();
+  double factor = NarrowFactor(base);
+  if (factor != 1.0) {
+    f1.f64 = double(float(640.0 + (f1.f64 - 640.0) / factor));
+  }
+}
+
+// [[midasm_hook]] at 0x822C7B20 in sub_822C73D0 (addi r11,r1,96: every point zoomed, before the batches): r25 = the
+// copied points, made again at each call. The batches read fewer than the count + 34 of them.
+void GHWoRVocalWaveHook(PPCRegister& r25) {
+  constexpr uint32_t kPointCount = 0x8283FF20;
+  constexpr int32_t kMaxPoints = 48, kCopiedPoints = 82;
+  uint8_t* base = ghwor::GuestBase();
+  double factor = NarrowFactor(base);
+  if (factor == 1.0) {
+    return;
+  }
+  const int32_t count = int32_t(LoadWord(base, kPointCount));
+  if (count <= 0 || count > kMaxPoints) {
+    return;
+  }
+  static std::atomic<bool> logged{false};
+  if (!logged.exchange(true)) {
+    REXLOG_INFO("[ultrawide] the vocal highway's wave narrowed with the 2D layer ({} points)", count);
+  }
+  NarrowVertices(base, factor, r25.u32, uint32_t(std::min(count + 34, kCopiedPoints)), 16);
 }
 
 // [[midasm_hook]] at 0x822C4540 in sub_822C3F78, a sprite drawn as a grid of quads (the highway's board): r3 = the

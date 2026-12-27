@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include <rex/ppc/context.h>
 #include <rex/ui/game_menu.h>
 
 namespace rex::ui {
@@ -45,8 +46,8 @@ enum class Highway { kShape, kLook, kLyrics };
 void ApplyHighway(Highway what);
 
 // Once a frame on the game's main thread (GHWoRMainFrameHook): the panel's changes of the highway's shape and look
-// made in the script globals, then the highways made again.
-void OnMainFrame();
+// made in the script globals, then the highways made again. r1: the hook's.
+void OnMainFrame(PPCRegister& r1);
 
 // Whether the panel is open.
 bool IsOpen();

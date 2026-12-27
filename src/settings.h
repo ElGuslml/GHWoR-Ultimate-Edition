@@ -298,6 +298,10 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(std::string, streamer_format, "%s%n%a%n%c",
               "Streamer mode's text: %s the song, %a the artist, %b the album, "
               "%y the year, %g the genre, %p the playlist, %c the charter, %i the cover picture's path, %n a new line");
+  REX_SETTING(bool, broken_songs, true,
+              "A song that does not load is written to <user data>\\broken_songs.txt (its name, where it is from and "
+              "what happened), named in the game's message, and left out of the random picks, Party Play's among them; "
+              "a song that loads again is taken off. false = as the game: no name, and it may be picked again");
   REX_SETTING(std::string, venues_off, "",
               "The game's own venues left out (the launcher's Customize > Stage, GH WoR): their LevelZones keys "
               "(load_z_punkstage, ...), separated by |. Gone from the band lobby's venue list, Party Play's pause "
