@@ -5,9 +5,10 @@
 #   out/release/macos/GHWoRRecomp/GHWoRRecomp.app   the game, its libraries, the Vulkan loader and MoltenVK
 #   out/release/macos/GHWoRRecomp/assets/          where the player copies the disc's files (README.txt inside)
 #   out/release/macos/GHWoRRecomp/README.txt       installer/macos/README.txt
+#   out/release/macos/GHWoRRecomp/recomplauncher.json   the repository's, with the choices a Mac has
 #   out/release/macos/GHWoRRecomp/LICENSE.txt, ADDITIONAL-TERMS.md, THIRD_PARTY_NOTICES.md, licenses/   as the
 #                                                  Windows packages
-#   out/release/GHWoRRecomp-v<version>-macos-arm64.zip, and its .sha256
+#   out/release/GHWoRRecomp-v<version>-macos-arm64.zip (that folder's contents), and its .sha256
 #
 # Usage: installer/macos/make_app.sh   (after cmake --build --preset mac-arm64-release)
 #   BUILD=<build folder>       default out/build/mac-arm64-release
@@ -53,7 +54,7 @@ else
 fi
 
 # The controller mappings (res/gamecontrollerdb.txt; GHWoRRecomp issue #19): a resource too, read when the player has no
-# file of the same name in ~/Library/Application Support/ghwor.
+# file of the same name beside the .app.
 cp $ROOT/res/gamecontrollerdb.txt $C/Resources/
 
 # The Vulkan loader (found by NativeXRenderer in Contents/Frameworks) and MoltenVK with its manifest (D-mac-3: the
@@ -80,6 +81,24 @@ cp $ROOT/res/icon.icns $C/Resources/icon.icns
 sed "s/{VERSION}/$VERSION/g" $ROOT/installer/macos/README.txt > $STAGE/README.txt
 printf 'Copy the files of your Guitar Hero: Warriors of Rock disc here, so that this folder holds default.xex.\n' \
   > $STAGE/assets/README.txt
+
+# RecompLauncher's file, beside the .app (docs/technical/recomplauncher.md). It has no choices per system: the ones that
+# do nothing on a Mac (DLAA, DLSS and FSR 3.1) are taken out, and a setting not written yet means the Mac's default.
+python3 - $ROOT/recomplauncher.json $STAGE/recomplauncher.json <<'EOF'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+settings = {setting["id"]: setting for setting in data["settings"]}
+aa = settings["antialiasing"]
+aa["choices"] = [c for c in aa["choices"] if c["label"] in ("Off", "FXAA", "SMAA")]
+aa["help"] = "SMAA smooths the edges best; FXAA costs less."
+assert len(aa["choices"]) == 3
+settings["resolution"]["help"] = "What the game draws at. 720p is the console's own."
+window = settings["window"]
+window["help"] = "Exclusive, the Mac's default, draws at your screen's own pixels. Fullscreen lets you switch apps quickly. Windowed: its size is chosen in GXNova Launcher."
+window["defaults"]["fullscreen_exclusive"] = "true"
+del data["system"]["notes"], data["system"]["windows"]
+json.dump(data, open(sys.argv[2], "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+EOF
 
 # The licenses, as recomp-tools' Package-Release.ps1 puts them in the Windows packages, and those of what only this one
 # has (MoltenVK, the Vulkan loader, libusb). A file that is missing stops the packaging.
@@ -147,7 +166,10 @@ codesign --verify --strict --deep $APP
 
 ZIP=$ROOT/out/release/GHWoRRecomp-v$VERSION-macos-arm64.zip
 rm -f $ZIP $ZIP.sha256
-(cd $OUT && ditto -c -k --sequesterRsrc --keepParent GHWoRRecomp $ZIP)
+# The .app and recomplauncher.json at the top of the zip, as RecompLauncher asks, and no __MACOSX folder of extended
+# attributes beside them. The Finder extracts it into a folder with the zip's name: a later version's never has the name
+# of the folder the player already has, whose saves "Replace" would delete.
+(cd $STAGE && ditto -c -k --norsrc --noextattr . $ZIP)
 (cd ${ZIP:h} && shasum -a 256 ${ZIP:t} > ${ZIP:t}.sha256)
 echo "$APP"
 echo "$ZIP ($(du -h $ZIP | cut -f1)), SHA256 $(cut -d' ' -f1 $ZIP.sha256)"

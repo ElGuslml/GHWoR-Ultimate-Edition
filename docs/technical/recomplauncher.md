@@ -72,10 +72,17 @@ The Recomp Achievements library (instant toasts, Ranked unlocks) can use the sam
 
 ## `recomplauncher.json`
 
-At the repository's root, at the top of every release zip (recomp-tools' `Package-Release`). It names the copy (title ID
+At the repository's root, at the top of every release zip (recomp-tools' `Package-Release`; on macOS
+`installer/macos/make_app.sh`). It names the copy (title ID
 `41560883`), the setup step, the saves (`{data}/profile_store`), the options file and six of its settings (window, frame
 rate, V-Sync, internal resolution, antialiasing, the game's language), the Mods and logs folders. GXNova opens on Play
 and writes the rest of the options from those.
+
+**macOS.** The same file: `start` and `prepare` name `GHWoRRecomp.app` too, and RecompLauncher runs the one made for the
+player's system. The file has no choices per system, so the Mac's package gets a copy without the ones that do nothing
+there (DLAA, DLSS, FSR 3.1). The .app and the file are at the top of the zip, whose name says `macos-arm64`. Run with
+RecompLauncher's variables on a Mac: `--prepare` with a real disc image (18 s), and the game, everything in `{data}` and
+`{install}/assets`. Not run: RecompLauncher itself on a Mac.
 
 ## Turning it off
 

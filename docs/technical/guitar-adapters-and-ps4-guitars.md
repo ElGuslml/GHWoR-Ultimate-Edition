@@ -13,7 +13,7 @@ could not be assigned again.
 **Fix.** A release ships `gamecontrollerdb.txt` with the raphnet Wii adapters' guitar mapping (AletheiaXeno's, from
 the issue) and the raphnet PlayStation adapter's. The launcher reads it, and the updater installs it only when there is
 none, so a player's own edits stay. (In the macOS app the shipped file is in `Contents/Resources`, and a player's own
-goes in `~/Library/Application Support/ghwor`. The shipped lines are for Windows only.) In Controls, the D-pad's four directions can be assigned like any button
+goes beside the .app. The shipped lines are for Windows only.) In Controls, the D-pad's four directions can be assigned like any button
 (`hid.sdl.gamepad_device_remap`'s `dpup`, `dpdown`, `dpleft` and `dpright`), and so can the strum in a song.
 
 **If the strum does nothing.** Open `joy.cpl`, see which buttons light up when you strum, and assign Strum up and

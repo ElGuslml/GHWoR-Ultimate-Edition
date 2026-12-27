@@ -32,7 +32,7 @@ Every option is off by default, which means the game is as on the console, and e
 | Whammy sound effect | `ghwor_whammy_sound` | `true`; `false` keeps the pitch |
 | Lower the track on a miss | `ghwor_miss_lower` | `true`, the console's; `false` never lowers it |
 | Instrument volume on a miss | `ghwor_miss_volume` | 0-100 % in steps of 10; 0 = muted, the console's |
-| (no row) Custom textures | `native_x_renderer_texture_replacements` | a folder, `"textures"` next to the game |
+| (no row) Custom textures | `native_x_renderer_texture_replacements` | a folder, `"textures"` next to the game (macOS: next to the .app) |
 
 **How:** each option changes the game's own script data in memory when the game starts, before the game first reads
 it (`src/mods.cpp`, through `src/script_globals.cpp`). The game then does the rest with its own code: the multiplayer
@@ -481,7 +481,7 @@ seen from above, its far end too wide, and the notes came about 18 % slower at 1
 - **Finding other textures:**
   - `native_x_renderer_texture_log = true` logs each texture's hash, format and size as it loads.
   - `native_x_renderer_texture_dump = true` writes each one as a DDS file named by its hash in `texture_dump` next to
-    the game: DXT1, DXT3, DXT5 and 8_8_8_8 textures, 2D only. GIMP and Paint.NET open them.
+    the game (macOS: in `userdata`): DXT1, DXT3, DXT5 and 8_8_8_8 textures, 2D only. GIMP and Paint.NET open them.
 - **The log** (`[native_x_renderer] texture images`): how many images each folder has, how many a later one covers, the
   memory in use, and each file that could not be used, with the reason.
 

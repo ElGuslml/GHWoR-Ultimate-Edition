@@ -33,6 +33,16 @@
   <false/>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <!-- Everything is kept in the folder that holds the .app (docs/technical/macos-launcher.md). macOS asks the player
+       before a program uses these folders, and shows why. -->
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>The game is in your Downloads folder, and it keeps its files, settings and saves beside it.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>The game is on your desktop, and it keeps its files, settings and saves beside it.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>The game is in your Documents folder, and it keeps its files, settings and saves beside it.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>The game is on this drive, and it keeps its files, settings and saves beside it.</string>
   <!-- The singer's part listens to a microphone. -->
   <key>NSMicrophoneUsageDescription</key>
   <string>Guitar Hero: Warriors of Rock listens to your microphone when you sing.</string>

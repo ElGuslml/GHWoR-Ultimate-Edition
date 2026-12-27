@@ -42,6 +42,7 @@ extern char** environ;
 #include "project.h"
 #if GHWOR_WITH_PROFILES
 #include "gxnova_mode.h"    // the launcher's modes: standalone or started by RecompLauncher
+#include "install_folder.h"  // macOS: the folder that holds the .app, the launcher's and the game's
 #include "profile_store.h"  // RecompLauncher's (recomp_launcher_add_profiles in CMakeLists.txt)
 #endif
 
@@ -518,18 +519,23 @@ void ShowNotice(const std::string& title, const std::string& text) {
 }
 #endif
 
+#ifdef __APPLE__
+// The folder that holds GHWoRRecomp.app: everything the game and the launcher write is there, and nothing in ~/Library
+// (the launcher's install_folder.h, which both use).
+std::filesystem::path AppFolder() {
+#if GHWOR_WITH_PROFILES
+  return launcher::platform::InstallFolder();
+#else
+  return rex::platform::GetExecutableFolder().parent_path().parent_path().parent_path();
+#endif
+}
+#endif
+
 std::filesystem::path DefaultGameRoot() {
 #ifdef __APPLE__
-  // macOS: in GHWoRRecomp.app (Contents/MacOS), the game files are in assets/ beside the .app, as the zip has them
-  // (nothing is written into a signed bundle, and the game's files are not shipped); or in the game's folder of
-  // Application Support, where the launcher puts them when it cannot write beside the .app (its platform::GameFiles).
-  if (rex::platform::IsPackagedApp()) {
-    const std::filesystem::path beside =
-        rex::platform::GetExecutableFolder().parent_path().parent_path().parent_path() / "assets";
-    const std::filesystem::path own = rex::platform::GetUserConfigFolder("ghwor") / "assets";
-    std::error_code ec;
-    return !std::filesystem::exists(beside / GAME_XEX, ec) && std::filesystem::exists(own / GAME_XEX, ec) ? own : beside;
-  }
+  // macOS: for GHWoRRecomp.app, assets/ beside it, as the zip has it (nothing is written into a signed bundle, and the
+  // game's files are not shipped).
+  if (rex::platform::IsPackagedApp()) return AppFolder() / "assets";
 #endif
   std::filesystem::path next_to_exe = rex::platform::GetExecutableFolder() / "assets";
   if (std::filesystem::exists(next_to_exe / GAME_XEX)) {
@@ -558,8 +564,8 @@ std::filesystem::path DataFolder() {
 std::filesystem::path OptionsPath() {
   const std::filesystem::path data = DataFolder();
 #ifdef __APPLE__
-  // In the .app, with the game's other files (app.root): nothing is written into the bundle.
-  if (data.empty() && rex::platform::IsPackagedApp()) return rex::platform::GetUserConfigFolder("ghwor") / GAME_OPTIONS;
+  // With the game's other files (app.root, SetDefaults): nothing is written into the bundle.
+  if (data.empty() && rex::platform::IsPackagedApp()) return AppFolder() / GAME_OPTIONS;
 #endif
   return (data.empty() ? rex::platform::GetExecutableFolder() : data) / GAME_OPTIONS;
 }
@@ -582,8 +588,16 @@ rex::Result<void> SetDefaults(rex::SettingsRegistry& registry) {
       REXLOG_WARN("[startup] default {} = \"{}\" not set: {}", name, value, result.error().GetDescription());
     }
   };
+  auto set_path = [&set](std::string_view name, const std::filesystem::path& path) {
+    const std::u8string text = path.generic_u8string();
+    set(name, std::string_view(reinterpret_cast<const char*>(text.data()), text.size()));
+  };
   // The window's title (the SDK's: the program's name and its build).
   set("ui.title", GAME_TITLE);
+#ifdef __APPLE__
+  // The SDK's app.root for an .app is ~/Library/Application Support/ghwor; here, the folder that holds it.
+  if (rex::platform::IsPackagedApp()) set_path("app.root", AppFolder());
+#endif
   // User data (profile, saves, achievements, shader cache, mod packs) in userdata\ next to the executable, as before
   // SDK 0.13 (whose default is user\): the whole game in one folder. app.root is the executable's folder, or the SDK's
   // %APPDATA%\ghwor when that folder cannot be written (for example under Program Files). The caches follow it
@@ -593,10 +607,6 @@ rex::Result<void> SetDefaults(rex::SettingsRegistry& registry) {
   // gives (RECOMPLAUNCHER_DATA; its rules: nothing written outside the game's folder and that one). The same layout,
   // under it: userdata\ (the caches follow it), logs\, ghwor.toml (the launcher's options: OptionsPath).
   if (const std::filesystem::path data = DataFolder(); !data.empty()) {
-    auto set_path = [&set](std::string_view name, const std::filesystem::path& path) {
-      const std::u8string text = path.generic_u8string();
-      set(name, std::string_view(reinterpret_cast<const char*>(text.data()), text.size()));
-    };
     set_path("app.user_root", data / "userdata");
     set_path("app.log_root", data / "logs");
     set_path("app.config_file", data / GAME_CONFIG);
@@ -609,11 +619,14 @@ rex::Result<void> SetDefaults(rex::SettingsRegistry& registry) {
     set("ui.achievement_toasts", "false");
   }
 #endif
-  const std::u8string game_root = DefaultGameRoot().generic_u8string();
-  set("title.game_root", std::string_view(reinterpret_cast<const char*>(game_root.data()), game_root.size()));
+  set_path("title.game_root", DefaultGameRoot());
   for (const Default& entry : kDefaults) {
     set(entry.name, entry.value);
   }
+#ifdef __APPLE__
+  // A relative folder is the program's, inside the .app: the player's is beside it.
+  if (rex::platform::IsPackagedApp()) set_path("native_x_renderer.texture_replacements", AppFolder() / "textures");
+#endif
   return rex::Ok();
 }
 

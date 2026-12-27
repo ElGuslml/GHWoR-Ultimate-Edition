@@ -13,13 +13,13 @@
     }
   ],
   "prepare": {
-    "program": ["GHWoRRecomp.exe"],
+    "program": ["GHWoRRecomp.exe", "GHWoRRecomp.app"],
     "args": ["--prepare", "--game={input:game}"],
     "label": "The game's files from your copy, and its shaders",
     "done": ["{install}/assets/default.xex", "{data}/gxnova_prepared.toml"],
     "keeps_copy": true
   },
-  "start": { "program": ["GHWoRRecomp.exe"] },
+  "start": { "program": ["GHWoRRecomp.exe", "GHWoRRecomp.app"] },
   "config": [
     {
       "id": "main",
@@ -123,10 +123,19 @@
   ],
   "system": {
     "windows": { "version": "10", "graphics": { "vulkan": "1.3" } },
+    "macos": {
+      "version": "14",
+      "graphics": { "metal": "3" },
+      "minimum": {
+        "os": "macOS 14 Sonoma or newer",
+        "cpu": "Apple silicon (M1 or newer)",
+        "gpu": "The chip's own"
+      }
+    },
     "minimum": {
       "os": "Windows 10 or 11, 64-bit",
       "gpu": "A graphics card with up-to-date drivers that support Vulkan (almost any card from the last ten years)"
     },
-    "notes": "Needs the Microsoft Visual C++ Redistributable (most PCs already have it): https://aka.ms/vs/17/release/vc_redist.x64.exe"
+    "notes": "Windows: needs the Microsoft Visual C++ Redistributable (most PCs already have it): https://aka.ms/vs/17/release/vc_redist.x64.exe"
   }
 }
