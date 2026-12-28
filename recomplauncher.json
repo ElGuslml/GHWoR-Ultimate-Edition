@@ -19,7 +19,7 @@
     "done": ["{install}/assets/default.xex", "{data}/gxnova_prepared.toml"],
     "keeps_copy": true
   },
-  "start": { "program": ["GHWoRRecomp.exe"] },
+  "start": { "program": ["GHWoRRecomp.exe"], "opens": "launcher" },
   "config": [
     {
       "id": "main",
@@ -125,6 +125,7 @@
     "windows": { "version": "10", "graphics": { "vulkan": "1.3" } },
     "minimum": {
       "os": "Windows 10 or 11, 64-bit",
+      "cpu": "A CPU with SSE4.2 (practically any 64-bit CPU from 2009 on)",
       "gpu": "A graphics card with up-to-date drivers that support Vulkan (almost any card from the last ten years)"
     },
     "notes": "Needs the Microsoft Visual C++ Redistributable (most PCs already have it): https://aka.ms/vs/17/release/vc_redist.x64.exe"
