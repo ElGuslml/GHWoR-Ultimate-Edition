@@ -158,18 +158,21 @@ bool Matches(const uint8_t* base, const Query& q, uint32_t ui) {
   return true;
 }
 
-// The query read once a filter pass (its text changes only between passes).
+// The query of the last song tested, read again when the text or the field is another. The text itself is compared: the
+// next search's text can take the address the last one's had.
 thread_local Query t_query;
-thread_local uint32_t t_query_text = 0;
+thread_local std::u16string t_query_text;
 thread_local uint32_t t_query_field = 0;
 
 const Query* CurrentQuery(const uint8_t* base) {
   const uint32_t text = GlobalNode(base, kTextKey), field = GlobalNode(base, kFieldKey);
-  const uint32_t text_value = text ? L32(base, text + 12) : 0, field_value = field ? L32(base, field + 12) : 0;
-  if (text_value != t_query_text || field_value != t_query_field) {
-    t_query_text = text_value;
-    t_query_field = field_value;
+  std::u16string typed;
+  if (!text || !TextAt(base, base[text + 2], L32(base, text + 12), typed)) return nullptr;
+  const uint32_t field_value = field ? L32(base, field + 12) : 0;
+  if (typed != t_query_text || field_value != t_query_field) {
     if (!ReadQuery(base, t_query)) t_query.words.clear();
+    t_query_text = std::move(typed);
+    t_query_field = field_value;
   }
   return t_query.words.empty() ? nullptr : &t_query;
 }
