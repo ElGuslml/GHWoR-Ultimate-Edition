@@ -375,6 +375,14 @@ class Settings final : public rex::SettingOwner {
               "The render thread does not move on to the next scene while the lighting job it queued for this "
               "one has not run: a late lighting job read the next scene (a wrong light volume for a frame, or "
               "the game ending on a scene without one). false = the game's own behaviour");
+  // src/skinned_vertex_ring.cpp
+  REX_SETTING(bool, skinned_vertex_guard, true,
+              "A character's mesh the frame had no vertex memory for is left out of that frame, instead of being "
+              "skinned and drawn with no buffer (the game ending) or with an earlier frame's. false = the game's "
+              "own behaviour");
+  REX_SETTING(i32, skinned_vertex_ring_extra_kb, 4096,
+              "KB added to the memory the characters' vertices of the last five frames are in (17,500 KB on the "
+              "console), taken from the 512 MiB physical space at the boot; 0-16384, 0 = the console's size");
   // src/achievements_mirror.cpp
   REX_SETTING(bool, recomplauncher_achievements, true,
               "A copy of the current profile's achievement unlocks, kept up to date while the game runs, in "

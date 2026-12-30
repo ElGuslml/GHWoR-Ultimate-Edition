@@ -12,5 +12,7 @@ namespace ghwor {
 void AddEngineMemory(uint32_t address, uint32_t size);
 // Before such a block is given back to the system.
 void RemoveEngineMemory(uint32_t address);
+// What is free of the 512 MiB physical space, the only memory the GPU and the audio decoder read. From a guest thread.
+uint32_t PhysicalFreeMiB();
 
 }  // namespace ghwor

@@ -172,6 +172,8 @@ void RemoveEngineMemory(uint32_t address) {
   std::erase_if(g_engine_memory, [address](const Range& range) { return range.begin == address; });
 }
 
+uint32_t PhysicalFreeMiB() { return ::PhysicalFreeMiB(); }
+
 }  // namespace ghwor
 
 // [[midasm_hook]] 0x823914FC (sub_823914D8, "is this pointer the engine's", at its `li r3,0`: r4, the pointer, is outside

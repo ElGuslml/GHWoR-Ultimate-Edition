@@ -1,0 +1,48 @@
+# A skinned mesh the frame had no vertex memory for is left out of the frame (src/skinned_vertex_ring.cpp,
+# ghwor_skinned_vertex_guard, on; docs/technical/skinned-vertex-ring.md). The fill (sub_82543078) stops at the first
+# mesh the rings have no room for and leaves the entries of that mesh and the ones after it as they were.
+[[midasm_hook]]
+address = 0x825431E4   # addi r1,r1,192 (sub_82543078's end: r27 the object, r20 the mesh it stopped at, r19 the end)
+name = "GHWoRSkinnedFillEndHook"
+registers = ["r19", "r20", "r27"]
+# The three skinning jobs and sub_82543A20 (called by sub_825A1BB8): a mesh without a buffer goes on to the next one, as
+# a mesh without skinned vertices does. At the game's own branch for those: what its loops go on with is in the
+# registers there, and no longer at the buffer's first use.
+[[midasm_hook]]
+address = 0x82546CA8   # beq cr6,0x82547f40 (sub_82546B20: r21 = the mesh, r1+96 = the table)
+name = "GHWoRSkinnedJob1Hook"
+registers = ["r1", "r21"]
+jump_address_on_true = 0x82547F40
+[[midasm_hook]]
+address = 0x82545C44   # beq cr6,0x82546938 (sub_82545AB8: r11 = the mesh, r1+84 = the table)
+name = "GHWoRSkinnedJob2Hook"
+registers = ["r1", "r11"]
+jump_address_on_true = 0x82546938
+[[midasm_hook]]
+address = 0x825482F8   # beq cr6,0x825499f8 (sub_82548138: r11 = the mesh, r1+116 = the table)
+name = "GHWoRSkinnedJob3Hook"
+registers = ["r1", "r11"]
+jump_address_on_true = 0x825499F8
+[[midasm_hook]]
+address = 0x82543C48   # beq cr6,0x82544240 (sub_82543A20: r15 = the mesh, r1+780 = the object)
+name = "GHWoRSkinnedReadHook"
+registers = ["r1", "r15"]
+jump_address_on_true = 0x82544240
+# The job queued by sub_825B1248.
+[[midasm_hook]]
+address = 0x82542D8C   # bl sub_825B1248 (sub_82542CA8: r5 = the mesh's buffer)
+name = "GHWoRSkinnedBufferMissingHook"
+registers = ["r5"]
+jump_address_on_true = 0x82542D90
+# The draw items of an object's meshes: none for such a mesh, by the loop's own way past a mesh it does not draw.
+[[midasm_hook]]
+address = 0x825591A8   # lwz r11,72(r30) (sub_82558E50: r30 the mesh, r1+96 the object's table or 0; a branch target)
+name = "GHWoRSkinnedDrawHook"
+registers = ["r1", "r30"]
+jump_address_on_true = 0x8255963C
+# The first ring's size: ghwor_skinned_vertex_ring_extra_kb more (4,096 by default) than the game's 17,500 KB.
+[[midasm_hook]]
+address = 0x821024D0   # rlwinm r4,r11,10,0,21 (sub_82101948: r4 = the size, before bl sub_82430A60)
+name = "GHWoRSkinnedVertexRingSizeHook"
+registers = ["r4"]
+after_instruction = true
