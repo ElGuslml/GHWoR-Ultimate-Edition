@@ -428,6 +428,10 @@ class Settings final : public rex::SettingOwner {
               "The whammy bar bends a held sustain's pitch; false keeps the pitch (the bar still wobbles the note "
               "and fills Star Power). true = as on the console");
   // src/native_x_renderer_ghwor.cpp
+  REX_SETTING(bool, antialias_once, true,
+              "The split render: SMAA or FXAA on the whole scene's copy alone, not also on the stage's copy the frame "
+              "before it (< 0x8255A994), which only comes back as the start of that scene: the stage was smoothed "
+              "twice, at twice the cost. false: both, as before. Read at startup");
   REX_SETTING(bool, upscale_after_effects, false,
               "With DLSS, DLAA or FSR 3.1: the upscaler's view ends at the composite's copy after the bloom and "
               "the depth of field (< 0x82641558) instead of the 3D scene's copy before them (< 0x8264C1B8), so "

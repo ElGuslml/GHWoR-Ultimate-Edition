@@ -97,13 +97,16 @@ const native_x_renderer::Profile& NativeXRendererProfile() {
     // Once a frame (D94, NativeXRenderer D185; local_docs/79): SMAA works in place on the copy, and with the venue
     // every frame the composite's copy (< 0x82641558) is of an image the composite drew whole from the scene's
     // antialiased copy (< 0x8264C1B8): antialiased twice, 2 to 2.6 applications a frame at 3440x1440 (0.32-0.39 ms of
-    // the GPU). So only each frame's first copy of the scene: the stage's in the split render's first frame, the whole
+    // the GPU). So only each frame's first copy of the scene: none in the split render's first frame (below), the whole
     // scene's in the second (or the composite's own copy of the scene, < 0x8264146C, when no screen effect is on). The
     // copies in the middle of the scene (stage 12's and two materials', from 0x8264A548, 0x82620794, 0x826207D4; in
     // Serpent's Stronghold one, read only by a 128x128 downsample) are neither antialiased nor counted as the first.
     p.scene_resolve_caller = 0x8255AD1C;
     p.scene_resolve_once = true;
-    p.scene_resolve_skip_outer_callers = {0x8264A54C, 0x82620798, 0x826207D8, 0};
+    // The stage's copy (< 0x8255A994) only comes back as the next frame's scene, whose own copy antialiases all of it: smoothed
+    // there already, the stage was smoothed twice, for the price of a second SMAA.
+    p.scene_resolve_skip_outer_callers = {0x8264A54C, 0x82620798, 0x826207D8,
+                                          ghwor::GetSettings().antialias_once.Get() ? 0x8255A994u : 0u};
     // DLAA, DLSS and FSR 3.1 (NativeXRenderer's auto views, D119: the game marks no view): the upscaler's view ends at
     // a copy of the output's size through the helper's color resolve, and the upscaled image is what that copy reads;
     // only the copy of the finished 3D scene from sub_8264BB88 (the main view's last stage, < 0x8264C1B8), before the
@@ -144,6 +147,12 @@ const native_x_renderer::Profile& NativeXRendererProfile() {
     // depth of field blurs showed a grid at 3440x1440 (Gustavo, the rocker creator's character screen; its blurred copy of
     // the scene is the 320x180 0x8436000). GH5, whose bloom showed nothing, was checked on its title screen only.
     p.unscaled_screen_fractions = true;
+    // The split render's two pictures that come back whole (library D-next-20): the band's frame starts from the stage's
+    // copy, its color with the alpha times c0's w and its depth from the depth copy's words, and the stage's frame shows the
+    // last pair's image. Nothing draws into the stage's depth between its copy and the band's frame.
+    p.restore_shaders[0] = {.pixel_shader = 0x5C1DD1C4AD2A549C, .color_fetch = 1, .color_target = 1, .alpha_constant = 0,
+                            .by_position = true, .depth_fetch = 0, .depth_target = 0};
+    p.restore_shaders[1] = {.pixel_shader = 0x0F2676D2CB37078F};
     // The menus' full-screen backgrounds start at pixel 0, without Direct3D 9's half pixel: above 720 lines they left the
     // picture's first row and column undrawn, and the concert showed there behind the pause's black (issue #41).
     p.fill_screen_edge = true;

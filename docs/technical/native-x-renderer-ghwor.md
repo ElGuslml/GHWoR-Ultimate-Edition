@@ -502,3 +502,19 @@ cover its display presents with MAILBOX; borderless and full screen keep FIFO (M
 the display against 4.0). In a 1280x720 window on a display plane every frame was shown, 2.2-3.1 ms to the display. The
 composed case itself did not come back on this PC (not even with the window across two monitors), so its cure is a
 reading. `"vsync"` turns it off (FIFO in a window too).
+
+## The split render's copies, on an integrated GPU (NativeXRenderer D-next-20, 2026-12-31)
+
+**Symptom:** on an Intel UHD 630 a song at 1080p ran at 24 frames a second in 2.5.0. Every pass over the whole screen costs that GPU 0.4 to
+0.9 ms, and a frame had some fifteen of them.
+**Cause:** with the split render one frame draws the stage and the next the band. The stage's frame ends with a copy of its color and
+depth, and the band's frame begins by drawing both back (pixel shader `5C1DD1C4AD2A549C`). The stage's frame shows the last pair's picture,
+drawn back the same way (`0F2676D2CB37078F`). The stage's copy was antialiased, and the whole scene's copy after it too: the stage was
+smoothed twice.
+**Fix:** the profile names both shaders in `restore_shaders`, and NativeXRenderer gives the image back instead of drawing it.
+`ghwor.antialias_once` leaves the stage's copy (outer caller `0x8255A994`) out of the antialiasing: the scene's own copy smooths all of
+it, once. With the SDK's cheaper shaders (its changes next-27 to next-29) the same song runs at 59 frames a second.
+**What changes in the picture:** the stage is smoothed once, not twice, so it is slightly sharper. Some levels of the gamma ramp
+are the next one of 255.
+**Turn it off:** `ghwor.antialias_once = false`, `native_x_renderer.fast_restores = false`, `native_x_renderer.fast_antialiasing = false`,
+`native_x_renderer.fast_gamma = false`, `gpu.xenos.fast_pixel_shaders = false`, `gpu.xenos.fast_vertex_shaders = false`.
