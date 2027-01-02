@@ -35,7 +35,17 @@
 #include <utility>
 #include <vector>
 
+#if defined(_WIN32)
 #include <windows.h>
+#else
+#include <poll.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+#include <cerrno>
+#include <cstdlib>
+#endif
 
 namespace {
 
@@ -53,7 +63,7 @@ constexpr uint32_t kSongClock = 0x82993A58;
 constexpr auto kLookAgain = 15s;       // Discord not running
 constexpr auto kRefusedAgain = 5min;   // it ended the connection itself
 constexpr auto kBetweenActivities = 4s;
-constexpr DWORD kPipeWaitMs = 2000;
+constexpr uint32_t kPipeWaitMs = 2000;
 constexpr double kDriftSeconds = 2.0;  // what the shown time may be off before it is sent again
 
 enum Operation : uint32_t { kHandshake = 0, kFrame = 1, kClose = 2, kPing = 3, kPong = 4 };
@@ -145,6 +155,14 @@ std::string Json(std::string_view text) {
   return out + '"';
 }
 
+int64_t ProcessId() {
+#if defined(_WIN32)
+  return GetCurrentProcessId();
+#else
+  return getpid();
+#endif
+}
+
 std::string Command(const std::optional<Activity>& activity, uint32_t nonce) {
   std::string what = "null";
   if (activity) {
@@ -159,9 +177,10 @@ std::string Command(const std::optional<Activity>& activity, uint32_t nonce) {
     what += std::format(",\"assets\":{{\"large_image\":{},\"large_text\":{}}}}}", Json(kPicture), Json(kPictureText));
   }
   return std::format("{{\"cmd\":\"SET_ACTIVITY\",\"args\":{{\"pid\":{},\"activity\":{}}},\"nonce\":\"{}\"}}",
-                     GetCurrentProcessId(), what, nonce);
+                     ProcessId(), what, nonce);
 }
 
+#if defined(_WIN32)
 // The pipe, each operation with a limit of time: a Discord that hangs holds nothing here.
 class Pipe {
  public:
@@ -249,6 +268,105 @@ class Pipe {
   HANDLE event_ = nullptr;
   std::vector<char> read_;
 };
+#else
+// Outside Windows a socket of the user's own, discord-ipc-0 to 9 in the folder of the session's sockets; Discord from
+// Flatpak or Snap has it in a folder under that one. Each operation with a limit of time too.
+class Pipe {
+ public:
+  Pipe() = default;
+  Pipe(const Pipe&) = delete;
+  Pipe& operator=(const Pipe&) = delete;
+  ~Pipe() { Close(); }
+
+  bool Open() {
+    std::string folder = "/tmp";
+    for (const char* name : {"XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"}) {
+      const char* value = std::getenv(name);
+      if (value && *value) {
+        folder = value;
+        break;
+      }
+    }
+    for (const char* under : {"/", "/app/com.discordapp.Discord/", "/snap.discord/"}) {
+      for (int n = 0; n < 10; ++n) {
+        if (Connect(folder + under + "discord-ipc-" + std::to_string(n))) return true;
+      }
+    }
+    return false;
+  }
+
+  void Close() {
+    if (socket_ >= 0) close(socket_);
+    socket_ = -1;
+    read_.clear();
+  }
+
+  bool IsOpen() const { return socket_ >= 0; }
+
+  bool Send(uint32_t operation, std::string_view text) {
+    std::vector<char> message(8 + text.size());
+    const uint32_t head[2] = {operation, uint32_t(text.size())};
+    std::memcpy(message.data(), head, 8);
+    std::memcpy(message.data() + 8, text.data(), text.size());
+    const auto end = Clock::now() + std::chrono::milliseconds(kPipeWaitMs);
+    for (size_t sent = 0; sent < message.size();) {
+      const ssize_t n = send(socket_, message.data() + sent, message.size() - sent, MSG_NOSIGNAL | MSG_DONTWAIT);
+      if (n > 0) {
+        sent += size_t(n);
+        continue;
+      }
+      if (n < 0 && errno == EINTR) continue;
+      if (n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK)) return false;
+      const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(end - Clock::now()).count();
+      pollfd ready{socket_, POLLOUT, 0};
+      if (left <= 0 || (poll(&ready, 1, int(left)) < 0 && errno != EINTR)) return false;
+    }
+    return true;
+  }
+
+  // The next whole message, when one has come. False when the socket is gone.
+  bool Receive(std::optional<std::pair<uint32_t, std::string>>& message) {
+    message.reset();
+    char part[4096];
+    bool gone = false;  // the other end closed it: what came before is still read
+    while (!gone) {
+      const ssize_t n = recv(socket_, part, sizeof(part), MSG_DONTWAIT);
+      if (n > 0) {
+        read_.insert(read_.end(), part, part + n);
+        if (read_.size() > 2 * 1024 * 1024) return false;  // not Discord's
+        continue;
+      }
+      if (n < 0 && errno == EINTR) continue;
+      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) break;
+      gone = true;
+    }
+    if (read_.size() < 8) return !gone;
+    uint32_t head[2];
+    std::memcpy(head, read_.data(), 8);
+    if (head[1] > 1024 * 1024) return false;  // not Discord's
+    if (read_.size() < 8 + size_t(head[1])) return !gone;
+    message.emplace(head[0], std::string(read_.data() + 8, head[1]));
+    read_.erase(read_.begin(), read_.begin() + 8 + head[1]);
+    return true;
+  }
+
+ private:
+  bool Connect(const std::string& path) {
+    sockaddr_un address{};
+    address.sun_family = AF_UNIX;
+    if (path.size() >= sizeof(address.sun_path)) return false;
+    std::memcpy(address.sun_path, path.c_str(), path.size() + 1);
+    socket_ = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (socket_ < 0) return false;
+    if (connect(socket_, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == 0) return true;
+    Close();
+    return false;
+  }
+
+  int socket_ = -1;
+  std::vector<char> read_;
+};
+#endif
 
 double UnixNow() {
   return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();

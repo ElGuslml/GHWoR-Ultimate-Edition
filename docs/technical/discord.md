@@ -5,8 +5,9 @@ profile shows "GHWoR - Ultimate Edition" with the song you are playing: its titl
 says so, and between songs it says that you are in the menus. The words are in the game's language.
 
 **How** (`src/discord.cpp`).
-- Discord's program on the same PC listens on a local pipe (`\\.\pipe\discord-ipc-0` to `9`). The game connects to it
-  with the application's id, which is public, and sends `SET_ACTIVITY`. There is no library, account, password or token.
+- Discord's program on the same PC listens on a local pipe (`\\.\pipe\discord-ipc-0` to `9`; on Linux a socket of the
+  same name, [linux.md](linux.md)). The game connects to it with the application's id, which is public, and sends
+  `SET_ACTIVITY`. There is no library, account, password or token.
 - It starts where the streamer mode does (`src/song_sync.cpp`), with the same texts (`src/song_texts.cpp`). The length
   is the song list's.
 - A thread of its own does it all. Each second it reads the notes' clock, so a pause, a rewind, a practice section or

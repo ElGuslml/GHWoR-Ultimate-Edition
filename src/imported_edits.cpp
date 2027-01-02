@@ -109,6 +109,14 @@ std::string PartName(uint32_t key) {
 // --- the game's script data as a host value, and back ---------------------------------------------------------------
 
 struct Value {
+  // Defined after the struct: `fields` holds pairs of the type itself, which the standard library needs whole.
+  Value();
+  Value(const Value&);
+  Value(Value&&) noexcept;
+  Value& operator=(const Value&);
+  Value& operator=(Value&&) noexcept;
+  ~Value();
+
   uint8_t type = 0;
   uint32_t word = 0;                                // an integer, a float's bits, a name's or localized key
   std::vector<uint32_t> floats;                     // a pair's two, a vector's three (bits)
@@ -118,6 +126,13 @@ struct Value {
   uint8_t element_type = 0;                         // an array's
   std::vector<Value> items;
 };
+
+Value::Value() = default;
+Value::Value(const Value&) = default;
+Value::Value(Value&&) noexcept = default;
+Value& Value::operator=(const Value&) = default;
+Value& Value::operator=(Value&&) noexcept = default;
+Value::~Value() = default;
 
 bool ReadValue(const uint8_t* base, uint8_t type, uint32_t word, Value& v, int depth);
 std::string Canonical(const Value& v);

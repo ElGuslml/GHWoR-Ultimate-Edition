@@ -24,7 +24,7 @@ namespace launcher::game {
 inline constexpr const char* kName = GAME_TITLE;
 // The recompiled executable and the launcher, side by side; the launcher's name is its window's title.
 inline constexpr const char* kRecompExecutable = GAME_EXE;
-inline constexpr const char* kLauncherExecutable = GAME_LAUNCHER ".exe";
+inline constexpr const char* kLauncherExecutable = GAME_LAUNCHER GAME_EXE_SUFFIX;
 inline constexpr const char* kLauncherName = GAME_EDITION;
 // The game's settings next to it: its base file (src/startup.cpp writes the defaults) and what the launcher saves.
 inline constexpr const char* kConfigFile = GAME_CONFIG;
